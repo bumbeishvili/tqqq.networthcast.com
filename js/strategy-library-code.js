@@ -251,7 +251,7 @@ function upgradeSavedCode(code) { return upgradeDailyDisplay(upgradeWithdrawalHa
 // for entries renamed since copies of them were made. null for code that is not
 // a library copy. Used by js/saved-configs.js to bring unedited copies up to
 // the current library code at load.
-const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
+const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
 const codeName = code => { const m = /^\s*name:\s*"([^"]+)"/m.exec(String(code || '')); return m ? m[1] : null; };
 function libraryEntryOf(code) {
   const name = codeName(code);
@@ -7586,6 +7586,14 @@ ${btMixLoop(`          floorValue: floorAt(), share: value > 0 ? (sh[FUND] || 0)
   }
 }`;
 
+// ---- The Bare test entries the user has fitted: their picks on the map of 2010-2025 as defaults, and "test" out of
+// the name (the user, 28 November 2026: "when I make my 2010-25 optimization you can then remove test names"). ----
+// #84 (28 November 2026, "Set this as default"), six moved: GLD held (TQQQ) while SPY's (QQQ's) return over 550 days
+// (252) is above 30% (0%), SOXL while out (cash), a switch at one close (two days); the short-rate hurdle stays off.
+// With $80K and $3K a month on 2010-2025 79.5% a year, max drawdown 73.7% (30.3%, 72.5% before; the map: 80.0%, 73.7%
+// and 30.2%, 72.5%). On 1984-2025 it loses everything (a 100% drawdown, 2001 to 2008): fitted to these years.
+CODE[84] = withDefaults(CODE[84], { name: "Bare Time-series momentum", defaults: { fund: "gld", signal: "spy", lookback: 550, level: 30, park: "soxl", splitDays: false } });
+
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get
 // TQQQ's price as the chart's first panel, their own lines under it at full height, and their
@@ -7849,7 +7857,11 @@ ${SMA_ENGINE_SOURCE}
 // strategy of the old kind can be a copy of (smaAsCodeConfig).
 const SMA_LIBRARY = {
   43: ["SMA 200", {"fund": "tqqq", "signal": "qqq", "window": 200, "entryBuf": 0, "exitBuf": 0, "confirmBuy": 0, "confirmSell": 0, "settleDays": 1, "rsiSellWindow": 9, "rsiSell": 90, "rsiBuyWindow": 7, "rsiBuy": 80, "outAsset": "cash", "cashRate": 4, "easeIn": 15, "easeOut": 15, "tradeCost": 0.02, "brakeAsset": "tqqq", "brakePct": 40, "brakeWindow": 200}],
-  33: ["10-25 - SMA · max return", {"fund": "sso", "signal": "spy", "window": 280, "entryBuf": 5, "exitBuf": 1.9, "confirmBuy": 3, "confirmSell": 10, "settleDays": 5, "rsiSellWindow": 3, "rsiSell": 20, "rsiBuyWindow": 22, "rsiBuy": 55, "outAsset": "tqqq", "cashRate": 0, "easeIn": 10, "easeOut": 5, "tradeCost": 0.02, "brakeAsset": "tqqq", "brakePct": 55, "brakeWindow": 250}],
+  // #33 at the user's pick on the map of 2010-2025 (28 November 2026: "also set these two as defaults"), fifteen moved
+  // from the explorer's row: fund sso, window 280, exitBuf 1.9, confirmBuy 3, confirmSell 10, rsiSellWindow 3, rsiSell 20,
+  // rsiBuyWindow 22, rsiBuy 55, outAsset tqqq, easeIn 10, easeOut 5, brakeAsset tqqq, brakePct 55, brakeWindow 250. With
+  // $80K and $3K a month 110.7% a year, max drawdown 49.0% (79.6%, 74.0% before; the map: 111.9%, 49.0% and 79.8%, 74.0%).
+  33: ["10-25 - SMA · max return", {"fund": "qid", "signal": "spy", "window": 360, "entryBuf": 5, "exitBuf": 14, "confirmBuy": 4, "confirmSell": 13, "settleDays": 5, "rsiSellWindow": 2, "rsiSell": 23, "rsiBuyWindow": 3, "rsiBuy": 24, "outAsset": "soxl", "cashRate": 0, "easeIn": 252, "easeOut": 0, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 41, "brakeWindow": 480}],
   34: ["10-25 - SMA · min drawdown", {"fund": "tqqq", "signal": "qqq", "window": 30, "entryBuf": 0.1, "exitBuf": 3.5, "confirmBuy": 3, "confirmSell": 10, "settleDays": 1, "rsiSellWindow": 4, "rsiSell": 65, "rsiBuyWindow": 17, "rsiBuy": 65, "outAsset": "sso", "cashRate": 0, "easeIn": 7, "easeOut": 42, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 35, "brakeWindow": 270}],
   35: ["84-25 - SMA", {"fund": "spy", "signal": "qqq", "window": 30, "entryBuf": 13, "exitBuf": 12, "confirmBuy": 0, "confirmSell": 10, "settleDays": 5, "rsiSellWindow": 6, "rsiSell": 80, "rsiBuyWindow": 16, "rsiBuy": 70, "outAsset": "tqqq", "cashRate": 0, "easeIn": 7, "easeOut": 25, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 30, "brakeWindow": 270}],
   36: ["SMA · min drawdown 1990–2025", {"fund": "tqqq", "signal": "spxl", "window": 220, "entryBuf": 0, "exitBuf": 5, "confirmBuy": 0, "confirmSell": 10, "settleDays": 0, "rsiSellWindow": 2, "rsiSell": 15, "rsiBuyWindow": 8, "rsiBuy": 45, "outAsset": "cash", "cashRate": 0, "easeIn": 4, "easeOut": 12, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 30, "brakeWindow": 270}],
@@ -8062,7 +8074,11 @@ ${NINESIG_ENGINE_SOURCE}
 // explorer's rows (#27-#32), each at its own settings (its former preset).
 const NINESIG_LIBRARY = {
   42: ["9sig", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "quarterly", "growth": 9, "crashDrop": 30, "crashWindow": 24, "spikeTarget": 60, "spike": 100, "buyPower": 90, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 0, "targetBase": "holding"}],
-  27: ["10-25 - 9sig · max return", {"cashPct": 90, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "monthly", "growth": 130, "crashDrop": 5, "crashWindow": 24, "spikeTarget": 0, "spike": 25, "buyPower": 100, "tradeCost": 0.02, "deploy": 75, "rebalancePoint": 10, "targetBase": "holding"}],
+  // #27 at the user's pick on the map of 2010-2025 (28 November 2026: "also set these two as defaults"), ten moved from
+  // the explorer's row: cashPct 90, parkAsset cash, fund tqqq, growth 130, crashDrop 5, crashWindow 24, spikeTarget 0,
+  // spike 25, deploy 75, rebalancePoint 10 (a fit: false setting the user unticked under Freeze). With $80K and $3K a
+  // month 75.4% a year, max drawdown 51.2% (54.2%, 69.9% before; the map: 75.9%, 51.0% and 54.6%, 69.9%).
+  27: ["10-25 - 9sig · max return", {"cashPct": 59, "parkAsset": "gld", "fund": "soxl", "cashRate": 4, "period": "monthly", "growth": 51, "crashDrop": 16, "crashWindow": 28, "spikeTarget": 1, "spike": 28, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 55, "targetBase": "holding"}],
   28: ["10-25 - 9sig · min drawdown", {"cashPct": 70, "parkAsset": "qld", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 12, "crashDrop": 25, "crashWindow": 21, "spikeTarget": 0, "spike": 100, "buyPower": 70, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 10, "targetBase": "holding"}],
   29: ["84-25 - 9sig", {"cashPct": 0, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 150, "crashDrop": 5, "crashWindow": 36, "spikeTarget": 0, "spike": 200, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 0, "targetBase": "holding"}],
   30: ["9sig · min drawdown 1990–2025", {"cashPct": 70, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "quarterly", "growth": 0.5, "crashDrop": 5, "crashWindow": 60, "spikeTarget": 0, "spike": 250, "buyPower": 70, "tradeCost": 0.02, "deploy": 50, "rebalancePoint": 30, "targetBase": "holding"}],

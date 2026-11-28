@@ -19,6 +19,13 @@
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { CODE, data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
+const { moneyWeightedCAGR } = require('../js/metrics.js');
+// The ones the user has fitted on the map of 2010-2025: their picks as defaults, "test" out of the name, the old name
+// kept as a former name; the map's measure ($80K and $3K a month) at the pick and at the textbook settings before.
+const FITTED = {
+  84: { name: 'Bare Time-series momentum', defaults: { fund: 'gld', signal: 'spy', lookback: 550, level: 30, park: 'soxl', splitDays: false }, map: '79.5%, 73.7%',
+    textbook: { fund: 'tqqq', signal: 'qqq', lookback: 252, level: 0, park: 'cash', splitDays: true }, before: '30.3%, 72.5%' },
+};
 
 let failures = 0;
 const ck = (name, ok, detail) => {
@@ -43,9 +50,15 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-libra
 ck('24 entries, #84 to #107', NEW.length === 24 && NEW[0] === 84 && NEW[23] === 107, NEW.join());
 for (const n of NEW) {
   const st = strategyOf(n), card = page.LIBRARY.find(e => e.n === n), params = settingsOf(st), ids = params.map(p => p.id);
-  ck(`#${n} has a card "Bare test - …", tag bare, runnable`, !!card && card.name === st.name && /^Bare test - /.test(card.name) && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
-  ck(`#${n} card: the rules end with the settings sentence and the switch rule`, !!card && /\n\nAs settings: .*A switch between two funds sells at one close and buys at the next\.$/.test(card.rules));
-  ck(`#${n} card: the note gives its numbers`, !!card && /Q1 2010 to Q4 2025, \$100K once: [\d.]+% a year, max drawdown [\d.]+%/.test(card.reported));
+  const fitted = FITTED[n];
+  ck(`#${n} has a card "${fitted ? 'Bare …' : 'Bare test - …'}", tag bare, runnable`, !!card && card.name === st.name && (fitted ? card.name === fitted.name : /^Bare test - /.test(card.name)) && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
+  ck(`#${n} card: the rules end with the settings sentence${fitted ? '' : ' and the switch rule'}`, !!card && (fitted ? /\n\nAs settings: [^\n]+\.$/ : /\n\nAs settings: .*A switch between two funds sells at one close and buys at the next\.$/).test(card.rules));
+  ck(`#${n} card: the note gives its numbers`, !!card && /Q1 2010 to Q4 2025, \$100K once: [\d.]+% a year(?: \([\d.]+% before\))?, max drawdown [\d.]+%/.test(card.reported));
+  if (fitted) {
+    const D0 = defaultsOf(st);
+    ck(`#${n} fitted: the defaults are the pick`, Object.keys(fitted.defaults).every(id => D0[id] === fitted.defaults[id]), JSON.stringify(Object.fromEntries(Object.keys(fitted.defaults).map(id => [id, D0[id]]))));
+    ck(`#${n} fitted: the old name is a former name of the card and resolves to the entry`, !!card && (card.formerNames || []).includes('Bare test - ' + fitted.name.slice(5)) && CODE.libraryEntryOf(`{\n  name: "Bare test - ${fitted.name.slice(5)}",\n}`) === n);
+  }
   const D = defaultsOf(st);
   const offOptions = params.filter(p => !Array.isArray(p.options) || !p.options.some(o => optValue(o) === D[p.id]));
   ck(`#${n} every setting has options holding its default`, offOptions.length === 0, offOptions.map(p => p.id).join());
@@ -121,7 +134,8 @@ const switches = (n, name, readingOf, intoOk, outOk, tol, settings, fund = 'TQQQ
   ck(`#${n} ${name}: each of the ${count} switches comes where its reading allows`, count > 0 && offSwitch.length === 0, offSwitch.slice(0, 3).join(' | '));
 };
 const ONE_CLOSE = { splitDays: false };   // a park fund: the switch at one close, so the holding is read on the reading's row
-threshold(84, 'time-series momentum', i => simpleRet(Q, i, 252), (x, level) => x > level, 1e-9);
+threshold(84, 'time-series momentum (the pick: GLD while SPY\'s 550-day return is above 30%)', i => simpleRet(SPY, i, 550), (x, level) => x > level, 1e-9, undefined, 'GLD');
+threshold(84, 'time-series momentum (the textbook rule)', i => simpleRet(Q, i, 252), (x, level) => x > level, 1e-9, FITTED[84].textbook);
 threshold(86, 'risk-adjusted momentum', i => { const s = stats(Q, i, 126); return s.m / s.sd * Math.sqrt(252); }, (x, level) => x > level, 1e-9);
 threshold(87, 'smooth momentum', i => { let up = 0; for (let k = i - 251; k <= i; k++) if (Q[k] > Q[k - 1]) up++; return up / 252 * 100; }, (x, level, i) => x > level && simpleRet(Q, i, 252) > 0, 1e-9);
 switches(88, 'distance from the high', i => { let m = 0; for (let k = i - 251; k <= i; k++) m = Math.max(m, Q[k]); return (1 - Q[i] / m) * 100; }, x => x <= 7, x => x > 10, 1e-9);
@@ -209,6 +223,23 @@ if (logs[100]) { // CPPI: after a week's last close the share is 3 times the cus
     else if (weekOf(dates[i + 1]) !== weekOf(dates[i]) && !near(r.share, e, 0.5)) off.push(`${r.date}: share ${r.share.toFixed(2)} (${e.toFixed(2)})`);
   }
   ck('#100 CPPI: the floor is 80% of the peak and the share after a week\'s last close is 3 times the cushion', off.length === 0, off.slice(0, 3).join(' | '));
+}
+
+// ---- 6. The fitted ones against the map's measure: $80K and $3K a month, Q1 2010 to Q4 2025, at the pick and before ----
+{
+  const firstCloses = Object.fromEntries(dates.slice(A + 1, END + 1).filter((date, k, all) => k === 0 || all[k - 1].slice(0, 7) !== date.slice(0, 7)).map(date => [date, 3000]));
+  const monthEnds = dates.filter((d, k) => k === dates.length - 1 || dates[k + 1].slice(0, 7) !== d.slice(0, 7)).map(d => [d]);
+  const years = (a, b) => (Date.parse(b) - Date.parse(a)) / (365.25 * 864e5);
+  const fallOf = log => { let peak = 0, fall = 0; log.forEach(r => { peak = Math.max(peak, r.value); fall = Math.max(fall, 1 - r.value / peak); }); return fall; };
+  const mapRate = (n, settings) => {
+    const st = strategyOf(n), log = st.run(data, { ...defaultsOf(st), ...settings, initial: 80000, contributions: firstCloses, startIdx: A, endIdx: END, dailyDisplay: true }).log;
+    const rate = moneyWeightedCAGR(80000, 3000, 0, dates[A], dates[END], years(dates[A], dates[END]), log[log.length - 1].value, monthEnds, 80000 + 3000 * Object.keys(firstCloses).length);
+    return `${rate.toFixed(1)}%, ${(fallOf(log) * 100).toFixed(1)}%`;
+  };
+  for (const [n, f] of Object.entries(FITTED)) {
+    ck(`#${n} fitted: $80K and $3K a month at the pick: ${f.map}`, mapRate(+n, {}) === f.map, mapRate(+n, {}));
+    ck(`#${n} fitted: and at the textbook settings: ${f.before}`, mapRate(+n, f.textbook) === f.before, mapRate(+n, f.textbook));
+  }
 }
 
 console.log(failures ? `${failures} failure(s)` : 'library-bare-test: all checks pass');
