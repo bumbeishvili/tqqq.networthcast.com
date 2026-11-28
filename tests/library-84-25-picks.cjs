@@ -2,7 +2,10 @@
  * Library strategies #77 "84-25 - Extend buy-back turn" and #78 "84-25 - Min - late-week SQQQ": #49 "10-25 - Extend
  * buy-back turn" and #72 "10-25 - Min - late-week SQQQ" at the user's picks on the map of Q1 1984 to Q4 2025 (28 November
  * 2026: "Add both of these, call them same name but start with 84-25 instedad of 10-25"; the #77 and #78 section of
- * js/strategy-library-code.js). Pure Node — no browser/server. Checks, for each, on the repo's own price history:
+ * js/strategy-library-code.js); #79 "84-25 - Min - Overextension + crash exit" and #80 "84-25 - TQQQ-QQQ floor turns":
+ * #41 and #50 at the user's picks on the same map later that day ("let's set this as default in new strategy and start
+ * it with 84-25", "do the same with this"). #41's code keeps its old name; its card's is the 10-25 one (`fromCard`).
+ * Pure Node — no browser/server. Checks, for each, on the repo's own price history:
  *   1. its settings are its 10-25 entry's, in the same order, with the ones the pick moved and no other, each an option;
  *   2. it trades as that entry does with those set by hand, row for row: a lump sum from 1984, contributions and a
  *      withdrawal, a switch over two days;
@@ -41,6 +44,22 @@ const PICKS = [
       /If QLD is not under Wednesday’s close at Friday’s close, it is bought back there/, /QQQ’s RSI over 6 days is at 38 or under/,
       /still taken to the weekend, SQQQ over Thursday and Friday, when GLD’s return over 2 days is under QLD’s by more than 3\.5% at that close\./,
       /\n\nAs settings: every setting of 10-25 - Min - late-week SQQQ\.$/] },
+  { n: 79, from: 41, name: '84-25 - Min - Overextension + crash exit', fromName: 'Median overextension with SQQQ and crash exit', fromCard: '10-25 - Min - Overextension + crash exit', tips: [],
+    moved: { window: 238, overPct: 54.5, park: 'psq', crashStat: 'sma', crashWindow: 90, exitPct: -7, crashAsset: 'gld', slopeGate: 87, belowGate: 4, splitDays: false },
+    map: '45.7%, 62.9%', before: '34.7%, 92.3%', lump: '44.5%, 62.9%', since2010: '57.8%, 62.9%',
+    rules: [/^Hold TQQQ\. When it closes 54\.5% above its 238-day median, switch to PSQ, and back to TQQQ on the first close under that line\./m,
+      /When TQQQ closes 7% under its 90-day moving average, after 4 closes in a row under that average and while the average rises less than 87% a year/,
+      /sell to GLD, and buy TQQQ back once the price recovers above that level\. Checked daily; a switch sells and buys at the same close\./,
+      /\n\nAs settings: every setting of 10-25 - Min - Overextension \+ crash exit\.$/] },
+  { n: 80, from: 50, name: '84-25 - TQQQ-QQQ floor turns', fromName: '10-25 - TQQQ-QQQ floor turns', tips: [],
+    moved: { lookbackDays: 557, startAvgDays: 84, topLead: 106, topDays: 0, backLead: 31, floorLead: 12, floorBackDays: 1, floorBackOver: 0, floorBackCloses: 1, reentryLead: 24, reentryCloses: 2, deepLead: -50.5, overPct: 58, overWindow: 231, sqqqMaxDays: 18, deepGuard: 14.5, nfciVeto: 1.19, bigRise: 13, bigDrop: 20.5 },
+    map: '95.5%, 51.5%', before: '71.3%, 86.1%', lump: '93.1%, 54.8%', since2010: '109.9%, 43.1%',
+    rules: [/^Hold TQQQ, but step aside when its lead over QQQ, counted from their average price \(a geometric mean\) 1\.9 to 2\.5 years ago/m,
+      /Ceiling: at 106% ahead \(TQQQ grew 2\.06 times as much as QQQ\), switch to SQQQ\. Back to TQQQ at 31% ahead\./,
+      /Floor: under 12% ahead, sell to cash\. Within 1 day of the break, 1 close at 12% ahead or more buys TQQQ back; after that, 2 closes in a row at 24% ahead\./,
+      /Deep buy: at 50\.5% behind, buy TQQQ back\. The floor stays off until it is 24% ahead again\./, /more than 58% above its 231-day median, hold SQQQ\./,
+      /Hold SQQQ at most 18 days in a row, then cash\.\nSell a deep buy that falls 14\.5%/, /\(NFCI\) is above 1\.19\./, /closes a Monday under the prior day's low/,
+      /Big days: after TQQQ rises 13% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 20\.5% or more in a day, buy TQQQ and sell at the next close\.$/] },
 ];
 const { dates } = data, at = d => dates.findIndex(x => x >= d);
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
@@ -105,7 +124,7 @@ for (const pick of PICKS) {
   // ---- 5. The card ----
   const card = page.LIBRARY.find(e => e.n === pick.n);
   ck(`${tag}'s card: its name, runnable`, !!card && card.name === pick.name && card.runnable === true && !card.hidden, card && card.name);
-  ck(`${tag}'s card counts the settings moved`, card.rules.startsWith(`Fitted to 1984-2025: ${pick.fromName} with ${Object.keys(pick.moved).length} settings moved.\n\n`), card.rules.split('\n')[0]);
+  ck(`${tag}'s card counts the settings moved`, card.rules.startsWith(`Fitted to 1984-2025: ${pick.fromCard || pick.fromName} with ${Object.keys(pick.moved).length} settings moved.\n\n`), card.rules.split('\n')[0]);
   const missing = pick.rules.filter(re => !re.test(card.rules));
   ck(`${tag}'s card gives the pick's rules`, missing.length === 0, missing.map(String).join(' | '));
   const order = page.LIBRARY.map(e => e.name), place = order.indexOf(pick.name);

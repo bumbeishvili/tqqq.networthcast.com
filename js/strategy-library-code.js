@@ -6675,6 +6675,25 @@ CODE[77] = withDefaults(CODE[49], { name: BUY_BACK_TURN_84_25, defaults: {
 CODE[78] = withTips(withDefaults(CODE[72], { name: MIN_LATE_WEEK_84_25, defaults: {
   trendFund: "qld", trendUnder: -3, trendDays: 27, fund: "qld", rsiDays: 6, rsiLevel: 38, lagFund: "gld", lagBy: 3.5, lagHold: "weekend" } }),
 { name: MIN_LATE_WEEK_84_25, tips: LATE_WEEK_PLAIN_TIPS });
+// #79: #41 at the user's pick on the map of Q1 1984 to Q4 2025 (28 November 2026, on their copy of #41: "let's set this
+// as default in new strategy and start it with 84-25"). Ten moved: the median over 238 closes (250), out over 54.5%
+// (55%) into PSQ (SQQQ); the crash exit read on a 90-day moving average (the main median) at 7% under it (28%), into
+// GLD (cash), while that average rises less than 87% a year (20%) and after 4 closes in a row under it (10); a switch
+// at one close (over two days). With $80K and $3K a month on 1984-2025 45.7% a year, max drawdown 62.9% (34.7%, 92.3%
+// before; the map: 45.8%, 62.9% and 34.8%, 92.3%). #41's settings have no tips.
+CODE[79] = withDefaults(CODE[41], { name: "84-25 - Min - Overextension + crash exit", defaults: {
+  window: 238, overPct: 54.5, park: "psq", crashStat: "sma", crashWindow: 90, exitPct: -7, crashAsset: "gld", slopeGate: 87, belowGate: 4, splitDays: false } });
+// #80: #50 at the user's pick on the map of Q1 1984 to Q4 2025 (28 November 2026: "do the same with this, new strategy
+// that starts with 80-25 instead of 10-25", read as 84-25 like the others). Nineteen moved: the lookback 557 days (553),
+// ±84 (66); the ceiling 106% (124%), SQQQ there with no limit (18), back at 31% (25%); the floor 12% (9%), back within 1
+// day (5) after 1 close (2) at 0 points over (2); re-entry after 2 closes (5) at 24% (25%); the deep buy at −50.5%
+// (−32.5%), sold 14.5% under (25%); the overextended line 58% (53.5%) over the 231-day median (234); SQQQ at most 18 days
+// (40); the credit veto 1.19 (0.5); Big days 13% up, 20.5% down (8.6%, 16.3%). With $80K and $3K a month on 1984-2025
+// 95.5% a year, max drawdown 51.5% (71.3%, 86.1% before); the screenshot did not show the map's numbers. No tip quotes a
+// default.
+CODE[80] = withDefaults(CODE[50], { name: "84-25 - TQQQ-QQQ floor turns", defaults: {
+  lookbackDays: 557, startAvgDays: 84, topLead: 106, topDays: 0, backLead: 31, floorLead: 12, floorBackDays: 1, floorBackOver: 0, floorBackCloses: 1,
+  reentryLead: 24, reentryCloses: 2, deepLead: -50.5, overPct: 58, overWindow: 231, sqqqMaxDays: 18, deepGuard: 14.5, nfciVeto: 1.19, bigRise: 13, bigDrop: 20.5 } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get
