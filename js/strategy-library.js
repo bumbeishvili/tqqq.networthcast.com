@@ -1274,6 +1274,39 @@ function slInfoTip(s, m) {
   return esc(parts.join('\n')).replace(/\n/g, '&#10;');
 }
 
+// ----- Stars: the strategies the user keeps to come back to -----
+// The user (2026-11-28): "can we add a staring functionality, I want to star some strategies, they seem interesting
+// and I want to come back to them at some time". A star on each card, and a "Starred" toggle beside the sort that
+// shows only those. Kept in this browser by library number, so a renamed entry keeps its star. localStorage can be
+// missing or throw (private mode): then nothing starts starred and a star lasts the visit.
+const SL_STARS_KEY = 'tqqq_starred_strategies_v1';
+let _slStars = null, _slStarredOnly = false;
+function slStars() {
+  if (_slStars) return _slStars;
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(SL_STARS_KEY)); } catch (e) {}
+  _slStars = new Set(Array.isArray(kept) ? kept.filter(Number.isInteger) : []);
+  return _slStars;
+}
+function slToggleStar(n) {
+  const stars = slStars();
+  if (stars.has(n)) stars.delete(n); else stars.add(n);
+  try { localStorage.setItem(SL_STARS_KEY, JSON.stringify([...stars])); } catch (e) {}
+}
+const slStarHtml = (n) => {
+  const on = slStars().has(n);
+  return `<button type="button" class="sl-star${on ? ' on' : ''}" data-sl-star="${n}" aria-pressed="${on}" aria-label="Star"`
+    + ` title="${on ? 'Starred. Click to unstar' : 'Star it to come back to it later'}">${on ? '★' : '☆'}</button>`;
+};
+// The toggle's count: the starred strategies the catalog shows (a hidden entry keeps its star but is off the catalog).
+const slStarredShownCount = () => STRATEGY_LIBRARY.filter(s => !s.hidden && slStars().has(s.n)).length;
+function slUpdateStarredToggle(body) {
+  const button = body.querySelector('#sl-starred');
+  button.classList.toggle('on', _slStarredOnly);
+  button.setAttribute('aria-pressed', String(_slStarredOnly));
+  button.querySelector('.sl-starred-count').textContent = slStarredShownCount();
+}
+
 function buildStrategyCards(list) {
   return (list || STRATEGY_LIBRARY).map(s => {
     // Hand-picked entries have no published write-up behind them, so they carry
@@ -1294,6 +1327,7 @@ function buildStrategyCards(list) {
         ${link
           ? `<a class="sl-card-name" href="${link}" target="_blank" rel="noopener" title="${esc(s.rules)}">${esc(s.name)}</a>`
           : `<span class="sl-card-name" title="${esc(s.rules)}">${esc(s.name)}</span>`}
+        ${slStarHtml(s.n)}
         ${add}
         <span class="info-icon sl-info" tabindex="0" data-tip-wide data-tip="${slInfoTip(s, m)}">\u24d8</span>
       </div>
@@ -1446,15 +1480,31 @@ function buildStrategyLibrary() {
           ${SL_SORTS.map(sort => `<option value="${sort.key}"${sort === _slSort ? ' selected' : ''}>${sort.label}</option>`).join('')}
         </select>
         <button type="button" id="sl-sort-dir" class="sl-sort-dir" title="Turn the order round">${SL_DIRECTIONS[_slSortDir]}</button>
+        <button type="button" id="sl-starred" class="sl-starred-btn" aria-pressed="false" title="Show only the strategies you starred" aria-label="Show only starred strategies">★ <span class="sl-starred-word">Starred </span><span class="sl-starred-count"></span></button>
         <span class="sl-sort-status" hidden></span>
       </div>
     </div>
-    <div class="sl-noresults" hidden>No strategy matches that.</div>
+    <div class="sl-noresults" hidden></div>
     <div class="sl-cards"></div>`;
   body.onclick = (e) => {
     const add = e.target.closest('[data-sl-add]');
     if (add) addStrategyFromLibrary(+add.getAttribute('data-sl-add'));
+    const star = e.target.closest('[data-sl-star]');
+    if (star) {
+      const n = +star.getAttribute('data-sl-star');
+      slToggleStar(n);
+      star.outerHTML = slStarHtml(n);
+      slUpdateStarredToggle(body);
+      if (_slStarredOnly) renderLibraryPage(body);   // an unstarred card leaves the starred list
+    }
   };
+  body.querySelector('#sl-starred').addEventListener('click', () => {
+    _slStarredOnly = !_slStarredOnly;
+    _slPage = 1;
+    slUpdateStarredToggle(body);
+    renderLibraryPage(body);
+  });
+  slUpdateStarredToggle(body);
   // The page buttons sit in the window's title bar (index.html), outside the body.
   document.getElementById('sl-pager').onclick = (e) => {
     const pg = e.target.closest('[data-sl-page]');
@@ -1476,10 +1526,11 @@ function setupLibrarySort(body) {
   button.addEventListener('click', () => apply(_slSortDir === 'asc' ? 'desc' : 'asc'));
 }
 
-// Entries matching the current query. Text-only, so filtering costs no sims.
+// Entries matching the current query, and only the starred ones while that toggle is on. Text-only, so filtering
+// costs no sims.
 function slFilteredEntries() {
   const terms = (_slQuery || '').toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = STRATEGY_LIBRARY.filter(s => !s.hidden);   // hidden entries stay in the list for lookups by number, off the catalog
+  const shown = STRATEGY_LIBRARY.filter(s => !s.hidden && (!_slStarredOnly || slStars().has(s.n)));   // hidden entries stay in the list for lookups by number, off the catalog
   if (!terms.length) return shown;
   return shown.filter(s => {
     const hay = [s.name, s.tag, s.needs, s.rules].filter(Boolean).join(' ').toLowerCase();
@@ -1507,7 +1558,10 @@ function slShowPage(body, list) {
   const empty = body.querySelector('.sl-noresults');
   const pager = document.getElementById('sl-pager');
   if (cards) cards.innerHTML = buildStrategyCards(slice);
-  if (empty) empty.hidden = list.length > 0;
+  if (empty) {
+    empty.hidden = list.length > 0;
+    empty.textContent = _slStarredOnly && !slStarredShownCount() ? 'No starred strategies yet. Tap ☆ on a card to star it.' : 'No strategy matches that.';
+  }
   if (pager) pager.innerHTML = slPagerHtml(list.length, pages);
   // A new page, search or order is read from its top. (Scrolling the cards "into view" put their first
   // row under the pinned head: the body is the scroll area and the head sticks to its top.)

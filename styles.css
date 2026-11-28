@@ -909,7 +909,8 @@
     margin: 0 0 10px;
   }
   .sl-sort,
-  .sl-sort-dir {
+  .sl-sort-dir,
+  .sl-starred-btn {
     flex: 0 0 auto;
     padding: 7px 10px;
     font-family: inherit;
@@ -921,8 +922,32 @@
     cursor: pointer;
   }
   .sl-sort:focus,
-  .sl-sort-dir:focus-visible { outline: none; border-color: var(--accent2); }
-  .sl-sort-dir:hover { background: var(--surface2); }
+  .sl-sort-dir:focus-visible,
+  .sl-starred-btn:focus-visible { outline: none; border-color: var(--accent2); }
+  .sl-sort-dir:hover,
+  .sl-starred-btn:hover { background: var(--surface2); }
+  /* On: only the starred strategies show. */
+  .sl-starred-btn.on { color: var(--accent-text); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+  .sl-starred-count { font-variant-numeric: tabular-nums; }
+  /* On a narrow window the toggle reads "★ 2" and the sort's dropdown gives way, so the three share the row under
+     the search; with the word it took a row of its own on a phone. */
+  @media (max-width: 780px) {
+    .sl-starred-word { display: none; }
+    .sl-sort { flex: 1 1 calc(100px * var(--ui-scale)); min-width: 0; }
+  }
+  /* The star on a card, beside Try: outlined until starred, then filled amber. */
+  .sl-star {
+    flex: 0 0 auto;
+    padding: 2px 4px;
+    background: none;
+    border: none;
+    font-size: calc(17px * var(--ui-scale));
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .sl-star:hover { color: var(--orange); }
+  .sl-star.on { color: var(--orange); }
   /* How many of the runs a return sort still needs are done, while they are made. */
   .sl-sort-status { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .sl-search {
