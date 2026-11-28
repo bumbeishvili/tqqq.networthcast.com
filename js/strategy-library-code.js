@@ -251,7 +251,7 @@ function upgradeSavedCode(code) { return upgradeDailyDisplay(upgradeWithdrawalHa
 // for entries renamed since copies of them were made. null for code that is not
 // a library copy. Used by js/saved-configs.js to bring unedited copies up to
 // the current library code at load.
-const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
+const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
 const codeName = code => { const m = /^\s*name:\s*"([^"]+)"/m.exec(String(code || '')); return m ? m[1] : null; };
 function libraryEntryOf(code) {
   const name = codeName(code);
@@ -7610,6 +7610,20 @@ CODE[87] = withDefaults(CODE[87], { name: "Bare Smooth momentum", defaults: { fu
 //   (29.7%, 37.2%; the map: 64.2%, 45.7% and 29.7%, 37.2%).
 CODE[88] = withDefaults(CODE[88], { name: "Bare Distance from the high", defaults: { signal: "tqqq", outPct: 2.5, window: 2, backPct: 0, park: "soxl" } });
 CODE[89] = withDefaults(CODE[89], { name: "Bare Short-term reversal", defaults: { fund: "soxl", signal: "tqqq", days: 4, level: -8, park: "spxl" } });
+// #85, #90 and #91 (28 November 2026, "set these three as default"):
+//   #85, nine moved: a share in SOXS (TQQQ) equal to the share of SPY's (QQQ's) 2 lookbacks (4), 200 (63) to 550 (252)
+//   days, up more than 30% (0%), counted at every close (each month's last), the rest in SOXL (cash), a switch at one
+//   close (two days). With $80K and $3K a month on 2010-2025 81.8% a year, max drawdown 73.7% (32.4%, 69.9% before; the
+//   map: 81.9%, 73.7% and 32.6%, 69.9%).
+//   #90, five moved: GLD held (TQQQ) while GLD's (QQQ's) 320-day (20) volatility is under 15.5% (25%), SOXL otherwise
+//   (QQQ). 74.5%, 54.3% (39.5%, 65.9%; the map: 75.0%, 52.7% and 39.5%, 65.9%). Its worst fall is April to August 2010,
+//   where the deposit day weighs: deposits on each month's last close give 51.6%, so the map's 52.7 lies between.
+//   #91, seven moved: SOXL held (TQQQ) while SSO's (QQQ's) 13-day (10) volatility is under 1.02 (1) times its 260-day
+//   (60) one, GLD otherwise (cash), a switch at one close. 79.6%, 52.9% (31.0%, 71.7%; the map: 80.2%, 52.8% and 30.9%,
+//   71.7%).
+CODE[85] = withDefaults(CODE[85], { name: "Bare Momentum vote", defaults: { fund: "soxs", signal: "spy", shortest: 200, longest: 550, count: 2, level: 30, when: "day", park: "soxl", splitDays: false } });
+CODE[90] = withDefaults(CODE[90], { name: "Bare Volatility switch", defaults: { fund: "gld", signal: "gld", window: 320, level: 15.5, park: "soxl" } });
+CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { fund: "soxl", signal: "sso", shortDays: 13, longDays: 260, level: 1.02, park: "gld", splitDays: false } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get
