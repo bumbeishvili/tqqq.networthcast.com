@@ -1208,21 +1208,22 @@ function refreshLibraryNowLines() {
   const modal = document.getElementById('strategy-library-modal');
   if (!_strategyLibraryBuilt || modal.hasAttribute('hidden')) return;
   slRefreshNowLines(document.getElementById('strategy-library-body'));
-  slUpdateMix();
 }
 
-// --- The mix: what the listed strategies hold together, in the library's title bar ---------------------------------
+// --- The mix: what the library's strategies hold together, in the page's header -----------------------------------
 // The user, 2026-11-29: "when I am in a starred view, I want to display summarized next action, that will come out
 // from starred strategies. I want to show top three. Do it like this: Weight based on 2026 Jan 1 - today CAGR, if one
 // strategy had 153% then the waight will be that 153% but normalized, then show all of the of the current holdings,
-// like 60% TQQQ, 25% QQQ etc.", then "in both starred and total, if possible in performant and dynamic way".
-// For the strategies the catalog lists (the starred ones in the starred view, a search's matches, else all): each
-// one's holdings after the latest close (slNowFor's end holdings, valued at that close) times its CAGR since the last
-// close of last year (the "2026–today" column, SL_YEAR_TO_DATE: annualised, money-weighted) over the sum of those
-// CAGRs. One under SL_MIX_MIN_CAGR weighs nothing.
-// The three largest show; the ⓘ lists every fund and the strategies' weights. Made a few strategies at a time
-// (SL_YIELD_MS) after the cards are drawn, from the runs the cards and the sorts keep, and made again when the list or
-// the data changes.
+// like 60% TQQQ, 25% QQQ etc.", then "in both starred and total", "add, currently hold and live pulsing button", "is
+// it possible to display this in the app itself?", "homepage" (the header's empty middle marked), "I want to have a
+// lower filter of 12% cagr", and last "Let's remove star part from this currently hold functionality", "Also remove
+// currently hold functionality in from strategy library panel (both starred and unstarred), we already have it in
+// home". So it is the header's alone, for every strategy in the library: each one's holdings after the latest close
+// (slNowFor's end holdings, valued at that close) times its CAGR since the last close of last year (the "2026–today"
+// column, SL_YEAR_TO_DATE: annualised, money-weighted) over the sum of those CAGRs. One under SL_MIX_MIN_CAGR weighs
+// nothing. The three largest show; the ⓘ lists every fund and the strategies' weights. Made a few strategies at a
+// time (SL_YIELD_MS) once the page has drawn, sharing the runs the library's cards and sorts keep, and made again
+// when the data changes.
 
 // A strategy's end holdings as parts of its value at the latest close of `data`: [[fund, part]], cash as 'cash'. null
 // when a held fund has no close there or the cash is under zero: parts that would not add up to its value.
@@ -1247,14 +1248,8 @@ function slPartsWords(parts) {
   const shown = parts.filter(([, part]) => part >= 0.005);
   return shown.length === 1 ? slFundName(shown[0][0]) : shown.map(([fund, part]) => `${slWholePct(part)} ${slFundName(fund)}`).join(' + ');
 }
-// The strategies the mix is of, in words, for its ⓘ.
-const slStrategies = (count) => `${count} ${count === 1 ? 'strategy' : 'strategies'}`;
-function slLibraryMixScope(count) {
-  if (_slQuery.trim()) return `the ${_slStarredOnly ? 'starred ' : ''}${slStrategies(count)} matching "${_slQuery.trim()}"`;
-  return _slStarredOnly ? `the ${count} starred ${count === 1 ? 'strategy' : 'strategies'}` : `the ${slStrategies(count)} in the library`;
-}
-// The mix from each strategy's { s, ytd, now }: its markup, the ⓘ naming the strategies as `scope` says them.
-function slMixHtml(rows, data, scope) {
+// The mix from each strategy's { s, ytd, now }: its markup.
+function slMixHtml(rows, data) {
   const weighed = [], under = [], unknown = [];
   for (const { s, ytd, now } of rows) {
     const parts = now.end ? slHoldingParts(now.end, data) : null;
@@ -1263,13 +1258,13 @@ function slMixHtml(rows, data, scope) {
     else weighed.push({ s, ytd: ytd.cagr, parts });
   }
   const lastDate = data.dates[data.dates.length - 1], yearBefore = +lastDate.slice(0, 4) - 1;
-  if (!weighed.length) return `<span class="sl-mix-none">No strategy listed has a ${SL_MIX_MIN_CAGR}% CAGR since ${yearBefore} ended</span>`;
+  if (!weighed.length) return `${SL_MIX_LABEL}<span class="sl-mix-none">nothing: no strategy has a ${SL_MIX_MIN_CAGR}% CAGR since ${yearBefore} ended</span>`;
   const total = d3.sum(weighed, r => r.ytd);
   weighed.forEach(r => { r.weight = r.ytd / total; });
   const funds = d3.sort(d3.rollups(weighed.flatMap(r => r.parts.map(([fund, part]) => ({ fund, part: part * r.weight }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
   const byWeight = d3.sort(weighed, (a, b) => b.weight - a.weight);
   const tip = [
-    `What ${scope} hold after ${_miniCloseName(Date.parse(lastDate), false)}, together: each one's holdings weighted by its CAGR since the last close of ${yearBefore}, over the sum of those CAGRs. A CAGR under ${SL_MIX_MIN_CAGR}% weighs nothing.`,
+    `What the ${rows.length} strategies in the library hold after ${_miniCloseName(Date.parse(lastDate), false)}, together: each one's holdings weighted by its CAGR since the last close of ${yearBefore}, over the sum of those CAGRs. A CAGR under ${SL_MIX_MIN_CAGR}% weighs nothing.`,
     '',
     ...funds.map(([fund, part]) => `${slWholePct(part)} ${slFundName(fund)}`),
     '',
@@ -1286,107 +1281,60 @@ function slMixHtml(rows, data, scope) {
     `<span class="sl-mix-fund"><i class="sl-mix-dot" style="background:${FUND_COLORS[fund] || 'var(--text-muted)'}"></i><b>${slWholePct(part)}</b> ${slFundName(fund)}${i === top.length - 1 ? icon : ''}</span>`).join('');
   return `${SL_MIX_LABEL}${chips}`;
 }
-// The user, the same day: "add, currently hold and live pulsing button".
-const SL_MIX_LABEL = '<span class="sl-mix-label">Currently hold</span>';
+// The user, the same day: "add, currently hold and live pulsing button", then "let's call it current holding mix".
+const SL_MIX_LABEL = '<span class="sl-mix-label">Current holding mix</span>';
 
-// The places a mix shows, by name: its parts on the page (ids), the strategies it is of, and how its ⓘ names them.
-// library: the library's title bar, for the strategies the catalog lists; home: the page's header (the user, the
-// same day: "actually is it possible to display this in the app itself?", "homepage", with the place marked), for
-// the starred strategies or all of them, as its switch says (slHomeMixMode).
-const SL_MIX_PLACES = {
-  library: { box: 'sl-mix', body: 'sl-mix-body', live: 'sl-live', list: () => slFilteredEntries(), scope: slLibraryMixScope },
-  home: {
-    box: 'home-mix', body: 'home-mix-body', live: 'home-live',
-    list: () => STRATEGY_LIBRARY.filter(s => !s.hidden && (slHomeMixMode() === 'all' || slStars().has(s.n))),
-    scope: (count) => slHomeMixMode() === 'all' ? `the ${slStrategies(count)} in the library` : `the ${count} starred ${count === 1 ? 'strategy' : 'strategies'}`,
-    empty: 'no starred strategy yet',
-    show: () => slShowHomeMixMode(),   // the switch, whose default turns with the first star
-  },
-};
-const _slMixState = Object.fromEntries(Object.keys(SL_MIX_PLACES).map(name => [name, { job: 0, key: '' }]));
 // The live dot before the mix: pulsing while the prices are live or at an extended-hours print, still at a close
-// (priceState, js/data.js, as the header's note says it).
-// Its words and its hover text, by the state's kind; `close` names the close the prices stand at.
+// (priceState, js/data.js, as the header's note says it). Its words and its hover text, by the state's kind; `close`
+// names the close the prices stand at.
 const SL_LIVE_TEXT = {
   live: () => ['Live', 'Prices are live: what they hold follows them every minute.'],
   extended: (state) => [state.words, `Prices are the ${state.words} prints; what they hold stands at the last close.`],
   stalled: () => ['Feed stalled', 'The live prices have not moved for over five minutes while the market is open.'],
   close: (state, close) => [close.replace(/^the /, ''), `Prices stand at ${close}.`],
 };
-function slUpdateLive(place) {
-  const el = document.getElementById(place.live);
+function slUpdateLive() {
+  const el = document.getElementById('home-live');
   const state = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended);
   const [words, title] = SL_LIVE_TEXT[state.kind](state, _miniCloseName(Date.parse(daily[daily.length - 1].date), false));
   el.className = `sl-live is-${state.kind}`;
   el.title = title;
   el.innerHTML = `<i class="sl-live-dot"></i>${_escHtml(words)}`;
 }
-// The mix for a place's strategies now, made again only when that list or the data changed (the live dot each
-// time). The runs it still lacks are made a few at a time, the count after the label meanwhile; a newer list stops
-// an older one's runs. A page without the place (the desktop widget has no header mix) is left alone.
-async function slUpdateMix(placeName = 'library') {
-  const place = SL_MIX_PLACES[placeName], state = _slMixState[placeName];
-  const box = document.getElementById(place.box), st = box && computeLibraryStats();
+// The mix now, made again only when the data changed (the live dot each time): the runs it still lacks a few at a
+// time, the count after the label meanwhile; a newer data version stops an older one's runs. A page without the
+// header's mix (the desktop widget) is left alone.
+let _slMixJob = 0, _slMixVersion = null;
+async function slUpdateMix() {
+  const box = document.getElementById('home-mix'), st = box && computeLibraryStats();
   if (!st) return;
-  slUpdateLive(place);
-  if (place.show) place.show();
-  const list = place.list().filter(s => strategyHasCode(s.n));
-  const key = list.map(s => s.n).join(',') + '|' + _customDataVersion;
-  if (key === state.key) return;
-  state.key = key;
-  const job = ++state.job, body = document.getElementById(place.body);
-  // With nothing listed the library's bar goes; the header's stays with its switch, saying so.
-  box.hidden = !list.length && !place.empty;
-  if (!list.length) { body.innerHTML = place.empty ? `${SL_MIX_LABEL}<span class="sl-mix-none">${place.empty}</span>` : ''; return; }
+  slUpdateLive();
+  if (_slMixVersion === _customDataVersion) return;
+  _slMixVersion = _customDataVersion;
+  const job = ++_slMixJob, body = document.getElementById('home-mix-body');
+  const list = STRATEGY_LIBRARY.filter(s => !s.hidden && strategyHasCode(s.n));
+  box.hidden = false;
   const rows = [];
   let slice = performance.now();
   for (const s of list) {
     if (performance.now() - slice > SL_YIELD_MS) {
       body.innerHTML = `${SL_MIX_LABEL}<span class="sl-mix-count">${rows.length} of ${list.length}</span>`;
       await new Promise(resolve => setTimeout(resolve, 0));
-      if (job !== state.job) return;
+      if (job !== _slMixJob) return;
       slice = performance.now();
     }
     rows.push({ s, ytd: slSortWindow(st, s, SL_YEAR_TO_DATE), now: slNowFor(s) });
   }
-  body.innerHTML = slMixHtml(rows, buildCustomData(), place.scope(list.length));
-}
-// The header mix's switch: the starred strategies or all of them, kept in this browser. Starred by default once any
-// strategy is starred, else all; a pick on the switch stands.
-const SL_HOME_MIX_KEY = 'tqqq_home_mix_v1';
-function slHomeMixMode() {
-  let kept = null;
-  try { kept = localStorage.getItem(SL_HOME_MIX_KEY); } catch (e) {}
-  return kept === 'starred' || kept === 'all' ? kept : (slStars().size ? 'starred' : 'all');
-}
-function slSetHomeMixMode(mode) {
-  try { localStorage.setItem(SL_HOME_MIX_KEY, mode); } catch (e) {}
-  slUpdateMix('home');
-}
-function slShowHomeMixMode() {
-  const mode = slHomeMixMode();
-  for (const button of document.querySelectorAll('[data-home-mix]')) {
-    const on = button.getAttribute('data-home-mix') === mode;
-    button.classList.toggle('on', on);
-    button.setAttribute('aria-pressed', String(on));
-  }
+  body.innerHTML = slMixHtml(rows, buildCustomData());
 }
 // Everything that follows live prices and prints (js/init.js, each minute one moved): the open library's cards and
-// title bar, and the header's mix.
+// the header's mix.
 function refreshLiveMixes() {
   refreshLibraryNowLines();
-  slUpdateMix('home');
+  slUpdateMix();
 }
-// The header's mix, first made once the page has drawn (js/init.js), its switch wired.
-function startHomeMix() {
-  const box = document.getElementById('home-mix');
-  if (!box) return;
-  box.addEventListener('click', (e) => {
-    const button = e.target.closest('[data-home-mix]');
-    if (button) slSetHomeMixMode(button.getAttribute('data-home-mix'));
-  });
-  slUpdateMix('home');
-}
+// The header's mix, first made once the page has drawn (js/init.js).
+const startHomeMix = () => slUpdateMix();
 
 // Simulate ONE strategy and memoize it. Called per rendered card, so a page of
 // 8 costs 8 strategies instead of all 39 — the sims are the expensive part.
@@ -1644,7 +1592,6 @@ function slToggleStar(n) {
     slUpdateStarredToggle(body);
     if (_slStarredOnly) renderLibraryPage(body);
   }
-  slUpdateMix('home');   // the header's mix of the starred strategies
 }
 // The toggle's count: the starred strategies the catalog shows (a hidden entry keeps its star but is off the catalog).
 const slStarredShownCount = () => STRATEGY_LIBRARY.filter(s => !s.hidden && slStars().has(s.n)).length;
@@ -1891,7 +1838,6 @@ function renderLibraryPage(body) {
   body = body || document.getElementById('strategy-library-body');
   if (!body) return;
   const list = slFilteredEntries(), missing = slSortRunsMissing(list);
-  setTimeout(slUpdateMix, 0);   // the title bar's mix of the listed strategies, once this page is drawn
   if (!missing.length) { slShowPage(body, slSorted(list)); return; }
   slRunForSort(body, missing).then((done) => { if (done) slShowPage(body, slSorted(list)); });
 }

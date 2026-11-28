@@ -878,9 +878,8 @@
   @media (max-width: 780px) {
     .strategy-library-header .sl-pager { order: 3; flex: 1 1 100%; }
   }
-  /* What the listed strategies hold together (js/strategy-library.js slUpdateMix), in the title bar between the pages
-     and the close button: "Hold", the three largest funds with their share and colour, the ⓘ with the rest. On a
-     narrow window it takes the line under the pages. */
+  /* The current holding mix in the page's header (js/strategy-library.js slUpdateMix): the live dot, the label, the
+     three largest funds with their share and colour, the ⓘ with the rest. */
   .sl-mix {
     flex: 1 1 auto;
     min-width: 0;
@@ -905,9 +904,6 @@
   .sl-mix-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
-  @media (max-width: 780px) {
-    .strategy-library-header .sl-mix { order: 4; flex: 1 1 100%; justify-content: flex-start; }
-  }
   /* The live dot before the mix (js/strategy-library.js slUpdateLive): green and pulsing while the prices are live,
      orange and pulsing at a pre-market or after-hours print, grey and still at a close or a stalled feed. */
   .sl-live {
@@ -945,21 +941,8 @@
   @media (prefers-reduced-motion: reduce) {
     .sl-live-dot::after { animation: none; }
   }
-  /* The header's mix (js/strategy-library.js startHomeMix): between the data note and the buttons at the right, on a
-     line of its own under the title on a phone. Its switch: the starred strategies or all. */
+  /* Between the data note and the buttons at the right; on a line of its own under the title on a narrow window. */
   .header .home-mix { align-self: center; }
-  .home-mix-modes { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-  .home-mix-modes button {
-    padding: 2px 8px;
-    font-family: inherit;
-    font-size: calc(11px * var(--ui-scale));
-    color: var(--text-muted);
-    background: var(--surface);
-    border: none;
-    cursor: pointer;
-  }
-  .home-mix-modes button + button { border-left: 1px solid var(--border); }
-  .home-mix-modes button.on { background: var(--accent2); color: #fff; font-weight: 600; }
   /* On its own line it takes the header's whole width: the right padding keeps the title clear of the buttons at the
      top right, and this line is under them. */
   @media (max-width: 900px) {
