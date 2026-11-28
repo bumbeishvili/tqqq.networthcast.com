@@ -119,6 +119,7 @@
         showLive(live);
         redrawPanelSignalChart();
         if (chart) chart.update('none');
+        refreshLibraryNowLines();   // the open library's cards' day change (js/strategy-library.js)
       }
       return;
     }
@@ -134,6 +135,7 @@
     showLive(live);
     render();
     redrawPanelSignalChart();
+    refreshLibraryNowLines();   // the open library's cards: what each holds and its day change (js/strategy-library.js)
   }, 60 * 1000);
   const maxQIdx = quarterlyData.length - 1;
   document.getElementById('slider-exit').value = maxQIdx;

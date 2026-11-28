@@ -1015,9 +1015,9 @@
     min-width: 0;
   }
   .sl-card-name:hover { color: var(--accent-text); }
-  /* The name, and under it what the strategy holds at the latest close, or its trade there (js/strategy-library.js
-     slNowHtml): the sidebar row's line and look (.sc-event, .sc-holding), a size up to sit under the name. The name
-     keeps its own width, so its hover and link end with its words. */
+  /* The name, and under it what the strategy holds at the latest close, or its trade there, then the day's change
+     (js/strategy-library.js slNowHtml): the sidebar row's line and look (.sc-now, .sc-event, .sc-holding, .sc-day), a
+     size up to sit under the name. The name keeps its own width, so its hover and link end with its words. */
   .sl-card-title {
     flex: 1 1 auto;
     min-width: 0;
@@ -1028,6 +1028,7 @@
   .sl-card-title .sl-card-name { align-self: flex-start; max-width: 100%; }
   .sl-card-now:empty { display: none; }
   .sl-card-title .sl-card-now :is(.sc-event, .sc-holding) { font-size: calc(11px * var(--ui-scale)); }
+  .sl-card-title .sl-card-now .sc-day { margin-left: 4px; font-size: calc(9.5px * var(--ui-scale)); }
   /* Sparkline */
   .sl-spark {
     position: relative;
@@ -2695,9 +2696,9 @@
   :is(.saved-config-pill, .sl-card-now) .sc-holding { min-width: 0; font-size: calc(10px * var(--ui-scale)); line-height: 1.35; font-weight: 700; color: var(--accent-text); opacity: 0.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* The trade or the fund, then the day's change: small, a quarter of its height under the line's baseline, as the
      year's figure sits after a CAGR. A card too narrow for both cuts the words, never the figure. */
-  .saved-config-pill .sc-now { display: flex; align-items: baseline; min-width: 0; }
-  .saved-config-pill .sc-day { flex: none; align-self: baseline; margin-left: 3px; position: relative; top: 0.25em; font-size: calc(8px * var(--ui-scale)); white-space: nowrap; }
-  .saved-config-pill .sc-day:empty { display: none; }
+  :is(.saved-config-pill, .sl-card-now) .sc-now { display: flex; align-items: baseline; min-width: 0; }
+  :is(.saved-config-pill, .sl-card-now) .sc-day { flex: none; align-self: baseline; margin-left: 3px; position: relative; top: 0.25em; font-size: calc(8px * var(--ui-scale)); white-space: nowrap; }
+  :is(.saved-config-pill, .sl-card-now) .sc-day:empty { display: none; }
   :is(.saved-config-pill, .sl-card-now) .sc-event-move.action-buy { color: var(--green-text); }
   :is(.saved-config-pill, .sl-card-now) .sc-event-move.action-sell { color: var(--red-text); }
   .saved-config-pill.is-hidden { opacity: var(--state-hidden-opacity); }

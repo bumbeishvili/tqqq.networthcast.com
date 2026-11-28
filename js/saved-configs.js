@@ -1204,6 +1204,38 @@ const _sigSansStamp = sig => sig.slice(0, sig.lastIndexOf('|'));
 // input is public market data, so even hostile shared code can't read anything
 // sensitive or reach the network. That makes running a stranger's strategy safe.
 //
+// A strategy run's end state, which the main thread marks at extended-hours prints for the day's change
+// (extendedMoveOf, js/utils.js): a multi-fund strategy's last holdings entry; else the last row's held fund and shares
+// with its cash; else, for a row that only names what the whole value sits in ("TQQQ", "CASH", or "TQQQ + CASH" with
+// `share`, the fund's percent of the value), that value at the fund's close. Null when the log says none of this.
+// res: what the strategy's run returned; log: its rows; data: the data it ran on (dates and a close series per fund).
+// The worker gets it as source text (newCustomWorker) for a sidebar strategy's run; the library cards call it for
+// theirs (js/strategy-library.js slNowFor).
+function runEndHoldings(res, log, data) {
+  if (res && Array.isArray(res.holdings) && res.holdings.length) {
+    var lastHeld = res.holdings[res.holdings.length - 1], endH = {}, hk;
+    for (hk in lastHeld.h) if (typeof lastHeld.h[hk] === 'number') endH[hk] = lastHeld.h[hk];
+    return { h: endH, cash: typeof lastHeld.cash === 'number' ? lastHeld.cash : 0 };
+  }
+  if (!log.length || typeof log[log.length - 1].held !== 'string') return null;
+  var lastRow = log[log.length - 1], rowH = {};
+  if (typeof lastRow.cash === 'number') {
+    var heldKey = lastRow.held.toLowerCase();
+    if (heldKey !== 'cash' && lastRow.shares > 0) rowH[heldKey] = lastRow.shares;
+    return { h: rowH, cash: lastRow.cash };
+  }
+  if (typeof lastRow.value !== 'number') return null;
+  var names = lastRow.held.toLowerCase().split('+').map(function (s) { return s.trim(); });
+  var fund = names.filter(function (s) { return s !== 'cash'; });
+  var part = names.length === 1 ? (fund.length ? 1 : 0) : lastRow.share / 100;
+  var di = data.dates.lastIndexOf(lastRow.date);
+  if (fund.length < 2 && part >= 0 && part <= 1 && (!fund.length || (data[fund[0]] && data[fund[0]][di] > 0))) {
+    if (fund.length && part > 0) rowH[fund[0]] = lastRow.value * part / data[fund[0]][di];
+    return { h: rowH, cash: lastRow.value * (1 - part) };
+  }
+  return null;
+}
+
 // The function below is stringified (never called on the main thread) and runs
 // inside the worker.
 function customWorkerMain() {
@@ -1448,35 +1480,8 @@ function customWorkerMain() {
       if (res && Array.isArray(res.holdings) && res.holdings.length && typeof computeDailyMaxDrawdownMulti === 'function') {
         holdingsDD = computeDailyMaxDrawdownMulti(res.holdings, dataRows());
       }
-      // The run's end state, which the main thread marks at extended-hours
-      // prints for the badge (extendedMoveOf, js/utils.js): a multi-fund
-      // strategy's last holdings entry; else the last row's held fund and
-      // shares with its cash; else, for a row that only names what the whole
-      // value sits in ("TQQQ", "CASH", or "TQQQ + CASH" with `share`, the
-      // fund's percent of the value), that value at the fund's close. Null
-      // when the log says none of this.
-      var endHoldings = null;
-      if (res && Array.isArray(res.holdings) && res.holdings.length) {
-        var lastHeld = res.holdings[res.holdings.length - 1], endH = {}, hk;
-        for (hk in lastHeld.h) if (typeof lastHeld.h[hk] === 'number') endH[hk] = lastHeld.h[hk];
-        endHoldings = { h: endH, cash: typeof lastHeld.cash === 'number' ? lastHeld.cash : 0 };
-      } else if (log.length && typeof log[log.length - 1].held === 'string') {
-        var lastRow = log[log.length - 1], rowH = {};
-        if (typeof lastRow.cash === 'number') {
-          var heldKey = lastRow.held.toLowerCase();
-          if (heldKey !== 'cash' && lastRow.shares > 0) rowH[heldKey] = lastRow.shares;
-          endHoldings = { h: rowH, cash: lastRow.cash };
-        } else if (typeof lastRow.value === 'number') {
-          var names = lastRow.held.toLowerCase().split('+').map(function (s) { return s.trim(); });
-          var fund = names.filter(function (s) { return s !== 'cash'; });
-          var part = names.length === 1 ? (fund.length ? 1 : 0) : lastRow.share / 100;
-          var di = DATA.dates.lastIndexOf(lastRow.date);
-          if (fund.length < 2 && part >= 0 && part <= 1 && (!fund.length || (DATA[fund[0]] && DATA[fund[0]][di] > 0))) {
-            if (fund.length && part > 0) rowH[fund[0]] = lastRow.value * part / DATA[fund[0]][di];
-            endHoldings = { h: rowH, cash: lastRow.value * (1 - part) };
-          }
-        }
-      }
+      // The run's end state, which the main thread marks at extended-hours prints (runEndHoldings).
+      var endHoldings = runEndHoldings(res, log, DATA);
       // The per-day holdings themselves, for the signal chart's tooltip
       // (what is held at a date): each entry's date, cash and numeric shares.
       var holdings = null;
@@ -1529,7 +1534,8 @@ function newCustomWorker() {
   // on the widget's) gives a worker that cannot answer 'score': such a run fails with its reason.
   const dd = [typeof computeDailyMaxDrawdownMulti === 'function' ? computeDailyMaxDrawdownMulti.toString() : '',
     typeof buildCustomDDControls === 'function' ? 'var DD_ASSET_KEYS = ' + JSON.stringify(DD_ASSET_KEYS) + ';\n' + buildCustomDDControls.toString() : '',
-    typeof computeMaxDrawdown === 'function' ? computeMaxDrawdown.toString() : ''].join('\n') + '\n';
+    typeof computeMaxDrawdown === 'function' ? computeMaxDrawdown.toString() : '',
+    runEndHoldings.toString()].join('\n') + '\n';
   const src = dd + '(' + customWorkerMain.toString() + ')()';
   return new Worker(URL.createObjectURL(new Blob([src], { type: 'application/javascript' })));
 }

@@ -773,11 +773,17 @@ const SL_ERA_BOUNDS = {
   '1980': ['1980-01-01', '2000-03-31'],
   '2000': ['2000-03-31', '2009-03-31'],
   '2009': ['2009-03-31', '2025-12-31'],
-  '2026': ['2025-12-31', null],   // shares the 2009-era boundary, like the others
+  // Its first date is in 2026, as '1980' and '2010' start on the first day of their year: an era's first date names
+  // the quarter it enters at (Entry Q1 2026, bought at the last close of 2025). It was '2025-12-31', which named
+  // Q4 2025 and ran the "2026–today" column from the 30 Sep 2025 close (found 2026-11-29, with the year-to-date sort).
+  '2026': ['2026-01-01', null],
   '2010': ['2010-01-01', null],
 };
 // The last twelve months: a window that ends at the last bar and starts at the close a year before it.
 const SL_LAST_YEAR = 'year';
+// Year to date: a window that ends at the last bar and starts at the last close of the year before it (the user,
+// 2026-11-29: "add return ytd to the sort dropdown"). In 2026 it is the "2026–today" column's window.
+const SL_YEAR_TO_DATE = 'ytd';
 // The windows a card's ⓘ gives, with no column in its era table: the two the catalog sorts by besides
 // the whole span (the user, 2026-11-24: "sort based on name, difficulty 2010-today return, last year
 // return, all time return"). `unit` follows the return; `trades`: with the count of trades the catalog sorts by.
@@ -786,11 +792,12 @@ const SL_FACT_WINDOWS = [
   { key: SL_LAST_YEAR, label: 'Last 12 months', unit: '' },
 ];
 // A window's bounds: [from, to, exact]. The eras and 2010–today enter a quarter early, as the app's
-// Entry does (slRunner); the last twelve months start at their exact close.
+// Entry does (slRunner); the last twelve months and the year to date start at their exact close.
 function slWindowBounds(key, dates) {
-  if (key !== SL_LAST_YEAR) return SL_ERA_BOUNDS[key].concat(false);
-  const last = dates[dates.length - 1];
-  return [(+last.slice(0, 4) - 1) + last.slice(4), null, true];
+  const last = dates[dates.length - 1], lastYear = +last.slice(0, 4) - 1;
+  if (key === SL_LAST_YEAR) return [lastYear + last.slice(4), null, true];
+  if (key === SL_YEAR_TO_DATE) return [lastYear + '-12-31', null, true];
+  return SL_ERA_BOUNDS[key].concat(false);
 }
 
 let SL_STATS = null;  // { quarters, spy, byN } — built by computeLibraryStats()
@@ -901,8 +908,11 @@ function slComplexity(s) {
   return _slComplexity[s.n];
 }
 
-// Evaluate a library strategy's code and run it over [si, ei] at its defaults.
-function slRunCode(code, data, si, ei) {
+// Evaluate a library strategy's code and run it over [si, ei] at its defaults: its log.
+const slRunCode = (code, data, si, ei) => slRunCodeFull(code, data, si, ei).log;
+// The same run in full: { result, log, contributions } — what the strategy's run returned, its log, and the deposits
+// it was given by date (a card's line of what it holds reads all three, slNowFor).
+function slRunCodeFull(code, data, si, ei) {
   const mod = slModule(code);
   const entryDate = data.dates[si], exitDate = data.dates[ei];
   // p.contributions is what every CODE[n] entry actually reads for its
@@ -925,7 +935,7 @@ function slRunCode(code, data, si, ei) {
     p[sp.id] = v;
   }
   const res = mod.run(data, p);
-  return Array.isArray(res) ? res : (res && res.log);
+  return { result: res, log: Array.isArray(res) ? res : (res && res.log), contributions };
 }
 
 // --- preset entries (native 9sig / SMA configs) -------------------------
@@ -1057,36 +1067,37 @@ function computeLibraryStats() {
   if (!data || !data.dates || !data.dates.length) return null;
   const dates = data.dates;
   const quarters = slQuarterEnds(dates);
-  // version: the data's (js/saved-configs.js _customDataVersion) these runs stand on; now: each entry's line of what
-  // it holds (slNowFor).
-  SL_STATS = { quarters, spy: slBuyHoldCurve(data.spy, dates, quarters), byN: {}, windows: {}, now: {}, version: _customDataVersion, data, dates };
+  // now: each entry's line of what it holds, with the data version it stands on (slNowFor).
+  SL_STATS = { quarters, spy: slBuyHoldCurve(data.spy, dates, quarters), byN: {}, windows: {}, now: {}, data, dates };
   return SL_STATS;
 }
+
+// Code entries index the daily series; presets index quarterlyData. Both start
+// one quarter EARLIER than the era's nominal boundary, because that is what the
+// app does: picking "Entry Q1 2000" buys at the previous quarter's close
+// (chart.js — `simEntryIdx = entryIdx - 1`). Running a card from the boundary
+// itself skipped that quarter, and for the 2000 era it holds the dot-com top —
+// worth up to 7.7pp of drawdown between a card and the strategy added from it.
+// An exact window starts at the last close on or before its first date instead.
+const slEntryQIdx = (d) => { const qi = slQIdx(d, false); return qi > 0 ? qi - 1 : qi; };
+const slQDateAt = (qi, fallback) =>
+  (qi >= 0 && typeof quarterlyData !== 'undefined' && quarterlyData[qi]) ? quarterlyData[qi][0] : fallback;
+// A code entry's window (from, to, exact) as the daily indices [si, ei] it runs over in `dates`.
+const slCodeSpan = (dates, from, to, exact) => [
+  slIdxOnOrBefore(dates, exact ? from : slQDateAt(slEntryQIdx(from), from)),
+  to === null ? dates.length - 1 : slIdxOnOrBefore(dates, slQDateAt(slQIdx(to, true), to)),
+];
 
 // How an entry runs over a window (from, to, exact): its result as slCagrDD and the sparkline read
 // it. null for an entry with neither code nor a preset.
 function slRunner(st, s) {
   const code = strategyHasCode(s.n);
   if (!code && !s.preset) return null;
-  const { data, dates } = st, lastIdx = dates.length - 1;
-  // Code entries index the daily series; presets index quarterlyData. Both start
-  // one quarter EARLIER than the era's nominal boundary, because that is what the
-  // app does: picking "Entry Q1 2000" buys at the previous quarter's close
-  // (chart.js — `simEntryIdx = entryIdx - 1`). Running a card from the boundary
-  // itself skipped that quarter, and for the 2000 era it holds the dot-com top —
-  // worth up to 7.7pp of drawdown between a card and the strategy added from it.
-  // An exact window starts at the last close on or before its first date instead.
-  const entryQIdx = (d) => { const qi = slQIdx(d, false); return qi > 0 ? qi - 1 : qi; };
-  const qDateAt = (qi, fallback) =>
-    (qi >= 0 && typeof quarterlyData !== 'undefined' && quarterlyData[qi]) ? quarterlyData[qi][0] : fallback;
-  if (code) {
-    return (from, to, exact) => slRunCode(code, data,
-      slIdxOnOrBefore(dates, exact ? from : qDateAt(entryQIdx(from), from)),
-      to === null ? lastIdx : slIdxOnOrBefore(dates, qDateAt(slQIdx(to, true), to)));
-  }
+  const { data, dates } = st;
+  if (code) return (from, to, exact) => slRunCode(code, data, ...slCodeSpan(dates, from, to, exact));
   return (from, to, exact) => {
     if (exact) throw new Error('a preset runs on the quarter grid and has no window from an exact date');
-    return slRunPreset(s.preset, entryQIdx(from), slQIdx(to, true));
+    return slRunPreset(s.preset, slEntryQIdx(from), slQIdx(to, true));
   };
 }
 
@@ -1099,47 +1110,91 @@ function slWindowMetric(st, s, key) {
   if (!(key in kept)) {
     const res = slRunner(st, s)(...slWindowBounds(key, st.dates)), m = slCagrDD(res);
     kept[key] = m ? { cagr: m.cagr, dd: m.dd, trades: Array.isArray(res) ? res.filter(customRowTraded).length : null } : null;
-    if (key === SL_NOW_WINDOW) st.now[s.n] = slNowOf(res, st.version);
   }
   return kept[key];
 }
 
-// The window a card's line of what it holds reads: 2010–today, the app's default Entry (js/init.js), so the card names
-// what a copy added with Try holds on the chart at that Entry.
+// --- A card's line of what it holds now, and the day's change ---------------------------------------------------
+// The user, 2026-11-29: "in strategy library, can you add currently held fund too", then "also include percentage how
+// much up and down live data or aftermarket". The sidebar row's line and figure (js/saved-configs.js
+// holdingLineHtml, dayChangeHtml), from a run of the card's own code.
+
+// The window that run covers: 2010–today, the app's default Entry (js/init.js), so the card names what a copy added
+// with Try holds on the chart at that Entry.
 const SL_NOW_WINDOW = '2010';
-// That line's facts from a run's log, with the data version the run stood on: the trade at the latest close
-// (dayEventOf) and the fund held after it (heldAtEnd), both null for a result that is no log.
-const slNowOf = (res, version) => Array.isArray(res) ? { version, event: dayEventOf(res), held: heldAtEnd(res) } : { version, event: null, held: null };
-// What entry s holds at the latest close, or its trade there, on the data as it stands now. The card runs are kept
-// for the session, but a live price moves the latest row every minute while the market trades (js/init.js), so a
-// line from older data is run again over its window. A run that throws gives no line; its card keeps its other figures.
+// The line's facts from that run to the latest close (slRunCodeFull) and the same run to the close before (`before`, its
+// log), on `data`: the trade at the latest close (dayEventOf), the fund held after it (heldAtEnd), the end holdings
+// (runEndHoldings, marked at extended-hours prints when drawn: slDayChange), and the session's move in percent: the
+// latest close's value less the deposit it took, against the value at the close before. A log keeps only some days
+// (trades, month ends, its last), so that value is the shorter run's last row, as a sidebar row's comes from its run
+// to yesterday's close (js/saved-configs.js scheduleCustomYesterdayRun); exit-shifted runs are exact for code, which
+// books each deposit on its date. null where either last row is not at its close. All null for a run with no log.
+function slNowOf(run, before, data) {
+  const log = run && run.log;
+  if (!Array.isArray(log) || !log.length) return { event: null, held: null, end: null, sessionPct: null };
+  const lastIdx = data.dates.length - 1, last = log[log.length - 1], prev = before && before[before.length - 1];
+  const atCloses = last.date === data.dates[lastIdx] && prev && prev.date === data.dates[lastIdx - 1] && prev.value > 0;
+  return {
+    event: dayEventOf(log), held: heldAtEnd(log), end: runEndHoldings(run.result, log, data),
+    sessionPct: atCloses ? ((last.value - (run.contributions[last.date] || 0)) / prev.value - 1) * 100 : null,
+  };
+}
+// Those facts for entry s (a code entry) on the data as it stands now, with the data version they stand on. The card
+// runs are kept for the session, but a live price moves the latest row every minute while the market trades
+// (js/init.js), so facts from older data are run again. A run that throws gives none; its card keeps its other figures.
 function slNowFor(s) {
   const st = computeLibraryStats();
   const kept = st.now[s.n];
   if (kept && kept.version === _customDataVersion) return kept;
-  const data = buildCustomData();
+  const data = buildCustomData(), code = strategyHasCode(s.n);
+  const [si, ei] = slCodeSpan(data.dates, ...slWindowBounds(SL_NOW_WINDOW, data.dates));
+  let facts;
   try {
-    st.now[s.n] = slNowOf(slRunner({ ...st, data, dates: data.dates }, s)(...slWindowBounds(SL_NOW_WINDOW, data.dates)), _customDataVersion);
+    facts = slNowOf(slRunCodeFull(code, data, si, ei), slRunCode(code, data, si, ei - 1), data);
   } catch (e) {
     console.warn('Strategy library: #' + s.n + ' failed to run for its holding —', (e && e.message) || e);
-    st.now[s.n] = slNowOf(null, _customDataVersion);
+    facts = slNowOf(null, null, data);
   }
-  return st.now[s.n];
+  return (st.now[s.n] = { version: _customDataVersion, ...facts });
 }
-// A card's line of what it holds (holdingLineHtml, the same line as a sidebar row's), '' for an entry that cannot run
-// and before the data has loaded (no stats, as slStatsFor).
+// The day's change ({ pct, session }) as a sidebar row's (js/chart.js dayChangeFor): outside the regular session the
+// end holdings marked at the funds' latest pre-market or after-hours prints (extendedMoveOf, read here because a print
+// moves without a new run), else the session's move. null with neither.
+function slDayChange(now) {
+  const ext = now.end ? extendedMoveOf(now.end.h, now.end.cash) : null;
+  if (ext) return { pct: (ext.ratio - 1) * 100, session: ext.session };
+  return now.sessionPct === null ? null : { pct: now.sessionPct };
+}
+// Entry s's facts now, null for an entry with no code to run or before the data has loaded (no stats, as slStatsFor).
+const slNowIfAny = (s) => strategyHasCode(s.n) && computeLibraryStats() ? slNowFor(s) : null;
+// A card's line: the trade or the fund, then the day's change, small. '' without a line.
 function slNowHtml(s) {
-  if (!strategyRunnable(s) || !computeLibraryStats()) return '';
-  const now = slNowFor(s);
-  return holdingLineHtml(now.event, now.held);
+  const now = slNowIfAny(s), line = now ? holdingLineHtml(now.event, now.held) : '';
+  return line ? `<div class="sc-now">${line}<span class="sc-day">${dayChangeHtml(slDayChange(now))}</span></div>` : '';
 }
-// The shown cards' lines again when the data moved since they were drawn (openStrategyLibrary: the library is built
-// once and kept, so a reopen in market hours can find a live price newer than its lines).
+// What that change is, for the card's ⓘ, as a sidebar row's ⓘ says it: "+0.4%: after hours change since the 27 Nov
+// close". [] without one.
+function slDayTipLines(s) {
+  const now = slNowIfAny(s), delta = now && slDayChange(now);
+  return delta ? [`${fmtDayChangePct(delta)}: ${dayChangeTip(delta)}`] : [];
+}
+// The shown cards' lines and ⓘ again: at a reopen of the library (built once and kept, so a live price or an
+// extended-hours print can be newer than its cards) and when either arrives while it is open (refreshLibraryNowLines).
 function slRefreshNowLines(body) {
   for (const el of body.querySelectorAll('[data-sl-now]')) {
-    const html = slNowHtml(STRATEGY_LIBRARY.find(s => s.n === +el.getAttribute('data-sl-now')));
+    const s = STRATEGY_LIBRARY.find(e => e.n === +el.getAttribute('data-sl-now'));
+    const html = slNowHtml(s);
     if (el.innerHTML !== html) el.innerHTML = html;
+    const st = slStatsFor(s.n);
+    el.closest('.sl-card').querySelector('.sl-info').setAttribute('data-tip', slInfoTipText(s, st && st.metrics));
   }
+}
+// The open library's lines again (js/init.js, when a live price or an extended-hours print arrives). Nothing while the
+// library is closed or not built: its next open refreshes them.
+function refreshLibraryNowLines() {
+  const modal = document.getElementById('strategy-library-modal');
+  if (!_strategyLibraryBuilt || modal.hasAttribute('hidden')) return;
+  slRefreshNowLines(document.getElementById('strategy-library-body'));
 }
 
 // Simulate ONE strategy and memoize it. Called per rendered card, so a page of
@@ -1343,15 +1398,17 @@ function slFormatRules(text) {
   return rows.join('\n');
 }
 
-// Full detail for a card's ⓘ. Newlines become &#10; so the shared
-// .info-icon[data-tip] tooltip (white-space: pre-line) renders them as breaks.
-function slInfoTip(s, m) {
-  const facts = slFactLines(s, m);
+// Full detail for a card's ⓘ: its text (slRefreshNowLines sets it again when the day's change moves), and below the
+// same for the card's markup, where newlines become &#10; so the shared .info-icon[data-tip] tooltip
+// (white-space: pre-line) renders them as breaks.
+function slInfoTipText(s, m) {
+  const facts = slFactLines(s, m).concat(slDayTipLines(s));
   const parts = [s.name, ''].concat(facts.length ? facts.concat('') : [], slFormatRules(s.rules));
   if (s.needs) parts.push('', 'Needs data this app does not carry: ' + s.needs);
   if (s.reported && s.reported !== '\u2014') parts.push('', 'Source note: ' + s.reported);
-  return esc(parts.join('\n')).replace(/\n/g, '&#10;');
+  return parts.join('\n');
 }
+const slInfoTip = (s, m) => esc(slInfoTipText(s, m)).replace(/\n/g, '&#10;');
 
 // ----- Stars: the strategies the user keeps to come back to -----
 // The user (2026-11-28): "can we add a staring functionality, I want to star some strategies, they seem interesting
@@ -1510,6 +1567,7 @@ const SL_SORTS = [
   { key: 'complexity', label: 'Complexity', first: 'asc' },
   { key: '2010', label: 'Return, 2010–today', first: 'desc', window: '2010', field: 'cagr' },
   { key: SL_LAST_YEAR, label: 'Return, last 12 months', first: 'desc', window: SL_LAST_YEAR, field: 'cagr' },
+  { key: SL_YEAR_TO_DATE, label: 'Return, year to date', first: 'desc', window: SL_YEAR_TO_DATE, field: 'cagr' },
   { key: '1953', label: 'Return, all time', first: 'desc', window: '1953', field: 'cagr' },
   { key: 'trades', label: 'Trades, 2010–today', first: 'asc', window: '2010', field: 'trades' },
 ];
@@ -1755,8 +1813,9 @@ function openStrategyLibrary() {
   modal.removeAttribute('hidden');
   document.body.classList.add('modal-open');
   if (_strategyLibraryBuilt) {
-    // Built before: its cards' lines of what they hold follow a live price that came since, once the library is on screen.
-    if (SL_STATS && SL_STATS.version !== _customDataVersion) requestAnimationFrame(() => setTimeout(() => slRefreshNowLines(document.getElementById('strategy-library-body')), 0));
+    // Built before: its cards' lines follow a live price or an extended-hours print that came since, once the library
+    // is on screen.
+    requestAnimationFrame(() => setTimeout(refreshLibraryNowLines, 0));
     return;
   }
   const loader = modal.querySelector('.sl-loading');
