@@ -6717,6 +6717,875 @@ CODE[82] = withDefaults(CODE[48], { name: "84-25 - Extend floor turn", defaults:
 CODE[83] = withDefaults(CODE[45], { name: "84-25 - Stretch buy-back", defaults: {
   window: 243, overPct: 54.5, park: "psq", exitPct: 10, confirmDays: 9, dipReentry: 51, bbPct: -33, sliceStop: 7 } });
 
+// ===== Bare test entries (#84-#107): the building blocks of 28 November 2026 =====
+// The user, on the sheet "TQQQ strategy building blocks (200)" (_raw/, the picks in
+// _raw/bare-strategy-candidates.md): "lets implement all of them, first call them bare test, then i
+// will try to find optimized values for them in 2010-2025 range and set them as defaults. I want
+// whatever can be variable to be variable, for example in #21 tqqq qqq 260 and 60 days and even
+// cash would be variable parameters". So every fund, window, level, count and choice in a rule is
+// a setting with a wide sweep around the textbook value, and the defaults are the textbook ones
+// until the user's fit. Twenty of the twenty-four read one number a day against a level and hold
+// the fund set while the rule is in, the fund set for out otherwise: bareReading, on
+// bareStrategy. The four that hold a share of the money or pick among several funds (the vote, the
+// ladder, the rotation, CPPI) keep their books with MIX_BOOKS_SNIPPET, as the dual momentum entry
+// does. Each reading is computed for every close to the Exit, so the Entry holds what a rule that
+// had run all along would hold.
+const BT = "Bare test - ";
+// Numeric sweeps: `from` to `to` by `step`, as numbers.
+const btSteps = (from, to, step) => { const out = []; for (let k = 0; from + step * k <= to + 1e-9; k++) out.push(+(from + step * k).toFixed(6)); return out; };
+const btSweep = (...parts) => [...new Set([].concat(...parts))].sort((a, b) => a - b);
+// Windows in trading days: every day to 30, then wider steps to 750, with the month multiples the
+// papers use (63 a quarter, 126 a half year, 252 a year).
+const BT_DAYS = btSweep(btSteps(2, 30, 1), btSteps(32, 60, 2), btSteps(65, 120, 5), btSteps(130, 300, 10), btSteps(320, 500, 20), btSteps(550, 750, 50),
+  [63, 84, 105, 126, 147, 168, 189, 210, 231, 252, 273, 294, 315, 336, 378, 420, 462, 504]);
+const BT_HL_FUNDS = ["tqqq", "qqq", "spy"];   // the funds with daily highs and lows (HIGH_LOW_FUNDS, js/data.js)
+const BT_FUND_OPTIONS = bareFundOptions(BARE_FUNDS);
+const BT_OUT_OPTIONS = [{ value: "cash", label: "cash" }].concat(BT_FUND_OPTIONS);
+const BT_SIGNAL_OPTIONS = bareFundOptions(["qqq", "tqqq", "spy"].concat(LONG_FUNDS.filter(fund => !["qqq", "tqqq", "spy"].includes(fund))));
+const BT_WHEN = [{ value: "day", label: "every close" }, { value: "week", label: "each week's last close" }, { value: "month", label: "each month's last close" }];
+const btHasOption = (options, value) => options.some(option => (option && typeof option === "object" ? option.value : option) === value);
+// A setting as source. A default that is not one of its options is an error at load.
+const btParam = (id, label, tip, text, def, options, extra = {}) => {
+  if (!btHasOption(options, def)) throw new Error(`Bare test: the default ${JSON.stringify(def)} of ${id} is not one of its options`);
+  const more = Object.entries(extra).map(([key, value]) => ` ${key}: ${JSON.stringify(value)},`).join("");
+  return `    { id: ${JSON.stringify(id)}, label: ${JSON.stringify(label)}, tip: ${JSON.stringify(tip)}, text: ${JSON.stringify(text)},${more} default: ${JSON.stringify(def)}, options: ${JSON.stringify(options)} },`;
+};
+const btNum = (id, label, tip, text, def, options, unit) => btParam(id, label, tip, text, def, options, unit ? { unit } : {});
+const btChoice = (id, label, tip, text, def, choices) => btParam(id, label, tip, text, def, choices);
+const btBool = (id, label, tip, text, def) => btParam(id, label, tip, text, def, [{ value: true, label: "Yes" }, { value: false, label: "No" }], { type: "bool" });
+const btFundParam = (text) => btChoice("fund", "Fund held", "The fund held while the rule is in. The signal is read on the signal fund, whichever this is.", text, "tqqq", BT_FUND_OPTIONS);
+const btSignalParam = (text, def = "qqq", options = BT_SIGNAL_OPTIONS) => btChoice("signal", "Signal fund", "The fund the rule reads. The fund held is a setting of its own.", text, def, options);
+const btWhenParam = (text = "Checked at {}.", def = "month") => btChoice("when", "Checked", "How often the rule looks and moves the money: at every close, or only at a week's or a month's last close.", text, def, BT_WHEN);
+const btParkOut = (def = "cash") => ({ label: "Held while out", tip: "What the money is in while the rule is out.", text: "While out hold {}.", default: def });
+
+// ---- Arithmetic the readings share, as source each entry embeds ----
+// Prefix sums over the daily log returns of a price series to row `to`: of the returns, of their
+// squares, of each return times the one before, and a count of the days with a return. A window's
+// mean, deviation and lag-1 autocorrelation then cost nothing per close.
+function btReturnSums(px, to) {
+  const s1 = new Float64Array(to + 2), s2 = new Float64Array(to + 2), rr = new Float64Array(to + 2), n = new Float64Array(to + 2);
+  let prev = 0;
+  for (let i = 1; i <= to; i++) {
+    const ok = px[i] > 0 && px[i - 1] > 0, r = ok ? Math.log(px[i] / px[i - 1]) : 0;
+    s1[i + 1] = s1[i] + r; s2[i + 1] = s2[i] + r * r; rr[i + 1] = rr[i] + (ok ? r * prev : 0); n[i + 1] = n[i] + (ok ? 1 : 0);
+    prev = ok ? r : 0;
+  }
+  return { s1, s2, rr, n };
+}
+// The window of W returns ending at row i: null until W returns exist.
+function btWindow(sums, i, W) {
+  const a = i - W + 1;
+  if (a < 1) return null;
+  const n = sums.n[i + 1] - sums.n[a];
+  if (n < W || n < 2) return null;
+  const mean = (sums.s1[i + 1] - sums.s1[a]) / n, v = Math.max(0, (sums.s2[i + 1] - sums.s2[a]) / n - mean * mean);
+  return { n, mean, sd: Math.sqrt(v), v, rr: (sums.rr[i + 1] - sums.rr[a]) / n };
+}
+// Prefix sums of a daily rate series (percent a year) as a daily rate, 0 where there is no reading.
+function btRateSums(rate, to) {
+  const s = new Float64Array(to + 2);
+  for (let i = 0; i <= to; i++) s[i + 1] = s[i] + (rate && isFinite(rate[i]) ? rate[i] / 100 / 252 : 0);
+  return s;
+}
+// The highest value over the last W rows (every row so far when W is 0) and the row it stands at,
+// for every row to `to`; values that are not positive do not count. A rising deque.
+function btRollingMax(values, W, to) {
+  const max = new Float64Array(to + 1).fill(NaN), at = new Int32Array(to + 1).fill(-1), q = [];
+  for (let i = 0; i <= to; i++) {
+    if (values[i] > 0) { while (q.length && values[q[q.length - 1]] <= values[i]) q.pop(); q.push(i); }
+    while (q.length && W > 0 && q[0] <= i - W) q.shift();
+    if (q.length) { max[i] = values[q[0]]; at[i] = q[0]; }
+  }
+  return { max, at };
+}
+const BT_SUMS_SNIPPET = `${bareFn(btReturnSums)}
+${bareFn(btWindow)}`;
+const BT_TEXT_SNIPPET = `    const pctText = (x) => (x === null || !isFinite(x) ? "n/a" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1) + "%");
+    const numText = (x, d) => (x === null || !isFinite(x) ? "n/a" : x.toFixed(d));
+    const SIG = p.signal || "qqq", S = data[SIG], SIG_NAME = SIG.toUpperCase();
+    if (!S) throw new Error("No prices for " + SIG_NAME + " (data." + SIG + ")");`;
+// The simple return of a series over L rows ending at i, in percent, or null.
+const BT_RETURN_SNIPPET = `    const retPct = (arr, i, L) => (i - L >= 0 && arr[i] > 0 && arr[i - L] > 0 ? (arr[i] / arr[i - L] - 1) * 100 : null);`;
+
+// A bare rule that reads one number a day against a level, in the fund set while the rule says
+// so, in the fund set for out otherwise. The spec's setup (source) defines, for every row to the
+// Exit: inAt (1 while the rule is in), readingAt(i) and levelAt(i) (numbers or null). The skeleton
+// adds the words: the row's reason, the chart's two lines, the card and today's call.
+function bareReading(spec) {
+  const unit = spec.unit || "%", fmt = unit === "%" ? "pctText" : "(x) => numText(x, " + (spec.decimals == null ? 2 : spec.decimals) + ")";
+  return bareStrategy({
+    name: spec.name,
+    fund: true,
+    params: spec.params.join("\n"),
+    park: spec.park || btParkOut(),
+    splitDefault: spec.splitDefault,
+    columns: `    { key: "reading", label: ${JSON.stringify(spec.column[0])}, tip: ${JSON.stringify(spec.column[1])} },`
+      + (spec.levelColumn ? `\n    { key: "level", label: ${JSON.stringify(spec.levelColumn[0])}, tip: ${JSON.stringify(spec.levelColumn[1])} },` : ""),
+    rest: spec.rest || '"tqqq"',
+    panel: spec.panel,
+    setup: `${BT_TEXT_SNIPPET}
+${spec.setup}
+    const READ_LABEL = ${spec.readLabel}, LEVEL_LABEL = ${spec.levelLabel || "null"}, UNIT = ${JSON.stringify(unit)}, fmt = ${fmt};
+    const readText = (i) => fmt(readingAt(i)), levelText = (i) => fmt(levelAt(i));`,
+    rule: `      const want = inAt[i] ? "tqqq" : "cash";
+      const crossed = i > 0 && inAt[i] !== inAt[i - 1];
+      const why = (crossed ? (inAt[i] ? "Back in: " : "Out: ") : "") + READ_LABEL + " " + readText(i) + (LEVEL_LABEL ? " against " + levelText(i) : "");`,
+    row: `          reading: readingAt(i), level: levelAt(i),` + (spec.row ? "\n" + spec.row : ""),
+    dashboard: `    const inNow = inAt[p.endIdx] === 1;
+    const lines = [{ key: "reading", label: READ_LABEL, unit: UNIT }].concat(LEVEL_LABEL ? [{ key: "level", label: LEVEL_LABEL, unit: UNIT }] : [], ${spec.lines || "[]"});
+    const card = { label: RULE_PANEL, icon: ${JSON.stringify(spec.icon || "activity")}, tone: inNow ? "good" : (buys ? "" : "bad"),
+      value: readText(p.endIdx), sub: (inNow ? "in" : "out") + (LEVEL_LABEL ? ", vs " + levelText(p.endIdx) : ", " + OUT_NAME),
+      tip: ${spec.tip} };
+    const decision = callOf(inNow, RULE_PANEL, readText(p.endIdx) + (LEVEL_LABEL ? " vs " + levelText(p.endIdx) : ""), inNow ? ${spec.inNote} : ${spec.outNote});`,
+  });
+}
+
+// #84 Time-series momentum (sheet row 28; rows 29 and 39 as settings): in while the signal's return
+// over the lookback is above the level, plus the short rate over the same days when that is on.
+CODE[84] = bareReading({
+  name: BT + "Time-series momentum",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s return"),
+    btNum("lookback", "Return over (days)", "How many trading days the return covers. 252 is a year, the length the momentum papers use; 21 fewer skips the last month.", "over the last {} days", 252, BT_DAYS),
+    btNum("level", "Is above (%)", "The return the signal must beat. 0 is the plain rule; a negative number stays in through small losses.", "is above {}", 0, btSteps(-30, 30, 0.5), "%"),
+    btBool("hurdle", "Plus the short rate", "Yes: the short rate over the same days is added to the level, so the signal must beat cash (the absolute momentum of the papers). No: the level alone.", "plus the short rate over those days: {}.", false)],
+  unit: "%", icon: "trending-up",
+  panel: '"Momentum of " + SIG_NAME', readLabel: 'SIG_NAME + " " + L + "-day return"', levelLabel: '"Level"',
+  column: ["Return", "The signal fund's return over the lookback, in percent."], levelColumn: ["Level", "The return to beat today: the level, plus the short rate over the lookback when that is on."],
+  setup: `${BT_RETURN_SNIPPET}
+    const L = Math.max(1, Math.round(+p.lookback) || 252), LEVEL = +p.level || 0, WITH_RATE = p.hurdle === true;
+    if (WITH_RATE && !data.shortRate) throw new Error("The short-rate hurdle needs the short rate (data.shortRate)");
+${bareFn(btRateSums)}
+    const rateSum = btRateSums(WITH_RATE ? data.shortRate : null, p.endIdx);
+    const readingAt = (i) => retPct(S, i, L);
+    const levelAt = (i) => (i - L >= 0 ? LEVEL + (rateSum[i + 1] - rateSum[i + 1 - L]) * 100 : null);
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r > levelAt(i) ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s return over the last " + L + " days is above the level" + (WITH_RATE ? " plus the short rate over those days" : "") + "; " + OUT_NAME + " otherwise."',
+  inNote: '"the " + L + "-day return is above the level"', outNote: '"the " + L + "-day return is at or under the level"',
+});
+
+// #86 Risk-adjusted momentum (row 31; row 95 as a setting): in while the signal's return divided
+// by its volatility over the window, as a yearly ratio, is above the level.
+CODE[86] = bareReading({
+  name: BT + "Risk-adjusted momentum",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s return divided by its volatility"),
+    btNum("window", "Over (days)", "How many trading days the return and the volatility cover.", "over the last {} days", 126, BT_DAYS),
+    btNum("level", "Is above", "The ratio to beat, as a yearly figure: the average daily return over the daily deviation, times the square root of 252. 0 is the plain momentum rule; 1 asks for a calm rise.", "is above {}", 0.5, btSteps(-2, 4, 0.1)),
+    btBool("lessCash", "Less the short rate", "Yes: the short rate over the window is taken off the return first (a rolling Sharpe ratio). No: the raw return.", "with the short rate taken off first: {}.", false)],
+  unit: "num", decimals: 2, icon: "trending-up",
+  panel: '"Return over volatility of " + SIG_NAME', readLabel: 'SIG_NAME + " " + W + "-day return / volatility"', levelLabel: '"Level"',
+  column: ["Ratio", "The signal fund's average daily return over the window, divided by the daily deviation, times the square root of 252."],
+  setup: `${BT_SUMS_SNIPPET}
+${bareFn(btRateSums)}
+    const W = Math.max(2, Math.round(+p.window) || 126), LEVEL = +p.level || 0, LESS_CASH = p.lessCash === true;
+    if (LESS_CASH && !data.shortRate) throw new Error("The rolling Sharpe ratio needs the short rate (data.shortRate)");
+    const sums = btReturnSums(S, p.endIdx), rateSum = btRateSums(LESS_CASH ? data.shortRate : null, p.endIdx);
+    const readingAt = (i) => { const w = btWindow(sums, i, W); if (!w || !(w.sd > 0)) return null; const rf = (rateSum[i + 1] - rateSum[i + 1 - W]) / W; return (w.mean - rf) / w.sd * Math.sqrt(252); };
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r > LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s return over its volatility, over the last " + W + " days as a yearly ratio, is above " + LEVEL + "; " + OUT_NAME + " otherwise."',
+  inNote: '"the ratio is above " + LEVEL', outNote: '"the ratio is at or under " + LEVEL',
+});
+
+// #87 Smooth momentum, the frog in the pan (row 33; row 34 as a setting): in while the signal's
+// return over the window is above its level and enough of the window's days were up days.
+CODE[87] = bareReading({
+  name: BT + "Smooth momentum",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s return"),
+    btNum("window", "Over (days)", "How many trading days the return and the count of up days cover.", "over the last {} days", 252, BT_DAYS),
+    btBool("needReturn", "Return counts", "Yes: both conditions, the return and the share of up days. No: the share of up days alone.", "counting the return at all: {},", true),
+    btParam("level", "Is above (%)", "The return the signal must beat.", "with that return above {}", 0, btSteps(-30, 30, 0.5), { unit: "%", when: { needReturn: true } }),
+    btNum("upShare", "Up days above (%)", "The share of the window's days that closed up must be above this. Gains made in many small steps keep going; gains made in a few jumps fade (Da, Gurun and Warachka 2014).", "and more than {} of those days were up days.", 52, btSteps(30, 70, 0.5), "%")],
+  unit: "%", icon: "trending-up",
+  panel: '"Up days of " + SIG_NAME', readLabel: 'SIG_NAME + " up days in " + W', levelLabel: '"Up-days level"',
+  column: ["Up days", "The share of the window's days the signal fund closed up, in percent."],
+  lines: '[{ key: "ret", label: SIG_NAME + " " + W + "-day return", unit: "%" }]',
+  row: `          ret: retPct(S, i, W),`,
+  setup: `${BT_RETURN_SNIPPET}
+    const W = Math.max(2, Math.round(+p.window) || 252), LEVEL = +p.level || 0, NEED_RETURN = p.needReturn !== false, UP = +p.upShare || 0;
+    const ups = new Float64Array(p.endIdx + 2);
+    for (let i = 1; i <= p.endIdx; i++) ups[i + 1] = ups[i] + (S[i] > 0 && S[i - 1] > 0 && S[i] > S[i - 1] ? 1 : 0);
+    const readingAt = (i) => (i - W >= 0 ? (ups[i + 1] - ups[i + 1 - W]) / W * 100 : null);
+    const levelAt = (i) => UP;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const share = readingAt(i), r = retPct(S, i, W); inAt[i] = share !== null && share > UP && (!NEED_RETURN || (r !== null && r > LEVEL)) ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + (NEED_RETURN ? SIG_NAME + "\'s " + W + "-day return is above " + LEVEL + "% and " : "") + "more than " + UP + "% of the last " + W + " days were up days for " + SIG_NAME + "; " + OUT_NAME + " otherwise."',
+  inNote: '"up days above " + UP + "%" + (NEED_RETURN ? " and the return above " + LEVEL + "%" : "")', outNote: '"up days at or under " + UP + "%" + (NEED_RETURN ? ", or the return at or under " + LEVEL + "%" : "")',
+});
+
+// #88 Distance from the high (row 41; rows 96 and 97 as settings): out once the signal closes more
+// than the out level under its high of the window, back once within the back level of it.
+CODE[88] = bareReading({
+  name: BT + "Distance from the high",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {} closes within"),
+    btNum("outPct", "Out beyond (%)", "How far under the high the close must be to leave.", "{} of its highest close", 10, btSteps(0.5, 80, 0.5), "%"),
+    btChoice("window", "The high of (days)", "The window the high is taken over. All days so far is the all-time high.", "of the last {} days.", 252, [{ value: 0, label: "all days so far" }].concat(BT_DAYS)),
+    btNum("backPct", "Back within (%)", "Once out, how close to the high the close must come to buy back. At the out level the two are one line; lower is a stricter return.", "Once out, come back within {} of it.", 7, btSteps(0, 80, 0.5), "%")],
+  unit: "%", icon: "trending-down",
+  panel: 'SIG_NAME + " under its high"', readLabel: 'SIG_NAME + " under its " + (W ? W + "-day" : "all-time") + " high"', levelLabel: '"Out level"',
+  column: ["Under high", "How far the signal fund's close sits under its high of the window, in percent (0 at a new high)."],
+  lines: '[{ key: "level2", label: "Back level", unit: "%" }]',
+  row: `          level2: BACK,`,
+  setup: `${bareFn(btRollingMax)}
+    const W = Math.max(0, Math.round(+p.window) || 0), OUT_PCT = +p.outPct || 0, BACK = Math.min(OUT_PCT, +p.backPct || 0);
+    const high = btRollingMax(S, W, p.endIdx);
+    const readingAt = (i) => (high.max[i] > 0 && S[i] > 0 ? (1 - S[i] / high.max[i]) * 100 : null);
+    const levelAt = (i) => OUT_PCT;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0, out = false; i <= p.endIdx; i++) { const under = readingAt(i); if (under !== null) { if (!out && under > OUT_PCT) out = true; else if (out && under <= BACK) out = false; } inAt[i] = under !== null && !out ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + " closes within " + OUT_PCT + "% of its " + (W ? W + "-day" : "all-time") + " high; " + OUT_NAME + " once it is further under, until it is back within " + BACK + "%."',
+  inNote: '"within " + OUT_PCT + "% of the high"', outNote: '"out until back within " + BACK + "% of the high"',
+});
+
+// #89 Short-term reversal (row 58): the fund after a short fall of the signal; the other fund the
+// rest of the time. A rule that buys: QQQ is its rest by default.
+CODE[89] = bareReading({
+  name: BT + "Short-term reversal",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s return"),
+    btNum("days", "Return over (days)", "How many trading days the return covers. Short: the reversal of the papers is days to a month.", "over the last {} days", 5, btSweep(btSteps(1, 30, 1), btSteps(35, 120, 5))),
+    btNum("level", "Is under (%)", "The fall that puts the money in. −3 is a 3% fall.", "is under {}.", -3, btSteps(-40, 0, 0.5), "%")],
+  rest: '"cash"', park: { label: "Held otherwise", tip: "What the money is in while the signal has not fallen that far.", text: "Otherwise hold {}.", default: "qqq" },
+  unit: "%", icon: "rotate-ccw",
+  panel: 'SIG_NAME + " " + L + "-day return"', readLabel: 'SIG_NAME + " " + L + "-day return"', levelLabel: '"Fall level"',
+  column: ["Return", "The signal fund's return over the days, in percent."],
+  setup: `${BT_RETURN_SNIPPET}
+    const L = Math.max(1, Math.round(+p.days) || 5), LEVEL = +p.level || 0;
+    const readingAt = (i) => retPct(S, i, L);
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r < LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s return over the last " + L + " days is under " + LEVEL + "%; " + OUT_NAME + " otherwise."',
+  inNote: '"the " + L + "-day return is under " + LEVEL + "%"', outNote: '"the " + L + "-day return is at or over " + LEVEL + "%"',
+});
+
+// #90 Volatility switch (row 60; rows 61 to 65, 69, 71 to 73 are other estimators of the same): in
+// while the signal's volatility over the window, close to close as a yearly rate, is under the level.
+CODE[90] = bareReading({
+  name: BT + "Volatility switch",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s volatility"),
+    btNum("window", "Over (days)", "How many trading days the volatility covers.", "over the last {} days", 20, BT_DAYS),
+    btNum("level", "Is under (%)", "The yearly volatility the signal must stay under: the deviation of its daily returns times the square root of 252.", "is under {} a year.", 25, btSweep(btSteps(5, 60, 0.5), btSteps(62, 150, 2)), "%")],
+  park: btParkOut("qqq"),
+  unit: "%", icon: "activity",
+  panel: '"Volatility of " + SIG_NAME', readLabel: 'SIG_NAME + " " + W + "-day volatility"', levelLabel: '"Level"',
+  column: ["Volatility", "The signal fund's volatility over the window, as a yearly rate in percent."],
+  setup: `${BT_SUMS_SNIPPET}
+    const W = Math.max(2, Math.round(+p.window) || 20), LEVEL = +p.level || 0;
+    const sums = btReturnSums(S, p.endIdx);
+    const readingAt = (i) => { const w = btWindow(sums, i, W); return w ? w.sd * Math.sqrt(252) * 100 : null; };
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const v = readingAt(i); inAt[i] = v !== null && v < LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s " + W + "-day volatility is under " + LEVEL + "% a year; " + OUT_NAME + " otherwise."',
+  inNote: '"volatility under " + LEVEL + "%"', outNote: '"volatility at or over " + LEVEL + "%"',
+});
+
+// #91 Volatility trend (rows 66 and 67): in while the signal's short volatility is under its long
+// one by the ratio, whatever the level of either.
+CODE[91] = bareReading({
+  name: BT + "Volatility trend",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s volatility over"),
+    btNum("shortDays", "Short window (days)", "The recent volatility's window.", "the last {} days", 10, BT_DAYS),
+    btNum("longDays", "Long window (days)", "The longer volatility's window it is compared with.", "divided by its volatility over the last {} days", 60, BT_DAYS),
+    btNum("level", "Is under", "The ratio of the two. Under 1 means volatility is falling.", "is under {}.", 1, btSteps(0.4, 2.5, 0.02))],
+  unit: "num", decimals: 2, icon: "activity",
+  panel: '"Volatility trend of " + SIG_NAME', readLabel: 'SIG_NAME + " " + WS + "-day / " + WL + "-day volatility"', levelLabel: '"Level"',
+  column: ["Ratio", "The signal fund's short volatility divided by its long one."],
+  setup: `${BT_SUMS_SNIPPET}
+    const WS = Math.max(2, Math.round(+p.shortDays) || 10), WL = Math.max(2, Math.round(+p.longDays) || 60), LEVEL = +p.level || 0;
+    const sums = btReturnSums(S, p.endIdx);
+    const readingAt = (i) => { const a = btWindow(sums, i, WS), b = btWindow(sums, i, WL); return a && b && b.sd > 0 ? a.sd / b.sd : null; };
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r < LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s " + WS + "-day volatility is under " + LEVEL + " times its " + WL + "-day one; " + OUT_NAME + " otherwise."',
+  inNote: '"the ratio is under " + LEVEL', outNote: '"the ratio is at or over " + LEVEL',
+});
+
+// #93 Drift against drag, the Kelly condition (row 76; rows 77 and 78 as settings): a fund at
+// leverage L grows at L·μ − L²σ²/2 a day, so 3x beats 1x while μ > 2σ² and beats cash while
+// μ > 1.5σ². In while the signal's average daily return over the drift window is more than the
+// multiple times its daily variance over the variance window.
+CODE[93] = bareReading({
+  name: BT + "Drift against drag",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s average daily return"),
+    btNum("driftDays", "Return over (days)", "How many trading days the average daily return covers.", "over the last {} days", 252, BT_DAYS),
+    btBool("lessRate", "Less the short rate", "Yes: the day's share of the short rate is taken off the return, the financing a leveraged fund pays. No: the raw return.", "less the short rate: {},", false),
+    btNum("multiple", "Is more than (× variance)", "The multiple of the daily variance the return must beat: 2 is where 3x beats 1x, 1.5 where it beats cash, 0 is plain momentum.", "is more than {} times", 2, btSteps(0, 6, 0.1)),
+    btNum("varDays", "Variance over (days)", "How many trading days the daily variance covers.", "its daily variance over the last {} days.", 63, BT_DAYS)],
+  park: btParkOut("qqq"),
+  unit: "num", decimals: 2, icon: "divide",
+  panel: '"Drift over variance of " + SIG_NAME', readLabel: 'SIG_NAME + " drift / variance"', levelLabel: '"Multiple"',
+  column: ["Drift / variance", "The signal fund's average daily return over the drift window divided by its daily variance over the variance window."],
+  setup: `${BT_SUMS_SNIPPET}
+${bareFn(btRateSums)}
+    const WD = Math.max(2, Math.round(+p.driftDays) || 252), WV = Math.max(2, Math.round(+p.varDays) || 63), K = +p.multiple || 0, LESS_RATE = p.lessRate === true;
+    if (LESS_RATE && !data.shortRate) throw new Error("The financing hurdle needs the short rate (data.shortRate)");
+    const sums = btReturnSums(S, p.endIdx), rateSum = btRateSums(LESS_RATE ? data.shortRate : null, p.endIdx);
+    const readingAt = (i) => { const d = btWindow(sums, i, WD), v = btWindow(sums, i, WV); if (!d || !v || !(v.v > 0)) return null; const rf = (rateSum[i + 1] - rateSum[i + 1 - WD]) / WD; return (d.mean - rf) / v.v; };
+    const levelAt = (i) => K;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r > K ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s average daily return over " + WD + " days" + (LESS_RATE ? ", less the short rate," : "") + " is more than " + K + " times its daily variance over " + WV + " days; " + OUT_NAME + " otherwise."',
+  inNote: '"drift above " + K + " times the variance"', outNote: '"drift at or under " + K + " times the variance"',
+});
+
+// #94 Autocorrelation regime (row 82; rows 83, 91, 92 and 94 measure the same): in while the
+// day-to-day autocorrelation of the signal's returns over the window is at or above the level,
+// the trending state leverage compounds in; the other fund while it is below.
+CODE[94] = bareReading({
+  name: BT + "Autocorrelation regime",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while the day-to-day autocorrelation of {}'s returns"),
+    btNum("window", "Over (days)", "How many trading days the autocorrelation is measured over.", "over the last {} days", 126, BT_DAYS),
+    btNum("level", "Is at or above", "The autocorrelation to reach: 0 is the line between trending and mean-reverting returns.", "is at or above {}.", 0, btSteps(-0.5, 0.5, 0.01))],
+  park: btParkOut("qqq"),
+  unit: "num", decimals: 3, icon: "repeat",
+  panel: '"Autocorrelation of " + SIG_NAME', readLabel: 'SIG_NAME + " " + W + "-day autocorrelation"', levelLabel: '"Level"',
+  column: ["Autocorrelation", "The correlation of the signal fund's daily return with the day before's, over the window."],
+  setup: `${BT_SUMS_SNIPPET}
+    const W = Math.max(3, Math.round(+p.window) || 126), LEVEL = +p.level || 0;
+    const sums = btReturnSums(S, p.endIdx);
+    const readingAt = (i) => { const w = btWindow(sums, i, W); return w && w.v > 0 ? (w.rr - w.mean * w.mean) / w.v : null; };
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r >= LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while the autocorrelation of " + SIG_NAME + "\'s daily returns over " + W + " days is at or above " + LEVEL + "; " + OUT_NAME + " otherwise."',
+  inNote: '"autocorrelation at or above " + LEVEL', outNote: '"autocorrelation under " + LEVEL',
+});
+
+// #96 Credit change (row 120): out while the NFCI has risen by more than the rise over the weeks,
+// whatever its level. The readings are weekly, forward-filled; a week is taken as 5 trading days.
+CODE[96] = bareReading({
+  name: BT + "Credit change",
+  params: [btFundParam("Hold {}"),
+    btNum("weeks", "Over (weeks)", "How many weeks back the NFCI is compared with, at 5 trading days a week.", "unless the NFCI has risen over the last {} weeks", 8, btSteps(1, 52, 1)),
+    btNum("rise", "By more than", "The rise in the index that puts the money out. The index is a z-score: 0.3 is a third of a standard deviation.", "by more than {}.", 0.3, btSteps(0, 2, 0.02))],
+  unit: "num", decimals: 2, icon: "shield",
+  panel: '"Credit change (NFCI)"', readLabel: '"NFCI change over " + WEEKS + " weeks"', levelLabel: '"Rise level"',
+  column: ["NFCI change", "The Chicago Fed index now against its reading the weeks before; weekly readings, each used a week after its week ends."],
+  setup: `    if (!data.nfci) throw new Error("The credit change needs the NFCI readings (data.nfci)");
+    const WEEKS = Math.max(1, Math.round(+p.weeks) || 8), RISE = +p.rise || 0, BACK = 5 * WEEKS;
+    const readingAt = (i) => (i - BACK >= 0 && isFinite(data.nfci[i]) && isFinite(data.nfci[i - BACK]) ? data.nfci[i] - data.nfci[i - BACK] : null);
+    const levelAt = (i) => RISE;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const c = readingAt(i); inAt[i] = c === null || c <= RISE ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " unless the NFCI has risen by more than " + RISE + " over the last " + WEEKS + " weeks; then " + OUT_NAME + ". With no reading the money stays in."',
+  inNote: '"credit has not tightened by more than " + RISE + " over " + WEEKS + " weeks"', outNote: '"credit tightened by more than " + RISE + " over " + WEEKS + " weeks"',
+});
+
+// #97 Credit spread (rows 122 and 123): out while Moody's Baa yield less the 10-year Treasury is
+// above the level, or above its own average over the window.
+CODE[97] = bareReading({
+  name: BT + "Credit spread",
+  params: [btFundParam("Hold {}"),
+    btChoice("mode", "Out while the spread is above", "A fixed level in points, or the spread's own average over the window (a widening spread).", "unless the Baa credit spread is above {}", "level", [{ value: "level", label: "a level" }, { value: "average", label: "its own average" }]),
+    btParam("level", "The level (points)", "The spread, in percentage points, above which the money is out. The median since 1986 is 2.15; 6.16 at the 2008 peak.", "the level {}.", 3, btSteps(0.5, 8, 0.1), { when: { mode: "level" } }),
+    btParam("avgDays", "The average over (days)", "The window of the spread's own average.", "the average over the last {} days.", 50, BT_DAYS, { when: { mode: "average" } })],
+  unit: "num", decimals: 2, icon: "shield",
+  panel: '"Credit spread (Baa − 10y)"', readLabel: '"Baa − 10-year spread"', levelLabel: 'MODE === "average" ? W + "-day average" : "Level"',
+  column: ["Spread", "Moody's Baa corporate yield less the 10-year Treasury, in percentage points, each day's reading used from the next."],
+  setup: `    if (!data.baaSpread) throw new Error("The credit spread needs the Baa spread (data.baaSpread)");
+    const MODE = p.mode === "average" ? "average" : "level", LEVEL = +p.level || 0, W = Math.max(2, Math.round(+p.avgDays) || 50);
+    const sp = data.baaSpread, sum = new Float64Array(p.endIdx + 2), cnt = new Float64Array(p.endIdx + 2);
+    for (let i = 0; i <= p.endIdx; i++) { const ok = isFinite(sp[i]); sum[i + 1] = sum[i] + (ok ? sp[i] : 0); cnt[i + 1] = cnt[i] + (ok ? 1 : 0); }
+    const readingAt = (i) => (isFinite(sp[i]) ? sp[i] : null);
+    const levelAt = (i) => { if (MODE !== "average") return LEVEL; const a = Math.max(0, i - W + 1), n = cnt[i + 1] - cnt[a]; return n >= W ? (sum[i + 1] - sum[a]) / n : null; };
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const s = readingAt(i), l = levelAt(i); inAt[i] = s === null || l === null || s <= l ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " unless the Baa credit spread is above " + (MODE === "average" ? "its own " + W + "-day average" : LEVEL + " points") + "; then " + OUT_NAME + ". With no reading the money stays in."',
+  inNote: '"the spread is at or under " + (MODE === "average" ? "its average" : LEVEL + " points")', outNote: '"the spread is above " + (MODE === "average" ? "its average" : LEVEL + " points")',
+});
+
+// #98 Short rate (rows 79 and 80): in while the short rate is under the level, or while it has not
+// risen by more than the points over the months; QLD otherwise by default, the leverage a high
+// rate taxes less.
+CODE[98] = bareReading({
+  name: BT + "Short rate",
+  params: [btFundParam("Hold {}"),
+    btChoice("mode", "Out while the short rate", "Its level, or how much it has risen over the months.", "unless the short rate {}", "level", [{ value: "level", label: "is above a level" }, { value: "rise", label: "has risen too far" }]),
+    btParam("level", "The level (%)", "The yearly rate, in percent, above which the money moves out. A 3x fund pays about twice this rate a year to borrow.", "the level {}.", 4, btSteps(0, 12, 0.1), { unit: "%", when: { mode: "level" } }),
+    btParam("months", "The rise over (months)", "How many months back the rate is compared with, at 21 trading days a month.", "over the last {} months", 12, btSteps(1, 36, 1), { when: { mode: "rise" } }),
+    btParam("rise", "By more than (points)", "The rise in the rate, in percentage points, that puts the money out.", "by more than {} points.", 1, btSteps(0.1, 6, 0.1), { when: { mode: "rise" } })],
+  park: btParkOut("qld"),
+  unit: "%", icon: "percent",
+  panel: '"Short rate"', readLabel: 'MODE === "rise" ? "Short rate change over " + MONTHS + " months" : "Short rate"', levelLabel: 'MODE === "rise" ? "Rise level" : "Level"',
+  column: ["Short rate", "The Fed Funds rate (the 3-month bill before 1954), percent a year, each day's reading used from the next; in the rise mode its change over the months, in points."],
+  setup: `    if (!data.shortRate) throw new Error("This rule needs the short rate (data.shortRate)");
+    const MODE = p.mode === "rise" ? "rise" : "level", LEVEL = +p.level || 0, MONTHS = Math.max(1, Math.round(+p.months) || 12), RISE = +p.rise || 0, BACK = 21 * MONTHS;
+    const rate = data.shortRate;
+    const readingAt = (i) => (MODE === "rise" ? (i - BACK >= 0 && isFinite(rate[i]) && isFinite(rate[i - BACK]) ? rate[i] - rate[i - BACK] : null) : (isFinite(rate[i]) ? rate[i] : null));
+    const levelAt = (i) => (MODE === "rise" ? RISE : LEVEL);
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r === null || (MODE === "rise" ? r <= RISE : r < LEVEL) ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " " + (MODE === "rise" ? "unless the short rate has risen by more than " + RISE + " points over the last " + MONTHS + " months" : "while the short rate is under " + LEVEL + "% a year") + "; " + OUT_NAME + " otherwise. With no reading the money stays in."',
+  inNote: 'MODE === "rise" ? "the rate has not risen by more than " + RISE + " points" : "the rate is under " + LEVEL + "%"', outNote: 'MODE === "rise" ? "the rate rose by more than " + RISE + " points" : "the rate is at or above " + LEVEL + "%"',
+});
+
+// #99 IBS, the internal bar strength (row 167; rows 44, 45, 168 and 169 are the same over more
+// days): where in its day's range the signal closed. Buy when it closed near the low, sell when
+// near the high. A rule that buys. Needs the signal's highs and lows (TQQQ from 2010, QQQ from
+// 1985, SPY from 1993); before them the money is out.
+CODE[99] = bareReading({
+  name: BT + "IBS",
+  params: [btFundParam("Buy {}"),
+    btSignalParam("at the close when {} closed", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("buyAt", "Buy under", "The IBS, 0 at the day's low and 1 at its high, under which the close buys.", "in the bottom {} of its day's range (its IBS under that),", 0.2, btSteps(0, 1, 0.02)),
+    btNum("sellAt", "Sell over", "The IBS over which the close sells.", "and sell when it closed above {} of the range.", 0.8, btSteps(0, 1, 0.02))],
+  rest: '"cash"', park: BARE_PARK_BETWEEN_TRADES,
+  unit: "num", decimals: 2, icon: "bar-chart",
+  panel: '"IBS of " + SIG_NAME', readLabel: 'SIG_NAME + " IBS"', levelLabel: '"Buy under"',
+  column: ["IBS", "Where the signal fund closed in its day's range: 0 at the low, 1 at the high."],
+  lines: '[{ key: "level2", label: "Sell over", unit: "num" }]',
+  row: `          level2: SELL,`,
+  setup: `    const BUY = +p.buyAt || 0, SELL = +p.sellAt || 0, HI = data[SIG + "High"], LO = data[SIG + "Low"];
+    if (!HI || !LO) throw new Error("IBS needs " + SIG_NAME + "'s highs and lows (data." + SIG + "High, data." + SIG + "Low)");
+    const readingAt = (i) => (isFinite(HI[i]) && isFinite(LO[i]) && HI[i] > LO[i] && S[i] > 0 ? (S[i] - LO[i]) / (HI[i] - LO[i]) : null);
+    const levelAt = (i) => BUY;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0, inTrade = false; i <= p.endIdx; i++) { const x = readingAt(i); if (x === null) inTrade = false; else if (!inTrade && x < BUY) inTrade = true; else if (inTrade && x > SELL) inTrade = false; inAt[i] = inTrade ? 1 : 0; }`,
+  tip: '"Buy " + FUND_NAME + " at the close when " + SIG_NAME + "\'s IBS, where it closed in its day\'s range, is under " + BUY + "; sell at the close when it is over " + SELL + ". " + OUT_NAME + " between trades."',
+  inNote: '"bought on an IBS under " + BUY + "; sells over " + SELL', outNote: '"waiting for an IBS under " + BUY',
+});
+
+// #101 ADX (row 18): in while the signal's directional movement points up and its ADX says the
+// trend is strong enough. Wilder's smoothing throughout; needs the signal's highs and lows.
+CODE[101] = bareReading({
+  name: BT + "ADX",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s ADX", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("days", "Over (days)", "Wilder's smoothing length for the directional indicators and the ADX. 14 is his.", "over {} days", 14, btSteps(2, 100, 1)),
+    btNum("level", "Is above", "The ADX, 0 to 100, above which a trend counts as one. Wilder's line is 20 to 25.", "is above {}", 20, btSteps(0, 60, 1)),
+    btBool("direction", "And it points up", "Yes: +DI must also be above −DI, so the trend points up. No: any strong trend.", "and the trend points up (+DI over −DI): {}.", true)],
+  unit: "num", decimals: 1, icon: "compass",
+  panel: '"ADX of " + SIG_NAME', readLabel: 'SIG_NAME + " ADX(" + N + ")"', levelLabel: '"Level"',
+  column: ["ADX", "Wilder's average directional index of the signal fund, 0 to 100."],
+  lines: '[{ key: "pdi", label: "+DI", unit: "num" }, { key: "mdi", label: "−DI", unit: "num" }]',
+  row: `          pdi: isFinite(PDI[i]) ? PDI[i] : null, mdi: isFinite(MDI[i]) ? MDI[i] : null,`,
+  setup: `    const N = Math.max(2, Math.round(+p.days) || 14), LEVEL = +p.level || 0, DIRECTION = p.direction !== false, HI = data[SIG + "High"], LO = data[SIG + "Low"];
+    if (!HI || !LO) throw new Error("ADX needs " + SIG_NAME + "'s highs and lows (data." + SIG + "High, data." + SIG + "Low)");
+    const ADX = new Float64Array(p.endIdx + 1).fill(NaN), PDI = new Float64Array(p.endIdx + 1).fill(NaN), MDI = new Float64Array(p.endIdx + 1).fill(NaN);
+    let trS = 0, pS = 0, mS = 0, count = 0, dxSum = 0, dxCount = 0, adx = NaN;
+    for (let i = 1; i <= p.endIdx; i++) {
+      const bar = isFinite(HI[i]) && isFinite(LO[i]) && isFinite(HI[i - 1]) && isFinite(LO[i - 1]) && S[i - 1] > 0;
+      if (!bar) { trS = 0; pS = 0; mS = 0; count = 0; dxSum = 0; dxCount = 0; adx = NaN; continue; }
+      const tr = Math.max(HI[i] - LO[i], Math.abs(HI[i] - S[i - 1]), Math.abs(LO[i] - S[i - 1]));
+      const up = HI[i] - HI[i - 1], down = LO[i - 1] - LO[i], pdm = up > down && up > 0 ? up : 0, mdm = down > up && down > 0 ? down : 0;
+      if (count < N) { trS += tr; pS += pdm; mS += mdm; count++; }
+      else { trS = trS - trS / N + tr; pS = pS - pS / N + pdm; mS = mS - mS / N + mdm; }
+      if (count < N) continue;
+      const pdi = trS > 0 ? 100 * pS / trS : 0, mdi = trS > 0 ? 100 * mS / trS : 0, dx = pdi + mdi > 0 ? 100 * Math.abs(pdi - mdi) / (pdi + mdi) : 0;
+      if (dxCount < N) { dxSum += dx; dxCount++; if (dxCount === N) adx = dxSum / N; }
+      else adx = (adx * (N - 1) + dx) / N;
+      PDI[i] = pdi; MDI[i] = mdi; ADX[i] = adx;
+    }
+    const readingAt = (i) => (isFinite(ADX[i]) ? ADX[i] : null);
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) inAt[i] = isFinite(ADX[i]) && ADX[i] > LEVEL && (!DIRECTION || PDI[i] > MDI[i]) ? 1 : 0;`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s ADX over " + N + " days is above " + LEVEL + (DIRECTION ? " and +DI is above −DI" : "") + "; " + OUT_NAME + " otherwise."',
+  inNote: '"ADX above " + LEVEL + (DIRECTION ? ", pointing up" : "")', outNote: '"ADX at or under " + LEVEL + (DIRECTION ? ", or pointing down" : "")',
+});
+
+// #102 Efficiency ratio (row 20; rows 21 and 22 are other straightness measures): in while the
+// signal's net change over the window is a large enough share of the path it took, and up.
+CODE[102] = bareReading({
+  name: BT + "Efficiency ratio",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s efficiency ratio"),
+    btNum("window", "Over (days)", "How many trading days the ratio covers: the net change over the sum of the daily changes.", "over the last {} days", 20, btSweep(btSteps(2, 60, 1), btSteps(65, 300, 5))),
+    btNum("level", "Is above", "The ratio, 0 to 1: 1 is a straight line, 0 a path that went nowhere.", "is above {}", 0.3, btSteps(0, 1, 0.02)),
+    btBool("needRise", "And it rose", "Yes: the net change over the window must be up. No: a straight fall counts too.", "and the net change is up: {}.", true)],
+  unit: "num", decimals: 2, icon: "activity",
+  panel: '"Efficiency ratio of " + SIG_NAME', readLabel: 'SIG_NAME + " " + W + "-day efficiency ratio"', levelLabel: '"Level"',
+  column: ["Efficiency", "The signal fund's net change over the window divided by the sum of its daily moves, 0 to 1."],
+  setup: `    const W = Math.max(2, Math.round(+p.window) || 20), LEVEL = +p.level || 0, NEED_RISE = p.needRise !== false;
+    const path = new Float64Array(p.endIdx + 2);
+    for (let i = 1; i <= p.endIdx; i++) path[i + 1] = path[i] + (S[i] > 0 && S[i - 1] > 0 ? Math.abs(S[i] - S[i - 1]) : 0);
+    const readingAt = (i) => { if (i - W < 0 || !(S[i] > 0) || !(S[i - W] > 0)) return null; const moved = path[i + 1] - path[i + 1 - W]; return moved > 0 ? Math.abs(S[i] - S[i - W]) / moved : 0; };
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r > LEVEL && (!NEED_RISE || S[i] > S[i - W]) ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s efficiency ratio over " + W + " days is above " + LEVEL + (NEED_RISE ? " and the net change is up" : "") + "; " + OUT_NAME + " otherwise."',
+  inNote: '"efficiency above " + LEVEL + (NEED_RISE ? ", rising" : "")', outNote: '"efficiency at or under " + LEVEL + (NEED_RISE ? ", or falling" : "")',
+});
+
+// #103 Parabolic SAR (row 24): Wilder's stop that trails the price and accelerates while a move
+// goes on, flipping sides when the price crosses it. In while the signal is above its SAR.
+CODE[103] = bareReading({
+  name: BT + "Parabolic SAR",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {} is above its parabolic SAR"),
+    btNum("step", "Step", "How much the acceleration grows at each new extreme of the move. Wilder's is 0.02.", "(step {},", 0.02, btSteps(0.005, 0.1, 0.005)),
+    btNum("cap", "Cap", "The most the acceleration can reach. Wilder's is 0.2.", "cap {}),", 0.2, btSteps(0.05, 0.5, 0.01)),
+    btChoice("on", "Read on", "The closes alone, or the days' highs and lows as Wilder wrote it (TQQQ from 2010, QQQ from 1985, SPY from 1993; before them the closes).", "read on the {}.", "close", [{ value: "close", label: "closes" }, { value: "hl", label: "highs and lows" }])],
+  unit: "%", icon: "git-commit",
+  panel: '"Parabolic SAR of " + SIG_NAME', readLabel: 'SIG_NAME + " over its SAR"', levelLabel: '"SAR"',
+  column: ["vs SAR", "How far the signal fund's close sits above (+) or below (−) its SAR, in percent."],
+  setup: `    const STEP = +p.step || 0.02, CAP = Math.max(+p.cap || 0.2, STEP), HL = p.on === "hl", HI = data[SIG + "High"], LO = data[SIG + "Low"];
+    if (HL && !(HI && LO)) throw new Error("The SAR on highs and lows needs " + SIG_NAME + "'s (data." + SIG + "High, data." + SIG + "Low)");
+    const hiAt = (i) => (HL && isFinite(HI[i]) ? HI[i] : S[i]), loAt = (i) => (HL && isFinite(LO[i]) ? LO[i] : S[i]);
+    const SAR = new Float64Array(p.endIdx + 1).fill(NaN), LONG = new Uint8Array(p.endIdx + 1);
+    let up = null, sar = 0, ep = 0, af = STEP;
+    for (let i = 1; i <= p.endIdx; i++) {
+      if (!(S[i] > 0 && S[i - 1] > 0)) { up = null; continue; }
+      if (up === null) { up = S[i] >= S[i - 1]; sar = up ? loAt(i - 1) : hiAt(i - 1); ep = up ? hiAt(i) : loAt(i); af = STEP; }
+      else {
+        sar = sar + af * (ep - sar);
+        if (up) { sar = Math.min(sar, loAt(i - 1), i >= 2 ? loAt(i - 2) : loAt(i - 1)); if (loAt(i) < sar) { up = false; sar = ep; ep = loAt(i); af = STEP; } else if (hiAt(i) > ep) { ep = hiAt(i); af = Math.min(CAP, af + STEP); } }
+        else { sar = Math.max(sar, hiAt(i - 1), i >= 2 ? hiAt(i - 2) : hiAt(i - 1)); if (hiAt(i) > sar) { up = true; sar = ep; ep = hiAt(i); af = STEP; } else if (loAt(i) < ep) { ep = loAt(i); af = Math.min(CAP, af + STEP); } }
+      }
+      SAR[i] = sar; LONG[i] = up ? 1 : 0;
+    }
+    const readingAt = (i) => (isFinite(SAR[i]) && SAR[i] > 0 && S[i] > 0 ? (S[i] / SAR[i] - 1) * 100 : null);
+    const levelAt = (i) => (isFinite(SAR[i]) ? 0 : null);
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) inAt[i] = isFinite(SAR[i]) && LONG[i] ? 1 : 0;`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + " is above its parabolic SAR (step " + STEP + ", cap " + CAP + ", on the " + (HL ? "highs and lows" : "closes") + "); " + OUT_NAME + " while it is below."',
+  inNote: '"the price is above its SAR"', outNote: '"the price is below its SAR"',
+});
+
+// #104 Days since the high (rows 42 and 98): in while the signal's high of the window is young
+// enough; back at a new high, or as soon as the high is young again.
+CODE[104] = bareReading({
+  name: BT + "Days since the high",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s highest close"),
+    btChoice("window", "The high of (days)", "The window the high is taken over. All days so far is the all-time high.", "of the last {} days", 252, [{ value: 0, label: "all days so far" }].concat(BT_DAYS)),
+    btNum("age", "Is at most (days old)", "How many trading days old the high may be. Older, and the money is out.", "is at most {} trading days old.", 60, btSweep(btSteps(1, 60, 1), btSteps(65, 500, 5))),
+    btChoice("wayBack", "Once out, back", "At a new high of the window, or as soon as the high is young enough again (an old high rolling out of the window makes a younger one the high).", "Once out, back {}.", "newHigh", [{ value: "newHigh", label: "at a new high" }, { value: "age", label: "once the high is young again" }])],
+  unit: "num", decimals: 0, icon: "clock",
+  panel: '"Age of " + SIG_NAME + "\'s high"', readLabel: '"Days since " + SIG_NAME + "\'s " + (W ? W + "-day" : "all-time") + " high"', levelLabel: '"Age limit"',
+  column: ["Days since high", "Trading days since the signal fund's highest close of the window."],
+  setup: `${bareFn(btRollingMax)}
+    const W = Math.max(0, Math.round(+p.window) || 0), AGE = Math.max(0, Math.round(+p.age) || 0), NEW_HIGH = p.wayBack !== "age";
+    const high = btRollingMax(S, W, p.endIdx);
+    const readingAt = (i) => (high.at[i] >= 0 ? i - high.at[i] : null);
+    const levelAt = (i) => AGE;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0, out = false; i <= p.endIdx; i++) { const d = readingAt(i); if (d !== null) { if (!out && d > AGE) out = true; else if (out && (NEW_HIGH ? d === 0 : d <= AGE)) out = false; } inAt[i] = d !== null && !out ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s " + (W ? W + "-day" : "all-time") + " high is at most " + AGE + " trading days old; " + OUT_NAME + " once it is older, until " + (NEW_HIGH ? "a new high" : "the high is young enough again") + "."',
+  inNote: '"the high is at most " + AGE + " days old"', outNote: '"out until " + (NEW_HIGH ? "a new high" : "the high is " + AGE + " days old or younger")',
+});
+
+// #105 Worst day (row 89; rows 86 to 88 and 90 are other shapes of the same recent shocks): out
+// while the worst daily move of the fund read, over the window, is below the fall.
+CODE[105] = bareReading({
+  name: BT + "Worst day",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("unless {}'s worst day", "tqqq", BT_FUND_OPTIONS),
+    btNum("window", "Over (days)", "How many trading days back the worst daily move is looked for.", "over the last {} days", 20, BT_DAYS),
+    btNum("fall", "Is below (%)", "The daily fall that puts the money out for the rest of the window.", "is below {}.", -10, btSteps(-50, -1, 0.5), "%")],
+  unit: "%", icon: "alert-triangle",
+  panel: '"Worst day of " + SIG_NAME', readLabel: 'SIG_NAME + " worst day in " + W', levelLabel: '"Fall level"',
+  column: ["Worst day", "The fund's worst daily move over the window, in percent."],
+  setup: `${bareFn(btRollingMax)}
+    const W = Math.max(1, Math.round(+p.window) || 20), FALL = +p.fall || 0;
+    // The worst daily move as the largest of the moves' negatives, shifted up so a rise counts too.
+    const flipped = new Float64Array(p.endIdx + 1);
+    for (let i = 1; i <= p.endIdx; i++) flipped[i] = S[i] > 0 && S[i - 1] > 0 ? 2 - S[i] / S[i - 1] : 0;
+    const worst = btRollingMax(flipped, W, p.endIdx);
+    const readingAt = (i) => (i >= W && worst.max[i] > 0 ? (2 - worst.max[i] - 1) * 100 : null);
+    const levelAt = (i) => FALL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const w = readingAt(i); inAt[i] = w === null || w >= FALL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " unless " + SIG_NAME + " fell more than " + Math.abs(FALL) + "% in a day within the last " + W + " days; then " + OUT_NAME + "."',
+  inNote: '"no day under " + FALL + "% in the window"', outNote: '"a day under " + FALL + "% within the last " + W + " days"',
+});
+
+// #106 Gold against stocks (row 109; rows 110 and 111 as settings): out while the safe fund over
+// the risk fund is above its own average over the window, or while the safe fund's own return
+// over the window is above the level: the flight to safety.
+CODE[106] = bareReading({
+  name: BT + "Gold against stocks",
+  params: [btFundParam("Hold {}"),
+    btChoice("signal", "Safe fund", "The fund a flight to safety runs to.", "unless {}", "gld", BT_SIGNAL_OPTIONS),
+    btChoice("mode", "Is", "The safe fund against the risk fund, or on its own.", "{}", "ratio", [{ value: "ratio", label: "ahead of the risk fund: their ratio is above its own average" }, { value: "return", label: "up on its own: its return is above the level" }]),
+    btParam("riskFund", "Risk fund", "The fund the safe one is measured against in the ratio mode.", "against {}", "spy", BT_SIGNAL_OPTIONS, { when: { mode: "ratio" } }),
+    btNum("window", "Over (days)", "The window of the ratio's average, or of the safe fund's return.", "over the last {} days,", 200, BT_DAYS),
+    btParam("level", "Return above (%)", "In the return mode, the safe fund's return that puts the money out.", "the level {}.", 5, btSteps(0, 50, 0.5), { unit: "%", when: { mode: "return" } })],
+  unit: "%", icon: "shield",
+  panel: 'SIG_NAME + (MODE === "ratio" ? " / " + RISK_NAME : " return")', readLabel: 'MODE === "ratio" ? SIG_NAME + "/" + RISK_NAME + " over its " + W + "-day average" : SIG_NAME + " " + W + "-day return"', levelLabel: '"Level"',
+  column: ["Reading", "The safe fund over the risk fund, against the ratio's own average, in percent; or the safe fund's return over the window."],
+  setup: `${BT_RETURN_SNIPPET}
+    const MODE = p.mode === "return" ? "return" : "ratio", RISK = p.riskFund || "spy", R = data[RISK], RISK_NAME = RISK.toUpperCase(), W = Math.max(2, Math.round(+p.window) || 200), LEVEL = +p.level || 0;
+    if (!R) throw new Error("No prices for " + RISK_NAME + " (data." + RISK + ")");
+    const ratio = new Float64Array(p.endIdx + 1), sum = new Float64Array(p.endIdx + 2), cnt = new Float64Array(p.endIdx + 2);
+    for (let i = 0; i <= p.endIdx; i++) { const ok = S[i] > 0 && R[i] > 0; ratio[i] = ok ? S[i] / R[i] : 0; sum[i + 1] = sum[i] + (ok ? ratio[i] : 0); cnt[i + 1] = cnt[i] + (ok ? 1 : 0); }
+    const readingAt = (i) => { if (MODE === "return") return retPct(S, i, W); const a = Math.max(0, i - W + 1), n = cnt[i + 1] - cnt[a]; return n >= W && ratio[i] > 0 ? (ratio[i] / ((sum[i + 1] - sum[a]) / n) - 1) * 100 : null; };
+    const levelAt = (i) => (MODE === "return" ? LEVEL : 0);
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r === null || r <= levelAt(i) ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " unless " + (MODE === "ratio" ? SIG_NAME + " over " + RISK_NAME + " is above its own " + W + "-day average" : SIG_NAME + "\'s " + W + "-day return is above " + LEVEL + "%") + "; then " + OUT_NAME + "."',
+  inNote: 'MODE === "ratio" ? SIG_NAME + " is not ahead of " + RISK_NAME : SIG_NAME + " is not up more than " + LEVEL + "%"', outNote: 'MODE === "ratio" ? SIG_NAME + " is ahead of " + RISK_NAME : SIG_NAME + " is up more than " + LEVEL + "%"',
+});
+
+// #107 CUSUM (row 184): a change detector with memory that resets. A running sum of the signal's
+// daily returns below a reference drift, set back to zero whenever it turns positive, puts the
+// money out when it passes the threshold; the mirror sum above the drift brings it back.
+CODE[107] = bareReading({
+  name: BT + "CUSUM",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("until the running shortfall of {}'s daily returns"),
+    btNum("drift", "Below a drift of (% a day)", "The daily return the sums are measured against: a day under minus the drift adds to the shortfall, a day over plus the drift adds to the mirror sum.", "below {} a day", 0.1, btSteps(0, 1, 0.01), "%"),
+    btNum("threshold", "Passes (%)", "The sum, in percent, that fires an alarm: out on the shortfall, back on the mirror sum.", "passes {}; back when the mirror sum above the drift passes it.", 5, btSteps(0.5, 40, 0.5), "%")],
+  unit: "%", icon: "zap",
+  panel: '"CUSUM of " + SIG_NAME', readLabel: 'SIG_NAME + " running sum"', levelLabel: '"Alarm"',
+  column: ["Running sum", "While in, the shortfall below the drift (negative, toward the alarm); while out, the mirror sum above it."],
+  setup: `    const K = +p.drift || 0, H = +p.threshold || 0;
+    const sumAt = new Float64Array(p.endIdx + 1), lvlAt = new Float64Array(p.endIdx + 1), inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0, isIn = true, down = 0, up = 0; i <= p.endIdx; i++) {
+      const r = i > 0 && S[i] > 0 && S[i - 1] > 0 ? (S[i] / S[i - 1] - 1) * 100 : 0;
+      down = Math.max(0, down - r - K); up = Math.max(0, up + r - K);
+      if (isIn && down > H) { isIn = false; down = 0; up = 0; }
+      else if (!isIn && up > H) { isIn = true; down = 0; up = 0; }
+      inAt[i] = isIn ? 1 : 0; sumAt[i] = isIn ? -down : up; lvlAt[i] = isIn ? -H : H;
+    }
+    const readingAt = (i) => sumAt[i], levelAt = (i) => lvlAt[i];`,
+  tip: '"Hold " + FUND_NAME + " until the running shortfall of " + SIG_NAME + "\'s daily returns below " + K + "% a day passes " + H + "%; then " + OUT_NAME + ", until the mirror sum above " + K + "% a day passes " + H + "%."',
+  inNote: '"no downside alarm yet"', outNote: '"out since a downside alarm; back on an upside one"',
+});
+
+// ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----
+// What they share: the books, the check days, and the move to today's target with the log row.
+const BT_MIX_HEAD = `${MIX_BOOKS_SNIPPET}
+${NEXT_DATE_SNIPPET}
+    const WHEN = p.when || "month";
+    const weekOf = (d) => Math.floor((Date.parse(d) / 86400000 + 3) / 7);
+    const isCheck = (i) => WHEN === "day" || (WHEN === "week" ? weekOf(nextDate(i)) !== weekOf(data.dates[i]) : nextDate(i).slice(0, 7) !== data.dates[i].slice(0, 7));
+    const WHEN_SAID = WHEN === "day" ? "the close" : WHEN === "week" ? "the week's last close" : "the month's last close";
+    const pct = (x) => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + "%";`;
+// The day's move to `target` (fund: weight) with the reason `why`, then the row. A check day
+// rebalances to the target even when it has not changed (the weights drifted with the prices).
+const btMixLoop = (rowExtra) => `      const key = JSON.stringify(target);
+      if (key !== applied || waiting || rebalance) {
+        const first = applied === null, mv = moveTo(target, i, p.splitDays, waiting && key === pendingKey);
+        fee += mv.fee; waiting = mv.waiting; pendingKey = waiting ? key : null;
+        if (!waiting) applied = key;
+        if (mv.sold.length || mv.bought.length) {
+          action = first ? "start" : verbOf(mv);
+          const moved = (mv.sold.length ? "Sold " + names(mv.sold) : "") + (mv.sold.length && mv.bought.length ? ", bought " : mv.bought.length ? "Bought " : "") + (mv.bought.length ? names(mv.bought) : "");
+          note = moved + ": " + why + (mv.waiting ? "; buys " + names(mv.queued) + " at the next close" : "");
+        }
+      } else if (contributed > 0) fee += deploy(contributed, target, i);
+      holdings.push({ date: data.dates[i], h: Object.assign({}, sh), cash: cash });
+${WEEKLY_MONTH_END_SNIPPET}
+${END_ROW_ACTION}
+      if (contributed !== 0 || logDay || action !== "hold") {
+        const value = worth(i), main = mainFund(i);
+        log.push({ date: data.dates[i], value: value, action: action, note: note, held: heldText(),
+          price: main ? priceOf(main, i) : 0, holdingsValue: value - cash, cash: cash, contributed: contributed,
+          invested: invested, fee: fee, feesPaid: feesPaid,
+${rowExtra}
+        });
+      }`;
+const BT_MIX_DAY_HEAD = `      const month = data.dates[i].slice(0, 7);
+      let contributed = 0, action = "hold", note = "", fee = 0;
+      if (i > p.startIdx) cash *= 1 + dayRate;
+      if (p.contributions && p.contributions[data.dates[i]]) {
+        const amt = p.contributions[data.dates[i]];
+        cash += amt; contributed = amt; invested += amt; action = "contribution";
+        if (cash < 0) { const was = heldText(); fee += cover(i); note = "withdrawal — sold " + was; }
+      }`;
+const btMixFundCheck = (id, said) => `    if (${id} !== "cash" && !data[${id}]) throw new Error("No prices for " + ${said} + " (data." + ${id} + ")");`;
+
+// #85 Momentum vote (row 30; rows 12 and 197 are the same vote over lines or settings): the share
+// of the money in the fund equals the share of the lookbacks over which the signal is up.
+CODE[85] = `{
+  name: "${BT}Momentum vote",
+  params: [
+${btChoice("fund", "Fund held", "The fund the votes buy.", "Hold a share of the money in {}", "tqqq", BT_FUND_OPTIONS)}
+${btSignalParam("equal to the share of {}'s lookbacks")}
+${btNum("shortest", "Shortest lookback (days)", "The shortest return window counted.", "from {} days", 63, BT_DAYS)}
+${btNum("longest", "Longest lookback (days)", "The longest return window counted.", "to {} days", 252, BT_DAYS)}
+${btNum("count", "Lookbacks", "How many lookbacks, spread evenly from the shortest to the longest.", "({} of them, evenly spaced)", 4, btSteps(2, 12, 1))}
+${btNum("level", "Up means above (%)", "A lookback counts as up when the return over it is above this.", "whose return is above {}.", 0, btSteps(-30, 30, 0.5), "%")}
+${btWhenParam("Counted, and the shares reset, at {}.")}
+${btChoice("park", "The rest in", "What the rest of the money is in.", "The rest is held in {}.", "cash", BT_OUT_OPTIONS)}
+    ${mixCostParams("Yearly rate earned on money held in cash.")}
+  ],
+  columns: [
+    { key: "votes", label: "Votes", tip: "How many of the lookbacks read up at the last check." },
+    { key: "share", label: "Share", tip: "The share of the account in the fund at the close, in percent." }
+  ],
+  run(data, p) {
+    const log = [], FUND = p.fund || "tqqq", FUND_NAME = FUND.toUpperCase(), SIG = p.signal || "qqq", S = data[SIG], SIG_NAME = SIG.toUpperCase(), PARK = p.park || "cash";
+    if (!data[FUND]) throw new Error("No prices for " + FUND_NAME + " (data." + FUND + ")");
+    if (!S) throw new Error("No prices for " + SIG_NAME + " (data." + SIG + ")");
+${btMixFundCheck("PARK", "PARK.toUpperCase()")}
+${BT_MIX_HEAD}
+    const a = Math.max(1, Math.round(+p.shortest) || 63), b = Math.max(a, Math.round(+p.longest) || 252), K = Math.max(1, Math.round(+p.count) || 4), LEVEL = (+p.level || 0) / 100;
+    const lookbacks = Array.from({ length: K }, (_, k) => Math.round(K === 1 ? a : a + (b - a) * k / (K - 1)));
+    const votesAt = (i) => { let v = 0; for (const L of lookbacks) { if (!(i - L >= 0 && S[i] > 0 && S[i - L] > 0)) return null; if (S[i] / S[i - L] - 1 > LEVEL) v++; } return v; };
+    const targetOf = (v) => { const w = v === null ? 0 : v / K, t = {}; if (w > 0) t[FUND] = w; if (PARK !== "cash" && w < 1) t[PARK] = 1 - w; return t; };
+    // The last check before the Entry decides what the Entry holds.
+    let votes = null;
+    for (let j = p.startIdx - 1; j >= 0; j--) if (isCheck(j)) { votes = votesAt(j); break; }
+    let applied = null, waiting = false, pendingKey = null, why = votes === null ? "no full lookback yet: all in " + (PARK === "cash" ? "cash" : PARK.toUpperCase()) : votes + " of " + K + " lookbacks up at " + WHEN_SAID;
+    for (let i = p.startIdx; i <= p.endIdx; i++) {
+${BT_MIX_DAY_HEAD}
+      let rebalance = false;
+      if (isCheck(i)) { const v = votesAt(i); if (v !== null) { rebalance = true; why = v + " of " + K + " lookbacks up at " + WHEN_SAID + " (" + lookbacks.join(", ") + " days)"; votes = v; } }
+      const target = targetOf(votes);
+${btMixLoop(`          votes: votes, share: value > 0 ? (sh[FUND] || 0) * priceOf(FUND, i) / value * 100 : 0,`)}
+    }
+    return { log, holdings, lines: [{ key: "share", label: FUND_NAME + " share", unit: "%" }, { key: "votes", label: "Lookbacks up (of " + K + ")", unit: "num" }] };
+  }
+}`;
+
+// #92 Leverage ladder (row 74): the 3x fund while the signal's volatility is low, the 2x fund in
+// the middle band, the 1x fund (or cash) above it.
+CODE[92] = `{
+  name: "${BT}Leverage ladder",
+  params: [
+${btSignalParam("Read {}'s volatility")}
+${btNum("window", "Over (days)", "How many trading days the volatility covers.", "over the last {} days.", 20, BT_DAYS)}
+${btChoice("fundLow", "Below the first level", "The fund held while volatility is under the first level.", "Hold {} while it is under", "tqqq", BT_OUT_OPTIONS)}
+${btNum("level1", "First level (%)", "The yearly volatility, in percent, under which the first fund is held.", "{} a year,", 20, btSweep(btSteps(5, 60, 0.5), btSteps(62, 150, 2)), "%")}
+${btChoice("fundMid", "Between the levels", "The fund held between the two levels.", "{} between that and", "qld", BT_OUT_OPTIONS)}
+${btNum("level2", "Second level (%)", "The yearly volatility above which the top fund is held. At or under the first level the two are one line.", "{},", 35, btSweep(btSteps(5, 60, 0.5), btSteps(62, 150, 2)), "%")}
+${btChoice("fundHigh", "Above the second level", "The fund held while volatility is above the second level.", "and {} above it.", "qqq", BT_OUT_OPTIONS)}
+${btWhenParam("Checked at {}.", "day")}
+    ${mixCostParams("Yearly rate earned on money held in cash.")}
+  ],
+  columns: [
+    { key: "vol", label: "Volatility", tip: "The signal fund's volatility over the window, as a yearly rate in percent." },
+    { key: "rung", label: "Rung", tip: "Which band the volatility sat in at the last check: low, middle or high." }
+  ],
+  run(data, p) {
+    const log = [], SIG = p.signal || "qqq", S = data[SIG], SIG_NAME = SIG.toUpperCase();
+    if (!S) throw new Error("No prices for " + SIG_NAME + " (data." + SIG + ")");
+    const FUNDS = { low: p.fundLow || "tqqq", mid: p.fundMid || "qld", high: p.fundHigh || "qqq" };
+    for (const rung of Object.keys(FUNDS)) if (FUNDS[rung] !== "cash" && !data[FUNDS[rung]]) throw new Error("No prices for " + FUNDS[rung].toUpperCase() + " (data." + FUNDS[rung] + ")");
+${BT_MIX_HEAD}
+${BT_SUMS_SNIPPET}
+    const W = Math.max(2, Math.round(+p.window) || 20), L1 = +p.level1 || 0, L2 = Math.max(L1, +p.level2 || 0);
+    const sums = btReturnSums(S, p.endIdx);
+    const volAt = (i) => { const w = btWindow(sums, i, W); return w ? w.sd * Math.sqrt(252) * 100 : null; };
+    const rungOf = (v) => (v === null ? null : v < L1 ? "low" : v > L2 ? "high" : "mid");
+    const nameOf = (f) => (f === "cash" ? "cash" : f.toUpperCase());
+    let rung = null, v0 = null;
+    for (let j = p.startIdx - 1; j >= 0; j--) if (isCheck(j)) { v0 = volAt(j); rung = rungOf(v0); break; }
+    let applied = null, waiting = false, pendingKey = null, why = rung === null ? "no full window yet: in cash" : SIG_NAME + " volatility " + v0.toFixed(1) + "% at the last check before the Entry: the " + rung + " rung, " + nameOf(FUNDS[rung]);
+    for (let i = p.startIdx; i <= p.endIdx; i++) {
+${BT_MIX_DAY_HEAD}
+      let rebalance = false;
+      if (isCheck(i)) { const v = volAt(i), r = rungOf(v); if (r !== null && r !== rung) why = SIG_NAME + " volatility " + v.toFixed(1) + "% at " + WHEN_SAID + ": the " + r + " rung, " + nameOf(FUNDS[r]); if (r !== null) rung = r; }
+      const fund = rung === null ? "cash" : FUNDS[rung], target = fund === "cash" ? {} : { [fund]: 1 };
+${btMixLoop(`          vol: volAt(i), rung: rung, level1: L1, level2: L2,`)}
+    }
+    return { log, holdings, lines: [{ key: "vol", label: SIG_NAME + " " + W + "-day volatility", unit: "%" }, { key: "level1", label: "First level", unit: "%" }, { key: "level2", label: "Second level", unit: "%" }] };
+  }
+}`;
+
+// #95 Four-way rotation (row 114): at each check the slot whose signal fund has the best return
+// over the lookback is held, through the fund set for that slot; the park when the best did not
+// beat the level. A slot whose signal is "none" is out of the race.
+const BT_SLOT_SIGNALS = [{ value: "none", label: "none" }].concat(BT_SIGNAL_OPTIONS);
+const btSlot = (k, sig, hold) => [
+  btChoice("sig" + k, "Slot " + k + " signal", "The fund whose return is compared. None takes the slot out of the race.", (k === 1 ? "Compare the returns of {}" : "{}") + (k < 4 ? "," : "") , sig, BT_SLOT_SIGNALS),
+  btChoice("hold" + k, "Slot " + k + " holds", "The fund held when this slot's signal leads.", "(when it leads, hold {})" + (k < 4 ? "," : "."), hold, BT_OUT_OPTIONS)].join("\n");
+CODE[95] = `{
+  name: "${BT}Four-way rotation",
+  params: [
+${btNum("lookback", "Return over (days)", "How many trading days the returns compared cover.", "Over the last {} days:", 126, BT_DAYS)}
+${btSlot(1, "qqq", "tqqq")}
+${btSlot(2, "spy", "spxl")}
+${btSlot(3, "soxx", "soxl")}
+${btSlot(4, "gld", "gld")}
+${btNum("level", "The leader must beat (%)", "The leader's return must be above this, else the park is held.", "The leader must be up more than {}, else", 0, btSteps(-30, 30, 0.5), "%")}
+${btChoice("park", "Else hold", "What the money is in when no slot's return is above the level.", "hold {}.", "cash", BT_OUT_OPTIONS)}
+${btWhenParam("Checked at {}.")}
+    ${mixCostParams("Yearly rate earned on money held in cash.")}
+  ],
+  columns: [
+    { key: "leader", label: "Leader", tip: "The slot's signal fund with the best return at the last check." },
+    { key: "leadRet", label: "Leader's return", tip: "The leader's return over the lookback, in percent." }
+  ],
+  run(data, p) {
+    const log = [], L = Math.max(1, Math.round(+p.lookback) || 126), LEVEL = (+p.level || 0) / 100, PARK = p.park || "cash";
+    const slots = [1, 2, 3, 4].map(k => ({ sig: p["sig" + k] || "none", hold: p["hold" + k] || "cash" })).filter(s => s.sig !== "none");
+    if (!slots.length) throw new Error("The rotation needs at least one slot with a signal fund");
+    for (const s of slots) { if (!data[s.sig]) throw new Error("No prices for " + s.sig.toUpperCase() + " (data." + s.sig + ")"); if (s.hold !== "cash" && !data[s.hold]) throw new Error("No prices for " + s.hold.toUpperCase() + " (data." + s.hold + ")"); }
+${btMixFundCheck("PARK", "PARK.toUpperCase()")}
+${BT_MIX_HEAD}
+    const ret = (arr, i) => (i - L >= 0 && arr[i - L] > 0 && arr[i] > 0 ? arr[i] / arr[i - L] - 1 : NaN);
+    const decide = (i) => {
+      let best = null;
+      for (const s of slots) { const r = ret(data[s.sig], i); if (r !== r) return null; if (!best || r > best.r) best = { sig: s.sig, hold: s.hold, r: r }; }
+      const fund = best.r > LEVEL ? best.hold : PARK;
+      return { fund: fund, leader: best.sig.toUpperCase(), r: best.r, why: best.sig.toUpperCase() + " led with " + pct(best.r) + " over " + L + " days at " + WHEN_SAID + (best.r > LEVEL ? "" : ", under the level " + pct(LEVEL) + ": " + (PARK === "cash" ? "cash" : PARK.toUpperCase())) };
+    };
+    let pick = null;
+    for (let j = p.startIdx - 1; j >= 0; j--) if (isCheck(j)) { pick = decide(j); break; }
+    let applied = null, waiting = false, pendingKey = null, why = pick ? pick.why + " (before the Entry)" : "no full lookback yet: in " + (PARK === "cash" ? "cash" : PARK.toUpperCase());
+    for (let i = p.startIdx; i <= p.endIdx; i++) {
+${BT_MIX_DAY_HEAD}
+      let rebalance = false;
+      if (isCheck(i)) { const d = decide(i); if (d && (!pick || d.fund !== pick.fund)) why = d.why; if (d) pick = d; }
+      const fund = pick ? pick.fund : PARK, target = fund === "cash" ? {} : { [fund]: 1 };
+${btMixLoop(`          leader: pick ? pick.leader : null, leadRet: pick ? pick.r * 100 : null,`)}
+    }
+    return { log, holdings, lines: [{ key: "leadRet", label: "Leader's " + L + "-day return", unit: "%" }] };
+  }
+}`;
+
+// #100 CPPI, constant-proportion portfolio insurance (row 191): the fund is held in the amount of
+// the multiplier times the cushion, the account's value above a floor; the rest in the park.
+CODE[100] = `{
+  name: "${BT}CPPI",
+  params: [
+${btChoice("fund", "Fund held", "The fund the cushion is invested in.", "Hold {} worth", "tqqq", BT_FUND_OPTIONS)}
+${btNum("multiplier", "Multiplier", "How many times the cushion goes into the fund: 3 means a 20% fall in the fund costs the whole cushion. Above the account's worth it is all in.", "{} times the cushion, the account's value above a floor", 3, btSteps(1, 8, 0.25))}
+${btNum("floor", "Floor (%)", "The floor as a share of the account's reference value.", "at {}", 80, btSteps(50, 98, 1), "%")}
+${btChoice("floorOf", "Of", "What the floor is a share of: the account's highest value so far (it ratchets up and never down), or its value at the Entry, growing at the cash rate, plus the same share of each deposit.", "of {}.", "peak", [{ value: "peak", label: "its highest value so far" }, { value: "start", label: "its start, grown at the cash rate" }])}
+${btWhenParam("The amount is reset at {}.", "week")}
+${btChoice("park", "The rest in", "What the rest of the money is in.", "The rest is held in {}.", "cash", BT_OUT_OPTIONS)}
+    ${mixCostParams("Yearly rate earned on money held in cash, and the floor's growth in the start mode.")}
+  ],
+  columns: [
+    { key: "floorValue", label: "Floor", tip: "The floor in dollars at the close." },
+    { key: "share", label: "Share", tip: "The share of the account in the fund at the close, in percent." }
+  ],
+  run(data, p) {
+    const log = [], FUND = p.fund || "tqqq", FUND_NAME = FUND.toUpperCase(), PARK = p.park || "cash";
+    if (!data[FUND]) throw new Error("No prices for " + FUND_NAME + " (data." + FUND + ")");
+${btMixFundCheck("PARK", "PARK.toUpperCase()")}
+${BT_MIX_HEAD}
+    const M = +p.multiplier || 3, FLOOR = (+p.floor || 0) / 100, PEAK = p.floorOf !== "start";
+    let peak = p.initial, floorStart = p.initial * FLOOR, exposure = null;
+    const floorAt = () => (PEAK ? peak * FLOOR : floorStart);
+    const exposureAt = (value) => (value > 0 ? Math.max(0, Math.min(1, M * (value - floorAt()) / value)) : 0);
+    const targetOf = (e) => { const t = {}; if (e > 0) t[FUND] = e; if (PARK !== "cash" && e < 1) t[PARK] = 1 - e; return t; };
+    let applied = null, waiting = false, pendingKey = null, why = "";
+    for (let i = p.startIdx; i <= p.endIdx; i++) {
+${BT_MIX_DAY_HEAD}
+      if (!PEAK) { if (i > p.startIdx) floorStart *= 1 + dayRate; floorStart += FLOOR * contributed; }
+      const value = worth(i);
+      if (value > peak) peak = value;
+      let rebalance = false;
+      if (exposure === null || isCheck(i)) {
+        const e = exposureAt(value);
+        rebalance = exposure !== null;
+        why = "cushion " + Math.round(Math.max(0, value - floorAt())) + " above the floor " + Math.round(floorAt()) + ", " + M + " times it is " + Math.round(e * 100) + "% of the account" + (exposure === null ? "" : ", reset at " + WHEN_SAID);
+        exposure = e;
+      }
+      const target = targetOf(exposure);
+${btMixLoop(`          floorValue: floorAt(), share: value > 0 ? (sh[FUND] || 0) * priceOf(FUND, i) / value * 100 : 0,`)}
+    }
+    return { log, holdings, lines: [{ key: "share", label: FUND_NAME + " share", unit: "%" }] };
+  }
+}`;
+
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get
 // TQQQ's price as the chart's first panel, their own lines under it at full height, and their

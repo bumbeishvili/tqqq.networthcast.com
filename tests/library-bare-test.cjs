@@ -1,0 +1,215 @@
+/*
+ * Library entries #84-#107, "Bare test - …": the building blocks of the sheet "TQQQ strategy building blocks (200)"
+ * at their textbook settings (the user, 28 November 2026: "lets implement all of them, first call them bare test ...
+ * I want whatever can be variable to be variable"; the Bare test section of js/strategy-library-code.js). Pure Node,
+ * on the repo's own price history. Checks:
+ *   1. each has a card named "Bare test - …", tag bare, runnable; its settings all have options holding the default;
+ *      cash interest and trading cost are there and fit: false; a fund held, a fund held while out and one trade per
+ *      day are settings wherever the rule has them;
+ *   2. each runs Q1 2010 to Q4 2025 at its defaults with a row for every day and trades in it;
+ *   3. every setting Fit may move changes the run when moved (in the mode it belongs to): nothing is wired to nothing;
+ *   4. each reading, as the log carries it, equals the same number computed here from the prices alone, on every
+ *      row of 2010-2025, and the fund held follows the rule on it: a threshold rule holds the fund exactly on the rows
+ *      its reading passes the level (a switch at one close so the holding and the reading are read at the same row);
+ *      a rule with two levels or a memory switches only on rows its reading allows;
+ *   5. the four mixed-fund entries: the vote's share is its votes over the count after a check, the ladder holds the
+ *      rung's fund, the rotation holds the leader's fund, CPPI's share is the multiplier times the cushion.
+ *
+ *   node tests/library-bare-test.cjs
+ */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const { CODE, data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
+
+let failures = 0;
+const ck = (name, ok, detail) => {
+  if (ok) return;
+  failures++;
+  console.log('  FAIL  ' + name + (detail ? '   ' + detail : ''));
+};
+const NEW = Object.keys(CODE).map(Number).filter(n => n >= 84 && n <= 107).sort((a, b) => a - b);
+const { dates, tqqq: T, qqq: Q, spy: SPY, gld: GLD, soxx: SOXX } = data, at = d => dates.findIndex(x => x >= d);
+const A = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
+const run = (n, settings = {}) => { const st = strategyOf(n); return st.run(data, { ...defaultsOf(st), ...settings, initial: 100000, contributions: {}, startIdx: A, endIdx: END, dailyDisplay: true }).log; };
+const optValue = o => (o && typeof o === 'object' ? o.value : o);
+const near = (a, b, tol) => (a === null || a === undefined) && (b === null || b === undefined) ? true : Math.abs(a - b) <= tol;
+const TRADES = ['buy', 'sell', 'switch', 'rebalance'];
+
+const stub = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : stub), apply: () => stub });
+const page = { console, window: {}, document: stub, localStorage: stub, setTimeout: () => 0 };
+vm.createContext(page);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
+
+// ---- 1. Cards and settings ----
+ck('24 entries, #84 to #107', NEW.length === 24 && NEW[0] === 84 && NEW[23] === 107, NEW.join());
+for (const n of NEW) {
+  const st = strategyOf(n), card = page.LIBRARY.find(e => e.n === n), params = settingsOf(st), ids = params.map(p => p.id);
+  ck(`#${n} has a card "Bare test - …", tag bare, runnable`, !!card && card.name === st.name && /^Bare test - /.test(card.name) && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
+  ck(`#${n} card: the rules end with the settings sentence and the switch rule`, !!card && /\n\nAs settings: .*A switch between two funds sells at one close and buys at the next\.$/.test(card.rules));
+  ck(`#${n} card: the note gives its numbers`, !!card && /Q1 2010 to Q4 2025, \$100K once: [\d.]+% a year, max drawdown [\d.]+%/.test(card.reported));
+  const D = defaultsOf(st);
+  const offOptions = params.filter(p => !Array.isArray(p.options) || !p.options.some(o => optValue(o) === D[p.id]));
+  ck(`#${n} every setting has options holding its default`, offOptions.length === 0, offOptions.map(p => p.id).join());
+  const costs = params.filter(p => p.id === 'cashRate' || p.id === 'tradeCost');
+  ck(`#${n} has cash interest and trading cost, both fit: false`, costs.length === 2 && costs.every(p => p.fit === false));
+  ck(`#${n} has one trade per day as a setting`, ids.includes('splitDays'));
+  const funds = params.filter(p => Array.isArray(p.options) && p.options.some(o => optValue(o) === 'tqqq'));
+  ck(`#${n} has at least two fund settings`, funds.length >= 2, funds.map(p => p.id).join());
+}
+
+// ---- 2. Runs at the defaults ----
+const logs = {};
+for (const n of NEW) {
+  try { logs[n] = run(n); } catch (e) { ck(`#${n} runs at its defaults`, false, e.message); continue; }
+  const log = logs[n];
+  ck(`#${n} logs a row for every day of 2010-2025`, log.length === END - A + 1, log.length);
+  ck(`#${n} trades on those years`, log.filter(r => TRADES.includes(r.action)).length > 0);
+}
+
+// ---- 3. Every setting Fit may move changes the run ----
+// A setting that acts in one mode is tried in that mode; the way back of #104 shows at a short window.
+const CONTEXT = { 87: { level: { needReturn: true } }, 97: { avgDays: { mode: 'average' }, level: { mode: 'level' } }, 98: { months: { mode: 'rise' }, rise: { mode: 'rise' } },
+  104: { wayBack: { window: 63, age: 10 } }, 106: { level: { mode: 'return' }, riskFund: { mode: 'ratio' } } };
+const shape = log => log.map(r => r.value.toFixed(2) + (r.held || '')).join('|');
+for (const n of NEW) {
+  if (!logs[n]) continue;
+  const st = strategyOf(n), D = defaultsOf(st), dead = [];
+  for (const prm of settingsOf(st)) {
+    if (prm.fit === false || prm.id === 'splitDays') continue;
+    const ctx = (CONTEXT[n] || {})[prm.id] || {};
+    const base = shape(Object.keys(ctx).length ? run(n, ctx) : logs[n]);
+    const values = prm.options.map(optValue).filter(v => v !== D[prm.id]);
+    const pick = typeof D[prm.id] === 'number' && values.every(v => typeof v === 'number') ? values.reduce((b, v) => (Math.abs(v - D[prm.id]) > Math.abs(b - D[prm.id]) ? v : b), values[0]) : values[0];
+    let changed = false, error = null;
+    try { changed = shape(run(n, { ...ctx, [prm.id]: pick })) !== base; } catch (e) { error = e.message; }
+    if (error) dead.push(`${prm.id}=${JSON.stringify(pick)} threw ${error.slice(0, 60)}`);
+    else if (!changed) dead.push(`${prm.id}=${JSON.stringify(pick)} changed nothing`);
+  }
+  ck(`#${n} every setting Fit may move changes the run`, dead.length === 0, dead.join('; '));
+}
+
+// ---- 4. The readings against an independent computation, and the holding against the reading ----
+const logRet = (px, i) => (px[i] > 0 && px[i - 1] > 0 ? Math.log(px[i] / px[i - 1]) : 0);
+const stats = (px, i, W) => { const rs = []; for (let k = i - W + 1; k <= i; k++) rs.push(logRet(px, k)); const m = rs.reduce((s, x) => s + x, 0) / W, v = rs.reduce((s, x) => s + (x - m) * (x - m), 0) / W; let rr = 0; for (let k = i - W + 1; k <= i; k++) rr += logRet(px, k) * logRet(px, k - 1); return { m, v, sd: Math.sqrt(v), rr: rr / W }; };
+const simpleRet = (px, i, L) => (px[i] / px[i - L] - 1) * 100;
+const rowsOf = (n, settings) => { const log = settings ? run(n, settings) : logs[n]; return log.map(r => ({ r, i: at(r.date) })); };
+// A threshold rule: the reading as computed here, and the fund held exactly where the reading passes.
+const threshold = (n, name, readingOf, passes, tol, settings, fund = 'TQQQ') => {
+  if (!logs[n]) return;
+  const rows = rowsOf(n, settings), offReading = [], offHeld = [];
+  for (const { r, i } of rows) {
+    const mine = readingOf(i);
+    if (!near(mine, r.reading, tol)) offReading.push(`${r.date}: ${r.reading} vs ${mine}`);
+    const shouldHold = passes(mine, r.level, i);
+    if ((r.held === fund) !== shouldHold) offHeld.push(`${r.date}: ${r.held}, reading ${r.reading} level ${r.level}`);
+  }
+  ck(`#${n} ${name}: the reading equals the independent one on every row`, offReading.length === 0, offReading.slice(0, 3).join(' | '));
+  ck(`#${n} ${name}: ${fund} is held exactly where the reading passes`, offHeld.length === 0, `${offHeld.length} rows: ` + offHeld.slice(0, 3).join(' | '));
+};
+// A rule with two levels or a memory: the reading as computed here, and each switch where its reading allows it.
+const switches = (n, name, readingOf, intoOk, outOk, tol, settings, fund = 'TQQQ') => {
+  if (!logs[n]) return;
+  const rows = rowsOf(n, settings), offReading = [], offSwitch = [];
+  let count = 0;
+  for (let k = 0; k < rows.length; k++) {
+    const { r, i } = rows[k], mine = readingOf(i);
+    if (!near(mine, r.reading, tol)) offReading.push(`${r.date}: ${r.reading} vs ${mine}`);
+    if (k === 0) continue;
+    const was = rows[k - 1].r.held === fund, now = r.held === fund;
+    if (was !== now) { count++; if (!(now ? intoOk(mine, r) : outOk(mine, r))) offSwitch.push(`${r.date}: ${now ? 'into' : 'out of'} ${fund} at reading ${r.reading}`); }
+  }
+  ck(`#${n} ${name}: the reading equals the independent one on every row`, offReading.length === 0, offReading.slice(0, 3).join(' | '));
+  ck(`#${n} ${name}: each of the ${count} switches comes where its reading allows`, count > 0 && offSwitch.length === 0, offSwitch.slice(0, 3).join(' | '));
+};
+const ONE_CLOSE = { splitDays: false };   // a park fund: the switch at one close, so the holding is read on the reading's row
+threshold(84, 'time-series momentum', i => simpleRet(Q, i, 252), (x, level) => x > level, 1e-9);
+threshold(86, 'risk-adjusted momentum', i => { const s = stats(Q, i, 126); return s.m / s.sd * Math.sqrt(252); }, (x, level) => x > level, 1e-9);
+threshold(87, 'smooth momentum', i => { let up = 0; for (let k = i - 251; k <= i; k++) if (Q[k] > Q[k - 1]) up++; return up / 252 * 100; }, (x, level, i) => x > level && simpleRet(Q, i, 252) > 0, 1e-9);
+switches(88, 'distance from the high', i => { let m = 0; for (let k = i - 251; k <= i; k++) m = Math.max(m, Q[k]); return (1 - Q[i] / m) * 100; }, x => x <= 7, x => x > 10, 1e-9);
+threshold(89, 'short-term reversal', i => simpleRet(Q, i, 5), (x, level) => x < level, 1e-9, ONE_CLOSE);
+threshold(90, 'volatility switch', i => stats(Q, i, 20).sd * Math.sqrt(252) * 100, (x, level) => x < level, 1e-9, ONE_CLOSE);
+threshold(91, 'volatility trend', i => stats(Q, i, 10).sd / stats(Q, i, 60).sd, (x, level) => x < level, 1e-9);
+threshold(93, 'drift against drag', i => stats(Q, i, 252).m / stats(Q, i, 63).v, (x, level) => x > level, 1e-6, ONE_CLOSE);
+threshold(94, 'autocorrelation regime', i => { const s = stats(Q, i, 126); return (s.rr - s.m * s.m) / s.v; }, (x, level) => x >= level, 1e-9, ONE_CLOSE);
+threshold(96, 'credit change', i => data.nfci[i] - data.nfci[i - 40], (x, level) => !(x > level), 1e-9);
+threshold(97, 'credit spread', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9);
+threshold(98, 'short rate', i => data.shortRate[i], (x, level) => x < level, 1e-9, ONE_CLOSE);
+switches(99, 'IBS', i => (Q[i] - data.qqqLow[i]) / (data.qqqHigh[i] - data.qqqLow[i]), x => x < 0.2, x => x > 0.8, 1e-9);
+{ // ADX, Wilder's, written again here
+  const adx = (i) => {
+    const N = 14; let trS = 0, pS = 0, mS = 0, count = 0, dxSum = 0, dxCount = 0, a = NaN, pdi = NaN, mdi = NaN;
+    for (let k = A - 3000; k <= i; k++) {
+      const H = data.qqqHigh, L = data.qqqLow;
+      const tr = Math.max(H[k] - L[k], Math.abs(H[k] - Q[k - 1]), Math.abs(L[k] - Q[k - 1])), up = H[k] - H[k - 1], down = L[k - 1] - L[k];
+      const pdm = up > down && up > 0 ? up : 0, mdm = down > up && down > 0 ? down : 0;
+      if (count < N) { trS += tr; pS += pdm; mS += mdm; count++; } else { trS += tr - trS / N; pS += pdm - pS / N; mS += mdm - mS / N; }
+      if (count < N) continue;
+      pdi = 100 * pS / trS; mdi = 100 * mS / trS; const dx = 100 * Math.abs(pdi - mdi) / (pdi + mdi);
+      if (dxCount < N) { dxSum += dx; dxCount++; if (dxCount === N) a = dxSum / N; } else a = (a * (N - 1) + dx) / N;
+    }
+    return { a, pdi, mdi };
+  };
+  const cache = new Map(), adxAt = i => { if (!cache.has(i)) cache.set(i, adx(i)); return cache.get(i); };
+  // One recomputation a row from 3,000 bars back is slow for 4,025 rows; a stride of 40 rows and the rows around the switches.
+  if (logs[101]) {
+    const rows = rowsOf(101), picked = rows.filter((x, k) => k % 40 === 0 || (k > 0 && rows[k - 1].r.held !== x.r.held)), off = [];
+    for (const { r, i } of picked) { const m = adxAt(i); if (!near(m.a, r.reading, 1e-6) || (r.held === 'TQQQ') !== (m.a > 20 && m.pdi > m.mdi)) off.push(`${r.date}: ${r.reading} vs ${m.a.toFixed(4)}, held ${r.held}`); }
+    ck(`#101 ADX: on ${picked.length} rows the reading and the holding match Wilder's recomputed here`, off.length === 0, off.slice(0, 3).join(' | '));
+  }
+}
+threshold(102, 'efficiency ratio', i => { let path = 0; for (let k = i - 19; k <= i; k++) path += Math.abs(Q[k] - Q[k - 1]); return Math.abs(Q[i] - Q[i - 20]) / path; }, (x, level, i) => x > level && Q[i] > Q[i - 20], 1e-9);
+{ // the SAR: the price is above it exactly while the fund is held
+  if (logs[103]) { const off = logs[103].filter(r => (r.held === 'TQQQ') !== (r.reading >= 0)); ck('#103 parabolic SAR: TQQQ is held exactly while the price is at or above its SAR', off.length === 0, off.slice(0, 3).map(r => r.date + ' ' + r.reading).join(' | ')); }
+}
+// Two equal closes (QQQ on 4 and 5 January 2010): the later one is the high, so the count starts again there.
+switches(104, 'days since the high', i => { let m = 0, atK = i; for (let k = i - 251; k <= i; k++) if (Q[k] >= m) { m = Q[k]; atK = k; } return i - atK; }, x => x === 0, x => x > 60, 0);
+threshold(105, 'worst day', i => { let w = Infinity; for (let k = i - 19; k <= i; k++) w = Math.min(w, (T[k] / T[k - 1] - 1) * 100); return w; }, (x, level) => !(x < level), 1e-9);
+threshold(106, 'gold against stocks', i => { let s = 0; for (let k = i - 199; k <= i; k++) s += GLD[k] / SPY[k]; return ((GLD[i] / SPY[i]) / (s / 200) - 1) * 100; }, (x, level) => !(x > level), 1e-9);
+{ // CUSUM, run again here from the first row of the data
+  if (logs[107]) {
+    const state = new Map(); let isIn = true, down = 0, up = 0;
+    for (let i = 0; i <= END; i++) { const r = i > 0 && Q[i] > 0 && Q[i - 1] > 0 ? (Q[i] / Q[i - 1] - 1) * 100 : 0; down = Math.max(0, down - r - 0.1); up = Math.max(0, up + r - 0.1); if (isIn && down > 5) { isIn = false; down = 0; up = 0; } else if (!isIn && up > 5) { isIn = true; down = 0; up = 0; } state.set(i, { isIn, sum: isIn ? -down : up }); }
+    const off = rowsOf(107).filter(({ r, i }) => (r.held === 'TQQQ') !== state.get(i).isIn || !near(state.get(i).sum, r.reading, 1e-9));
+    ck('#107 CUSUM: the sums and the holding match the same walk written again here', off.length === 0, off.slice(0, 3).map(({ r }) => r.date + ' ' + r.held + ' ' + r.reading).join(' | '));
+  }
+}
+
+// ---- 5. The mixed-fund entries ----
+const monthEnd = i => dates[i + 1].slice(0, 7) !== dates[i].slice(0, 7);
+if (logs[85]) { // the vote: at a month's last close the share is the votes over 4, the votes counted here
+  const off = [];
+  for (const { r, i } of rowsOf(85)) {
+    if (!monthEnd(i)) continue;
+    let v = 0; for (const L of [63, 126, 189, 252]) if (Q[i] / Q[i - L] - 1 > 0) v++;
+    if (r.votes !== v || !near(r.share, v / 4 * 100, 0.1)) off.push(`${r.date}: votes ${r.votes} (${v}), share ${r.share && r.share.toFixed(2)}`);
+  }
+  ck('#85 momentum vote: at each month end the votes are the independent count and the share is votes over 4', off.length === 0, off.slice(0, 3).join(' | '));
+}
+if (logs[92]) { // the ladder, at one close: the fund of the rung the volatility sits in
+  const off = rowsOf(92, ONE_CLOSE).filter(({ r, i }) => { const v = stats(Q, i, 20).sd * Math.sqrt(252) * 100, fund = v < 20 ? 'TQQQ' : v > 35 ? 'QQQ' : 'QLD'; return r.held !== fund; });
+  ck('#92 leverage ladder: the fund held is the rung\'s on every row', off.length === 0, off.slice(0, 3).map(({ r }) => r.date + ' ' + r.held).join(' | '));
+}
+if (logs[95]) { // the rotation, at one close: after a month end the leader's fund
+  const rows = rowsOf(95, ONE_CLOSE), off = [];
+  for (let k = 1; k < rows.length; k++) {
+    const { r, i } = rows[k]; if (!monthEnd(rows[k - 1].i)) continue;
+    const j = rows[k - 1].i, rets = { QQQ: Q[j] / Q[j - 126] - 1, SPY: SPY[j] / SPY[j - 126] - 1, SOXX: SOXX[j] / SOXX[j - 126] - 1, GLD: GLD[j] / GLD[j - 126] - 1 };
+    const lead = Object.keys(rets).sort((a, b) => rets[b] - rets[a])[0], fund = rets[lead] > 0 ? { QQQ: 'TQQQ', SPY: 'SPXL', SOXX: 'SOXL', GLD: 'GLD' }[lead] : 'CASH';
+    if (rows[k - 1].r.leader !== lead || r.held !== fund) off.push(`${r.date}: leader ${rows[k - 1].r.leader} (${lead}), held ${r.held} (${fund})`);
+  }
+  ck('#95 four-way rotation: after each month end the leader and the fund held are the independent ones', off.length === 0, off.slice(0, 3).join(' | '));
+}
+if (logs[100]) { // CPPI: after a week's last close the share is 3 times the cushion over the value, the floor 80% of the peak
+  // The account's value is read before the day's trade, so the peak is the logged value plus that day's fee.
+  const weekOf = d => Math.floor((Date.parse(d) / 86400000 + 3) / 7), off = [];
+  let peak = 0;
+  for (const { r, i } of rowsOf(100)) {
+    peak = Math.max(peak, r.value + (r.fee || 0));
+    const floor = 0.8 * peak, e = Math.max(0, Math.min(1, 3 * (r.value - floor) / r.value)) * 100;
+    if (!near(r.floorValue, floor, 1e-6)) off.push(`${r.date}: floor ${r.floorValue} (${floor})`);
+    else if (weekOf(dates[i + 1]) !== weekOf(dates[i]) && !near(r.share, e, 0.5)) off.push(`${r.date}: share ${r.share.toFixed(2)} (${e.toFixed(2)})`);
+  }
+  ck('#100 CPPI: the floor is 80% of the peak and the share after a week\'s last close is 3 times the cushion', off.length === 0, off.slice(0, 3).join(' | '));
+}
+
+console.log(failures ? `${failures} failure(s)` : 'library-bare-test: all checks pass');
+process.exit(failures ? 1 : 0);

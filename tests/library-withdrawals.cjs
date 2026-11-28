@@ -125,7 +125,10 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
       }
     });
   });
-  ck('every strategy was checked while invested', investedCases === strategyIds.length, investedCases + ' of ' + strategyIds.length);
+  // #100 (Bare test - CPPI) holds the multiplier times the cushion, at most 3 × 20% of the account at the defaults, so
+  // it is never fully invested; its withdrawals are checked in cash and by sections 2 and 3.
+  const NEVER_FULLY_INVESTED = [100];
+  ck('every strategy was checked while invested', investedCases === strategyIds.length - NEVER_FULLY_INVESTED.filter(n => strategyIds.includes(n)).length, investedCases + ' of ' + strategyIds.length);
   ck('some strategies were checked while in cash', cashCases > 0);
 }
 
@@ -150,7 +153,8 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
   // Entries added on 2026-11-04, after the rule: no saved copy of them lacks
   // it, and their books (MIX_BOOKS_SNIPPET) pay withdrawals in cover(), which
   // sections 1-3 check like everyone else's.
-  const ADDED_AFTER_RULE = [7, 14, 52, 53, 54, 71, 74, 76];
+  // #85, #92, #95 and #100 (the Bare test entries on the mixed-fund books, 2026-11-28) the same.
+  const ADDED_AFTER_RULE = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100];
   strategyIds.filter(n => !ADDED_AFTER_RULE.includes(n)).forEach(n => {
     const lib = COST_CASH_BASE[n] || CODE[n];
     const preRule = lib.replace(WITHDRAWAL_BLOCK, '');
