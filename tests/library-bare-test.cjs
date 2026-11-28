@@ -67,6 +67,10 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', window: 252, age: 60, park: 'cash' }, before: '29.3%, 69.9%' },
   105: { name: 'Bare Worst day', defaults: { fund: 'soxl', signal: 'qid', window: 2, fall: -1, park: 'tqqq' }, map: '74.8%, 65.6%',
     textbook: { fund: 'tqqq', signal: 'tqqq', window: 20, fall: -10, park: 'cash' }, before: '37.7%, 71.2%' },
+  106: { name: 'Bare Gold against stocks', defaults: { signal: 'qld', riskFund: 'tqqq', window: 2, park: 'soxl' }, map: '80.7%, 63.6%',
+    textbook: { signal: 'gld', riskFund: 'spy', window: 200, park: 'cash' }, before: '5.2%, 74.8%' },
+  107: { name: 'Bare CUSUM', defaults: { signal: 'qld', drift: 0.59, threshold: 0.5, park: 'soxl' }, map: '104.3%, 57.6%',
+    textbook: { signal: 'qqq', drift: 0.1, threshold: 5, park: 'cash' }, before: '18.3%, 81.4%' },
 };
 
 let failures = 0;
@@ -262,15 +266,20 @@ switches(104, 'days since the high (the textbook rule)', daysSinceHigh(Q, 252), 
 const worstDayOf = (px, W) => i => { let w = Infinity; for (let k = i - W + 1; k <= i; k++) w = Math.min(w, (px[k] / px[k - 1] - 1) * 100); return w; };
 threshold(105, 'worst day (the pick: SOXL unless QID fell more than 1% in the last 2 days)', worstDayOf(data.qid, 2), (x, level) => !(x < level), 1e-9, ONE_CLOSE, 'SOXL');
 threshold(105, 'worst day (the textbook rule)', worstDayOf(T, 20), (x, level) => !(x < level), 1e-9, FITTED[105].textbook);
-threshold(106, 'gold against stocks', i => { let s = 0; for (let k = i - 199; k <= i; k++) s += GLD[k] / SPY[k]; return ((GLD[i] / SPY[i]) / (s / 200) - 1) * 100; }, (x, level) => !(x > level), 1e-9);
-{ // CUSUM, run again here from the first row of the data
-  if (logs[107]) {
-    const state = new Map(); let isIn = true, down = 0, up = 0;
-    for (let i = 0; i <= END; i++) { const r = i > 0 && Q[i] > 0 && Q[i - 1] > 0 ? (Q[i] / Q[i - 1] - 1) * 100 : 0; down = Math.max(0, down - r - 0.1); up = Math.max(0, up + r - 0.1); if (isIn && down > 5) { isIn = false; down = 0; up = 0; } else if (!isIn && up > 5) { isIn = true; down = 0; up = 0; } state.set(i, { isIn, sum: isIn ? -down : up }); }
-    const off = rowsOf(107).filter(({ r, i }) => (r.held === 'TQQQ') !== state.get(i).isIn || !near(state.get(i).sum, r.reading, 1e-9));
-    ck('#107 CUSUM: the sums and the holding match the same walk written again here', off.length === 0, off.slice(0, 3).map(({ r }) => r.date + ' ' + r.held + ' ' + r.reading).join(' | '));
-  }
-}
+const ratioOverAverage = (safe, risk, W) => i => { let s = 0; for (let k = i - W + 1; k <= i; k++) s += safe[k] / risk[k]; return ((safe[i] / risk[i]) / (s / W) - 1) * 100; };
+threshold(106, 'gold against stocks (the pick: TQQQ unless QLD/TQQQ is above its 2-day average)', ratioOverAverage(data.qld, T, 2), (x, level) => !(x > level), 1e-9, ONE_CLOSE);
+threshold(106, 'gold against stocks (the textbook rule)', ratioOverAverage(GLD, SPY, 200), (x, level) => !(x > level), 1e-9, FITTED[106].textbook);
+// CUSUM, run again here from the first row of the data, on a fund's daily returns with a drift and an alarm level
+// (a switch at one close, so the holding is read on the walk's row).
+const cusumCheck = (name, settings, px, K, H) => {
+  if (!logs[107]) return;
+  const state = new Map(); let isIn = true, down = 0, up = 0;
+  for (let i = 0; i <= END; i++) { const r = i > 0 && px[i] > 0 && px[i - 1] > 0 ? (px[i] / px[i - 1] - 1) * 100 : 0; down = Math.max(0, down - r - K); up = Math.max(0, up + r - K); if (isIn && down > H) { isIn = false; down = 0; up = 0; } else if (!isIn && up > H) { isIn = true; down = 0; up = 0; } state.set(i, { isIn, sum: isIn ? -down : up }); }
+  const off = rowsOf(107, { ...settings, ...ONE_CLOSE }).filter(({ r, i }) => (r.held === 'TQQQ') !== state.get(i).isIn || !near(state.get(i).sum, r.reading, 1e-9));
+  ck(`#107 CUSUM (${name}): the sums and the holding match the same walk written again here`, off.length === 0, off.slice(0, 3).map(({ r }) => r.date + ' ' + r.held + ' ' + r.reading).join(' | '));
+};
+cusumCheck('the pick: QLD, drift 0.59%, alarm 0.5%', undefined, data.qld, 0.59, 0.5);
+cusumCheck('the textbook rule', FITTED[107].textbook, Q, 0.1, 5);
 
 // ---- 5. The mixed-fund entries ----
 const monthEnd = i => dates[i + 1].slice(0, 7) !== dates[i].slice(0, 7);
