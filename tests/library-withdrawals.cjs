@@ -125,10 +125,7 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
       }
     });
   });
-  // #100 (Bare test - CPPI) holds the multiplier times the cushion, at most 3 × 20% of the account at the defaults, so
-  // it is never fully invested; its withdrawals are checked in cash and by sections 2 and 3.
-  const NEVER_FULLY_INVESTED = [100];
-  ck('every strategy was checked while invested', investedCases === strategyIds.length - NEVER_FULLY_INVESTED.filter(n => strategyIds.includes(n)).length, investedCases + ' of ' + strategyIds.length);
+  ck('every strategy was checked while invested', investedCases === strategyIds.length, investedCases + ' of ' + strategyIds.length);
   ck('some strategies were checked while in cash', cashCases > 0);
 }
 

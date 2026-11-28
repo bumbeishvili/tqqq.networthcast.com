@@ -55,6 +55,12 @@ const FITTED = {
     textbook: { level: 4, park: 'qld', splitDays: true }, before: '36.0%, 80.6%' },
   99: { name: 'Bare IBS', defaults: { fund: 'soxl', buyAt: 0.208, park: 'gld', splitDays: false }, map: '87.8%, 61.7%',
     textbook: { fund: 'tqqq', buyAt: 0.2, park: 'cash', splitDays: true }, before: '51.3%, 42.2%' },
+  100: { name: 'Bare CPPI', defaults: { multiplier: 5.75, floor: 64, park: 'sqqq', splitDays: false }, map: '55.2%, 45.4%',
+    textbook: { multiplier: 3, floor: 80, park: 'cash', splitDays: true }, before: '14.7%, 20.5%' },
+  101: { name: 'Bare ADX', defaults: { fund: 'qld', signal: 'tqqq', days: 5, level: 37, direction: false, park: 'soxl' }, map: '63.4%, 57.9%',
+    textbook: { fund: 'tqqq', signal: 'qqq', days: 14, level: 20, direction: true, park: 'cash' }, before: '9.3%, 52.2%' },
+  102: { name: 'Bare Efficiency ratio', defaults: { signal: 'soxl', window: 17, level: 0.1, needRise: false, park: 'soxl' }, map: '71.9%, 66.0%',
+    textbook: { signal: 'qqq', window: 20, level: 0.3, needRise: true, park: 'cash' }, before: '15.2%, 25.3%' },
 };
 
 let failures = 0;
@@ -83,7 +89,7 @@ for (const n of NEW) {
   const fitted = FITTED[n];
   ck(`#${n} has a card "${fitted ? 'Bare …' : 'Bare test - …'}", tag bare, runnable`, !!card && card.name === st.name && (fitted ? card.name === fitted.name : /^Bare test - /.test(card.name)) && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
   ck(`#${n} card: the rules end with the settings sentence${fitted ? '' : ' and the switch rule'}`, !!card && (fitted ? /\n\nAs settings: [^\n]+\.$/ : /\n\nAs settings: .*A switch between two funds sells at one close and buys at the next\.$/).test(card.rules));
-  ck(`#${n} card: the note gives its numbers`, !!card && /Q1 2010 to Q4 2025, \$100K once: [\d.]+% a year(?: \([\d.]+% before\))?, max drawdown [\d.]+%/.test(card.reported));
+  ck(`#${n} card: the note gives its numbers`, !!card && /Q1 2010 to Q4 2025, \$100K once: −?[\d.]+% a year(?: \([\d.]+% before\))?, max drawdown [\d.]+%/.test(card.reported));
   if (fitted) {
     const D0 = defaultsOf(st);
     ck(`#${n} fitted: the defaults are the pick`, Object.keys(fitted.defaults).every(id => D0[id] === fitted.defaults[id]), JSON.stringify(Object.fromEntries(Object.keys(fitted.defaults).map(id => [id, D0[id]]))));
@@ -208,29 +214,31 @@ threshold(98, 'short rate (the textbook rule)', i => data.shortRate[i], (x, leve
 const ibsOf = i => (Q[i] - data.qqqLow[i]) / (data.qqqHigh[i] - data.qqqLow[i]);
 switches(99, 'IBS (the pick: SOXL under 0.208, GLD over 0.8)', ibsOf, x => x < 0.208, x => x > 0.8, 1e-9, undefined, 'SOXL');
 switches(99, 'IBS (the textbook rule)', ibsOf, x => x < 0.2, x => x > 0.8, 1e-9, FITTED[99].textbook);
-{ // ADX, Wilder's, written again here
+// ADX, Wilder's, written again here on a fund's closes, highs and lows over N days. One recomputation a row from
+// 3,000 bars back is slow for 4,025 rows: a stride of 40 rows and the rows around the switches.
+const adxCheck = (name, settings, C, H, L, N, level, direction, fund) => {
+  if (!logs[101]) return;
   const adx = (i) => {
-    const N = 14; let trS = 0, pS = 0, mS = 0, count = 0, dxSum = 0, dxCount = 0, a = NaN, pdi = NaN, mdi = NaN;
+    let trS = 0, pS = 0, mS = 0, count = 0, dxSum = 0, dxCount = 0, a = NaN, pdi = NaN, mdi = NaN;
     for (let k = A - 3000; k <= i; k++) {
-      const H = data.qqqHigh, L = data.qqqLow;
-      const tr = Math.max(H[k] - L[k], Math.abs(H[k] - Q[k - 1]), Math.abs(L[k] - Q[k - 1])), up = H[k] - H[k - 1], down = L[k - 1] - L[k];
+      const tr = Math.max(H[k] - L[k], Math.abs(H[k] - C[k - 1]), Math.abs(L[k] - C[k - 1])), up = H[k] - H[k - 1], down = L[k - 1] - L[k];
       const pdm = up > down && up > 0 ? up : 0, mdm = down > up && down > 0 ? down : 0;
       if (count < N) { trS += tr; pS += pdm; mS += mdm; count++; } else { trS += tr - trS / N; pS += pdm - pS / N; mS += mdm - mS / N; }
       if (count < N) continue;
-      pdi = 100 * pS / trS; mdi = 100 * mS / trS; const dx = 100 * Math.abs(pdi - mdi) / (pdi + mdi);
+      pdi = 100 * pS / trS; mdi = 100 * mS / trS; const dx = pdi + mdi > 0 ? 100 * Math.abs(pdi - mdi) / (pdi + mdi) : 0;
       if (dxCount < N) { dxSum += dx; dxCount++; if (dxCount === N) a = dxSum / N; } else a = (a * (N - 1) + dx) / N;
     }
     return { a, pdi, mdi };
   };
-  const cache = new Map(), adxAt = i => { if (!cache.has(i)) cache.set(i, adx(i)); return cache.get(i); };
-  // One recomputation a row from 3,000 bars back is slow for 4,025 rows; a stride of 40 rows and the rows around the switches.
-  if (logs[101]) {
-    const rows = rowsOf(101), picked = rows.filter((x, k) => k % 40 === 0 || (k > 0 && rows[k - 1].r.held !== x.r.held)), off = [];
-    for (const { r, i } of picked) { const m = adxAt(i); if (!near(m.a, r.reading, 1e-6) || (r.held === 'TQQQ') !== (m.a > 20 && m.pdi > m.mdi)) off.push(`${r.date}: ${r.reading} vs ${m.a.toFixed(4)}, held ${r.held}`); }
-    ck(`#101 ADX: on ${picked.length} rows the reading and the holding match Wilder's recomputed here`, off.length === 0, off.slice(0, 3).join(' | '));
-  }
-}
-threshold(102, 'efficiency ratio', i => { let path = 0; for (let k = i - 19; k <= i; k++) path += Math.abs(Q[k] - Q[k - 1]); return Math.abs(Q[i] - Q[i - 20]) / path; }, (x, level, i) => x > level && Q[i] > Q[i - 20], 1e-9);
+  const rows = rowsOf(101, settings), picked = rows.filter((x, k) => k % 40 === 0 || (k > 0 && rows[k - 1].r.held !== x.r.held)), off = [];
+  for (const { r, i } of picked) { const m = adx(i); if (!near(m.a, r.reading, 1e-6 * Math.max(1, m.a)) || (r.held === fund) !== (m.a > level && (!direction || m.pdi > m.mdi))) off.push(`${r.date}: ${r.reading} vs ${m.a.toFixed(4)}, held ${r.held}`); }
+  ck(`#101 ADX (${name}): on ${picked.length} rows the reading and the holding match Wilder's recomputed here`, off.length === 0, off.slice(0, 3).join(' | '));
+};
+adxCheck('the pick: QLD while TQQQ\'s ADX(5) is above 37, either way', ONE_CLOSE, T, data.tqqqHigh, data.tqqqLow, 5, 37, false, 'QLD');
+adxCheck('the textbook rule', FITTED[101].textbook, Q, data.qqqHigh, data.qqqLow, 14, 20, true, 'TQQQ');
+const efficiencyOf = (px, W) => i => { let path = 0; for (let k = i - W + 1; k <= i; k++) path += Math.abs(px[k] - px[k - 1]); return Math.abs(px[i] - px[i - W]) / path; };
+threshold(102, 'efficiency ratio (the pick: TQQQ while SOXL\'s 17-day ratio is above 0.1, either way)', efficiencyOf(data.soxl, 17), (x, level) => x > level, 1e-9, ONE_CLOSE);
+threshold(102, 'efficiency ratio (the textbook rule)', efficiencyOf(Q, 20), (x, level, i) => x > level && Q[i] > Q[i - 20], 1e-9, FITTED[102].textbook);
 { // the SAR: the price is above it exactly while the fund is held
   if (logs[103]) { const off = logs[103].filter(r => (r.held === 'TQQQ') !== (r.reading >= 0)); ck('#103 parabolic SAR: TQQQ is held exactly while the price is at or above its SAR', off.length === 0, off.slice(0, 3).map(r => r.date + ' ' + r.reading).join(' | ')); }
 }
@@ -293,17 +301,31 @@ rotationCheck('the pick: SOXX/SSO/GLD/QQQ over 480 days at every close, up 17% o
   [[SOXX, 'SOXX', 'TQQQ'], [data.sso, 'SSO', 'PSQ'], [GLD, 'GLD', 'SOXL'], [Q, 'QQQ', 'SQQQ']], 480, 0.17, 'SOXL', () => true);
 rotationCheck('the textbook rule', FITTED[95].textbook,
   [[Q, 'QQQ', 'TQQQ'], [SPY, 'SPY', 'SPXL'], [SOXX, 'SOXX', 'SOXL'], [GLD, 'GLD', 'GLD']], 126, 0, 'CASH', monthEnd);
-if (logs[100]) { // CPPI: after a week's last close the share is 3 times the cushion over the value, the floor 80% of the peak
-  // The account's value is read before the day's trade, so the peak is the logged value plus that day's fee.
-  const weekOf = d => Math.floor((Date.parse(d) / 86400000 + 3) / 7), off = [];
+// CPPI: after a week's last close the TQQQ share is the multiplier times the cushion over the value, the floor its
+// share of the peak. The account's value is read before the day's trade, so the peak is the logged value plus that
+// day's fee.
+const cppiCheck = (name, settings, multiplier, floorShare) => {
+  if (!logs[100]) return;
+  const off = [];
   let peak = 0;
-  for (const { r, i } of rowsOf(100)) {
+  for (const { r, i } of rowsOf(100, settings)) {
     peak = Math.max(peak, r.value + (r.fee || 0));
-    const floor = 0.8 * peak, e = Math.max(0, Math.min(1, 3 * (r.value - floor) / r.value)) * 100;
-    if (!near(r.floorValue, floor, 1e-6)) off.push(`${r.date}: floor ${r.floorValue} (${floor})`);
+    const floor = floorShare * peak, e = r.value > 0 ? Math.max(0, Math.min(1, multiplier * (r.value - floor) / r.value)) * 100 : 0;
+    if (!near(r.floorValue, floor, 1e-6 * Math.max(1, floor))) off.push(`${r.date}: floor ${r.floorValue} (${floor})`);
     else if (weekOf(dates[i + 1]) !== weekOf(dates[i]) && !near(r.share, e, 0.5)) off.push(`${r.date}: share ${r.share.toFixed(2)} (${e.toFixed(2)})`);
   }
-  ck('#100 CPPI: the floor is 80% of the peak and the share after a week\'s last close is 3 times the cushion', off.length === 0, off.slice(0, 3).join(' | '));
+  ck(`#100 CPPI (${name}): the floor and the share after each week's last close are the independent ones`, off.length === 0, off.slice(0, 3).join(' | '));
+};
+cppiCheck('the pick: 5.75 times the cushion over a floor at 64% of the peak, the rest in SQQQ', undefined, 5.75, 0.64);
+cppiCheck('the textbook rule', FITTED[100].textbook, 3, 0.8);
+// The pick's trap, as its card says: with $100K once it falls under its floor for good on 13 September 2010 and holds
+// only SQQQ from the 17th, the week's reset, to the end.
+if (logs[100]) {
+  const log = logs[100], lastAbove = log.map(r => r.value >= r.floorValue).lastIndexOf(true);
+  const sqqqFrom = log.findIndex((r, k) => k > lastAbove && r.held === 'SQQQ');
+  ck('#100 CPPI (the pick): $100K once falls under its floor for good on 13 September 2010 and holds only SQQQ from the 17th',
+    lastAbove >= 0 && log[lastAbove + 1].date === '2010-09-13' && sqqqFrom >= 0 && log[sqqqFrom].date === '2010-09-17' && log.slice(sqqqFrom).every(r => r.held === 'SQQQ'),
+    `under from ${log[lastAbove + 1] && log[lastAbove + 1].date}, SQQQ only from ${sqqqFrom >= 0 && log[sqqqFrom].date}`);
 }
 
 // ---- 6. The fitted ones against the map's measure: $80K and $3K a month, Q1 2010 to Q4 2025, at the pick and before ----

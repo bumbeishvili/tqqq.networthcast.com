@@ -251,7 +251,7 @@ function upgradeSavedCode(code) { return upgradeDailyDisplay(upgradeWithdrawalHa
 // for entries renamed since copies of them were made. null for code that is not
 // a library copy. Used by js/saved-configs.js to bring unedited copies up to
 // the current library code at load.
-const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 92: ['Bare test - Leverage ladder'], 93: ['Bare test - Drift against drag'], 94: ['Bare test - Autocorrelation regime'], 96: ['Bare test - Credit change'], 97: ['Bare test - Credit spread'], 95: ['Bare test - Four-way rotation'], 98: ['Bare test - Short rate'], 99: ['Bare test - IBS'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
+const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 92: ['Bare test - Leverage ladder'], 93: ['Bare test - Drift against drag'], 94: ['Bare test - Autocorrelation regime'], 96: ['Bare test - Credit change'], 97: ['Bare test - Credit spread'], 95: ['Bare test - Four-way rotation'], 98: ['Bare test - Short rate'], 99: ['Bare test - IBS'], 100: ['Bare test - CPPI'], 101: ['Bare test - ADX'], 102: ['Bare test - Efficiency ratio'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
 const codeName = code => { const m = /^\s*name:\s*"([^"]+)"/m.exec(String(code || '')); return m ? m[1] : null; };
 function libraryEntryOf(code) {
   const name = codeName(code);
@@ -7658,6 +7658,18 @@ CODE[97] = withDefaults(CODE[97], { name: "Bare Credit spread", defaults: { fund
 CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: { lookback: 480, sig1: "soxx", sig2: "sso", hold2: "psq", sig3: "gld", sig4: "qqq", hold4: "sqqq", level: 17, park: "soxl", when: "day", splitDays: false } });
 CODE[98] = withDefaults(CODE[98], { name: "Bare Short rate", defaults: { level: 0.2, park: "gld", splitDays: false } });
 CODE[99] = withDefaults(CODE[99], { name: "Bare IBS", defaults: { fund: "soxl", buyAt: 0.208, park: "gld", splitDays: false } });
+// #100, #101 and #102 (29 November 2026, "set these three as default"):
+//   #100, four moved: 5.75 times the cushion (3), the floor at 64% of the peak (80%), the rest in SQQQ (cash), a switch
+//   at one close. With $80K and $3K a month on 2010-2025 55.2% a year, max drawdown 45.4% (14.7%, 20.5% before; the
+//   map: 55.9%, 45.4% and 14.8%, 20.5%). The trap, on its card: below the floor it holds only SQQQ, which decays, so
+//   it can stay there; $100K once fell under the floor for good on 13 September 2010 and ended at $1 (−51.5% a year).
+//   #101, six moved: QLD held (TQQQ) while TQQQ's (QQQ's) ADX over 5 days (14) is above 37 (20), either way (up only),
+//   SOXL otherwise (cash). 63.4%, 57.9% (9.3%, 52.2%; the map: 63.9%, 57.9% and 9.2%, 52.1%).
+//   #102, five moved: SOXL's (QQQ's) efficiency ratio over 17 days (20) above 0.1 (0.3), either way (up only), SOXL
+//   otherwise (cash). 71.9%, 66.0% (15.2%, 25.3%; the map: 72.5%, 66.0% and 15.3%, 25.3%).
+CODE[100] = withDefaults(CODE[100], { name: "Bare CPPI", defaults: { multiplier: 5.75, floor: 64, park: "sqqq", splitDays: false } });
+CODE[101] = withDefaults(CODE[101], { name: "Bare ADX", defaults: { fund: "qld", signal: "tqqq", days: 5, level: 37, direction: false, park: "soxl" } });
+CODE[102] = withDefaults(CODE[102], { name: "Bare Efficiency ratio", defaults: { signal: "soxl", window: 17, level: 0.1, needRise: false, park: "soxl" } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get
