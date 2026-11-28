@@ -4524,6 +4524,21 @@
     color: var(--text-muted);
   }
   .chart-loading-text.is-error { color: var(--red-text, #d64545); }
+  /* The same spinner over the library's backdrop while its first open builds the cards (js/strategy-library.js
+     openStrategyLibrary); the window itself stays closed until they are in. */
+  .sl-loading {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 30px;
+    border-radius: 12px;
+    background: var(--surface, #fff);
+    box-shadow: 0 8px 30px rgba(56, 56, 116, 0.25);
+  }
+  .sl-loading[hidden] { display: none; }
+  .modal.is-loading .modal-content { display: none; }
 
   /* LOG / DEINFLATED toggles: two-state controls, so they wear the shared
      on/off language (same tints and borders as the strategy pills) rather than

@@ -1587,12 +1587,24 @@ function setupSparkTooltip(body) {
   body.addEventListener('mouseleave', () => { tip.hidden = true; hideMarks(active); active = null; });
 }
 
+// The first open builds the catalog and runs the backtests of its first page, about two seconds on a desktop with
+// the page frozen meanwhile. So the backdrop and a loader show at once, and the window opens once its cards are in
+// (the user, 2026-11-28: "when clicking on strategies, display loader before modal actually opens"). The spinner is
+// a CSS rotation, which keeps turning while the build holds the page. Later opens are built already.
 function openStrategyLibrary() {
   const modal = document.getElementById('strategy-library-modal');
   if (!modal) return;
-  buildStrategyLibrary();
   modal.removeAttribute('hidden');
   document.body.classList.add('modal-open');
+  if (_strategyLibraryBuilt) return;
+  const loader = modal.querySelector('.sl-loading');
+  modal.classList.add('is-loading');
+  loader.hidden = false;
+  // The frame callback runs before the browser paints, the timeout after it: the loader is on screen before the build.
+  requestAnimationFrame(() => setTimeout(() => {
+    try { buildStrategyLibrary(); }
+    finally { modal.classList.remove('is-loading'); loader.hidden = true; }
+  }, 0));
 }
 function closeStrategyLibrary() {
   const modal = document.getElementById('strategy-library-modal');
