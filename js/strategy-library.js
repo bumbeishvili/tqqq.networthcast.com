@@ -1057,7 +1057,9 @@ function computeLibraryStats() {
   if (!data || !data.dates || !data.dates.length) return null;
   const dates = data.dates;
   const quarters = slQuarterEnds(dates);
-  SL_STATS = { quarters, spy: slBuyHoldCurve(data.spy, dates, quarters), byN: {}, windows: {}, data, dates };
+  // version: the data's (js/saved-configs.js _customDataVersion) these runs stand on; now: each entry's line of what
+  // it holds (slNowFor).
+  SL_STATS = { quarters, spy: slBuyHoldCurve(data.spy, dates, quarters), byN: {}, windows: {}, now: {}, version: _customDataVersion, data, dates };
   return SL_STATS;
 }
 
@@ -1097,8 +1099,47 @@ function slWindowMetric(st, s, key) {
   if (!(key in kept)) {
     const res = slRunner(st, s)(...slWindowBounds(key, st.dates)), m = slCagrDD(res);
     kept[key] = m ? { cagr: m.cagr, dd: m.dd, trades: Array.isArray(res) ? res.filter(customRowTraded).length : null } : null;
+    if (key === SL_NOW_WINDOW) st.now[s.n] = slNowOf(res, st.version);
   }
   return kept[key];
+}
+
+// The window a card's line of what it holds reads: 2010–today, the app's default Entry (js/init.js), so the card names
+// what a copy added with Try holds on the chart at that Entry.
+const SL_NOW_WINDOW = '2010';
+// That line's facts from a run's log, with the data version the run stood on: the trade at the latest close
+// (dayEventOf) and the fund held after it (heldAtEnd), both null for a result that is no log.
+const slNowOf = (res, version) => Array.isArray(res) ? { version, event: dayEventOf(res), held: heldAtEnd(res) } : { version, event: null, held: null };
+// What entry s holds at the latest close, or its trade there, on the data as it stands now. The card runs are kept
+// for the session, but a live price moves the latest row every minute while the market trades (js/init.js), so a
+// line from older data is run again over its window. A run that throws gives no line; its card keeps its other figures.
+function slNowFor(s) {
+  const st = computeLibraryStats();
+  const kept = st.now[s.n];
+  if (kept && kept.version === _customDataVersion) return kept;
+  const data = buildCustomData();
+  try {
+    st.now[s.n] = slNowOf(slRunner({ ...st, data, dates: data.dates }, s)(...slWindowBounds(SL_NOW_WINDOW, data.dates)), _customDataVersion);
+  } catch (e) {
+    console.warn('Strategy library: #' + s.n + ' failed to run for its holding —', (e && e.message) || e);
+    st.now[s.n] = slNowOf(null, _customDataVersion);
+  }
+  return st.now[s.n];
+}
+// A card's line of what it holds (holdingLineHtml, the same line as a sidebar row's), '' for an entry that cannot run
+// and before the data has loaded (no stats, as slStatsFor).
+function slNowHtml(s) {
+  if (!strategyRunnable(s) || !computeLibraryStats()) return '';
+  const now = slNowFor(s);
+  return holdingLineHtml(now.event, now.held);
+}
+// The shown cards' lines again when the data moved since they were drawn (openStrategyLibrary: the library is built
+// once and kept, so a reopen in market hours can find a live price newer than its lines).
+function slRefreshNowLines(body) {
+  for (const el of body.querySelectorAll('[data-sl-now]')) {
+    const html = slNowHtml(STRATEGY_LIBRARY.find(s => s.n === +el.getAttribute('data-sl-now')));
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
 }
 
 // Simulate ONE strategy and memoize it. Called per rendered card, so a page of
@@ -1382,9 +1423,12 @@ function buildStrategyCards(list) {
     const hay = esc([s.name, s.tag, s.needs, s.rules].filter(Boolean).join(' ').toLowerCase());
     return `<div class="sl-card${has ? '' : ' sl-card-off'}" data-sl-search="${hay}">
       <div class="sl-card-head">
-        ${link
-          ? `<a class="sl-card-name" href="${link}" target="_blank" rel="noopener" title="${esc(s.rules)}">${esc(s.name)}</a>`
-          : `<span class="sl-card-name" title="${esc(s.rules)}">${esc(s.name)}</span>`}
+        <div class="sl-card-title">
+          ${link
+            ? `<a class="sl-card-name" href="${link}" target="_blank" rel="noopener" title="${esc(s.rules)}">${esc(s.name)}</a>`
+            : `<span class="sl-card-name" title="${esc(s.rules)}">${esc(s.name)}</span>`}
+          <div class="sl-card-now" data-sl-now="${s.n}">${slNowHtml(s)}</div>
+        </div>
         ${slStarHtml(s.n)}
         ${add}
         <span class="info-icon sl-info" tabindex="0" data-tip-wide data-tip="${slInfoTip(s, m)}">\u24d8</span>
@@ -1710,7 +1754,11 @@ function openStrategyLibrary() {
   if (!modal) return;
   modal.removeAttribute('hidden');
   document.body.classList.add('modal-open');
-  if (_strategyLibraryBuilt) return;
+  if (_strategyLibraryBuilt) {
+    // Built before: its cards' lines of what they hold follow a live price that came since, once the library is on screen.
+    if (SL_STATS && SL_STATS.version !== _customDataVersion) requestAnimationFrame(() => setTimeout(() => slRefreshNowLines(document.getElementById('strategy-library-body')), 0));
+    return;
+  }
   const loader = modal.querySelector('.sl-loading');
   modal.classList.add('is-loading');
   loader.hidden = false;

@@ -1015,6 +1015,19 @@
     min-width: 0;
   }
   .sl-card-name:hover { color: var(--accent-text); }
+  /* The name, and under it what the strategy holds at the latest close, or its trade there (js/strategy-library.js
+     slNowHtml): the sidebar row's line and look (.sc-event, .sc-holding), a size up to sit under the name. The name
+     keeps its own width, so its hover and link end with its words. */
+  .sl-card-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sl-card-title .sl-card-name { align-self: flex-start; max-width: 100%; }
+  .sl-card-now:empty { display: none; }
+  .sl-card-title .sl-card-now :is(.sc-event, .sc-holding) { font-size: calc(11px * var(--ui-scale)); }
   /* Sparkline */
   .sl-spark {
     position: relative;
@@ -2675,18 +2688,18 @@
   .saved-config-pill .sc-metric-value.negative { color: var(--red-text); }
   /* The day's event: where the money goes at the latest day's close, a line under the card's numbers, its ⓘ beside it (js/saved-configs.js buildConfigPillHtml). */
   /* The trade's line: always one line, the ⓘ right after the words; a card too narrow for them cuts the words with "…", never the ⓘ. */
-  .saved-config-pill .sc-event { min-width: 0; font-size: calc(10px * var(--ui-scale)); line-height: 1.35; }
-  .saved-config-pill .sc-event-move { display: flex; align-items: center; min-width: 0; font-weight: 700; color: var(--accent-text); }
-  .saved-config-pill .sc-event-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :is(.saved-config-pill, .sl-card-now) .sc-event { min-width: 0; font-size: calc(10px * var(--ui-scale)); line-height: 1.35; }
+  :is(.saved-config-pill, .sl-card-now) .sc-event-move { display: flex; align-items: center; min-width: 0; font-weight: 700; color: var(--accent-text); }
+  :is(.saved-config-pill, .sl-card-now) .sc-event-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* On a day without a trade: the fund held now, in the event's place and type, paler. */
-  .saved-config-pill .sc-holding { min-width: 0; font-size: calc(10px * var(--ui-scale)); line-height: 1.35; font-weight: 700; color: var(--accent-text); opacity: 0.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :is(.saved-config-pill, .sl-card-now) .sc-holding { min-width: 0; font-size: calc(10px * var(--ui-scale)); line-height: 1.35; font-weight: 700; color: var(--accent-text); opacity: 0.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* The trade or the fund, then the day's change: small, a quarter of its height under the line's baseline, as the
      year's figure sits after a CAGR. A card too narrow for both cuts the words, never the figure. */
   .saved-config-pill .sc-now { display: flex; align-items: baseline; min-width: 0; }
   .saved-config-pill .sc-day { flex: none; align-self: baseline; margin-left: 3px; position: relative; top: 0.25em; font-size: calc(8px * var(--ui-scale)); white-space: nowrap; }
   .saved-config-pill .sc-day:empty { display: none; }
-  .saved-config-pill .sc-event-move.action-buy { color: var(--green-text); }
-  .saved-config-pill .sc-event-move.action-sell { color: var(--red-text); }
+  :is(.saved-config-pill, .sl-card-now) .sc-event-move.action-buy { color: var(--green-text); }
+  :is(.saved-config-pill, .sl-card-now) .sc-event-move.action-sell { color: var(--red-text); }
   .saved-config-pill.is-hidden { opacity: var(--state-hidden-opacity); }
   .saved-config-pill.is-hidden .sc-name {
     text-decoration: line-through;

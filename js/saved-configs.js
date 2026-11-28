@@ -3203,6 +3203,15 @@ const SC_EVENT_CLASS = { buy: 'action-buy', sell: 'action-sell' };
 function dayEventHtml(event) {
   return `<span class="sc-event-text">${_escHtml(dayEventWords(event))}</span>`;
 }
+// What a strategy does at the latest close, as one line: its trade there (js/signal-chart.js dayEventOf), where the
+// money goes in the trade's colour, and no more (why, and whether the price is final, are in the card's ⓘ); on a day
+// without a trade the fund it holds, paler (heldAtEnd; the user, 2026-11-26: "it should say Currently TQQQ"). The
+// sidebar rows (buildConfigPillHtml) and the library cards (js/strategy-library.js buildStrategyCards) both show it.
+// '' with neither.
+function holdingLineHtml(event, held) {
+  if (event) return `<div class="sc-event"><b class="sc-event-move${SC_EVENT_CLASS[event.kind] ? ' ' + SC_EVENT_CLASS[event.kind] : ''}">${dayEventHtml(event)}</b></div>`;
+  return held ? `<div class="sc-holding">Currently ${_escHtml(held)}</div>` : '';
+}
 // The day's change after a card's trade or fund, as its line's end label has it (configDayChange in js/chart.js): the
 // percent, small (the user, 2026-11-27: "Lets also add todays change in percentage under today held funds in small
 // fonts as above 2026"). Empty without one. What it is goes in the card's ⓘ (dayChangeTip).
@@ -3267,13 +3276,8 @@ function buildConfigPillHtml(cfg) {
         ${ddStr ? `<span class="sc-metric"><span class="sc-metric-label">DD</span> <span class="sc-metric-value negative">${ddStr}</span>${m.ddYear ? yearDDHtml(m.ddYear, null) : ''}${icon}</span>` : ''}
       </div>`;
   }
-  // The day's event: the strategy's trade at the latest day's close, on a day it trades
-  // (js/signal-chart.js dayEventOf). The card shows where the money goes, in the trade's colour,
-  // and no more; why, and whether the price is final, are in the card's ⓘ.
-  const event = m.event;
-  const eventHtml = event ? `<div class="sc-event"><b class="sc-event-move${SC_EVENT_CLASS[event.kind] ? ' ' + SC_EVENT_CLASS[event.kind] : ''}">${dayEventHtml(event)}</b></div>`
-    // On a day without a trade the same line names the fund held now, paler (the user, 2026-11-26: "it should say Currently TQQQ").
-    : m.held ? `<div class="sc-holding">Currently ${esc(m.held)}</div>` : '';
+  // The day's trade, or on a day without one the fund held now.
+  const eventHtml = holdingLineHtml(m.event, m.held);
   // The day's change right after it.
   const nowHtml = eventHtml ? `<div class="sc-now">${eventHtml}${cardDayChangeHtml(cfg.id)}${metrics ? '' : icon}</div>` : '';
   const eyeSvg = hidden
