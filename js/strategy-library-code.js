@@ -251,7 +251,7 @@ function upgradeSavedCode(code) { return upgradeDailyDisplay(upgradeWithdrawalHa
 // for entries renamed since copies of them were made. null for code that is not
 // a library copy. Used by js/saved-configs.js to bring unedited copies up to
 // the current library code at load.
-const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
+const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
 const codeName = code => { const m = /^\s*name:\s*"([^"]+)"/m.exec(String(code || '')); return m ? m[1] : null; };
 function libraryEntryOf(code) {
   const name = codeName(code);
@@ -7593,6 +7593,14 @@ ${btMixLoop(`          floorValue: floorAt(), share: value > 0 ? (sh[FUND] || 0)
 // With $80K and $3K a month on 2010-2025 79.5% a year, max drawdown 73.7% (30.3%, 72.5% before; the map: 80.0%, 73.7%
 // and 30.2%, 72.5%). On 1984-2025 it loses everything (a 100% drawdown, 2001 to 2008): fitted to these years.
 CODE[84] = withDefaults(CODE[84], { name: "Bare Time-series momentum", defaults: { fund: "gld", signal: "spy", lookback: 550, level: 30, park: "soxl", splitDays: false } });
+// #86 and #87 (28 November 2026, "set these two"), six moved each, one trade per day kept on:
+//   #86: SPXL held (TQQQ) while SOXX's (QQQ's) return over 2 days (126), less the short rate (off), over its volatility
+//   is above −2 (0.5), SOXL while out (cash). With $80K and $3K a month on 2010-2025 67.8% a year, max drawdown 54.3%
+//   (26.5%, 70.5% before; the map: 68.3%, 54.3% and 26.7%, 70.5%).
+//   #87: GLD held (TQQQ) while SPXL's (QQQ's) return over 280 days (252) is above 16.5% (0%) and more than 54% (52%) of
+//   those days were up days, SOXL while out (cash). 81.7%, 73.4% (25.1%, 72.5%; the map: 82.2%, 73.4% and 25.0%, 72.4%).
+CODE[86] = withDefaults(CODE[86], { name: "Bare Risk-adjusted momentum", defaults: { fund: "spxl", signal: "soxx", window: 2, level: -2, lessCash: true, park: "soxl" } });
+CODE[87] = withDefaults(CODE[87], { name: "Bare Smooth momentum", defaults: { fund: "gld", signal: "spxl", window: 280, level: 16.5, upShare: 54, park: "soxl" } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get

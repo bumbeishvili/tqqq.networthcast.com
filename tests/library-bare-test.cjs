@@ -25,6 +25,10 @@ const { moneyWeightedCAGR } = require('../js/metrics.js');
 const FITTED = {
   84: { name: 'Bare Time-series momentum', defaults: { fund: 'gld', signal: 'spy', lookback: 550, level: 30, park: 'soxl', splitDays: false }, map: '79.5%, 73.7%',
     textbook: { fund: 'tqqq', signal: 'qqq', lookback: 252, level: 0, park: 'cash', splitDays: true }, before: '30.3%, 72.5%' },
+  86: { name: 'Bare Risk-adjusted momentum', defaults: { fund: 'spxl', signal: 'soxx', window: 2, level: -2, lessCash: true, park: 'soxl' }, map: '67.8%, 54.3%',
+    textbook: { fund: 'tqqq', signal: 'qqq', window: 126, level: 0.5, lessCash: false, park: 'cash' }, before: '26.5%, 70.5%' },
+  87: { name: 'Bare Smooth momentum', defaults: { fund: 'gld', signal: 'spxl', window: 280, level: 16.5, upShare: 54, park: 'soxl' }, map: '81.7%, 73.4%',
+    textbook: { fund: 'tqqq', signal: 'qqq', window: 252, level: 0, upShare: 52, park: 'cash' }, before: '25.1%, 72.5%' },
 };
 
 let failures = 0;
@@ -106,12 +110,13 @@ const stats = (px, i, W) => { const rs = []; for (let k = i - W + 1; k <= i; k++
 const simpleRet = (px, i, L) => (px[i] / px[i - L] - 1) * 100;
 const rowsOf = (n, settings) => { const log = settings ? run(n, settings) : logs[n]; return log.map(r => ({ r, i: at(r.date) })); };
 // A threshold rule: the reading as computed here, and the fund held exactly where the reading passes.
-const threshold = (n, name, readingOf, passes, tol, settings, fund = 'TQQQ') => {
+// `same` (optional) replaces the comparison of the logged reading with the independent one.
+const threshold = (n, name, readingOf, passes, tol, settings, fund = 'TQQQ', same = null) => {
   if (!logs[n]) return;
   const rows = rowsOf(n, settings), offReading = [], offHeld = [];
   for (const { r, i } of rows) {
     const mine = readingOf(i);
-    if (!near(mine, r.reading, tol)) offReading.push(`${r.date}: ${r.reading} vs ${mine}`);
+    if (!(same ? same(mine, r.reading) : near(mine, r.reading, tol * Math.max(1, Math.abs(mine || 0))))) offReading.push(`${r.date}: ${r.reading} vs ${mine}`);   // tol is relative to the reading's size, at least 1
     const shouldHold = passes(mine, r.level, i);
     if ((r.held === fund) !== shouldHold) offHeld.push(`${r.date}: ${r.held}, reading ${r.reading} level ${r.level}`);
   }
@@ -125,7 +130,7 @@ const switches = (n, name, readingOf, intoOk, outOk, tol, settings, fund = 'TQQQ
   let count = 0;
   for (let k = 0; k < rows.length; k++) {
     const { r, i } = rows[k], mine = readingOf(i);
-    if (!near(mine, r.reading, tol)) offReading.push(`${r.date}: ${r.reading} vs ${mine}`);
+    if (!near(mine, r.reading, tol * Math.max(1, Math.abs(mine || 0)))) offReading.push(`${r.date}: ${r.reading} vs ${mine}`);
     if (k === 0) continue;
     const was = rows[k - 1].r.held === fund, now = r.held === fund;
     if (was !== now) { count++; if (!(now ? intoOk(mine, r) : outOk(mine, r))) offSwitch.push(`${r.date}: ${now ? 'into' : 'out of'} ${fund} at reading ${r.reading}`); }
@@ -136,8 +141,19 @@ const switches = (n, name, readingOf, intoOk, outOk, tol, settings, fund = 'TQQQ
 const ONE_CLOSE = { splitDays: false };   // a park fund: the switch at one close, so the holding is read on the reading's row
 threshold(84, 'time-series momentum (the pick: GLD while SPY\'s 550-day return is above 30%)', i => simpleRet(SPY, i, 550), (x, level) => x > level, 1e-9, undefined, 'GLD');
 threshold(84, 'time-series momentum (the textbook rule)', i => simpleRet(Q, i, 252), (x, level) => x > level, 1e-9, FITTED[84].textbook);
-threshold(86, 'risk-adjusted momentum', i => { const s = stats(Q, i, 126); return s.m / s.sd * Math.sqrt(252); }, (x, level) => x > level, 1e-9);
-threshold(87, 'smooth momentum', i => { let up = 0; for (let k = i - 251; k <= i; k++) if (Q[k] > Q[k - 1]) up++; return up / 252 * 100; }, (x, level, i) => x > level && simpleRet(Q, i, 252) > 0, 1e-9);
+// The pick: over 2 days, the short rate's average over them taken off each day's return first.
+const rateOver = (i, W) => { let s = 0; for (let k = i - W + 1; k <= i; k++) s += isFinite(data.shortRate[k]) ? data.shortRate[k] / 100 / 252 : 0; return s / W; };
+// The code takes a window's sums as differences of running sums from 1953. Over two nearly equal returns the
+// deviation is close to zero, the reading runs into the thousands and its size keeps few digits (−6,465 against
+// −6,459 here on 16 June 2016); only its sign carries over. The level's options run −2 to 4, so a reading under 100
+// in size must match to 1e-6 of it, a larger one in sign. The holding check is exact on every row either way.
+const sameNearLevels = (mine, theirs) => (mine === null || theirs === null) ? mine === theirs
+  : Math.abs(mine) < 100 ? Math.abs(mine - theirs) <= 1e-6 * Math.max(1, Math.abs(mine)) : Math.sign(mine) === Math.sign(theirs);
+threshold(86, 'risk-adjusted momentum (the pick: SPXL while SOXX\'s 2-day ratio less the short rate is above −2)', i => { const s = stats(SOXX, i, 2); return s.sd > 0 ? (s.m - rateOver(i, 2)) / s.sd * Math.sqrt(252) : null; }, (x, level) => x !== null && x > level, 1e-6, ONE_CLOSE, 'SPXL', sameNearLevels);
+threshold(86, 'risk-adjusted momentum (the textbook rule)', i => { const s = stats(Q, i, 126); return s.m / s.sd * Math.sqrt(252); }, (x, level) => x > level, 1e-9, FITTED[86].textbook);
+const upShareOf = (px, i, W) => { let up = 0; for (let k = i - W + 1; k <= i; k++) if (px[k] > px[k - 1]) up++; return up / W * 100; };
+threshold(87, 'smooth momentum (the pick: GLD while SPXL\'s 280-day return is above 16.5% with more than 54% up days)', i => upShareOf(data.spxl, i, 280), (x, level, i) => x > level && simpleRet(data.spxl, i, 280) > 16.5, 1e-9, ONE_CLOSE, 'GLD');
+threshold(87, 'smooth momentum (the textbook rule)', i => upShareOf(Q, i, 252), (x, level, i) => x > level && simpleRet(Q, i, 252) > 0, 1e-9, FITTED[87].textbook);
 switches(88, 'distance from the high', i => { let m = 0; for (let k = i - 251; k <= i; k++) m = Math.max(m, Q[k]); return (1 - Q[i] / m) * 100; }, x => x <= 7, x => x > 10, 1e-9);
 threshold(89, 'short-term reversal', i => simpleRet(Q, i, 5), (x, level) => x < level, 1e-9, ONE_CLOSE);
 threshold(90, 'volatility switch', i => stats(Q, i, 20).sd * Math.sqrt(252) * 100, (x, level) => x < level, 1e-9, ONE_CLOSE);
