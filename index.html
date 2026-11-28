@@ -34,7 +34,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.15.4/beautify.min.js" defer></script>
-<link rel="stylesheet" href="styles.css?v=707">
+<link rel="stylesheet" href="styles.css?v=708">
 </head>
 <body>
 
@@ -44,6 +44,16 @@
        that path only existed while Jekyll rendered data/README.md into a page,
        and .nojekyll (added to skip the pointless build step) removed it. -->
   <p id="data-through" hidden><a href="https://github.com/bumbeishvili/tqqq.networthcast.com/blob/main/data/README.md" target="_blank" rel="noopener">Data</a> last fetched <span id="data-fetched-at"></span></p>
+  <!-- What the starred (or all) library strategies hold together, weighted by their return this year, with the live
+       dot and the switch between the two (js/strategy-library.js startHomeMix). -->
+  <div class="sl-mix home-mix" id="home-mix" hidden>
+    <span class="sl-live" id="home-live"></span>
+    <span class="sl-mix-body" id="home-mix-body"></span>
+    <span class="home-mix-modes" role="group" aria-label="Which strategies">
+      <button type="button" data-home-mix="starred" aria-pressed="false" title="The starred strategies">★</button>
+      <button type="button" data-home-mix="all" aria-pressed="false" title="Every strategy in the library">All</button>
+    </span>
+  </div>
   <div class="header-actions">
     <details class="resources-menu dropdown-menu" id="resources-menu">
       <summary title="Standalone pages built on the same data" aria-label="Resources">
@@ -396,7 +406,10 @@
       <h3>📚 Strategy Library</h3>
       <div class="sl-pager" id="sl-pager"></div>
       <!-- What the listed strategies hold together, weighted by their return this year (js/strategy-library.js slUpdateMix). -->
-      <div class="sl-mix" id="sl-mix" hidden></div>
+      <div class="sl-mix" id="sl-mix" hidden>
+        <span class="sl-live" id="sl-live"></span>
+        <span class="sl-mix-body" id="sl-mix-body"></span>
+      </div>
       <button type="button" class="modal-close" onclick="toggleStrategyLibrary()" aria-label="Close">×</button>
     </div>
     <div class="strategy-library-body" id="strategy-library-body"></div>
@@ -1462,26 +1475,26 @@
      returning browsers fetch the new files instead of serving stale cached
      copies (a stale JS file against fresh HTML throws null-element errors).
      Keep this in sync with APP_VERSION in controls.js. -->
-<script src="js/data.js?v=707"></script>
-<script src="js/utils.js?v=707"></script>
-<script src="js/simulate.js?v=707"></script>
-<script src="js/metrics.js?v=707"></script>
-<script src="js/chart.js?v=707"></script>
-<script src="js/controls.js?v=707"></script>
-<script src="js/date-picker.js?v=707"></script>
-<script src="js/transactions.js?v=707"></script>
-<script src="js/analytics.js?v=707"></script>
-<script src="js/years-held-chart.js?v=707"></script>
-<script src="js/years-held.js?v=707"></script>
-<script src="js/preview-dropdown.js?v=707"></script>
-<script src="js/signal-chart.js?v=707"></script>
-<script src="js/saved-configs.js?v=707"></script>
-<script src="js/settings-map-chart.js?v=707"></script>
-<script src="js/settings-map.js?v=707"></script>
-<script src="js/strategy-library-code.js?v=707"></script>
-<script src="js/strategy-library.js?v=707"></script>
-<script src="js/init.js?v=707"></script>
-<script src="js/app-install.js?v=707"></script>
+<script src="js/data.js?v=708"></script>
+<script src="js/utils.js?v=708"></script>
+<script src="js/simulate.js?v=708"></script>
+<script src="js/metrics.js?v=708"></script>
+<script src="js/chart.js?v=708"></script>
+<script src="js/controls.js?v=708"></script>
+<script src="js/date-picker.js?v=708"></script>
+<script src="js/transactions.js?v=708"></script>
+<script src="js/analytics.js?v=708"></script>
+<script src="js/years-held-chart.js?v=708"></script>
+<script src="js/years-held.js?v=708"></script>
+<script src="js/preview-dropdown.js?v=708"></script>
+<script src="js/signal-chart.js?v=708"></script>
+<script src="js/saved-configs.js?v=708"></script>
+<script src="js/settings-map-chart.js?v=708"></script>
+<script src="js/settings-map.js?v=708"></script>
+<script src="js/strategy-library-code.js?v=708"></script>
+<script src="js/strategy-library.js?v=708"></script>
+<script src="js/init.js?v=708"></script>
+<script src="js/app-install.js?v=708"></script>
 
 </body>
 </html>

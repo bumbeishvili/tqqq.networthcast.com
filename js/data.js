@@ -88,6 +88,18 @@ function liveStalled(asOf, now = new Date()) {
 }
 // The New York weekday of a close, for the header's "(Friday's close)".
 const NY_WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long' });
+// What the prices stand at: 'live' while New York trades and the feed keeps up, 'extended' at a pre-market, after-hours
+// or overnight print, 'stalled' when the feed lags in session, 'close' otherwise (the files alone, or a live time
+// outside the session). words: the header's note after the time ("live", "after hours", "Friday's close"), null for
+// the files alone. asOf: the time the prices stand at; isLive: whether the live prices applied; extended: their
+// extended-hours print, if any. The header (js/init.js showDataTime) and the library's live dot
+// (js/strategy-library.js slUpdateLive) both read it.
+function priceState(asOf, isLive, extended) {
+  if (isLive && extended) return { kind: 'extended', words: EXTENDED_SESSION_NAMES[extended.session] };
+  if (isLive && liveStalled(asOf)) return { kind: 'stalled', words: 'live, feed stalled' };
+  if (isLive && nyInSession()) return { kind: 'live', words: 'live' };
+  return { kind: 'close', words: isLive ? NY_WEEKDAY.format(asOf) + "'s close" : null };
+}
 function nyDateOf(d) {
   const part = Object.fromEntries(NY_CLOCK.formatToParts(d).map(p => [p.type, p.value]));
   return `${part.year}-${part.month}-${part.day}`;

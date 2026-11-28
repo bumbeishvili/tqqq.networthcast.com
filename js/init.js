@@ -57,6 +57,7 @@
   // Date()` parses it and reads back in the viewer's local time zone.
   const showDataTime = (d, isLive, extended) => {
     window._dataFetchedAt = d;
+    window._dataLive = isLive;   // with the time and window._liveExtended, what priceState reads (the library's live dot)
     const wrap = document.getElementById('data-through');
     const el = document.getElementById('data-fetched-at');
     if (!wrap || !el) return;
@@ -66,7 +67,7 @@
     // New York weekday. The time reads in the viewer's zone, so Friday's 16:00
     // close is "7 Nov, 01:00" in Tbilisi; "(live)" after it read as stale data
     // on a Sunday (the user, 2026-11-08: "it's not certainly live").
-    const note = !isLive ? '' : extended ? ' (' + EXTENDED_SESSION_NAMES[extended.session] + ')' : liveStalled(d) ? ' (live, feed stalled)' : nyInSession() ? ' (live)' : ' (' + NY_WEEKDAY.format(d) + "'s close)";
+    const words = priceState(d, isLive, extended).words, note = words ? ' (' + words + ')' : '';
     el.textContent = d.getDate() + ' ' + _LOG_MONTHS[d.getMonth()] + ', ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + note;
     wrap.removeAttribute('hidden');
   };
@@ -119,7 +120,7 @@
         showLive(live);
         redrawPanelSignalChart();
         if (chart) chart.update('none');
-        refreshLibraryNowLines();   // the open library's cards' day change (js/strategy-library.js)
+        refreshLiveMixes();   // the open library's cards and the header's mix: the live dot, the day change (js/strategy-library.js)
       }
       return;
     }
@@ -135,7 +136,7 @@
     showLive(live);
     render();
     redrawPanelSignalChart();
-    refreshLibraryNowLines();   // the open library's cards: what each holds and its day change (js/strategy-library.js)
+    refreshLiveMixes();   // the open library's cards and the header's mix: what each holds and its day change (js/strategy-library.js)
   }, 60 * 1000);
   const maxQIdx = quarterlyData.length - 1;
   document.getElementById('slider-exit').value = maxQIdx;
@@ -513,4 +514,7 @@
     } catch (err) { console.error(err); }
   }
   startLivePrices();
+  // The header's mix of what the starred (or all) library strategies hold, made a few strategies at a time once the
+  // page has drawn (js/strategy-library.js).
+  setTimeout(startHomeMix, 0);
 })();

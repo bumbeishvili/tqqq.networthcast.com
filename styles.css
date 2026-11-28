@@ -904,8 +904,69 @@
   .sl-mix-fund b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
   .sl-mix-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
+  .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
   @media (max-width: 780px) {
     .strategy-library-header .sl-mix { order: 4; flex: 1 1 100%; justify-content: flex-start; }
+  }
+  /* The live dot before the mix (js/strategy-library.js slUpdateLive): green and pulsing while the prices are live,
+     orange and pulsing at a pre-market or after-hours print, grey and still at a close or a stalled feed. */
+  .sl-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: calc(10.5px * var(--ui-scale));
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--text-muted);
+  }
+  .sl-live:empty { display: none; }
+  .sl-live-dot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex: none; }
+  .sl-live.is-live { color: var(--green-text); border-color: var(--green-text); }
+  .sl-live.is-live .sl-live-dot { background: var(--green-text); }
+  .sl-live.is-extended { color: var(--orange); border-color: var(--orange); }
+  .sl-live.is-extended .sl-live-dot { background: var(--orange); }
+  .sl-live:is(.is-live, .is-extended) .sl-live-dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: inherit;
+    animation: sl-live-pulse 1.6s ease-out infinite;
+  }
+  @keyframes sl-live-pulse {
+    from { transform: scale(1); opacity: 0.75; }
+    to { transform: scale(2.8); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sl-live-dot::after { animation: none; }
+  }
+  /* The header's mix (js/strategy-library.js startHomeMix): between the data note and the buttons at the right, on a
+     line of its own under the title on a phone. Its switch: the starred strategies or all. */
+  .header .home-mix { align-self: center; }
+  .home-mix-modes { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .home-mix-modes button {
+    padding: 2px 8px;
+    font-family: inherit;
+    font-size: calc(11px * var(--ui-scale));
+    color: var(--text-muted);
+    background: var(--surface);
+    border: none;
+    cursor: pointer;
+  }
+  .home-mix-modes button + button { border-left: 1px solid var(--border); }
+  .home-mix-modes button.on { background: var(--accent2); color: #fff; font-weight: 600; }
+  /* On its own line it takes the header's whole width: the right padding keeps the title clear of the buttons at the
+     top right, and this line is under them. */
+  @media (max-width: 900px) {
+    .header .home-mix { order: 10; flex: 1 1 100%; justify-content: flex-start; margin-top: 6px; margin-right: -250px; }
+  }
+  @media (max-width: 600px) {
+    .header .home-mix { margin-right: -90px; }
   }
   .sl-page-btns { display: flex; gap: 4px; flex-wrap: wrap; }
   .sl-page {
