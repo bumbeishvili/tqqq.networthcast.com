@@ -1281,8 +1281,9 @@ function slMixHtml(rows, data) {
     `<span class="sl-mix-fund"><i class="sl-mix-dot" style="background:${FUND_COLORS[fund] || 'var(--text-muted)'}"></i><b>${slWholePct(part)}</b> ${slFundName(fund)}${i === top.length - 1 ? icon : ''}</span>`).join('');
   return `${SL_MIX_LABEL}${chips}`;
 }
-// The user, the same day: "add, currently hold and live pulsing button", then "let's call it current holding mix".
-const SL_MIX_LABEL = '<span class="sl-mix-label">Current holding mix</span>';
+// The user, the same day: "add, currently hold and live pulsing button", "let's call it current holding mix", then
+// "Call it strategies currently in".
+const SL_MIX_LABEL = '<span class="sl-mix-label">Strategies currently in</span>';
 
 // The live dot before the mix: pulsing while the prices are live or at an extended-hours print, still at a close
 // (priceState, js/data.js, as the header's note says it). Its words and its hover text, by the state's kind; `close`
