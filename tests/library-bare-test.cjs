@@ -45,6 +45,10 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', driftDays: 252, lessRate: false, multiple: 2, varDays: 63, park: 'qqq', splitDays: true }, before: '30.3%, 57.0%' },
   94: { name: 'Bare Autocorrelation regime', defaults: { signal: 'qld', window: 16, level: -0.08, park: 'gld' }, map: '67.9%, 48.5%',
     textbook: { signal: 'qqq', window: 126, level: 0, park: 'qqq' }, before: '20.9%, 70.9%' },
+  96: { name: 'Bare Credit change', defaults: { fund: 'qld', weeks: 3, rise: 0.06, park: 'soxl' }, map: '52.0%, 54.4%',
+    textbook: { fund: 'tqqq', weeks: 8, rise: 0.3, park: 'cash' }, before: '32.7%, 81.5%' },
+  97: { name: 'Bare Credit spread', defaults: { fund: 'gld', level: 2.1, park: 'soxl' }, map: '52.5%, 72.5%',
+    textbook: { fund: 'tqqq', level: 3, park: 'cash' }, before: '30.4%, 81.5%' },
 };
 
 let failures = 0;
@@ -183,8 +187,10 @@ threshold(93, 'drift against drag (the pick: SOXL while SOXX\'s 220-day drift le
 threshold(93, 'drift against drag (the textbook rule)', i => stats(Q, i, 252).m / stats(Q, i, 63).v, (x, level) => x > level, 1e-6, { ...FITTED[93].textbook, ...ONE_CLOSE });
 threshold(94, 'autocorrelation regime (the pick: TQQQ while QLD\'s 16-day autocorrelation is at or above −0.08)', i => { const s = stats(data.qld, i, 16); return (s.rr - s.m * s.m) / s.v; }, (x, level) => x >= level, 1e-6, ONE_CLOSE);
 threshold(94, 'autocorrelation regime (the textbook rule)', i => { const s = stats(Q, i, 126); return (s.rr - s.m * s.m) / s.v; }, (x, level) => x >= level, 1e-9, { ...FITTED[94].textbook, ...ONE_CLOSE });
-threshold(96, 'credit change', i => data.nfci[i] - data.nfci[i - 40], (x, level) => !(x > level), 1e-9);
-threshold(97, 'credit spread', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9);
+threshold(96, 'credit change (the pick: QLD unless the NFCI rose more than 0.06 over 3 weeks)', i => data.nfci[i] - data.nfci[i - 15], (x, level) => !(x > level), 1e-9, ONE_CLOSE, 'QLD');
+threshold(96, 'credit change (the textbook rule)', i => data.nfci[i] - data.nfci[i - 40], (x, level) => !(x > level), 1e-9, FITTED[96].textbook);
+threshold(97, 'credit spread (the pick: GLD unless the Baa spread is above 2.1)', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9, ONE_CLOSE, 'GLD');
+threshold(97, 'credit spread (the textbook rule)', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9, FITTED[97].textbook);
 threshold(98, 'short rate', i => data.shortRate[i], (x, level) => x < level, 1e-9, ONE_CLOSE);
 switches(99, 'IBS', i => (Q[i] - data.qqqLow[i]) / (data.qqqHigh[i] - data.qqqLow[i]), x => x < 0.2, x => x > 0.8, 1e-9);
 { // ADX, Wilder's, written again here

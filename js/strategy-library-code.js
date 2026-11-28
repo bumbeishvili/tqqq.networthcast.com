@@ -251,7 +251,7 @@ function upgradeSavedCode(code) { return upgradeDailyDisplay(upgradeWithdrawalHa
 // for entries renamed since copies of them were made. null for code that is not
 // a library copy. Used by js/saved-configs.js to bring unedited copies up to
 // the current library code at load.
-const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 92: ['Bare test - Leverage ladder'], 93: ['Bare test - Drift against drag'], 94: ['Bare test - Autocorrelation regime'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
+const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 92: ['Bare test - Leverage ladder'], 93: ['Bare test - Drift against drag'], 94: ['Bare test - Autocorrelation regime'], 96: ['Bare test - Credit change'], 97: ['Bare test - Credit spread'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
 const codeName = code => { const m = /^\s*name:\s*"([^"]+)"/m.exec(String(code || '')); return m ? m[1] : null; };
 function libraryEntryOf(code) {
   const name = codeName(code);
@@ -7636,6 +7636,14 @@ CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { f
 CODE[92] = withDefaults(CODE[92], { name: "Bare Leverage ladder", defaults: { signal: "soxx", window: 27, level1: 37.5, fundMid: "soxs", level2: 41, fundHigh: "soxx", when: "week" } });
 CODE[93] = withDefaults(CODE[93], { name: "Bare Drift against drag", defaults: { fund: "soxl", signal: "soxx", driftDays: 220, lessRate: true, multiple: 3.2, varDays: 3, park: "gld", splitDays: false } });
 CODE[94] = withDefaults(CODE[94], { name: "Bare Autocorrelation regime", defaults: { signal: "qld", window: 16, level: -0.08, park: "gld" } });
+// #96 and #97 (28 November 2026, "set these two"):
+//   #96, four moved: QLD held (TQQQ) unless the NFCI rose more than 0.06 (0.3) over 3 weeks (8), SOXL then (cash). With
+//   $80K and $3K a month on 2010-2025 52.0% a year, max drawdown 54.4% (32.7%, 81.5% before; the map: 52.3%, 54.3% and
+//   32.7%, 81.5%).
+//   #97, three moved: GLD held (TQQQ) unless the Baa spread is above 2.1 points (3), SOXL then (cash). 52.5%, 72.5%
+//   (30.4%, 81.5%; the map: 53.2%, 72.5% and 30.7%, 81.5%).
+CODE[96] = withDefaults(CODE[96], { name: "Bare Credit change", defaults: { fund: "qld", weeks: 3, rise: 0.06, park: "soxl" } });
+CODE[97] = withDefaults(CODE[97], { name: "Bare Credit spread", defaults: { fund: "gld", level: 2.1, park: "soxl" } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get
