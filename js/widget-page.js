@@ -75,9 +75,11 @@
   readUiScale();   // the touch type scale (styles.css --ui-scale), before anything draws
   let highLowRows = null, liveQuotes = null;   // the Monday-rule funds' raw high/low rows; the latest live quotes, this page's only source of them
   async function loadMarketData() {
-    const [qqq, tqqq, spy, qld, sso, spxl, sqqq, gld, soxl, soxx, soxs, psq, qid, nfci, highLow, fetchedAt, live] = await Promise.all([
+    const [qqq, tqqq, spy, qld, sso, spxl, sqqq, gld, soxl, soxx, soxs, psq, qid, nfci, shortRates, baaSpread, highLow, fetchedAt, live] = await Promise.all([
       loadQQQDaily(), loadTQQQDaily(), loadSPYDaily(), loadQLDDaily(), loadSSODaily(), loadSPXLDaily(),
-      loadSQQQDaily().catch(() => []), loadGLDDaily().catch(() => []), loadSOXLDaily().catch(() => []), loadSOXXDaily().catch(() => []), loadSOXSDaily().catch(() => []), loadPSQDaily().catch(() => []), loadQIDDaily().catch(() => []), loadNFCIWeekly().catch(() => []), Promise.all(HIGH_LOW_FUNDS.map(loadHighLow)),
+      loadSQQQDaily().catch(() => []), loadGLDDaily().catch(() => []), loadSOXLDaily().catch(() => []), loadSOXXDaily().catch(() => []), loadSOXSDaily().catch(() => []), loadPSQDaily().catch(() => []), loadQIDDaily().catch(() => []), loadNFCIWeekly().catch(() => []),
+      loadShortRates().catch(err => { console.error('Short rates unavailable:', err); return []; }), loadBaaSpread().catch(err => { console.error('Baa spread unavailable:', err); return []; }),
+      Promise.all(HIGH_LOW_FUNDS.map(loadHighLow)),
       loadDataFetchedAt(),
       // The live prices; without them the widget runs on the files' last refresh.
       loadLiveQuotes().catch(err => { console.error('Live prices unavailable:', err); return null; }),
@@ -88,6 +90,8 @@
     handQuotesToFrame();
     applyLive(live, fetchedAt);
     nfciDaily = buildNfciDaily(daily, nfci);
+    shortRateDaily = buildShortRateDaily(daily, shortRates);
+    baaSpreadDaily = buildBaaSpreadDaily(daily, baaSpread);
     highLowDaily = buildHighLowDaily(daily, highLowRows);
     quarterlyData = periodRows(daily, getQuarter);
     monthlyData = periodRows(daily, getMonth);

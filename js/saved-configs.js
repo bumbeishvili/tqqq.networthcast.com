@@ -724,6 +724,17 @@ data.nfci  : Chicago Fed National Financial Conditions Index, weekly since 1971,
              stress. From May 2011 each reading is the value first published (the Chicago Fed revises
              the history every week; the file is never rewritten), and none of them is above 0.07.
              NaN before 1971 — ALWAYS guard with isFinite() before comparing.
+data.shortRate : the US short-term interest rate, percent a year (3.88 means 3.88%): the Fed Funds effective
+             rate daily from July 1954, the 3-month Treasury bill monthly before that, back to 1934. Each
+             day's rate is used from the NEXT trading day (the Fed publishes it the next morning), so at a
+             close you see the prior day's. It is what a leveraged fund pays to borrow: TQQQ's financing
+             drag is about 2 × this rate a year, QLD's about 1 ×. NaN before 1934 and when the file did not
+             load — guard with isFinite().
+data.baaSpread : Moody's Baa corporate bond yield minus the 10-year Treasury yield, in percentage points
+             (2.5 means 2.5 points), daily from 1986-01-02, each day's reading used from the NEXT trading
+             day. A credit-stress gauge: median 2.3 since 2010 and 2.15 since 1986, low 1.16 (March 1989),
+             3.9 in October 2002, 6.16 at the peak on 4 December 2008, 4.31 on 23 March 2020, 2.42 at most
+             in 2022. NaN before 1986 — guard with isFinite().
 data.tqqqHigh, data.tqqqLow, data.qqqHigh, data.qqqLow, data.spyHigh, data.spyLow : each day's
              high and low of that fund, on the same scale as its closes. Real bars only: NaN
              before TQQQ's 2010-02-11, QQQ's 1999-03-10 and SPY's 1993-01-29. Guard with
@@ -1155,6 +1166,11 @@ function buildCustomData() {
     // lag in js/data.js). NaN before 1971 or if the fetch failed — strategy
     // code must treat non-finite as "no signal".
     nfci:  (typeof nfciDaily !== 'undefined' && nfciDaily) ? nfciDaily : daily.map(() => NaN),
+    // The short rate and Moody's Baa credit spread (js/data.js
+    // buildShortRateDaily, buildBaaSpreadDaily: each day's reading used from
+    // the next day). NaN before each series starts or if its fetch failed.
+    shortRate: (typeof shortRateDaily !== 'undefined' && shortRateDaily) ? shortRateDaily : daily.map(() => NaN),
+    baaSpread: (typeof baaSpreadDaily !== 'undefined' && baaSpreadDaily) ? baaSpreadDaily : daily.map(() => NaN),
     // Daily highs and lows of TQQQ, QQQ and SPY (js/data.js's
     // buildHighLowDaily): tqqqHigh, tqqqLow, qqqHigh, ... NaN before each
     // fund's first real bar. A page that did not load them leaves the keys out,

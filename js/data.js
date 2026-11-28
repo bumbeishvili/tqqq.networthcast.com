@@ -255,16 +255,15 @@ function buildDaily(qqqDaily, tqqqDaily, spyDaily, qldDaily, ssoDaily, spxlDaily
 
 let daily; // populated by init()
 
-// Chicago Fed NFCI (weekly) aligned to daily trading days. Each weekly value
-// becomes usable 7 calendar days after its observation date (the Fed publishes
-// the following Wednesday for the week ending Friday), then forward-fills
-// until the next release — so a backtest never reads a number before the
-// market could have known it. NaN before the first usable release (1971).
-let nfciDaily = null; // populated by init()
-function buildNfciDaily(dailyArr, nfciRows) {
-  const avail = nfciRows.map(([d, v]) => {
+// A dated signal series (the weekly NFCI, a daily rate or spread) aligned to
+// the trading days. Each reading becomes usable `lagDays` calendar days after
+// its date, then forward-fills until the next one — so a backtest never reads
+// a number before the market could have known it. NaN before the first usable
+// reading.
+function buildLaggedDaily(dailyArr, rows, lagDays) {
+  const avail = rows.map(([d, v]) => {
     const t = new Date(d + 'T00:00:00Z');
-    t.setUTCDate(t.getUTCDate() + 7);
+    t.setUTCDate(t.getUTCDate() + lagDays);
     return [t.toISOString().slice(0, 10), v];
   });
   const out = new Array(dailyArr.length);
@@ -275,6 +274,24 @@ function buildNfciDaily(dailyArr, nfciRows) {
   }
   return out;
 }
+// Chicago Fed NFCI (weekly): each value usable 7 calendar days after its
+// observation date (the Fed publishes the following Wednesday for the week
+// ending Friday). NaN before the first usable release (1971).
+let nfciDaily = null; // populated by init()
+function buildNfciDaily(dailyArr, nfciRows) { return buildLaggedDaily(dailyArr, nfciRows, 7); }
+// Two more signal series the strategies read (data.shortRate, data.baaSpread
+// in js/saved-configs.js buildCustomData), each day's reading usable from the
+// next calendar day, since each is published the next morning: at a close a
+// strategy sees the prior day's. The short rate (data/short-rates.tsv): the
+// Fed Funds effective rate daily from 1954, the 3-month bill before it, back
+// to 1934, percent a year. The Baa spread (data/baa-spread.tsv): Moody's Baa
+// corporate yield less the 10-year Treasury, percentage points, daily from
+// 1986. Both written by scripts/update_data.py.
+let shortRateDaily = null, baaSpreadDaily = null; // populated by init()
+async function loadShortRates() { return loadSeries('short-rates.tsv'); }
+async function loadBaaSpread() { return loadSeries('baa-spread.tsv'); }
+function buildShortRateDaily(dailyArr, rows) { return buildLaggedDaily(dailyArr, rows, 1); }
+function buildBaaSpreadDaily(dailyArr, rows) { return buildLaggedDaily(dailyArr, rows, 1); }
 
 // === Derive quarterly and monthly from daily ===
 function lastOfPeriod(daily, periodFn) {

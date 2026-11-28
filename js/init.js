@@ -1,9 +1,9 @@
 // Initialize: load CSV, derive data, set slider max, restore state, render
 (async function init() {
   readUiScale();   // the touch type scale (styles.css --ui-scale), before anything draws
-  let QQQ_DAILY, TQQQ_DAILY, SPY_DAILY, QLD_DAILY, SSO_DAILY, SPXL_DAILY, SQQQ_DAILY, GLD_DAILY, SOXL_DAILY, SOXX_DAILY, SOXS_DAILY, PSQ_DAILY, QID_DAILY, NFCI_WEEKLY, HIGH_LOW, LIVE;
+  let QQQ_DAILY, TQQQ_DAILY, SPY_DAILY, QLD_DAILY, SSO_DAILY, SPXL_DAILY, SQQQ_DAILY, GLD_DAILY, SOXL_DAILY, SOXX_DAILY, SOXS_DAILY, PSQ_DAILY, QID_DAILY, NFCI_WEEKLY, SHORT_RATES, BAA_SPREAD, HIGH_LOW, LIVE;
   try {
-    [QQQ_DAILY, TQQQ_DAILY, SPY_DAILY, QLD_DAILY, SSO_DAILY, SPXL_DAILY, SQQQ_DAILY, GLD_DAILY, SOXL_DAILY, SOXX_DAILY, SOXS_DAILY, PSQ_DAILY, QID_DAILY, NFCI_WEEKLY, HIGH_LOW, LIVE] = await Promise.all([
+    [QQQ_DAILY, TQQQ_DAILY, SPY_DAILY, QLD_DAILY, SSO_DAILY, SPXL_DAILY, SQQQ_DAILY, GLD_DAILY, SOXL_DAILY, SOXX_DAILY, SOXS_DAILY, PSQ_DAILY, QID_DAILY, NFCI_WEEKLY, SHORT_RATES, BAA_SPREAD, HIGH_LOW, LIVE] = await Promise.all([
       loadQQQDaily(), loadTQQQDaily(), loadSPYDaily(), loadQLDDaily(), loadSSODaily(), loadSPXLDaily(),
       // SQQQ, GLD, SOXL, SOXX, SOXS, PSQ and QID are first-class columns (0-filled on failure):
       // every engine guards zero prices, so a fetch failure degrades their
@@ -18,6 +18,10 @@
       // NFCI is a signal series, not a price: on failure the credit-veto
       // strategy sees NaN and the veto never fires — degraded, not broken.
       loadNFCIWeekly().catch(() => []),
+      // The short rate and the Baa credit spread are signal series too: on
+      // failure a strategy reading them sees NaN, and the console says why.
+      loadShortRates().catch(err => { console.error('Short rates unavailable:', err); return []; }),
+      loadBaaSpread().catch(err => { console.error('Baa spread unavailable:', err); return []; }),
       // Highs and lows decide Turnaround Monday's trades, so like the prices
       // a failed load stops the page instead of trading on something else.
       Promise.all(HIGH_LOW_FUNDS.map(loadHighLow)),
@@ -83,6 +87,8 @@
   // Everything the engines read off the daily rows, rebuilt whenever they change.
   const deriveFromDaily = () => {
     nfciDaily = buildNfciDaily(daily, NFCI_WEEKLY);
+    shortRateDaily = buildShortRateDaily(daily, SHORT_RATES);
+    baaSpreadDaily = buildBaaSpreadDaily(daily, BAA_SPREAD);
     highLowDaily = buildHighLowDaily(daily, highLowRows);
     quarterlyData = periodRows(daily, getQuarter);
     monthlyData = periodRows(daily, getMonth);

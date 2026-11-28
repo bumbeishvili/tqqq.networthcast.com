@@ -5,10 +5,13 @@ GLD from Yahoo Finance and short-term interest rates from FRED, then writes them
 as TSV files consumed by index.html.
 
 Two modes. The default (no flags, what the cron runs) is an incremental
-refresh: replace the post-IPO tail of the eight price TSVs with fresh
-yfinance bars, copy the committed pre-IPO synthesized prefix through
-untouched, never touch FRED. --rebuild runs the full synthesis below.
---refresh-rates re-pulls the FRED TSVs (three rate files; nfci.tsv only gains new weeks); nothing else does.
+refresh: replace the post-IPO tail of the price TSVs with fresh yfinance
+bars, copy the committed pre-IPO synthesized prefix through untouched, and
+add the newest rows of the signal series the strategies read live (the NFCI
+weeks, the Fed Funds days into short-rates.tsv, the Baa-spread days), each
+failure-tolerant. --rebuild runs the full synthesis below. --refresh-rates
+on its own re-pulls the three rate files in full and adds the newest NFCI and
+Baa-spread rows; nothing else does.
 --high-low-history rewrites the high/low files' pre-launch rows (QQQ from
 ^NDX bars, TQQQ derived from QQQ's) from the committed price files; the
 default refresh then copies those rows through like the price files' prefix.
@@ -214,6 +217,12 @@ INVERSE_QQQ = {
 # Rate source: FRED DFF (Fed Funds Effective, daily from 1954) + TB3MS
 # (3-month T-bill, monthly from 1934) as pre-Fed-Funds-market proxy.
 DFF_START   = '1954-07-01'
+# Moody's Baa yield less the 10-year Treasury (FRED BAA10Y, daily). Not a
+# synthesis input: the strategies read it as data.baaSpread (js/data.js aligns
+# it to trading days, each day's reading used from the next). Chosen over the
+# ICE BofA high-yield spread (BAMLH0A0HYM2) on 2026-11-28 because FRED now
+# serves only that series' last three years.
+BAA10Y_START = '1986-01-02'
 TBMS_START  = '1934-01-01'
 
 DATA_DIR = 'data'
@@ -504,6 +513,63 @@ def append_new_readings(existing, fetched):
         return fetched
     last = existing[-1][0]
     return existing + [(d, v) for d, v in fetched if d > last]
+
+
+# The signal series the strategies read live (js/data.js: data.nfci,
+# data.shortRate, data.baaSpread), kept current by the cron's incremental run
+# and by --refresh-rates. Each returns the rows written. A pull starts a month
+# before the file's last row (FRED is asked for little), and only the rows
+# after that last row are added; a missing file gets the whole series.
+def _fred_since(existing, series_start):
+    return series_start if not existing else (existing[-1][0] - timedelta(days=30)).strftime('%Y-%m-%d')
+
+
+def refresh_nfci(data_dir):
+    path = os.path.join(data_dir, 'nfci.tsv')
+    rows = append_new_readings(read_rate_tsv(path), fetch_fred('NFCI', '1971-01-01', force_remote=True))
+    write_rate_tsv(path, rows)
+    return rows
+
+
+def refresh_baa_spread(data_dir):
+    path = os.path.join(data_dir, 'baa-spread.tsv')
+    have = read_rate_tsv(path)
+    rows = append_new_readings(have, fetch_fred('BAA10Y', _fred_since(have, BAA10Y_START), force_remote=True))
+    write_rate_tsv(path, rows)
+    return rows
+
+
+def refresh_short_rates(data_dir, full=False):
+    """fed-funds-effective.tsv with the Fed Funds days after its last row (the
+    whole series again when `full`), t-bill-3mo.tsv re-pulled when `full`, and
+    short-rates.tsv rebuilt from the two (build_combined_rates, the same
+    derivation --rebuild uses, so the rows before today come out as committed)."""
+    dff_path = os.path.join(data_dir, 'fed-funds-effective.tsv')
+    have = read_rate_tsv(dff_path)
+    fetched = fetch_fred('DFF', DFF_START if full else _fred_since(have, DFF_START), force_remote=True)
+    dff_rows = fetched if full else append_new_readings(have, fetched)
+    write_rate_tsv(dff_path, dff_rows)
+    tbms_path = os.path.join(data_dir, 't-bill-3mo.tsv')
+    tbms_rows = fetch_fred('TB3MS', TBMS_START, fallback_path=tbms_path, force_remote=full)
+    if full:
+        write_rate_tsv(tbms_path, tbms_rows)
+    combined = build_combined_rates(dff_rows, tbms_rows)
+    write_rate_tsv(os.path.join(data_dir, 'short-rates.tsv'), combined)
+    return combined
+
+
+def refresh_signal_series(data_dir, full_rates=False):
+    """The three signal series, each on its own: FRED downtime on one leaves
+    that file as committed and the run goes on, so a price refresh never
+    breaks on a signal pull."""
+    for name, refresh in (('nfci.tsv', lambda: refresh_nfci(data_dir)),
+                          ('short-rates.tsv', lambda: refresh_short_rates(data_dir, full=full_rates)),
+                          ('baa-spread.tsv', lambda: refresh_baa_spread(data_dir))):
+        try:
+            rows = refresh()
+            print(f"  {name}: {len(rows)} rows, through {rows[-1][0].strftime('%Y-%m-%d')}")
+        except Exception as e:
+            print(f"  {name}: FRED unreachable ({e}); leaving committed TSV untouched")
 
 
 def walk_backward(source_pairs, anchor_date, anchor_price, leverage, expense_daily, rate_map=None, rate_spread=0.0):
@@ -1141,9 +1207,10 @@ def incremental_refresh():
     is carried through the day Yahoo's history takes to settle: plan_refresh
     in split_guard.py.
 
-    No rate-file FRED pulls, no ^NDX, no ^SOX, no synthesis logic — those are
-    bootstrap-only concerns (use --rebuild). Daily runs touch the ETF TSVs
-    plus one failure-tolerant NFCI refresh (a live strategy input; see below)."""
+    No ^NDX, no ^SOX, no synthesis logic — those are bootstrap-only concerns
+    (use --rebuild). Daily runs touch the ETF TSVs plus the failure-tolerant
+    refresh of the signal series (NFCI, the short rate, the Baa spread; see
+    below)."""
     data_dir = os.path.join(basedir, DATA_DIR)
     for ticker, filename in tickers:
         path = os.path.join(data_dir, filename)
@@ -1181,20 +1248,12 @@ def incremental_refresh():
             write_high_low_tsv(hl_path, hl_prefix, real_df)
             print(f"  {high_low[ticker]}: {len(hl_prefix)} preserved + {len(real_df)} real bars, through {last}")
 
-    # NFCI (weekly) is a LIVE decision input for the credit-veto strategy, so
-    # the cron keeps it current — unlike the historical rate files, which only
-    # refresh via --refresh-rates. FRED downtime must never break the price
-    # refresh above, so any failure leaves the committed TSV untouched. Only
-    # weeks after the file's last row are added (append_new_readings).
-    try:
-        nfci = fetch_fred('NFCI', '1971-01-01', force_remote=True)
-        if nfci:
-            nfci_path = os.path.join(data_dir, 'nfci.tsv')
-            nfci_rows = append_new_readings(read_rate_tsv(nfci_path), nfci)
-            write_rate_tsv(nfci_path, nfci_rows)
-            print(f"  nfci.tsv: {len(nfci_rows)} weekly rows, through {nfci_rows[-1][0].strftime('%Y-%m-%d')}")
-    except Exception as e:
-        print(f"  nfci.tsv: FRED unreachable ({e}); leaving committed TSV untouched")
+    # The signal series are LIVE decision inputs (the credit veto reads the
+    # NFCI; since 2026-11-28 strategies can read the short rate and the Baa
+    # spread), so the cron keeps them current, each by adding the rows after
+    # its file's last row. FRED downtime must never break the price refresh
+    # above: a failed pull leaves that TSV untouched (refresh_signal_series).
+    refresh_signal_series(data_dir)
 
 
 # === CLI =================================================================
@@ -1210,10 +1269,12 @@ _argp.add_argument('--rebuild', action='store_true',
                         'default — historical rates do not change). Default is '
                         'incremental yfinance refresh.')
 _argp.add_argument('--refresh-rates', action='store_true',
-                   help='Re-fetch FRED DFF + TB3MS + NFCI from the network and '
-                        'overwrite data/fed-funds-effective.tsv + data/t-bill-3mo.tsv + '
-                        'data/short-rates.tsv; data/nfci.tsv only gains the weeks '
-                        'after its last row (its history is never rewritten). Use to '
+                   help='Re-fetch FRED DFF + TB3MS from the network and overwrite '
+                        'data/fed-funds-effective.tsv + data/t-bill-3mo.tsv + '
+                        'data/short-rates.tsv; data/nfci.tsv and data/baa-spread.tsv '
+                        'only gain the rows after their last row (their history is '
+                        'never rewritten). On its own it touches nothing else; with '
+                        '--rebuild the synthesis uses the fresh rates. Use to '
                         'refresh the committed rate/signal data; not needed for '
                         'synthesis (historical rates do not change).')
 _argp.add_argument('--high-low-history', action='store_true',
@@ -1293,6 +1354,14 @@ if _args.psq_history or _args.qid_history:
     print("Done.")
     sys.exit(0)
 
+if _args.refresh_rates and not _args.rebuild:
+    # The rate files in full and the signal series' newest rows, nothing else.
+    # Before 2026-11-28 the flag acted only beside --rebuild; alone it ran the
+    # incremental refresh, which never pulled a rate file.
+    refresh_signal_series(os.path.join(basedir, DATA_DIR), full_rates=True)
+    print("Done.")
+    sys.exit(0)
+
 if not _args.rebuild:
     incremental_refresh()
     print("Done.")
@@ -1337,6 +1406,8 @@ tbms_pairs      = fetch_fred('TB3MS', TBMS_START, fallback_path=os.path.join(bas
 # with a 7-day publication lag). Refreshed alongside the rate files, by adding
 # the weeks after the committed file's last row (append_new_readings).
 nfci_pairs      = fetch_fred('NFCI',  '1971-01-01', fallback_path=os.path.join(basedir, DATA_DIR, 'nfci.tsv'),               force_remote=_args.refresh_rates)  # weekly 1971+
+# Moody's Baa spread (daily, 1986+; BAA10Y_START), a strategy input like the NFCI, refreshed the same way.
+baa_pairs       = fetch_fred('BAA10Y', BAA10Y_START, fallback_path=os.path.join(basedir, DATA_DIR, 'baa-spread.tsv'),        force_remote=_args.refresh_rates)  # daily 1986+
 combined_rates  = build_combined_rates(dff_pairs, tbms_pairs)
 rate_map        = dict(combined_rates)                      # Timestamp → percent
 
@@ -1564,9 +1635,12 @@ write_rate_tsv(os.path.join(data_dir, 't-bill-3mo.tsv'),          tbms_pairs)
 write_rate_tsv(os.path.join(data_dir, 'short-rates.tsv'),         combined_rates)
 nfci_pairs = append_new_readings(read_rate_tsv(os.path.join(data_dir, 'nfci.tsv')), nfci_pairs)
 write_rate_tsv(os.path.join(data_dir, 'nfci.tsv'),                nfci_pairs)
+baa_pairs = append_new_readings(read_rate_tsv(os.path.join(data_dir, 'baa-spread.tsv')), baa_pairs)
+write_rate_tsv(os.path.join(data_dir, 'baa-spread.tsv'),          baa_pairs)
 print(f"  fed-funds-effective.tsv: {len(dff_pairs)} daily rows, {dff_pairs[0][0].strftime('%Y-%m-%d')} to {dff_pairs[-1][0].strftime('%Y-%m-%d')}")
 print(f"  t-bill-3mo.tsv:          {len(tbms_pairs)} monthly rows, {tbms_pairs[0][0].strftime('%Y-%m-%d')} to {tbms_pairs[-1][0].strftime('%Y-%m-%d')}")
 print(f"  short-rates.tsv:         {len(combined_rates)} daily rows, {combined_rates[0][0].strftime('%Y-%m-%d')} to {combined_rates[-1][0].strftime('%Y-%m-%d')}")
 print(f"  nfci.tsv:                {len(nfci_pairs)} weekly rows, {nfci_pairs[0][0].strftime('%Y-%m-%d')} to {nfci_pairs[-1][0].strftime('%Y-%m-%d')}")
+print(f"  baa-spread.tsv:          {len(baa_pairs)} daily rows, {baa_pairs[0][0].strftime('%Y-%m-%d')} to {baa_pairs[-1][0].strftime('%Y-%m-%d')}")
 
 print("Done.")
