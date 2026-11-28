@@ -39,6 +39,12 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', window: 20, level: 25, park: 'qqq' }, before: '39.5%, 65.9%' },
   91: { name: 'Bare Volatility trend', defaults: { fund: 'soxl', signal: 'sso', shortDays: 13, longDays: 260, level: 1.02, park: 'gld', splitDays: false }, map: '79.6%, 52.9%',
     textbook: { fund: 'tqqq', signal: 'qqq', shortDays: 10, longDays: 60, level: 1, park: 'cash', splitDays: true }, before: '31.0%, 71.7%' },
+  92: { name: 'Bare Leverage ladder', defaults: { signal: 'soxx', window: 27, level1: 37.5, fundMid: 'soxs', level2: 41, fundHigh: 'soxx', when: 'week' }, map: '81.9%, 51.4%',
+    textbook: { signal: 'qqq', window: 20, level1: 20, fundMid: 'qld', level2: 35, fundHigh: 'qqq', when: 'day' }, before: '46.8%, 57.2%' },
+  93: { name: 'Bare Drift against drag', defaults: { fund: 'soxl', signal: 'soxx', driftDays: 220, lessRate: true, multiple: 3.2, varDays: 3, park: 'gld', splitDays: false }, map: '67.0%, 44.8%',
+    textbook: { fund: 'tqqq', signal: 'qqq', driftDays: 252, lessRate: false, multiple: 2, varDays: 63, park: 'qqq', splitDays: true }, before: '30.3%, 57.0%' },
+  94: { name: 'Bare Autocorrelation regime', defaults: { signal: 'qld', window: 16, level: -0.08, park: 'gld' }, map: '67.9%, 48.5%',
+    textbook: { signal: 'qqq', window: 126, level: 0, park: 'qqq' }, before: '20.9%, 70.9%' },
 };
 
 let failures = 0;
@@ -172,8 +178,11 @@ threshold(90, 'volatility switch (the pick: GLD while GLD\'s 320-day volatility 
 threshold(90, 'volatility switch (the textbook rule)', i => stats(Q, i, 20).sd * Math.sqrt(252) * 100, (x, level) => x < level, 1e-9, { ...FITTED[90].textbook, ...ONE_CLOSE });
 threshold(91, 'volatility trend (the pick: SOXL while SSO\'s 13-day volatility is under 1.02 times its 260-day)', i => stats(data.sso, i, 13).sd / stats(data.sso, i, 260).sd, (x, level) => x < level, 1e-9, undefined, 'SOXL');
 threshold(91, 'volatility trend (the textbook rule)', i => stats(Q, i, 10).sd / stats(Q, i, 60).sd, (x, level) => x < level, 1e-9, FITTED[91].textbook);
-threshold(93, 'drift against drag', i => stats(Q, i, 252).m / stats(Q, i, 63).v, (x, level) => x > level, 1e-6, ONE_CLOSE);
-threshold(94, 'autocorrelation regime', i => { const s = stats(Q, i, 126); return (s.rr - s.m * s.m) / s.v; }, (x, level) => x >= level, 1e-9, ONE_CLOSE);
+// The pick: the variance over 3 days, as small as the risk-adjusted pick's two-day deviation, so the same comparison.
+threshold(93, 'drift against drag (the pick: SOXL while SOXX\'s 220-day drift less the short rate is over 3.2 times its 3-day variance)', i => { const v = stats(SOXX, i, 3).v; return v > 0 ? (stats(SOXX, i, 220).m - rateOver(i, 220)) / v : null; }, (x, level) => x !== null && x > level, 1e-6, undefined, 'SOXL', sameNearLevels);
+threshold(93, 'drift against drag (the textbook rule)', i => stats(Q, i, 252).m / stats(Q, i, 63).v, (x, level) => x > level, 1e-6, { ...FITTED[93].textbook, ...ONE_CLOSE });
+threshold(94, 'autocorrelation regime (the pick: TQQQ while QLD\'s 16-day autocorrelation is at or above −0.08)', i => { const s = stats(data.qld, i, 16); return (s.rr - s.m * s.m) / s.v; }, (x, level) => x >= level, 1e-6, ONE_CLOSE);
+threshold(94, 'autocorrelation regime (the textbook rule)', i => { const s = stats(Q, i, 126); return (s.rr - s.m * s.m) / s.v; }, (x, level) => x >= level, 1e-9, { ...FITTED[94].textbook, ...ONE_CLOSE });
 threshold(96, 'credit change', i => data.nfci[i] - data.nfci[i - 40], (x, level) => !(x > level), 1e-9);
 threshold(97, 'credit spread', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9);
 threshold(98, 'short rate', i => data.shortRate[i], (x, level) => x < level, 1e-9, ONE_CLOSE);
@@ -233,10 +242,19 @@ const voteCheck = (name, settings, px, lookbacks, level, isCheck) => {
 };
 voteCheck('the pick: SOXS by SPY up more than 30% over 200 and 550 days, every close', undefined, SPY, [200, 550], 0.30, () => true);
 voteCheck('the textbook rule', FITTED[85].textbook, Q, [63, 126, 189, 252], 0, monthEnd);
-if (logs[92]) { // the ladder, at one close: the fund of the rung the volatility sits in
-  const off = rowsOf(92, ONE_CLOSE).filter(({ r, i }) => { const v = stats(Q, i, 20).sd * Math.sqrt(252) * 100, fund = v < 20 ? 'TQQQ' : v > 35 ? 'QQQ' : 'QLD'; return r.held !== fund; });
-  ck('#92 leverage ladder: the fund held is the rung\'s on every row', off.length === 0, off.slice(0, 3).map(({ r }) => r.date + ' ' + r.held).join(' | '));
-}
+// The ladder, at one close: the fund of the rung the volatility sat in at the last check at or before the row.
+const ladderCheck = (name, settings, px, W, L1, L2, funds, isCheck) => {
+  if (!logs[92]) return;
+  const off = rowsOf(92, { ...settings, ...ONE_CLOSE }).filter(({ r, i }) => {
+    let j = i; while (!isCheck(j)) j--;
+    const v = stats(px, j, W).sd * Math.sqrt(252) * 100;
+    return r.held !== (v < L1 ? funds[0] : v > L2 ? funds[2] : funds[1]);
+  });
+  ck(`#92 leverage ladder (${name}): the fund held is the rung's of the last check on every row`, off.length === 0, off.slice(0, 3).map(({ r }) => r.date + ' ' + r.held).join(' | '));
+};
+const weekOf = d => Math.floor((Date.parse(d) / 86400000 + 3) / 7);
+ladderCheck('the pick: SOXX\'s 27-day volatility each week, TQQQ / SOXS / SOXX at 37.5% and 41%', undefined, SOXX, 27, 37.5, 41, ['TQQQ', 'SOXS', 'SOXX'], i => weekOf(dates[i + 1]) !== weekOf(dates[i]));
+ladderCheck('the textbook rule', FITTED[92].textbook, Q, 20, 20, 35, ['TQQQ', 'QLD', 'QQQ'], () => true);
 if (logs[95]) { // the rotation, at one close: after a month end the leader's fund
   const rows = rowsOf(95, ONE_CLOSE), off = [];
   for (let k = 1; k < rows.length; k++) {

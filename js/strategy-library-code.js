@@ -251,7 +251,7 @@ function upgradeSavedCode(code) { return upgradeDailyDisplay(upgradeWithdrawalHa
 // for entries renamed since copies of them were made. null for code that is not
 // a library copy. Used by js/saved-configs.js to bring unedited copies up to
 // the current library code at load.
-const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
+const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 92: ['Bare test - Leverage ladder'], 93: ['Bare test - Drift against drag'], 94: ['Bare test - Autocorrelation regime'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
 const codeName = code => { const m = /^\s*name:\s*"([^"]+)"/m.exec(String(code || '')); return m ? m[1] : null; };
 function libraryEntryOf(code) {
   const name = codeName(code);
@@ -7624,6 +7624,18 @@ CODE[89] = withDefaults(CODE[89], { name: "Bare Short-term reversal", defaults: 
 CODE[85] = withDefaults(CODE[85], { name: "Bare Momentum vote", defaults: { fund: "soxs", signal: "spy", shortest: 200, longest: 550, count: 2, level: 30, when: "day", park: "soxl", splitDays: false } });
 CODE[90] = withDefaults(CODE[90], { name: "Bare Volatility switch", defaults: { fund: "gld", signal: "gld", window: 320, level: 15.5, park: "soxl" } });
 CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { fund: "soxl", signal: "sso", shortDays: 13, longDays: 260, level: 1.02, park: "gld", splitDays: false } });
+// #92, #93 and #94 (28 November 2026, "set these defaults"):
+//   #92, seven moved: SOXX's (QQQ's) 27-day (20) volatility, TQQQ under 37.5% (20%), SOXS (QLD) up to 41% (35%), SOXX
+//   above (QQQ), checked at each week's last close (every close). With $80K and $3K a month on 2010-2025 81.9% a year,
+//   max drawdown 51.4% (46.8%, 57.2% before; the map: 82.1%, 51.4% and 46.9%, 57.2%).
+//   #93, eight moved: SOXL held (TQQQ) while SOXX's (QQQ's) 220-day (252) average daily return less the short rate (not
+//   taken off) is more than 3.2 (2) times its 3-day (63) daily variance, GLD otherwise (QQQ), a switch at one close.
+//   67.0%, 44.8% (30.3%, 57.0%; the map: 67.7%, 44.8% and 30.5%, 56.9%).
+//   #94, four moved: the autocorrelation of QLD's (QQQ's) returns over 16 days (126) at or above −0.08 (0), GLD
+//   otherwise (QQQ). 67.9%, 48.5% (20.9%, 70.9%; the map: 68.3%, 48.5% and 21.0%, 70.8%).
+CODE[92] = withDefaults(CODE[92], { name: "Bare Leverage ladder", defaults: { signal: "soxx", window: 27, level1: 37.5, fundMid: "soxs", level2: 41, fundHigh: "soxx", when: "week" } });
+CODE[93] = withDefaults(CODE[93], { name: "Bare Drift against drag", defaults: { fund: "soxl", signal: "soxx", driftDays: 220, lessRate: true, multiple: 3.2, varDays: 3, park: "gld", splitDays: false } });
+CODE[94] = withDefaults(CODE[94], { name: "Bare Autocorrelation regime", defaults: { signal: "qld", window: 16, level: -0.08, park: "gld" } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get
