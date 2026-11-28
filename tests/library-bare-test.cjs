@@ -61,6 +61,12 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', days: 14, level: 20, direction: true, park: 'cash' }, before: '9.3%, 52.2%' },
   102: { name: 'Bare Efficiency ratio', defaults: { signal: 'soxl', window: 17, level: 0.1, needRise: false, park: 'soxl' }, map: '71.9%, 66.0%',
     textbook: { signal: 'qqq', window: 20, level: 0.3, needRise: true, park: 'cash' }, before: '15.2%, 25.3%' },
+  103: { name: 'Bare Parabolic SAR', defaults: { signal: 'spy', step: 0.1, cap: 0.46, park: 'soxl' }, map: '75.7%, 65.8%',
+    textbook: { signal: 'qqq', step: 0.02, cap: 0.2, park: 'cash' }, before: '25.3%, 60.1%' },
+  104: { name: 'Bare Days since the high', defaults: { fund: 'qqq', signal: 'soxl', window: 600, age: 195, park: 'soxl' }, map: '57.6%, 54.3%',
+    textbook: { fund: 'tqqq', signal: 'qqq', window: 252, age: 60, park: 'cash' }, before: '29.3%, 69.9%' },
+  105: { name: 'Bare Worst day', defaults: { fund: 'soxl', signal: 'qid', window: 2, fall: -1, park: 'tqqq' }, map: '74.8%, 65.6%',
+    textbook: { fund: 'tqqq', signal: 'tqqq', window: 20, fall: -10, park: 'cash' }, before: '37.7%, 71.2%' },
 };
 
 let failures = 0;
@@ -239,12 +245,23 @@ adxCheck('the textbook rule', FITTED[101].textbook, Q, data.qqqHigh, data.qqqLow
 const efficiencyOf = (px, W) => i => { let path = 0; for (let k = i - W + 1; k <= i; k++) path += Math.abs(px[k] - px[k - 1]); return Math.abs(px[i] - px[i - W]) / path; };
 threshold(102, 'efficiency ratio (the pick: TQQQ while SOXL\'s 17-day ratio is above 0.1, either way)', efficiencyOf(data.soxl, 17), (x, level) => x > level, 1e-9, ONE_CLOSE);
 threshold(102, 'efficiency ratio (the textbook rule)', efficiencyOf(Q, 20), (x, level, i) => x > level && Q[i] > Q[i - 20], 1e-9, FITTED[102].textbook);
-{ // the SAR: the price is above it exactly while the fund is held
-  if (logs[103]) { const off = logs[103].filter(r => (r.held === 'TQQQ') !== (r.reading >= 0)); ck('#103 parabolic SAR: TQQQ is held exactly while the price is at or above its SAR', off.length === 0, off.slice(0, 3).map(r => r.date + ' ' + r.reading).join(' | ')); }
-}
+// The SAR: TQQQ is held while the price is at or above it and out while at or below (a switch at one close, so the
+// holding is read on the reading's row). A close exactly on the SAR crosses nothing, so either holding can stand there
+// (SPY on 13 February 2012 at the pick's settings).
+const sarCheck = (name, settings) => {
+  if (!logs[103]) return;
+  const off = rowsOf(103, { ...settings, ...ONE_CLOSE }).filter(({ r }) => (r.held === 'TQQQ' ? r.reading < 0 : r.reading > 0));
+  ck(`#103 parabolic SAR (${name}): TQQQ is held while the price is at or above its SAR, out while at or below`, off.length === 0, off.slice(0, 3).map(({ r }) => r.date + ' ' + r.held + ' ' + r.reading).join(' | '));
+};
+sarCheck('the pick: SPY, step 0.1, cap 0.46', undefined);
+sarCheck('the textbook rule', FITTED[103].textbook);
 // Two equal closes (QQQ on 4 and 5 January 2010): the later one is the high, so the count starts again there.
-switches(104, 'days since the high', i => { let m = 0, atK = i; for (let k = i - 251; k <= i; k++) if (Q[k] >= m) { m = Q[k]; atK = k; } return i - atK; }, x => x === 0, x => x > 60, 0);
-threshold(105, 'worst day', i => { let w = Infinity; for (let k = i - 19; k <= i; k++) w = Math.min(w, (T[k] / T[k - 1] - 1) * 100); return w; }, (x, level) => !(x < level), 1e-9);
+const daysSinceHigh = (px, W) => i => { let m = 0, atK = i; for (let k = i - W + 1; k <= i; k++) if (px[k] >= m) { m = px[k]; atK = k; } return i - atK; };
+switches(104, 'days since the high (the pick: QQQ while SOXL\'s 600-day high is at most 195 days old)', daysSinceHigh(data.soxl, 600), x => x === 0, x => x > 195, 0, ONE_CLOSE, 'QQQ');
+switches(104, 'days since the high (the textbook rule)', daysSinceHigh(Q, 252), x => x === 0, x => x > 60, 0, FITTED[104].textbook);
+const worstDayOf = (px, W) => i => { let w = Infinity; for (let k = i - W + 1; k <= i; k++) w = Math.min(w, (px[k] / px[k - 1] - 1) * 100); return w; };
+threshold(105, 'worst day (the pick: SOXL unless QID fell more than 1% in the last 2 days)', worstDayOf(data.qid, 2), (x, level) => !(x < level), 1e-9, ONE_CLOSE, 'SOXL');
+threshold(105, 'worst day (the textbook rule)', worstDayOf(T, 20), (x, level) => !(x < level), 1e-9, FITTED[105].textbook);
 threshold(106, 'gold against stocks', i => { let s = 0; for (let k = i - 199; k <= i; k++) s += GLD[k] / SPY[k]; return ((GLD[i] / SPY[i]) / (s / 200) - 1) * 100; }, (x, level) => !(x > level), 1e-9);
 { // CUSUM, run again here from the first row of the data
   if (logs[107]) {
