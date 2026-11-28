@@ -1732,6 +1732,7 @@ function openStrategyPanel(idx) {
   window._openCustomCfgId = null; // a base panel is opening, not a custom one
   const ds = chart && chart.data.datasets[idx];
   if (title && ds) title.textContent = ds.label;
+  syncPanelStar();
   _currentPanelIdx = idx;
   renderStrategyPanelBody(idx);
   panel.classList.add('is-open');
@@ -1749,6 +1750,7 @@ function openCustomPanel(cfgId) {
   const cfg = (typeof getSavedConfigs === 'function') ? getSavedConfigs().find(c => c.id === cfgId) : null;
   const title = document.getElementById('strategy-panel-title');
   if (title && cfg) title.textContent = cfg.name;
+  syncPanelStar();
   if (typeof renderCustomPanelBody === 'function') renderCustomPanelBody(cfgId);
   panel.classList.add('is-open');
   panel.setAttribute('aria-hidden', 'false');

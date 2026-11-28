@@ -3143,6 +3143,24 @@ function focusPanelTitle() {
   if (pencil) pencil.addEventListener('click', focusPanelTitle);
 })();
 
+// --- the panel's star, beside the name ---------------------------------
+// The strategy being edited gets its library entry's star when it was taken from the library: the same rule and the
+// same button as its sidebar row (buildConfigPillHtml), so starring it here also fills the star on the row and the card.
+// js/chart.js openStrategyPanel / openCustomPanel call it once the edited strategy is set.
+function syncPanelStar() {
+  const slot = document.getElementById('strategy-panel-star');
+  const cfg = window._editingConfigId ? savedConfigs.find(c => c.id === window._editingConfigId) : null;
+  slot.innerHTML = cfg && starableLibraryN(cfg.libraryN) ? starButtonHtml(+cfg.libraryN, 'strategy-panel-star') : '';
+}
+(function wirePanelStar() {
+  const slot = document.getElementById('strategy-panel-star');
+  if (!slot) return;   // the widget page has no panel
+  slot.addEventListener('click', (e) => {
+    const star = e.target.closest('[data-star-n]');
+    if (star) slToggleStar(+star.getAttribute('data-star-n'));
+  });
+})();
+
 // --- in-sidebar save bar (rendered by renderStrategyPanelBody) ---------
 function buildPanelSaveBarHtml(type) {
   if (!CONFIG_PARAM_IDS[type]) return '';

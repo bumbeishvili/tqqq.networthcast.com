@@ -3867,6 +3867,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;   /* keeps the star off the close button when a long name fills the row */
     flex-shrink: 0;
   }
   /* Title row: the editable name + a pencil affordance so it's obviously
@@ -3931,6 +3932,28 @@
     background: rgba(134, 118, 255, 0.18);
     color: var(--accent-text);
   }
+  /* The star after the pencil (js/saved-configs.js syncPanelStar). The slot makes no box of its own, so an empty one
+     adds no gap; the star is outlined until starred, then amber like the card's. */
+  .strategy-panel-star-slot { display: contents; }
+  .strategy-panel-star {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 5px;
+    font-size: calc(17px * var(--ui-scale));
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .strategy-panel-star:hover,
+  .strategy-panel-star.on { color: var(--orange); }
   .strategy-panel-close {
     width: 28px;
     height: 28px;
