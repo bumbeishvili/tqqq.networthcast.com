@@ -1122,41 +1122,46 @@ function slWindowMetric(st, s, key) {
 // The window that run covers: 2010–today, the app's default Entry (js/init.js), so the card names what a copy added
 // with Try holds on the chart at that Entry.
 const SL_NOW_WINDOW = '2010';
-// The line's facts from that run to the latest close (slRunCodeFull) and the same run to the close before (`before`, its
-// log), on `data`: the trade at the latest close (dayEventOf), the fund held after it (heldAtEnd), the end holdings
-// (runEndHoldings, marked at extended-hours prints when drawn: slDayChange), and the session's move in percent: the
-// latest close's value less the deposit it took, against the value at the close before. A log keeps only some days
-// (trades, month ends, its last), so that value is the shorter run's last row, as a sidebar row's comes from its run
-// to yesterday's close (js/saved-configs.js scheduleCustomYesterdayRun); exit-shifted runs are exact for code, which
-// books each deposit on its date. null where either last row is not at its close. All null for a run with no log.
+// The line's facts from that run to the latest close (slRunCodeFull) and `before`, the last row of the same run to the
+// close before, on `data`: the trade at the latest close (dayEventOf), the fund held after it (heldAtEnd), the end
+// holdings (runEndHoldings, marked at extended-hours prints when drawn: slDayChange), and the session's move in
+// percent: the latest close's value less the deposit it took, against the value at the close before. A log keeps only
+// some days (trades, month ends, its last), so that value is the shorter run's last row, as a sidebar row's comes from
+// its run to yesterday's close (js/saved-configs.js scheduleCustomYesterdayRun); exit-shifted runs are exact for code,
+// which books each deposit on its date. null where either row is not at its close. All null for a run with no log.
 function slNowOf(run, before, data) {
   const log = run && run.log;
   if (!Array.isArray(log) || !log.length) return { event: null, held: null, end: null, sessionPct: null };
-  const lastIdx = data.dates.length - 1, last = log[log.length - 1], prev = before && before[before.length - 1];
-  const atCloses = last.date === data.dates[lastIdx] && prev && prev.date === data.dates[lastIdx - 1] && prev.value > 0;
+  const lastIdx = data.dates.length - 1, last = log[log.length - 1];
+  const atCloses = last.date === data.dates[lastIdx] && before && before.date === data.dates[lastIdx - 1] && before.value > 0;
   return {
     event: dayEventOf(log), held: heldAtEnd(log), end: runEndHoldings(run.result, log, data),
-    sessionPct: atCloses ? ((last.value - (run.contributions[last.date] || 0)) / prev.value - 1) * 100 : null,
+    sessionPct: atCloses ? ((last.value - (run.contributions[last.date] || 0)) / before.value - 1) * 100 : null,
   };
 }
-// Those facts for entry s (a code entry) on the data as it stands now, with the data version they stand on. The card
-// runs are kept for the session, but a live price moves the latest row every minute while the market trades
-// (js/init.js), so facts from older data are run again. A run that throws gives none; its card keeps its other figures.
+// Those facts for entry s (a code entry) on the data as it stands now, with the data version they stand on and the
+// run to the close before's last row (`before`). The card runs are kept for the session, but a live price moves the
+// latest row every minute while the market trades (js/init.js), so facts from older data are run again: the run to
+// the latest close each time, the run to the close before only once that close is another day (a live price moves
+// the latest row alone). A run that throws gives none; its card keeps its other figures.
 function slNowFor(s) {
   const st = computeLibraryStats();
   const kept = st.now[s.n];
   if (kept && kept.version === _customDataVersion) return kept;
   const data = buildCustomData(), code = strategyHasCode(s.n);
   const [si, ei] = slCodeSpan(data.dates, ...slWindowBounds(SL_NOW_WINDOW, data.dates));
-  let facts;
+  let facts, before = null;
   try {
-    facts = slNowOf(slRunCodeFull(code, data, si, ei), slRunCode(code, data, si, ei - 1), data);
+    before = kept && kept.before && kept.before.date === data.dates[ei - 1] ? kept.before : slLastRow(slRunCode(code, data, si, ei - 1));
+    facts = slNowOf(slRunCodeFull(code, data, si, ei), before, data);
   } catch (e) {
     console.warn('Strategy library: #' + s.n + ' failed to run for its holding —', (e && e.message) || e);
     facts = slNowOf(null, null, data);
   }
-  return (st.now[s.n] = { version: _customDataVersion, ...facts });
+  return (st.now[s.n] = { version: _customDataVersion, before, ...facts });
 }
+// A log's last row as { date, value }, null for no log.
+const slLastRow = (log) => Array.isArray(log) && log.length ? { date: log[log.length - 1].date, value: log[log.length - 1].value } : null;
 // The day's change ({ pct, session }) as a sidebar row's (js/chart.js dayChangeFor): outside the regular session the
 // end holdings marked at the funds' latest pre-market or after-hours prints (extendedMoveOf, read here because a print
 // moves without a new run), else the session's move. null with neither.
@@ -1180,8 +1185,16 @@ function slDayTipLines(s) {
 }
 // The shown cards' lines and ⓘ again: at a reopen of the library (built once and kept, so a live price or an
 // extended-hours print can be newer than its cards) and when either arrives while it is open (refreshLibraryNowLines).
-function slRefreshNowLines(body) {
-  for (const el of body.querySelectorAll('[data-sl-now]')) {
+// A card whose facts stand on older data runs again (two runs, ~50 ms), so the cards go a few at a time
+// (SL_YIELD_MS), as the mix does; a card the page has dropped meanwhile is passed over.
+async function slRefreshNowLines(body) {
+  let slice = performance.now();
+  for (const el of [...body.querySelectorAll('[data-sl-now]')]) {
+    if (performance.now() - slice > SL_YIELD_MS) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      slice = performance.now();
+    }
+    if (!el.isConnected) continue;
     const s = STRATEGY_LIBRARY.find(e => e.n === +el.getAttribute('data-sl-now'));
     const html = slNowHtml(s);
     if (el.innerHTML !== html) el.innerHTML = html;
@@ -1195,6 +1208,106 @@ function refreshLibraryNowLines() {
   const modal = document.getElementById('strategy-library-modal');
   if (!_strategyLibraryBuilt || modal.hasAttribute('hidden')) return;
   slRefreshNowLines(document.getElementById('strategy-library-body'));
+  slUpdateMix();
+}
+
+// --- The mix: what the listed strategies hold together, in the library's title bar ---------------------------------
+// The user, 2026-11-29: "when I am in a starred view, I want to display summarized next action, that will come out
+// from starred strategies. I want to show top three. Do it like this: Weight based on 2026 Jan 1 - today CAGR, if one
+// strategy had 153% then the waight will be that 153% but normalized, then show all of the of the current holdings,
+// like 60% TQQQ, 25% QQQ etc.", then "in both starred and total, if possible in performant and dynamic way".
+// For the strategies the catalog lists (the starred ones in the starred view, a search's matches, else all): each
+// one's holdings after the latest close (slNowFor's end holdings, valued at that close) times its year-to-date return
+// (the "2026–today" column, SL_YEAR_TO_DATE) over the sum of those returns. One with no gain this year weighs nothing.
+// The three largest show; the ⓘ lists every fund and the strategies' weights. Made a few strategies at a time
+// (SL_YIELD_MS) after the cards are drawn, from the runs the cards and the sorts keep, and made again when the list or
+// the data changes.
+
+// A strategy's end holdings as parts of its value at the latest close of `data`: [[fund, part]], cash as 'cash'. null
+// when a held fund has no close there or the cash is under zero: parts that would not add up to its value.
+function slHoldingParts(end, data) {
+  const lastIdx = data.dates.length - 1;
+  const values = Object.entries(end.h).filter(([, shares]) => shares > 0).map(([fund, shares]) => [fund, shares * (data[fund] ? data[fund][lastIdx] : NaN)]);
+  if (end.cash !== 0) values.push(['cash', end.cash]);
+  if (!values.every(([, value]) => value >= 0)) return null;
+  const total = d3.sum(values, ([, value]) => value);
+  return total > 0 ? values.map(([fund, value]) => [fund, value / total]) : null;
+}
+const SL_MIX_SHOWN = 3;   // funds on the title bar; the ⓘ has the rest
+const SL_MIX_TIP_STRATEGIES = 12;   // strategies the ⓘ names by weight; the rest as a count
+const slFundName = (fund) => fund === 'cash' ? 'cash' : fund.toUpperCase();
+const slWholePct = (part) => Math.round(part * 100) + '%';
+// One strategy's holdings in words: "TQQQ", or "84% TQQQ + 16% cash". A part under half a percent (a pile kept beside
+// the rest) is left out of the words; the mix counts it.
+function slPartsWords(parts) {
+  const shown = parts.filter(([, part]) => part >= 0.005);
+  return shown.length === 1 ? slFundName(shown[0][0]) : shown.map(([fund, part]) => `${slWholePct(part)} ${slFundName(fund)}`).join(' + ');
+}
+// The strategies the mix is of, in words, for its ⓘ.
+function slMixScope(count) {
+  const what = `${count} ${count === 1 ? 'strategy' : 'strategies'}`;
+  if (_slQuery.trim()) return `the ${_slStarredOnly ? 'starred ' : ''}${what} matching "${_slQuery.trim()}"`;
+  return _slStarredOnly ? `the ${count} starred ${count === 1 ? 'strategy' : 'strategies'}` : `the ${what} in the library`;
+}
+// The mix from each listed strategy's { s, ytd, now }: the title bar's markup.
+function slMixHtml(rows, data) {
+  const weighed = [], noGain = [], unknown = [];
+  for (const { s, ytd, now } of rows) {
+    const parts = now.end ? slHoldingParts(now.end, data) : null;
+    if (!parts) unknown.push(s.name);
+    else if (!ytd || !(ytd.cagr > 0)) noGain.push(s.name);
+    else weighed.push({ s, ytd: ytd.cagr, parts });
+  }
+  const lastDate = data.dates[data.dates.length - 1], yearBefore = +lastDate.slice(0, 4) - 1;
+  if (!weighed.length) return `<span class="sl-mix-none">No strategy listed has gained since ${yearBefore} ended</span>`;
+  const total = d3.sum(weighed, r => r.ytd);
+  weighed.forEach(r => { r.weight = r.ytd / total; });
+  const funds = d3.sort(d3.rollups(weighed.flatMap(r => r.parts.map(([fund, part]) => ({ fund, part: part * r.weight }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
+  const byWeight = d3.sort(weighed, (a, b) => b.weight - a.weight);
+  const tip = [
+    `What ${slMixScope(rows.length)} hold after ${_miniCloseName(Date.parse(lastDate), false)}, together: each one's holdings weighted by its CAGR since the last close of ${yearBefore}, over the sum of those CAGRs.`,
+    '',
+    ...funds.map(([fund, part]) => `${slWholePct(part)} ${slFundName(fund)}`),
+    '',
+    'Weight, CAGR this year, holds:',
+    ...byWeight.slice(0, SL_MIX_TIP_STRATEGIES).map(r => `${slWholePct(r.weight)}  ${r.s.name}: ${fmtPct(r.ytd)}, ${slPartsWords(r.parts)}`),
+    ...(byWeight.length > SL_MIX_TIP_STRATEGIES ? [`and ${byWeight.length - SL_MIX_TIP_STRATEGIES} more, ${slWholePct(byWeight[SL_MIX_TIP_STRATEGIES].weight)} or less each`] : []),
+    ...(noGain.length ? ['', `Weighing nothing, CAGR at or under zero this year: ${noGain.join(', ')}`] : []),
+    ...(unknown.length ? ['', `Left out, holdings its log does not give: ${unknown.join(', ')}`] : []),
+  ].join('\n');
+  // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own.
+  const icon = `<span class="info-icon sl-mix-info" tabindex="0" data-tip-wide data-tip="${esc(tip).replace(/\n/g, '&#10;')}">ⓘ</span>`;
+  const top = funds.slice(0, SL_MIX_SHOWN);
+  const chips = top.map(([fund, part], i) =>
+    `<span class="sl-mix-fund"><i class="sl-mix-dot" style="background:${FUND_COLORS[fund] || 'var(--text-muted)'}"></i><b>${slWholePct(part)}</b> ${slFundName(fund)}${i === top.length - 1 ? icon : ''}</span>`).join('');
+  return `<span class="sl-mix-label">Hold</span>${chips}`;
+}
+let _slMixJob = 0, _slMixKey = '';
+// The mix for the strategies the catalog lists now (slFilteredEntries), made again only when that list or the data
+// changed. The runs it still lacks are made a few at a time, the count beside "Hold" meanwhile; a newer list stops an
+// older one's runs.
+async function slUpdateMix() {
+  const el = document.getElementById('sl-mix'), st = computeLibraryStats();
+  if (!st) return;
+  const list = slFilteredEntries().filter(s => strategyHasCode(s.n));
+  const key = list.map(s => s.n).join(',') + '|' + _customDataVersion;
+  if (key === _slMixKey) return;
+  _slMixKey = key;
+  const job = ++_slMixJob;
+  el.hidden = !list.length;
+  if (!list.length) { el.innerHTML = ''; return; }
+  const rows = [];
+  let slice = performance.now();
+  for (const s of list) {
+    if (performance.now() - slice > SL_YIELD_MS) {
+      el.innerHTML = `<span class="sl-mix-label">Hold</span><span class="sl-mix-count">${rows.length} of ${list.length}</span>`;
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (job !== _slMixJob) return;
+      slice = performance.now();
+    }
+    rows.push({ s, ytd: slSortWindow(st, s, SL_YEAR_TO_DATE), now: slNowFor(s) });
+  }
+  el.innerHTML = slMixHtml(rows, buildCustomData());
 }
 
 // Simulate ONE strategy and memoize it. Called per rendered card, so a page of
@@ -1699,6 +1812,7 @@ function renderLibraryPage(body) {
   body = body || document.getElementById('strategy-library-body');
   if (!body) return;
   const list = slFilteredEntries(), missing = slSortRunsMissing(list);
+  setTimeout(slUpdateMix, 0);   // the title bar's mix of the listed strategies, once this page is drawn
   if (!missing.length) { slShowPage(body, slSorted(list)); return; }
   slRunForSort(body, missing).then((done) => { if (done) slShowPage(body, slSorted(list)); });
 }

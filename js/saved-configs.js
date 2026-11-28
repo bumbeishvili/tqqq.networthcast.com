@@ -1219,17 +1219,19 @@ function runEndHoldings(res, log, data) {
   }
   if (!log.length || typeof log[log.length - 1].held !== 'string') return null;
   var lastRow = log[log.length - 1], rowH = {};
+  var names = lastRow.held.toLowerCase().split('+').map(function (s) { return s.trim(); });
+  var fund = names.filter(function (s) { return s !== 'cash'; });
+  if (fund.length > 1) return null;   // one row's shares or share cannot be split between two funds
   if (typeof lastRow.cash === 'number') {
-    var heldKey = lastRow.held.toLowerCase();
-    if (heldKey !== 'cash' && lastRow.shares > 0) rowH[heldKey] = lastRow.shares;
+    // The fund by its own name: a "TQQQ + CASH" row's shares are TQQQ's (they went under "tqqq + cash" until
+    // 2026-11-29, so such a strategy's day change never moved to the extended-hours prints).
+    if (fund.length && lastRow.shares > 0) rowH[fund[0]] = lastRow.shares;
     return { h: rowH, cash: lastRow.cash };
   }
   if (typeof lastRow.value !== 'number') return null;
-  var names = lastRow.held.toLowerCase().split('+').map(function (s) { return s.trim(); });
-  var fund = names.filter(function (s) { return s !== 'cash'; });
   var part = names.length === 1 ? (fund.length ? 1 : 0) : lastRow.share / 100;
   var di = data.dates.lastIndexOf(lastRow.date);
-  if (fund.length < 2 && part >= 0 && part <= 1 && (!fund.length || (data[fund[0]] && data[fund[0]][di] > 0))) {
+  if (part >= 0 && part <= 1 && (!fund.length || (data[fund[0]] && data[fund[0]][di] > 0))) {
     if (fund.length && part > 0) rowH[fund[0]] = lastRow.value * part / data[fund[0]][di];
     return { h: rowH, cash: lastRow.value * (1 - part) };
   }
