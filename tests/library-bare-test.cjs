@@ -49,6 +49,12 @@ const FITTED = {
     textbook: { fund: 'tqqq', weeks: 8, rise: 0.3, park: 'cash' }, before: '32.7%, 81.5%' },
   97: { name: 'Bare Credit spread', defaults: { fund: 'gld', level: 2.1, park: 'soxl' }, map: '52.5%, 72.5%',
     textbook: { fund: 'tqqq', level: 3, park: 'cash' }, before: '30.4%, 81.5%' },
+  95: { name: 'Bare Four-way rotation', defaults: { lookback: 480, sig1: 'soxx', sig2: 'sso', hold2: 'psq', sig3: 'gld', sig4: 'qqq', hold4: 'sqqq', level: 17, park: 'soxl', when: 'day', splitDays: false }, map: '101.9%, 54.3%',
+    textbook: { lookback: 126, sig1: 'qqq', sig2: 'spy', hold2: 'spxl', sig3: 'soxx', sig4: 'gld', hold4: 'gld', level: 0, park: 'cash', when: 'month', splitDays: true }, before: '22.4%, 88.8%' },
+  98: { name: 'Bare Short rate', defaults: { level: 0.2, park: 'gld', splitDays: false }, map: '39.7%, 55.0%',
+    textbook: { level: 4, park: 'qld', splitDays: true }, before: '36.0%, 80.6%' },
+  99: { name: 'Bare IBS', defaults: { fund: 'soxl', buyAt: 0.208, park: 'gld', splitDays: false }, map: '87.8%, 61.7%',
+    textbook: { fund: 'tqqq', buyAt: 0.2, park: 'cash', splitDays: true }, before: '51.3%, 42.2%' },
 };
 
 let failures = 0;
@@ -84,7 +90,13 @@ for (const n of NEW) {
     ck(`#${n} fitted: the old name is a former name of the card and resolves to the entry`, !!card && (card.formerNames || []).includes('Bare test - ' + fitted.name.slice(5)) && CODE.libraryEntryOf(`{\n  name: "Bare test - ${fitted.name.slice(5)}",\n}`) === n);
   }
   const D = defaultsOf(st);
-  const offOptions = params.filter(p => !Array.isArray(p.options) || !p.options.some(o => optValue(o) === D[p.id]));
+  // A number between two of a setting's options counts: the map can pick one (Bare IBS's buy level 0.208), and the
+  // sidebar's dropdown shows it in its place (js/saved-configs.js customParamOptionsWithCurrent).
+  const holds = (p, v) => p.options.some(o => optValue(o) === v) || (typeof v === 'number' && (() => {
+    const nums = p.options.map(optValue).filter(x => typeof x === 'number');
+    return nums.length > 1 && v > Math.min(...nums) && v < Math.max(...nums);
+  })());
+  const offOptions = params.filter(p => !Array.isArray(p.options) || !holds(p, D[p.id]));
   ck(`#${n} every setting has options holding its default`, offOptions.length === 0, offOptions.map(p => p.id).join());
   const costs = params.filter(p => p.id === 'cashRate' || p.id === 'tradeCost');
   ck(`#${n} has cash interest and trading cost, both fit: false`, costs.length === 2 && costs.every(p => p.fit === false));
@@ -191,8 +203,11 @@ threshold(96, 'credit change (the pick: QLD unless the NFCI rose more than 0.06 
 threshold(96, 'credit change (the textbook rule)', i => data.nfci[i] - data.nfci[i - 40], (x, level) => !(x > level), 1e-9, FITTED[96].textbook);
 threshold(97, 'credit spread (the pick: GLD unless the Baa spread is above 2.1)', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9, ONE_CLOSE, 'GLD');
 threshold(97, 'credit spread (the textbook rule)', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9, FITTED[97].textbook);
-threshold(98, 'short rate', i => data.shortRate[i], (x, level) => x < level, 1e-9, ONE_CLOSE);
-switches(99, 'IBS', i => (Q[i] - data.qqqLow[i]) / (data.qqqHigh[i] - data.qqqLow[i]), x => x < 0.2, x => x > 0.8, 1e-9);
+threshold(98, 'short rate (the pick: TQQQ while the rate is under 0.2%)', i => data.shortRate[i], (x, level) => x < level, 1e-9);
+threshold(98, 'short rate (the textbook rule)', i => data.shortRate[i], (x, level) => x < level, 1e-9, { ...FITTED[98].textbook, ...ONE_CLOSE });
+const ibsOf = i => (Q[i] - data.qqqLow[i]) / (data.qqqHigh[i] - data.qqqLow[i]);
+switches(99, 'IBS (the pick: SOXL under 0.208, GLD over 0.8)', ibsOf, x => x < 0.208, x => x > 0.8, 1e-9, undefined, 'SOXL');
+switches(99, 'IBS (the textbook rule)', ibsOf, x => x < 0.2, x => x > 0.8, 1e-9, FITTED[99].textbook);
 { // ADX, Wilder's, written again here
   const adx = (i) => {
     const N = 14; let trS = 0, pS = 0, mS = 0, count = 0, dxSum = 0, dxCount = 0, a = NaN, pdi = NaN, mdi = NaN;
@@ -261,16 +276,23 @@ const ladderCheck = (name, settings, px, W, L1, L2, funds, isCheck) => {
 const weekOf = d => Math.floor((Date.parse(d) / 86400000 + 3) / 7);
 ladderCheck('the pick: SOXX\'s 27-day volatility each week, TQQQ / SOXS / SOXX at 37.5% and 41%', undefined, SOXX, 27, 37.5, 41, ['TQQQ', 'SOXS', 'SOXX'], i => weekOf(dates[i + 1]) !== weekOf(dates[i]));
 ladderCheck('the textbook rule', FITTED[92].textbook, Q, 20, 20, 35, ['TQQQ', 'QLD', 'QQQ'], () => true);
-if (logs[95]) { // the rotation, at one close: after a month end the leader's fund
-  const rows = rowsOf(95, ONE_CLOSE), off = [];
-  for (let k = 1; k < rows.length; k++) {
-    const { r, i } = rows[k]; if (!monthEnd(rows[k - 1].i)) continue;
-    const j = rows[k - 1].i, rets = { QQQ: Q[j] / Q[j - 126] - 1, SPY: SPY[j] / SPY[j - 126] - 1, SOXX: SOXX[j] / SOXX[j - 126] - 1, GLD: GLD[j] / GLD[j - 126] - 1 };
-    const lead = Object.keys(rets).sort((a, b) => rets[b] - rets[a])[0], fund = rets[lead] > 0 ? { QQQ: 'TQQQ', SPY: 'SPXL', SOXX: 'SOXL', GLD: 'GLD' }[lead] : 'CASH';
-    if (rows[k - 1].r.leader !== lead || r.held !== fund) off.push(`${r.date}: leader ${rows[k - 1].r.leader} (${lead}), held ${r.held} (${fund})`);
+// The rotation, at one close: on every row the fund of the leader at the last check at or before it (the slot's
+// fund when the leader is up more than the level, the park otherwise), and on a check's own row its leader.
+const rotationCheck = (name, settings, slots, L, level, park, isCheck) => {
+  if (!logs[95]) return;
+  const off = [];
+  for (const { r, i } of rowsOf(95, { ...settings, ...ONE_CLOSE })) {
+    let j = i; while (!isCheck(j)) j--;
+    const lead = slots.map(([px, sig, hold]) => ({ sig, hold, ret: px[j] / px[j - L] - 1 })).reduce((best, s) => (s.ret > best.ret ? s : best));
+    const fund = lead.ret > level ? lead.hold : park;
+    if (r.held !== fund || (j === i && r.leader !== lead.sig)) off.push(`${r.date}: leader ${r.leader} (${lead.sig}), held ${r.held} (${fund})`);
   }
-  ck('#95 four-way rotation: after each month end the leader and the fund held are the independent ones', off.length === 0, off.slice(0, 3).join(' | '));
-}
+  ck(`#95 four-way rotation (${name}): the leader and the fund held are the independent ones on every row`, off.length === 0, off.slice(0, 3).join(' | '));
+};
+rotationCheck('the pick: SOXX/SSO/GLD/QQQ over 480 days at every close, up 17% or SOXL', undefined,
+  [[SOXX, 'SOXX', 'TQQQ'], [data.sso, 'SSO', 'PSQ'], [GLD, 'GLD', 'SOXL'], [Q, 'QQQ', 'SQQQ']], 480, 0.17, 'SOXL', () => true);
+rotationCheck('the textbook rule', FITTED[95].textbook,
+  [[Q, 'QQQ', 'TQQQ'], [SPY, 'SPY', 'SPXL'], [SOXX, 'SOXX', 'SOXL'], [GLD, 'GLD', 'GLD']], 126, 0, 'CASH', monthEnd);
 if (logs[100]) { // CPPI: after a week's last close the share is 3 times the cushion over the value, the floor 80% of the peak
   // The account's value is read before the day's trade, so the peak is the logged value plus that day's fee.
   const weekOf = d => Math.floor((Date.parse(d) / 86400000 + 3) / 7), off = [];
