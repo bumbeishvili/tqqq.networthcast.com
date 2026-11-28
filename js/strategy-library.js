@@ -1294,16 +1294,36 @@ function slStars() {
   _slStars = new Set(Array.isArray(kept) ? kept.filter(Number.isInteger) : []);
   return _slStars;
 }
+// A star button for entry n, the same on a library card (class sl-star) and on a sidebar row made from the library
+// (class sc-star, js/saved-configs.js buildConfigPillHtml; the user, the same day: "make sure starring can be done from
+// sidebar too, and it's only visible for strategies that is derived from strategy list"). Every one of them carries
+// data-star-n, so a toggle anywhere shows on all of them.
+const SL_STAR_STATE = { true: { glyph: '★', title: 'Starred. Click to unstar' }, false: { glyph: '☆', title: 'Star it to come back to it later' } };
+function starButtonHtml(n, cls) {
+  const on = slStars().has(n), state = SL_STAR_STATE[on];
+  return `<button type="button" class="${cls}${on ? ' on' : ''}" data-star-n="${n}" aria-pressed="${on}" aria-label="Star" title="${state.title}">${state.glyph}</button>`;
+}
+const slStarHtml = (n) => starButtonHtml(n, 'sl-star');
+// Whether a sidebar row made from library entry n gets a star: the entry is on the catalog, where the starred list is.
+const starableLibraryN = (n) => n != null && STRATEGY_LIBRARY.some(e => e.n === +n && !e.hidden);
 function slToggleStar(n) {
   const stars = slStars();
   if (stars.has(n)) stars.delete(n); else stars.add(n);
   try { localStorage.setItem(SL_STARS_KEY, JSON.stringify([...stars])); } catch (e) {}
+  const on = stars.has(n), state = SL_STAR_STATE[on];
+  document.querySelectorAll(`[data-star-n="${n}"]`).forEach(button => {
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+    button.title = state.title;
+    button.textContent = state.glyph;
+  });
+  // The library's count, and its starred list when that is what it shows (a star taken off leaves it).
+  const body = document.getElementById('strategy-library-body');
+  if (_strategyLibraryBuilt && body) {
+    slUpdateStarredToggle(body);
+    if (_slStarredOnly) renderLibraryPage(body);
+  }
 }
-const slStarHtml = (n) => {
-  const on = slStars().has(n);
-  return `<button type="button" class="sl-star${on ? ' on' : ''}" data-sl-star="${n}" aria-pressed="${on}" aria-label="Star"`
-    + ` title="${on ? 'Starred. Click to unstar' : 'Star it to come back to it later'}">${on ? '★' : '☆'}</button>`;
-};
 // The toggle's count: the starred strategies the catalog shows (a hidden entry keeps its star but is off the catalog).
 const slStarredShownCount = () => STRATEGY_LIBRARY.filter(s => !s.hidden && slStars().has(s.n)).length;
 function slUpdateStarredToggle(body) {
@@ -1495,14 +1515,8 @@ function buildStrategyLibrary() {
   body.onclick = (e) => {
     const add = e.target.closest('[data-sl-add]');
     if (add) addStrategyFromLibrary(+add.getAttribute('data-sl-add'));
-    const star = e.target.closest('[data-sl-star]');
-    if (star) {
-      const n = +star.getAttribute('data-sl-star');
-      slToggleStar(n);
-      star.outerHTML = slStarHtml(n);
-      slUpdateStarredToggle(body);
-      if (_slStarredOnly) renderLibraryPage(body);   // an unstarred card leaves the starred list
-    }
+    const star = e.target.closest('[data-star-n]');
+    if (star) slToggleStar(+star.getAttribute('data-star-n'));
   };
   body.querySelector('#sl-starred').addEventListener('click', () => {
     _slStarredOnly = !_slStarredOnly;

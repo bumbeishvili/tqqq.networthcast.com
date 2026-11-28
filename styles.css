@@ -2632,6 +2632,13 @@
     background: rgba(134, 118, 255, 0.18);
     color: var(--accent-text);
   }
+  /* A row made from the library: its entry's star (js/strategy-library.js starButtonHtml), amber when starred. */
+  .saved-config-pill .sc-actions .sc-star {
+    font-size: calc(14px * var(--ui-scale));
+    line-height: 1;
+  }
+  .saved-config-pill .sc-star:hover,
+  .saved-config-pill .sc-star.on { color: var(--orange); }
   .saved-config-pill .sc-delete:hover {
     background: rgba(255, 45, 46, 0.18);
     color: var(--red-text);
