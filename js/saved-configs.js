@@ -3144,8 +3144,9 @@ function focusPanelTitle() {
 })();
 
 // --- the panel's star, beside the name ---------------------------------
-// The strategy being edited gets its library entry's star when it was taken from the library: the same rule and the
-// same button as its sidebar row (buildConfigPillHtml), so starring it here also fills the star on the row and the card.
+// The strategy being edited gets its library entry's star when it was taken from the library: the same button as the
+// entry's library card, so starring it here also fills the star on the card. The sidebar rows have none (the user,
+// 2026-11-29, of the stars there: "remove from here").
 // js/chart.js openStrategyPanel / openCustomPanel call it once the edited strategy is set.
 function syncPanelStar() {
   const slot = document.getElementById('strategy-panel-star');
@@ -3296,7 +3297,6 @@ function buildConfigPillHtml(cfg) {
       <div class="sc-foot">
         ${nowHtml}
         <div class="sc-actions">
-          ${starableLibraryN(cfg.libraryN) ? starButtonHtml(+cfg.libraryN, 'sc-star') : ''}
           <button type="button" class="sc-edit" title="Edit in sidebar" aria-label="Edit">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </button>
@@ -5210,8 +5210,6 @@ document.addEventListener('click', (e) => {
   const id = pill.dataset.configId;
   if (e.target.closest('.sc-drag'))   return; // drag handle: reorder only, never toggle
   if (e.target.closest('.info-icon')) return; // a tip is read, on a phone by a tap
-  const star = e.target.closest('[data-star-n]');   // a row made from the library: its entry's star (js/strategy-library.js)
-  if (star) { slToggleStar(+star.getAttribute('data-star-n')); return; }
   if (e.target.closest('.sc-edit'))   { openConfigForEdit(id); return; }
   if (e.target.closest('.sc-delete')) {
     const cfg = savedConfigs.find(c => c.id === id);

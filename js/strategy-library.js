@@ -1326,17 +1326,17 @@ function slStars() {
   _slStars = new Set(Array.isArray(kept) ? kept.filter(Number.isInteger) : []);
   return _slStars;
 }
-// A star button for entry n, the same on a library card (class sl-star) and on a sidebar row made from the library
-// (class sc-star, js/saved-configs.js buildConfigPillHtml; the user, the same day: "make sure starring can be done from
-// sidebar too, and it's only visible for strategies that is derived from strategy list"). Every one of them carries
-// data-star-n, so a toggle anywhere shows on all of them.
+// A star button for entry n, the same on a library card (class sl-star) and in the strategy window of a copy taken
+// from the library (class strategy-panel-star, js/saved-configs.js syncPanelStar; the user, the same day: "make sure
+// starring can be done from sidebar too, and it's only visible for strategies that is derived from strategy list").
+// Every one of them carries data-star-n, so a toggle anywhere shows on all of them.
 const SL_STAR_STATE = { true: { glyph: '★', title: 'Starred. Click to unstar' }, false: { glyph: '☆', title: 'Star it to come back to it later' } };
 function starButtonHtml(n, cls) {
   const on = slStars().has(n), state = SL_STAR_STATE[on];
   return `<button type="button" class="${cls}${on ? ' on' : ''}" data-star-n="${n}" aria-pressed="${on}" aria-label="Star" title="${state.title}">${state.glyph}</button>`;
 }
 const slStarHtml = (n) => starButtonHtml(n, 'sl-star');
-// Whether a sidebar row made from library entry n gets a star: the entry is on the catalog, where the starred list is.
+// Whether a copy of library entry n gets a star in its window: the entry is on the catalog, where the starred list is.
 const starableLibraryN = (n) => n != null && STRATEGY_LIBRARY.some(e => e.n === +n && !e.hidden);
 function slToggleStar(n) {
   const stars = slStars();
