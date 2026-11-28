@@ -29,6 +29,10 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', window: 126, level: 0.5, lessCash: false, park: 'cash' }, before: '26.5%, 70.5%' },
   87: { name: 'Bare Smooth momentum', defaults: { fund: 'gld', signal: 'spxl', window: 280, level: 16.5, upShare: 54, park: 'soxl' }, map: '81.7%, 73.4%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 252, level: 0, upShare: 52, park: 'cash' }, before: '25.1%, 72.5%' },
+  88: { name: 'Bare Distance from the high', defaults: { signal: 'tqqq', outPct: 2.5, window: 2, backPct: 0, park: 'soxl' }, map: '77.4%, 59.5%',
+    textbook: { signal: 'qqq', outPct: 10, window: 252, backPct: 7, park: 'cash' }, before: '23.8%, 56.8%' },
+  89: { name: 'Bare Short-term reversal', defaults: { fund: 'soxl', signal: 'tqqq', days: 4, level: -8, park: 'spxl' }, map: '63.9%, 45.7%',
+    textbook: { fund: 'tqqq', signal: 'qqq', days: 5, level: -3, park: 'qqq' }, before: '29.7%, 37.2%' },
 };
 
 let failures = 0;
@@ -154,8 +158,10 @@ threshold(86, 'risk-adjusted momentum (the textbook rule)', i => { const s = sta
 const upShareOf = (px, i, W) => { let up = 0; for (let k = i - W + 1; k <= i; k++) if (px[k] > px[k - 1]) up++; return up / W * 100; };
 threshold(87, 'smooth momentum (the pick: GLD while SPXL\'s 280-day return is above 16.5% with more than 54% up days)', i => upShareOf(data.spxl, i, 280), (x, level, i) => x > level && simpleRet(data.spxl, i, 280) > 16.5, 1e-9, ONE_CLOSE, 'GLD');
 threshold(87, 'smooth momentum (the textbook rule)', i => upShareOf(Q, i, 252), (x, level, i) => x > level && simpleRet(Q, i, 252) > 0, 1e-9, FITTED[87].textbook);
-switches(88, 'distance from the high', i => { let m = 0; for (let k = i - 251; k <= i; k++) m = Math.max(m, Q[k]); return (1 - Q[i] / m) * 100; }, x => x <= 7, x => x > 10, 1e-9);
-threshold(89, 'short-term reversal', i => simpleRet(Q, i, 5), (x, level) => x < level, 1e-9, ONE_CLOSE);
+switches(88, 'distance from the high (the pick: out after a close 2.5% under the one before, back at or over it)', i => (1 - T[i] / Math.max(T[i - 1], T[i])) * 100, x => x <= 0, x => x > 2.5, 1e-9, ONE_CLOSE);
+switches(88, 'distance from the high (the textbook rule)', i => { let m = 0; for (let k = i - 251; k <= i; k++) m = Math.max(m, Q[k]); return (1 - Q[i] / m) * 100; }, x => x <= 7, x => x > 10, 1e-9, FITTED[88].textbook);
+threshold(89, 'short-term reversal (the pick: SOXL while TQQQ\'s 4-day return is under −8%)', i => simpleRet(T, i, 4), (x, level) => x < level, 1e-9, ONE_CLOSE, 'SOXL');
+threshold(89, 'short-term reversal (the textbook rule)', i => simpleRet(Q, i, 5), (x, level) => x < level, 1e-9, { ...FITTED[89].textbook, ...ONE_CLOSE });
 threshold(90, 'volatility switch', i => stats(Q, i, 20).sd * Math.sqrt(252) * 100, (x, level) => x < level, 1e-9, ONE_CLOSE);
 threshold(91, 'volatility trend', i => stats(Q, i, 10).sd / stats(Q, i, 60).sd, (x, level) => x < level, 1e-9);
 threshold(93, 'drift against drag', i => stats(Q, i, 252).m / stats(Q, i, 63).v, (x, level) => x > level, 1e-6, ONE_CLOSE);
