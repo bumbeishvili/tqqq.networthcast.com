@@ -6694,6 +6694,28 @@ CODE[79] = withDefaults(CODE[41], { name: "84-25 - Min - Overextension + crash e
 CODE[80] = withDefaults(CODE[50], { name: "84-25 - TQQQ-QQQ floor turns", defaults: {
   lookbackDays: 557, startAvgDays: 84, topLead: 106, topDays: 0, backLead: 31, floorLead: 12, floorBackDays: 1, floorBackOver: 0, floorBackCloses: 1,
   reentryLead: 24, reentryCloses: 2, deepLead: -50.5, overPct: 58, overWindow: 231, sqqqMaxDays: 18, deepGuard: 14.5, nfciVeto: 1.19, bigRise: 13, bigDrop: 20.5 } });
+// #81, #82 and #83: #44, #48 and #45 at the user's picks on the map of Q1 1984 to Q4 2025 (28 November 2026: "set these
+// defaults for three new strategies, but start with 84-25 like with others"). No tip quotes a default.
+//   #81, nine moved from #44: the median over 340 closes (251), out over 74.5% (55.5%) into PSQ (SOXS); the crash exit
+//   25% under the 210-day moving average (6% over it) into QID (SOXX), while that average rises less than 37% a year (96%)
+//   and after 74 closes in a row under it (2); the credit veto at 0.26 (0.3); a switch at one close (over two days). With
+//   $80K and $3K a month on 1984-2025 57.9% a year, max drawdown 64.0% (29.5%, 98.1% before; the map: 57.9%, 64.0% and
+//   29.8%, 98.0%).
+//   #82, eleven moved from #48: SOXL against its 214-day median (70-day moving average), out over 85% (35%) into QID
+//   (SOXS); the crash exit on SOXL's 50-day RSI against 50 (its 110-day median) at 9% over (17.5%), after 22 closes in a
+//   row under 50 (14); the credit veto at 0.24 (0.4); Big days 10.5% up, 23% down (5.5%, 17%). 70.7% a year, max
+//   drawdown 65.3% (61.3%, 97.3%); the screenshot did not show the map's numbers.
+//   #83, eight moved from #45: the median over 243 closes (234), out over 54.5% (53.5%) into PSQ (SOXS); the sell line
+//   10% over the median (3% under it), 9 closes to buy back (35), a correction's re-entry line 51% of the way down (97%);
+//   the buy-back line 33% under (34%), its slice sold 7% under its price (6.5%). 56.9% a year, max drawdown 52.8%
+//   (37.5%, 96.2%; the map: 57.0%, 52.6% and 37.9%, 96.1%: neither the start day nor the contribution day explains
+//   the drawdown's 0.2).
+CODE[81] = withDefaults(CODE[44], { name: "84-25 - NFCI, overextend, crash", defaults: {
+  window: 340, overPct: 74.5, park: "psq", exitPct: -25, crashAsset: "qid", slopeGate: 37, belowGate: 74, nfciTh: 0.26, splitDays: false } });
+CODE[82] = withDefaults(CODE[48], { name: "84-25 - Extend floor turn", defaults: {
+  stat: "median", window: 214, overPct: 85, park: "qid", crashStat: "rsi", crashWindow: 50, exitPct: 9, belowGate: 22, nfciTh: 0.24, bigRise: 10.5, bigDrop: 23 } });
+CODE[83] = withDefaults(CODE[45], { name: "84-25 - Stretch buy-back", defaults: {
+  window: 243, overPct: 54.5, park: "psq", exitPct: 10, confirmDays: 9, dipReentry: 51, bbPct: -33, sliceStop: 7 } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get

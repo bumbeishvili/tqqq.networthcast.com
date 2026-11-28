@@ -5,6 +5,8 @@
  * js/strategy-library-code.js); #79 "84-25 - Min - Overextension + crash exit" and #80 "84-25 - TQQQ-QQQ floor turns":
  * #41 and #50 at the user's picks on the same map later that day ("let's set this as default in new strategy and start
  * it with 84-25", "do the same with this"). #41's code keeps its old name; its card's is the 10-25 one (`fromCard`).
+ * #81 "84-25 - NFCI, overextend, crash", #82 "84-25 - Extend floor turn" and #83 "84-25 - Stretch buy-back": #44, #48
+ * and #45 at the user's picks on the same map ("set these defaults for three new strategies, but start with 84-25").
  * Pure Node — no browser/server. Checks, for each, on the repo's own price history:
  *   1. its settings are its 10-25 entry's, in the same order, with the ones the pick moved and no other, each an option;
  *   2. it trades as that entry does with those set by hand, row for row: a lump sum from 1984, contributions and a
@@ -13,7 +15,9 @@
  *   4. the map's numbers on 1984-2025 with $80K and $3K a month, at the pick and before; $100K once on 1984-2025 and on
  *      2010-2025;
  *   5. the card: its name, the rules at the pick, the count of settings moved, its place among the 84-25 entries; and
- *      for #78 the lag rule's weeks hold SQQQ over Thursday and Friday, as the card says.
+ *      for #78 the lag rule's weeks hold SQQQ over Thursday and Friday, for #81 each move into QID comes at a close 25%
+ *      under the 210-day moving average after 74 closes under it, for #82 the limit on the RSI's rise never acts, as
+ *      the cards say.
  *
  *   node tests/library-84-25-picks.cjs
  */
@@ -60,6 +64,28 @@ const PICKS = [
       /Deep buy: at 50\.5% behind, buy TQQQ back\. The floor stays off until it is 24% ahead again\./, /more than 58% above its 231-day median, hold SQQQ\./,
       /Hold SQQQ at most 18 days in a row, then cash\.\nSell a deep buy that falls 14\.5%/, /\(NFCI\) is above 1\.19\./, /closes a Monday under the prior day's low/,
       /Big days: after TQQQ rises 13% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 20\.5% or more in a day, buy TQQQ and sell at the next close\.$/] },
+  { n: 81, from: 44, name: '84-25 - NFCI, overextend, crash', fromName: '10-25 - NFCI, overextend, crash', tips: [],
+    moved: { window: 340, overPct: 74.5, park: 'psq', exitPct: -25, crashAsset: 'qid', slopeGate: 37, belowGate: 74, nfciTh: 0.26, splitDays: false },
+    map: '57.9%, 64.0%', before: '29.5%, 98.1%', lump: '57.3%, 64.1%', since2010: '60.0%, 62.9%',
+    rules: [/^Hold TQQQ\. While it closes more than 74\.5% above its 340-day median, hold PSQ instead/m,
+      /When TQQQ closes 25% under its 210-day moving average, after 74 closes in a row under that moving average and while the moving average rises less than 37% a year/,
+      /switch to QID, and back to TQQQ once TQQQ closes above that level\. Checked daily; a switch between two funds sells and buys at one close\./,
+      /when it crosses above \+0\.26, sell whatever is held to cash/, /The credit rule only ever sells, never buys\.$/] },
+  { n: 82, from: 48, name: '84-25 - Extend floor turn', fromName: '10-25 - Extend floor turn', tips: [],
+    moved: { stat: 'median', window: 214, overPct: 85, park: 'qid', crashStat: 'rsi', crashWindow: 50, exitPct: 9, belowGate: 22, nfciTh: 0.24, bigRise: 10.5, bigDrop: 23 },
+    map: '70.7%, 65.3%', before: '61.3%, 97.3%', lump: '65.0%, 71.9%', since2010: '76.3%, 59.8%',
+    rules: [/^Hold SOXL\. While it closes more than 85% above its 214-day median, hold QID instead/m,
+      /When SOXL’s 50-day RSI has been under 50 for 22 closes in a row, sell to cash, and buy back at the first close with the RSI over 54\.5\./,
+      /the limit on it, under 105% a year, always holds/, /when it crosses above \+0\.24/, /TQQQ closes down on a Monday/,
+      /Big days: after TQQQ rises 10\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 23% or more in a day, buy SOXL and sell at the next close\.$/] },
+  { n: 83, from: 45, name: '84-25 - Stretch buy-back', fromName: '10-25 - Stretch buy-back', tips: [],
+    moved: { window: 243, overPct: 54.5, park: 'psq', exitPct: 10, confirmDays: 9, dipReentry: 51, bbPct: -33, sliceStop: 7 },
+    map: '56.9%, 52.8%', before: '37.5%, 96.2%', lump: '55.3%, 55.8%', since2010: '89.2%, 45.3%',
+    rules: [/^Hold TQQQ\. When it closes 54\.5% above its median of the last 243 closes, switch to PSQ\./m,
+      /Sell line: 10% above the median\. The first close under it switches to GLD\. Buy back after 9 closes in a row above it\./,
+      /after 9 closes in a row above a line 51% of the way from the median down/, /Buy-back line: 33% below the median\./,
+      /That buy is sold back to GLD if the price falls 7% under its buy price, and it can happen twice per sold-out stretch\./,
+      /a close back under it sells everything to GLD/, /Every number above is a setting\.$/] },
 ];
 const { dates } = data, at = d => dates.findIndex(x => x >= d);
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
@@ -140,6 +166,19 @@ for (const pick of PICKS) {
   ck(`#78: in each of the ${full.length} lag weeks with a full Thursday and Friday, SQQQ from Wednesday's close and QLD again at Friday's`,
     full.length > 0 && full.every(k => shape(k) === '3SQQQ 4SQQQ 5QLD'), full.map(shape).filter(s => s !== '3SQQQ 4SQQQ 5QLD').join(', '));
 }
+
+// ---- #81's crash exit: each move into QID at a close 25% under TQQQ's 210-day moving average, the 74th or later in a
+// row under it (the average computed here from the prices, apart from the strategy's code) ----
+{
+  const T = data.tqqq, average = i => T.slice(i - 209, i + 1).reduce((a, b) => a + b, 0) / 210;
+  const closesUnder = i => { let count = 0; while (T[i - count] < average(i - count)) count++; return count; };
+  const log = run(strategyOf(81)), moves = log.filter((row, k) => k > 0 && row.held === 'QID' && log[k - 1].held !== 'QID').map(row => dates.indexOf(row.date));
+  const off = moves.filter(i => !(T[i] < 0.75 * average(i) && closesUnder(i) >= 74));
+  ck(`#81: each of its ${moves.length} moves into QID comes at a close 25% under the 210-day moving average, after 74 closes under it`, moves.length > 0 && off.length === 0, off.map(i => dates[i]).join(', '));
+}
+
+// ---- #82's crash exit reads an RSI, whose rise counts as 0: with the limit on the rise off it trades the same ----
+ck('#82: with the limit on the RSI\'s rise off, row for row the same', sameRows(run(strategyOf(82)), run(strategyOf(82), { slopeGate: 999 })));
 
 console.log(failures ? `${failures} failure(s)` : 'library-84-25-picks: all checks pass');
 process.exit(failures ? 1 : 0);
