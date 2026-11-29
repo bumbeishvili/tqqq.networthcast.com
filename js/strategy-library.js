@@ -1312,7 +1312,7 @@ function slMixHtml(rows, data) {
   const icon = `<span class="info-icon sl-mix-info" tabindex="0" data-tip-wide data-tip="${esc(tip).replace(/\n/g, '&#10;')}">ⓘ</span>`;
   const top = funds.slice(0, SL_MIX_SHOWN);
   const chips = top.map(([fund, part], i) =>
-    `<span class="sl-mix-fund"><i class="sl-mix-dot" style="background:${FUND_COLORS[fund] || 'var(--text-muted)'}"></i><b>${slWholePct(part)}</b> ${slFundName(fund)}${i === top.length - 1 ? icon : ''}</span>`).join('');
+    `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundName(fund)}${i === top.length - 1 ? icon : ''}</span>`).join('');
   return `${SL_MIX_LABEL}${chips}`;
 }
 // The user, the same day: "add, currently hold and live pulsing button", "let's call it current holding mix", then

@@ -901,7 +901,6 @@
   }
   .sl-mix-fund { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .sl-mix-fund b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
-  .sl-mix-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
   /* The live dot before the mix (js/strategy-library.js slUpdateLive): green and pulsing while the prices are live,
