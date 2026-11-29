@@ -25,10 +25,11 @@ const A = at('2010-01-04') - 1, Z = at('2026-01-01') - 1, NOW = T - 1;
 // #117-#119 at the user's map picks since later that evening ("set these defaults"); #122-#124 the web finds the user chose
 // (the same evening: "let's include these three, don't forget to add bare-test to them").
 const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare Steady climb', 118: 'Bare Down-trend late week', 119: 'Bare First trading day',
-  120: 'Bare Bollinger dip-buy', 121: 'Bare Weekly reversal', 122: 'Bare IBS and RSI dip', 123: 'Bare Williams %R dip', 124: 'Bare Rubber band' };
+  120: 'Bare Bollinger dip-buy', 121: 'Bare Weekly reversal', 122: 'Bare IBS and RSI dip', 123: 'Bare Williams %R dip', 124: 'Bare Rubber band',
+  125: 'Bare test - Pullback in an up trend', 126: 'Bare test - Down days in a row' };   // #125, #126: "let's add these two, add as test"
 // The one-session trades switch at one close by default; #120-#124, held for days, at two as the library's others do,
 // and #119 at its pick.
-const ONE_CLOSE = new Set([115, 116, 117, 118, 122]);   // #122 at its pick too
+const ONE_CLOSE = new Set([115, 116, 117, 118, 122, 126]);   // #122 at its pick too; #126 a one-session trade
 const run = (n, settings = {}, { from = A, to = NOW, d = data } = {}) => strategyOf(n).run(d, { ...defaultsOf(strategyOf(n)), ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
 const sameRows = (a, b) => a.length === b.length && a.every((r, k) => r.value === b[k].value && r.held === b[k].held);
 const weekday = (iso) => new Date(iso + 'T12:00:00Z').getUTCDay();
@@ -45,7 +46,7 @@ const page = { console, window: {}, document: stub, localStorage: stub, setTimeo
 vm.createContext(page);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
 
-for (const n of [115, 116, 117, 118, 119, 120, 121, 122, 123, 124]) {
+for (const n of [115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126]) {
   const st = strategyOf(n), params = settingsOf(st), D = defaultsOf(st), tag = `#${n}`;
   // ---- 1. The card and the settings ----
   const card = page.LIBRARY.find(e => e.n === n);
@@ -155,6 +156,14 @@ const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, p
   const small = (i) => { if (i < 11) return false; let rs = 0, hh = -Infinity; for (let k = 0; k < 11; k++) { if (!tbar(i - k)) return false; rs += PH[i - k] - PL[i - k]; } for (let k = 0; k < 5; k++) hh = Math.max(hh, PH[i - k]); return (hh - Pq[i]) / (rs / 11) > 0.5 && tibs(i) < 0.55; };
   const c2 = machine(small, overClose);
   checkSessions('#124 at the pick, at one close: SOXL from exactly the TQQQ closes 0.5 ranges under the 5-day high with IBS under 0.55, to a close over the day before\'s', 124, { splitDays: false }, 'SOXL', i => c2[i]); }
+
+{ // #125: TQQQ for 5 sessions after a QQQ close under its lowest close of the 3 before it, over its 200-day average.
+  const Q = data.qqq, a200 = (i) => { let s = 0; for (let k = 0; k < 200; k++) s += Q[i - k]; return s / 200; };
+  const pull = (i) => i >= 200 && Q[i] < Math.min(Q[i - 1], Q[i - 2], Q[i - 3]) && Q[i] > a200(i);
+  checkSessions('#125: TQQQ for exactly the 5 sessions after each QQQ close under its 3-close low over its 200-day average', 125, {}, 'TQQQ', i => [0, 1, 2, 3, 4].some(k => pull(i - k)));
+  // #126: TQQQ for one session after a third (or later) TQQQ close in a row under the close before.
+  const down3 = (i) => i >= 3 && P[i] < P[i - 1] && P[i - 1] < P[i - 2] && P[i - 2] < P[i - 3];
+  checkSessions('#126: TQQQ for exactly the session after each third down close in a row of TQQQ', 126, {}, 'TQQQ', i => down3(i)); }
 
 // ---- 5. The next session after the data's last close ----
 { const cut = (iso) => { const k = dates.indexOf(iso); return { k, d: Object.fromEntries(Object.entries(data).map(([key, v]) => [key, Array.isArray(v) && v.length === T ? v.slice(0, k + 1) : v])) }; };

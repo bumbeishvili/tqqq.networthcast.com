@@ -110,7 +110,8 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
     // #112 holds SOXL one close at a time, so no quiet day is fully invested on the day before too: it is checked
     // holding up to 5 closes, the same books.
     // (#115-#119 hold their fund for days at their defaults since the user's picks of 29 November 2026.)
-    const holdFor = {}[n];
+    // #126 holds TQQQ one session per trade at its defaults, so the same: 3 sessions.
+    const holdFor = { 126: 'hold' }[n];
     const code = n === 112 ? replaceOnce(CODE[n], '{ id: "parkCloses", label: "Hold the rest",', /(\{ id: "parkCloses", label: "Hold the rest",[^\n]*?, default: )1,/, '$15,')
       : holdFor ? replaceOnce(CODE[n], `{ id: "${holdFor}", label: "For",`, new RegExp(`(\\{ id: "${holdFor}", label: "For",[^\\n]*?default: )1,`), '$13,') : CODE[n];
     const everyDay = loggingEveryDay(code);

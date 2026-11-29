@@ -7766,6 +7766,59 @@ ${BT_DIP_MACHINE}`,
 });
 
 
+// #125 and #126: two near misses of the bare search of 29 November 2026 (the user, that night: "let's add these two, add as
+// test"), each at the rule as the search found it.
+// #125 Pullback in an up trend: cash, and TQQQ for 5 sessions after QQQ closes under its lowest close of the 3 before it
+// while over its 200-day average.
+CODE[125] = bareReading({
+  name: BT + "Pullback in an up trend",
+  params: [btFundParam("Hold {}"),
+    btChoice("hold", "For", "How many sessions the fund is held after the close that buys. Another pullback in that time extends it.", "for {}", 5, BT_SESSIONS),
+    btSignalParam("after {}", "qqq", BT_FUND_OPTIONS),
+    btNum("lowDays", "Under its lowest close of (days)", "The close must be under the lowest of this many closes before it.", "closes under its lowest close of the {} before it", 3, btSteps(1, 20, 1)),
+    btChoice("trendDays", "While over its average of (days)", "The trend filter: the close must be over this average to buy. Off: no filter.", "while over its {}-day average.", 200,
+      [{ value: 0, label: "off" }].concat(btSteps(50, 300, 10).map(v => ({ value: v, label: String(v) }))))],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
+  unit: "%", icon: "trending-up",
+  panel: '"Pullback, " + SIG_NAME', readLabel: 'SIG_NAME + " vs its lowest close of the " + N + " before"', levelLabel: '"Level"',
+  column: ["Vs low", "The close against the lowest close of the days set before it, in percent. Under 0 is a pullback."], levelColumn: ["Level", "Under 0, with the trend filter met, buys."],
+  lines: '(TD ? [{ key: "trend", label: SIG_NAME + " vs its " + TD + "-day average", unit: "%", group: SIG_NAME + " trend" }] : [])',
+  row: '          trend: TD && avg[i] > 0 && S[i] > 0 ? (S[i] / avg[i] - 1) * 100 : null,',
+  setup: `    const HOLD = Math.max(1, Math.round(+p.hold) || 5), N = Math.max(1, Math.round(+p.lowDays) || 3), TD = Math.round(+p.trendDays) || 0;
+    const avg = new Float64Array(p.endIdx + 1).fill(NaN);
+    if (TD) { let s = 0, c = 0; for (let i = 0; i <= p.endIdx; i++) { if (S[i] > 0) { s += S[i]; c++; } if (i - TD >= 0 && S[i - TD] > 0) { s -= S[i - TD]; c--; } if (c === TD) avg[i] = s / TD; } }
+    const readingAt = (i) => { if (i < N || !(S[i] > 0)) return null; let low = Infinity; for (let k = 1; k <= N; k++) { if (!(S[i - k] > 0)) return null; low = Math.min(low, S[i - k]); } return (S[i] / low - 1) * 100; };
+    const levelAt = (i) => 0;
+    const pullbackAt = (i) => { const r = readingAt(i); return r !== null && r < 0 && (!TD || (avg[i] > 0 && S[i] > avg[i])); };
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) for (let k = 0; k < HOLD && i - k >= 0; k++) if (pullbackAt(i - k)) { inAt[i] = 1; break; }`,
+  tip: '"Hold " + FUND_NAME + " for " + HOLD + (HOLD === 1 ? " session" : " sessions") + " after " + SIG_NAME + " closes under its lowest close of the " + N + " before it" + (TD ? " while over its " + TD + "-day average" : "") + ".\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"a pullback within the last " + HOLD + (HOLD === 1 ? " session" : " sessions")', outNote: '"no pullback to act on"',
+});
+
+// #126 Down days in a row (the up and down days study of 23 November 2026: the day after 3 down days in a row averaged
+// +0.99% for TQQQ): cash, and TQQQ for one session after 3 TQQQ closes in a row each under the close before.
+CODE[126] = bareReading({
+  name: BT + "Down days in a row",
+  params: [btFundParam("Hold {}"),
+    btChoice("hold", "For", "How many sessions the fund is held after the close that buys. Another run in that time extends it.", "for {}", 1, BT_SESSIONS),
+    btSignalParam("after {}", "tqqq", BT_FUND_OPTIONS),
+    btNum("days", "Down closes in a row", "How many closes in a row must each be under the close before.", "closes down {} days in a row.", 3, btSteps(1, 10, 1))],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"', splitDefault: false,
+  unit: "num", decimals: 0, icon: "trending-down",
+  panel: '"Down closes in a row, " + SIG_NAME', readLabel: 'SIG_NAME + " down closes in a row"', levelLabel: '"Buy at"',
+  column: ["Down days", "How many closes in a row the signal fund has closed under the close before."], levelColumn: ["Buy at", "The run of down closes that buys."],
+  setup: `    const HOLD = Math.max(1, Math.round(+p.hold) || 1), N = Math.max(1, Math.round(+p.days) || 3);
+    const run = new Int32Array(p.endIdx + 1);
+    for (let i = 1; i <= p.endIdx; i++) run[i] = S[i] > 0 && S[i - 1] > 0 && S[i] < S[i - 1] ? run[i - 1] + 1 : 0;
+    const readingAt = (i) => run[i];
+    const levelAt = (i) => N;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) for (let k = 0; k < HOLD && i - k >= 0; k++) if (run[i - k] >= N) { inAt[i] = 1; break; }`,
+  tip: '"Hold " + FUND_NAME + " for " + HOLD + (HOLD === 1 ? " session" : " sessions") + " after " + SIG_NAME + " closes down " + N + " days in a row.\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"a run of " + N + " down closes within the last " + HOLD + (HOLD === 1 ? " session" : " sessions")', outNote: '"no run of " + N + " down closes to act on"',
+});
+
 // #115 and #116 at the user's picks on the map of 2010-2025 (29 November 2026: "also set these two as default, remove test
 // from them"). #115: the Thursday and Friday of expiry week (the expiry day), TQQQ's 5-day RSI (2) under 60 (50); the map
 // 69.2% a year, max drawdown 68.4% (56.5%, 78.4%). #116: GLD (TQQQ) for 8 sessions (1) after SPY's (TQQQ's) Tuesday close
