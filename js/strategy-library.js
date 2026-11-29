@@ -2022,15 +2022,17 @@ let _slPage = 1, _slQuery = '';
 // it round. A sort on a run reads one figure (`field`) of one window (`window`) of every entry in the
 // list, not only of the cards on screen: the runs still missing are made when it is picked, and kept.
 // The trades are counted from 2010 (the user, 2026-11-24: "also one sort rule should be count of
-// transactions (from 2010 - today)").
+// transactions (from 2010 - today)"). The user, 2026-11-29: "remove last 12 months And add drawdown all and
+// drawdown 2010-today". A drawdown sort starts with the smallest fall.
 const SL_SORTS = [
   { key: 'library', label: 'Library order', first: 'asc' },
   { key: 'name', label: 'Name', first: 'asc' },
   { key: 'complexity', label: 'Complexity', first: 'asc' },
   { key: '2010', label: 'Return, 2010–today', first: 'desc', window: '2010', field: 'cagr' },
-  { key: SL_LAST_YEAR, label: 'Return, last 12 months', first: 'desc', window: SL_LAST_YEAR, field: 'cagr' },
   { key: SL_YEAR_TO_DATE, label: 'Return, year to date', first: 'desc', window: SL_YEAR_TO_DATE, field: 'cagr' },
   { key: '1953', label: 'Return, all time', first: 'desc', window: '1953', field: 'cagr' },
+  { key: 'dd2010', label: 'Drawdown, 2010–today', first: 'asc', window: '2010', field: 'dd' },
+  { key: 'dd1953', label: 'Drawdown, all time', first: 'asc', window: '1953', field: 'dd' },
   { key: 'trades', label: 'Trades, 2010–today', first: 'asc', window: '2010', field: 'trades' },
 ];
 const SL_DIRECTIONS = { asc: '↑ Ascending', desc: '↓ Descending' };
