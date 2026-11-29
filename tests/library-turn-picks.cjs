@@ -3,7 +3,8 @@
  * buy-back turn" (was "Buy-back + Turnaround Monday") at the user's picks on the map of Q1 2010 to Q4 2025 (28 November
  * 2026: "set these two / first one should be 10-25 extend floor turn / second one should be 10-25 extend buyback turn"),
  * and #50 "10-25 - TQQQ-QQQ floor turns" (was "TQQQ vs QQQ + Turnaround Monday") at the user's pick on the same map (28
- * November 2026: "set this as default, call it 10-25 tqqq-qqq floor turns"; its map ran $100K once, the `lump` line).
+ * November 2026: "set this as default, call it 10-25 tqqq-qqq floor turns"), and since 29 November at the next pick there
+ * ("set these two as defaults": eleven of the code's settings, then the run-up's reading).
  * Pure Node — no browser/server. Checks, for each, on the repo's own price history:
  *   1. its defaults are the code's before the pick (NFCI_TURN_BASE, BUY_BACK_TURN_BASE) with the ones the pick moved,
  *      each an option or, as the map can pick, a value between two options next to each other;
@@ -11,8 +12,9 @@
  *      switch over two days;
  *   3. the map's numbers, on the app's own rate, at the pick and before; $100K once;
  *   4. the card: the new name, the old one kept for saved copies, rules at the pick with its Big days numbers.
- * #50 has "SOXL while semis are cheap" since 29 November 2026 (withRunUpSoxl), on: checks 1-3 read it with that off,
- * and its figures with it on are checked too.
+ * #50 has "SOXL after no run-up" since 29 November 2026 (withRunUpSoxl), on: checks 1-3 read it with that off, and its
+ * run-up defaults and its figures with it on are checked too. The switch over two days is the code's own default, so at
+ * the pick it is no longer a moved setting; the card's Switch line says so.
  *
  *   node tests/library-turn-picks.cjs
  */
@@ -44,12 +46,13 @@ const PICKS = [
     rules: [/^Hold TQQQ\. When it closes 55\.5% above its median of the last 252 closes, switch to SOXS\./, /Sell line: 1\.5% below the median\. The first close under it sells to cash\. Buy back after 11 closes in a row above it\./, /77% of the way/, /Buy-back line: 35% below the median/, /6% under its buy price, and it can happen twice/,
       /Big days: after TQQQ rises 8\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 16\.4% or more in a day, buy TQQQ and sell at the next close\.$/] },
   { n: 50, name: '10-25 - TQQQ-QQQ floor turns', former: 'TQQQ vs QQQ + Turnaround Monday', base: 'TQQQ_QQQ_TURN_BASE',
-    moved: { lookbackDays: 553, startAvgDays: 66, topLead: 124, topDays: 18, floorLead: 9, floorBackDays: 5, floorBackCloses: 2, deepLead: -32.5, overPct: 53.5, overWindow: 234, bigRise: 8.6, bigDrop: 16.3, splitDays: false },
-    map: '172.7%, 37.3%', before: '146.7%, 38.3%', lump: '170.4%, 41.2%', runUp: { map: '214.3%, 39.8%', lump: '211.3%, 41.3%' },
-    rules: [/1\.9 to 2\.5 years ago/, /Ceiling: at 124% ahead \(TQQQ grew 2\.24 times as much as QQQ\), switch to SQQQ for up to 18 days, then cash\. Back to TQQQ at 25% ahead\./,
-      /Floor: under 9% ahead, sell to cash\. Within 5 days of the break, 2 closes in a row at 11% ahead or more buy TQQQ back; after that, 5 closes in a row at 25% ahead\./, /Deep buy: at 32\.5% behind/, /more than 53\.5% above its 234-day median/,
-      /Hold SQQQ at most 40 days/, /falls 25%/, /NFCI\) is above 0\.5\./, /A switch between two funds sells and buys at the same close\./, /closes a Monday under the prior day's low/,
-      /Big days: after TQQQ rises 8\.6% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 16\.3% or more in a day, buy TQQQ and sell at the next close\.$/] },
+    moved: { lookbackDays: 553, startAvgDays: 66, topLead: 124, topDays: 18, backLead: 36, floorLead: 9, floorBackDays: 5, floorBackCloses: 2, deepLead: -32.5, overPct: 55.5, overWindow: 251, sqqqMaxDays: 155, bigRise: 8.5, bigDrop: 16.3 },
+    map: '163.5%, 37.6%', before: '146.7%, 38.3%', lump: '162.1%, 39.9%', switchNext: true,
+    runUp: { defaults: { runUpSoxl: true, runUpSignal: 'soxl', runUpLevel: 39, runUpNear: 50, runUpFar: 420 }, map: '274.8%, 37.0%', lump: '272.3%, 37.8%' },
+    rules: [/1\.9 to 2\.5 years ago/, /Ceiling: at 124% ahead \(TQQQ grew 2\.24 times as much as QQQ\), switch to SQQQ for up to 18 days, then cash\. Back to TQQQ at 36% ahead\./,
+      /Floor: under 9% ahead, sell to cash\. Within 5 days of the break, 2 closes in a row at 11% ahead or more buy TQQQ back; after that, 5 closes in a row at 25% ahead\./, /Deep buy: at 32\.5% behind/, /more than 55\.5% above its 251-day median/,
+      /Hold SQQQ at most 155 days/, /falls 25%/, /NFCI\) is above 0\.5\./, /closes a Monday under the prior day's low/, /SOXL in place of TQQQ while SOXL is no more than 39% above both its closes 50 and 420 trading days back/,
+      /Big days: after TQQQ rises 8\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 16\.3% or more in a day, buy TQQQ and sell at the next close\.$/] },
 ];
 const { dates } = data;
 const START = dates.findIndex(d => d >= '2010-01-04') - 1, END = dates.findIndex(d => d >= '2026-01-01') - 1;
@@ -80,6 +83,8 @@ for (const pick of PICKS) {
   const fits = (id, v) => values(id).some(o => String(o) === String(v))
     || (typeof v === 'number' && values(id).some((o, k, all) => typeof o === 'number' && typeof all[k + 1] === 'number' && Math.min(o, all[k + 1]) < v && v < Math.max(o, all[k + 1])));
   ck(`${tag}: every moved value is an option or lies between two next to each other`, Object.keys(pick.moved).every(id => fits(id, pick.moved[id])), Object.keys(pick.moved).filter(id => !fits(id, pick.moved[id])).join());
+  if (pick.runUp) { const ru = pick.runUp.defaults, bad = Object.keys(ru).filter(id => JSON.stringify(d[id]) !== JSON.stringify(ru[id]) || !fits(id, ru[id]));
+    ck(`${tag}: the run-up's defaults, each an option: ${JSON.stringify(ru)}`, bad.length === 0, bad.map(id => `${id} ${JSON.stringify(d[id])}`).join(', ')); }
 
   // ---- 2. The code before at the pick, row for row ----
   const withMoney = { ...firstCloses(4000), '2020-06-15': -50000 };
@@ -110,6 +115,8 @@ for (const pick of PICKS) {
   ck(`${tag}'s card: the new name, the old one kept for saved copies`, card.name === pick.name && (card.formerNames || []).includes(pick.former), card.name);
   const missing = missingFacts(pick.rules, card.rules);
   ck(`${tag}'s card gives the pick's rules: every number and fund`, missing.length === 0, missing.join(' | '));
+  const switchLine = (card.rules.match(/^Switch: .*$/m) || [''])[0];
+  ck(`${tag}'s card: the switch ${pick.switchNext ? 'sells at one close and buys at the next' : 'at the same close'}`, pick.switchNext ? /next/.test(switchLine) : /same close/.test(switchLine), switchLine);
 }
 
 console.log(failures ? `${failures} failure(s)` : 'library-turn-picks: all checks pass');
