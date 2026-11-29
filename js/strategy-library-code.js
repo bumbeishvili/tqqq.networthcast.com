@@ -7360,18 +7360,18 @@ const btMixFundCheck = (id, said) => `    if (${id} !== "cash" && !data[${id}]) 
 CODE[85] = `{
   name: "${BT}Momentum vote",
   params: [
-${btSignalParam("Check {}'s return")}
-${btNum("count", "Periods", "How many periods to check, spread evenly from the shortest to the longest.", "over {} periods,", 4, btSteps(2, 12, 1))}
-${btNum("shortest", "Shortest period (days)", "The shortest period checked.", "from {} days", 63, BT_DAYS)}
-${btNum("longest", "Longest period (days)", "The longest period checked.", "to {} days.", 252, BT_DAYS)}
-${btNum("level", "Up more than (%)", "A period counts as up when the fund rose more than this over it.", "Each period up more than {}", 0, btSteps(-30, 30, 0.5), "%")}
-${btChoice("fund", "Fund when up", "Each period up moves an equal part of the money into this fund.", "moves an equal part of the money into {}.", "tqqq", BT_FUND_OPTIONS)}
+${btSignalParam("Compare {}'s close today")}
+${btNum("count", "Past closes", "How many past closes today's is compared with.\nThey are spread evenly from the nearest to the farthest.", "with {} past closes,", 4, btSteps(2, 12, 1))}
+${btNum("shortest", "Nearest (trading days back)", "How many trading days back the nearest past close is.", "from {} trading days back", 63, BT_DAYS)}
+${btNum("longest", "Farthest (trading days back)", "How many trading days back the farthest past close is.", "to {} days back.", 252, BT_DAYS)}
+${btNum("level", "Above by more than (%)", "Today's close counts against a past close when it is more than this above it.", "For every one of them it is more than {} above,", 0, btSteps(-30, 30, 0.5), "%")}
+${btChoice("fund", "Fund when above", "For every past close today's is above, an equal part of the money goes into this fund.", "an equal part of the money goes into {}.", "tqqq", BT_FUND_OPTIONS)}
 ${btChoice("park", "The rest in", "Where the rest of the money is.", "The rest is in {}.", "cash", BT_OUT_OPTIONS)}
 ${btWhenParam("Checked, and the split reset, at {}.")}
     ${mixCostParams("Yearly rate earned on money held in cash.")}
   ],
   columns: [
-    { key: "votes", label: "Up", tip: "How many periods were up at the last check." },
+    { key: "votes", label: "Above", tip: "How many of the past closes today's was more than the level above, at the last check." },
     { key: "share", label: "Share", tip: "The share of the money in the fund at the close, in percent." }
   ],
   run(data, p) {
@@ -7387,16 +7387,16 @@ ${BT_MIX_HEAD}
     // The last check before the Entry decides what the Entry holds.
     let votes = null;
     for (let j = p.startIdx - 1; j >= 0; j--) if (isCheck(j)) { votes = votesAt(j); break; }
-    let applied = null, waiting = false, pendingKey = null, why = votes === null ? "not enough history yet: all in " + (PARK === "cash" ? "cash" : PARK.toUpperCase()) : votes + " of " + K + " periods up at " + WHEN_SAID;
+    let applied = null, waiting = false, pendingKey = null, why = votes === null ? "not enough history yet: all in " + (PARK === "cash" ? "cash" : PARK.toUpperCase()) : "above " + votes + " of " + K + " past closes at " + WHEN_SAID;
     for (let i = p.startIdx; i <= p.endIdx; i++) {
 ${BT_MIX_DAY_HEAD}
       let rebalance = false;
-      if (isCheck(i)) { const v = votesAt(i); if (v !== null) { rebalance = true; why = v + " of " + K + " periods up at " + WHEN_SAID + " (" + lookbacks.join(", ") + " days)"; votes = v; } }
+      if (isCheck(i)) { const v = votesAt(i); if (v !== null) { rebalance = true; why = "above " + v + " of " + K + " past closes at " + WHEN_SAID + " (" + lookbacks.join(", ") + " trading days back)"; votes = v; } }
       const target = targetOf(votes);
 ${btMixLoop(`          votes: votes, share: value > 0 ? (sh[FUND] || 0) * priceOf(FUND, i) / value * 100 : 0,`)}
     }
     // The count is a plain number and the share a percent: each its own panel (a panel takes one unit).
-    return { log, holdings, lines: [{ key: "share", label: FUND_NAME + " share", unit: "%" }, { key: "votes", label: "Periods up (of " + K + ")", unit: "num", group: "Periods up" }] };
+    return { log, holdings, lines: [{ key: "share", label: FUND_NAME + " share", unit: "%" }, { key: "votes", label: "Past closes beaten (of " + K + ")", unit: "num", group: "Past closes beaten" }] };
   }
 }`;
 
