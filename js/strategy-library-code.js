@@ -7850,6 +7850,10 @@ CODE[121] = withDefaults(CODE[121], { name: "Bare Weekly reversal", defaults: { 
 CODE[122] = withDefaults(CODE[122], { name: "Bare IBS and RSI dip", defaults: { fund: "soxl", signal: "tqqq", ibsUnder: 0.5, rsiDays: 2, rsiUnder: 35, exit: "close", park: "gld", splitDays: false } });
 CODE[123] = withDefaults(CODE[123], { name: "Bare Williams %R dip", defaults: { fund: "soxl", days: 15, buyUnder: -51, sellOver: -75, park: "tqqq" } });
 CODE[124] = withDefaults(CODE[124], { name: "Bare Rubber band", defaults: { fund: "soxl", signal: "tqqq", multiple: 0.5, rangeDays: 11, highDays: 5, ibsUnder: 0.55, exit: "close", park: "gld" } });
+// #126 at the user's pick on the same map ("set this as bare version"): SPXL (TQQQ) for one session after SQQQ (TQQQ)
+// closed down 1 day (3) in a row, SOXL between trades (cash), a switch over two days (one close); the map 73.2%, 59.2%
+// (21.5%, 31.5%). SQQQ down is a QQQ up day; over two days the session after a single one is spent in cash.
+CODE[126] = withDefaults(CODE[126], { name: "Bare Down days in a row", defaults: { fund: "spxl", signal: "sqqq", days: 1, park: "soxl", splitDays: true } });
 
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----
 // What they share: the books, the check days, and the move to today's target with the log row.
