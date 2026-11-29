@@ -582,13 +582,14 @@ STRATEGY_LIBRARY.push(
 const BARE_TEST_SWITCH = 'A switch between two funds sells at one close and buys at the next.';
 // `was`: the names the entry had before renames, its textbook name first, so saved copies under "Bare test - <first>" or
 // "Bare <any>" still resolve.
-const bareTestCard = ({ n, name, was, rules, settings, row, evidence, numbers: [cagr, dd, trades, held, y2026], source, pick }) => {
+// `intro` in place of `row` and `evidence`: a rule from this library's own studies (#115 on), not from the sheet.
+const bareTestCard = ({ n, name, was, rules, settings, row, evidence, intro, numbers: [cagr, dd, trades, held, y2026], source, pick }) => {
   const formerly = [].concat(was || []);
   return {
   n, name: (pick ? 'Bare ' : 'Bare test - ') + name, ...(pick ? { formerNames: ['Bare test - ' + (formerly[0] || name)].concat(formerly.map(w => 'Bare ' + w)) } : {}), tag: 'bare', runnable: true,
   rules: (pick ? pick.rules : rules) + '\n\nAs settings: ' + settings + (pick ? '' : ' ' + BARE_TEST_SWITCH),
   here: '—',
-  reported: pick ? pick.reported : `Bare test: row ${row} of the building-blocks sheet (28 November 2026), ${evidence} evidence there, at its textbook settings until you fit it on 2010–2025. Q1 2010 to Q4 2025, $100K once: ${cagr}% a year, max drawdown ${dd}%; ${held}, ${trades} trades. January to 27 November 2026: ${y2026}. ${source}`,
+  reported: pick ? pick.reported : `${intro || `Bare test: row ${row} of the building-blocks sheet (28 November 2026), ${evidence} evidence there, at its textbook settings until you fit it on 2010–2025.`} Q1 2010 to Q4 2025, $100K once: ${cagr}% a year, max drawdown ${dd}%; ${held}, ${trades} trades. January to 27 November 2026: ${y2026}. ${source}`,
   };
 };
 STRATEGY_LIBRARY.push(...[
@@ -747,6 +748,45 @@ STRATEGY_LIBRARY.push(...[
     source: 'Page 1954: a change detector whose memory resets, unlike an average that always carries the whole window. The one regime model in the sheet that is a few lines of arithmetic.',
     pick: { rules: 'Holds TQQQ, and SOXL after a downside alarm in QLD until an upside one.\nSell: the running shortfall of QLD’s daily returns below 0.59% a day passes 0.5%.\nBack to TQQQ: the mirror sum above 0.59% a day passes 0.5%.\nIn practice: one QLD day of about −1.1% or worse, or a few weak days in a row, sells TQQQ. One of about +1.1% or better buys it back.\nSwitch: sell at one close, buy at the next.',
       reported: 'The defaults are your pick on the map of 2010–2025 (29 November 2026), four settings moved (the textbook ones in brackets): QLD’s (QQQ’s) daily returns, drift 0.59% a day (0.1%), alarm at 0.5% (5%), SOXL while out (cash); TQQQ held and one trade per day as they were. Your map’s numbers, with $80K and $3K a month: 104.9% a year, max drawdown 57.6% (before: 18.6%, 81.4%); here 104.3% and 57.6% (18.3%, 81.4%). With one setting 10% off, at worst 96.5% and 60.1% on your map. Q1 2010 to Q4 2025, $100K once: 101.0% a year (15.3% before), max drawdown 57.6%, 27 December 2021 to 12 October 2022 (81.5%), worst 12 months −36%; 2010–17 71.4% (17.5%), 2018–25 135.6% (13.1%); 1,652 trades (110), in TQQQ on 2,186 of 4,025 closes, SOXL on 1,013 and cash on 826, the day between a sale and the next purchase. January to 27 November 2026: up 104.0% against −14.6% before and −6.8% for TQQQ. These are the years it was fitted on: on 1984–2025 (prices before 2010 reconstructed, SOXL before 1994 from a stand-in) $100K once makes 23.1% a year with a 99.7% drawdown from July 1995 to March 2009.' } },
+].map(bareTestCard));
+// #115-#119 "Bare test - …": rules this library's own studies found that had no bare form (the user, 29 November 2026:
+// "add expiry date, strong friday, steady climb, down-trend late week, first trading day, add option dropdowns where
+// applicable and possible ... these newly added ones call them bare test and then name"; the #115-#119 section of
+// js/strategy-library-code.js). Each at the rule as its study found it until the user fits it. Numbers: this app's
+// backtest, Q1 2010 to Q4 2025, $100K once, then 2026 to 27 November; buy & hold TQQQ made 40.0% a year with an 82% max
+// drawdown on those years and −6.8% in 2026. The searches: scratchpad bare-new/ of that day.
+const BARE_STUDY_INTRO = (study) => `Bare test (29 November 2026): from ${study}, at the rule as found there until you fit it on 2010–2025.`;
+STRATEGY_LIBRARY.push(...[
+  { n: 115, name: 'Expiry day', intro: BARE_STUDY_INTRO('the calendar study and the hidden-strategy search of 11 November 2026'), numbers: [55.2, 78.5, 158, 'in TQQQ on 98% of closes, SQQQ on 2%', '+50.6%'],
+    rules: 'Holds TQQQ, and SQQQ on monthly options expiry day after a weak run-in.\nExpiry day: the third Friday of the month, or the Thursday before when that Friday is a holiday.\nWeak run-in: TQQQ’s 2-day RSI at the close before is under 50.\nSwitch: sell and buy at the same close.',
+    settings: 'the fund held, the sessions out (the expiry day, or the Thursday and Friday of expiry week), the fund read, the RSI’s days and level (or any level), the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'TQQQ averaged about −0.5% on expiry day in every period since 1985. In the search, 1,620 of 1,728 settings were ahead of TQQQ held in both halves; the best, SQQQ on the Thursday and Friday of expiry week after TQQQ’s 3-day RSI under 70, made 74.5% a year with a 65.6% max drawdown.' },
+  { n: 116, name: 'Strong Friday', intro: BARE_STUDY_INTRO('the hidden-strategy search of 11 November 2026'), numbers: [14.6, 14.1, 526, 'in TQQQ on 7% of closes, cash the rest', '+27.2%'],
+    rules: 'Holds cash, and TQQQ for one session after TQQQ closes a Friday above Thursday’s high.\nBuy: a Friday close above the day before’s high.\nSell: at the next session’s close, Monday’s.\nSwitch: sell and buy at the same close.',
+    settings: 'the fund held, how many sessions (1 to 10), the fund read (TQQQ, QQQ or SPY, the funds with daily highs), the weekday, the day before’s high or close, the fund held between trades, one trade per day, cash interest and trading cost.',
+    source: 'With TQQQ for one session, QQQ between trades made 25.7% a year against 18.7% for QQQ held, SOXX 27.1% against 21.2%, QLD 34.4% against 31.2%, each ahead in both halves. Holding past Monday lost in the November search. TQQQ’s daily highs start in February 2010.' },
+  { n: 117, name: 'Steady climb', intro: BARE_STUDY_INTRO('the hidden-strategy search of 11 November 2026'), numbers: [14.9, 10.4, 462, 'in TQQQ on 7% of closes, cash the rest', '+8.7%'],
+    rules: 'Holds cash, and TQQQ for one session after a steady climb.\nSteady climb: TQQQ rose 3% to 8% over the last 5 days and its 2-day RSI is between 85 and 95.\nSell: at the next session’s close.\nSwitch: sell and buy at the same close.',
+    settings: 'the fund held, how many sessions (1 to 10), the fund read, the rise’s days and its range (or no upper limit), the RSI’s days and range, the fund held between trades, one trade per day, cash interest and trading cost.',
+    source: 'In the search, 20,098 of 25,200 settings were ahead of the fund held between trades in both halves. The best: a 7-day rise of 5% to 20% with the RSI 85 or more, TQQQ for 2 sessions, SOXX between trades, 39.4% a year with a 44.4% max drawdown (SOXX held: 21.2%).' },
+  { n: 118, name: 'Down-trend late week', intro: BARE_STUDY_INTRO('the weekday study of 23 November 2026'), numbers: [59.6, 60.5, 579, 'in TQQQ on 87% of closes, cash on 13%', '+141.4%'],
+    rules: 'Holds TQQQ, and cash for Thursday and Friday sessions while TQQQ is under its 50-day average.\nDown trend: TQQQ’s close the session before is under the average of its last 50 closes.\nOut on: each Thursday and Friday session after such a close.\nSwitch: sell and buy at the same close.',
+    settings: 'the fund held, the weekdays sat out, the fund read, the line’s days and whether it is an average or a median, the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'Close to the core of 10-25 - Min - late-week SQQQ, without its RSI skip, lag rule and weekend check. The November study found most of the down-trend Thursday and Friday weakness in options expiry week. In the search, the best of 2,160 settings was SQQQ on Thursday and Friday while QQQ is under its 40-day median: 67.0% a year, max drawdown 70.0%, ahead in both halves.' },
+  { n: 119, name: 'First trading day', intro: BARE_STUDY_INTRO('the calendar study of 11 November 2026'), numbers: [8.8, 22.7, 384, 'in TQQQ on 5% of closes, cash the rest', '+6.3%'],
+    rules: 'Holds cash, and TQQQ for the first session of each month.\nBuy: at the last close of the month before.\nSell: at the first session’s close.\nSwitch: sell and buy at the same close.',
+    settings: 'the fund held, how many sessions (1 to 10), the start day (1st to 5th, or last to 5th to last for a turn-of-the-month window), the fund held between trades, one trade per day, cash interest and trading cost.',
+    source: 'The first trading day was strong in every period of the calendar study, +0.30% above the average day on 2010–2025. Small alone. In the search, from the 3rd to last trading day for 5 sessions with QLD between trades made 35.0% a year against 31.2% for QLD held.' },
+  // #120 and #121: the two of the bare search of 29 November 2026 that beat random timing with the same days in TQQQ in
+  // both halves of 2010-2025 (the user: "and try to find more bare strategies please").
+  { n: 120, name: 'Bollinger dip-buy', intro: BARE_STUDY_INTRO('the bare search of 29 November 2026'), numbers: [21.5, 52.4, 210, 'in TQQQ on 16% of closes, cash the rest', '+36.1%'],
+    rules: 'Holds cash, and TQQQ from a QQQ close under its lower Bollinger band until a close back over its average.\nLower band: 2 standard deviations under QQQ’s 10-day average.\nSell: the first close over that average.\nSwitch: between two funds, sell at one close and buy at the next.',
+    settings: 'the fund held, the fund read, the deviations (0.5 to 4), the band’s days, the middle line or the upper band to sell at, the fund held between trades, one trade per day, cash interest and trading cost.',
+    source: 'Against random timing with the same days in TQQQ (16%), it beat 100% of 2,000 draws on 2010–2017 but only 59% on 2018–2025. It also held on the reconstructed 1985–2009 prices: 12.2% a year against 4.0% in cash. A cousin of Bare RSI(2) dip-buy.' },
+  { n: 121, name: 'Weekly reversal', intro: BARE_STUDY_INTRO('the bare search of 29 November 2026'), numbers: [26.8, 57.5, 401, 'in TQQQ on 41% of closes, cash the rest', '−2.1%'],
+    rules: 'Holds cash, and TQQQ for the week after a week QQQ ended down.\nDown week: QQQ’s last close of the week is under its last close of the week before.\nHeld: from that close to the next week’s last close, where the rule asks again.\nSwitch: between two funds, sell at one close and buy at the next.',
+    settings: 'the fund held, a week or a month, the fund read, down (a reversal) or up (a continuation), by how much (0% to 15%), the fund held between trades, one trade per day, cash interest and trading cost.',
+    source: 'Against random timing with the same days in TQQQ (41%), it beat 94% of 2,000 draws on 2010–2025, 95% on 2010–2017 and 75% on 2018–2025. The month version beat 96% overall but only 56% on 2018–2025. Before 2010 neither held.' },
 ].map(bareTestCard));
 // #111: Bare SOXL, out after SPY run-ups with only SOXL and cash (the user, 29 November 2026: "I want just cash and
 // soxl buy and out from the next day, no waiting ... create and I'll test"). Its code is #85's at other defaults.

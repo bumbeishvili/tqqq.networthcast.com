@@ -7403,6 +7403,258 @@ CODE[107] = bareReading({
   inNote: '"no downside alarm yet"', outNote: '"out since a downside alarm; back on an upside one"',
 });
 
+// ===== #115-#119 "Bare test - …": rules this library's own studies found that had no bare form (the user, 29 November
+// 2026: "add expiry date, strong friday, steady climb, down-trend late week, first trading day, add option dropdowns
+// where applicable and possible ... these newly added ones call them bare test and then name"). Each starts at the rule
+// as its study found it, every part a setting. A trade of one session switches at one close by default (a switch over
+// two days would buy after the session it is for), the setting kept. The calendar: a close's next session is the next
+// row's date (the exchange calendar is known ahead); after the data's last row it is the next weekday, so a holiday
+// there is not known.
+const BT_CALENDAR_SNIPPET = `    const weekdayOf = (iso) => new Date(iso + "T12:00:00Z").getUTCDay();
+    // Session s: a row's date, or past the last row the weekdays after it.
+    const sessionDate = (s) => { if (s < dates.length) return dates[s]; const d = new Date(dates[dates.length - 1] + "T12:00:00Z");
+      for (let k = dates.length - 1; k < s; k++) do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6); return d.toISOString().slice(0, 10); };
+    const nextDateOf = (i) => sessionDate(i + 1);`;
+const BT_WEEKDAYS = [{ value: 1, label: "Monday" }, { value: 2, label: "Tuesday" }, { value: 3, label: "Wednesday" }, { value: 4, label: "Thursday" }, { value: 5, label: "Friday" }];
+const BT_SESSIONS = btSteps(1, 10, 1).map(v => ({ value: v, label: v === 1 ? "1 session" : v + " sessions" }));
+const btLevelChoices = (values, unit = "") => values.map(v => ({ value: v, label: v + unit }));
+
+// #115 Expiry day (the calendar study and the hidden-strategy search of 11 November 2026): TQQQ, and SQQQ for the monthly
+// options expiry session, the third Friday (the Thursday before when that Friday is a holiday), in weeks that were weak
+// going in (TQQQ's 2-day RSI under 50 at the close before). With the Thursday of expiry week as well, the RSI is read
+// at the close before the Thursday and kept for the Friday.
+CODE[115] = bareReading({
+  name: BT + "Expiry day",
+  params: [btFundParam("Hold {}"),
+    btChoice("span", "Sessions out", "Monthly options expire on the third Friday, or the Thursday before when that Friday is a holiday.\nThe expiry day alone, or the Thursday and Friday of that week.", "except on {}", 1,
+      [{ value: 1, label: "the expiry day" }, { value: 2, label: "the Thursday and Friday of expiry week" }]),
+    btSignalParam("when {}'s", "tqqq", BT_FUND_OPTIONS),
+    btNum("rsiDays", "RSI over (days)", "How many closes the RSI covers.", "RSI over {} days", 2, btSteps(2, 20, 1)),
+    btChoice("rsiUnder", "RSI under", "Expiry days are sat out only when the RSI at the close before is under this.\nAny level: every month.", "at the close before is under {}.", 50,
+      [{ value: 999, label: "any level" }].concat(btLevelChoices(btSteps(10, 95, 5))))],
+  park: btParkOut("sqqq"), splitDefault: false,
+  unit: "num", decimals: 0, icon: "calendar",
+  panel: '"Expiry day, RSI of " + SIG_NAME', readLabel: 'SIG_NAME + " RSI(" + RD + ")"', levelLabel: 'ANY ? null : "RSI level"',
+  column: ["RSI", "The signal fund's RSI at the close."], levelColumn: ["RSI level", "The RSI the expiry days must be under to be sat out."],
+  setup: `${WILDER_RSI_SNIPPET}
+${BT_CALENDAR_SNIPPET}
+    const RD = Math.max(2, Math.round(+p.rsiDays) || 2), LEVEL = +p.rsiUnder, ANY = LEVEL >= 999, SPAN = +p.span;
+    if (SPAN !== 1 && SPAN !== 2) throw new Error("Sessions out: no such choice, " + p.span);
+    if (!(LEVEL > 0)) throw new Error("RSI under: no such choice, " + p.rsiUnder);
+    const rsi = wilderRsi(S, RD, p.endIdx);
+    const isThirdFriday = (iso) => weekdayOf(iso) === 5 && +iso.slice(8) >= 15 && +iso.slice(8) <= 21;
+    // Session s (a row, or the one after the last row): its date, and whether it is the expiry session.
+    const dateAt = sessionDate;
+    const expiryAt = (s) => { const iso = dateAt(s); if (isThirdFriday(iso)) return true;
+      return s + 1 < dates.length && weekdayOf(iso) === 4 && +iso.slice(8) >= 14 && +iso.slice(8) <= 20 && !isThirdFriday(dates[s + 1]) && dates[s + 1].slice(0, 7) === iso.slice(0, 7) && +dates[s + 1].slice(8) > 21; };
+    // The Thursday of expiry week whose next session is the expiry Friday.
+    const thursdayBeforeAt = (s) => weekdayOf(dateAt(s)) === 4 && isThirdFriday(dateAt(s + 1));
+    const weakAt = (i) => ANY || (rsi[i] === rsi[i] && rsi[i] < LEVEL);
+    const readingAt = (i) => (rsi[i] === rsi[i] ? rsi[i] : null);
+    const levelAt = (i) => (ANY ? null : LEVEL);
+    const inAt = new Uint8Array(p.endIdx + 1).fill(1);
+    for (let i = 0; i <= p.endIdx; i++) {
+      const s = i + 1;
+      if (SPAN === 2 && thursdayBeforeAt(s)) inAt[i] = weakAt(i) ? 0 : 1;
+      else if (expiryAt(s)) inAt[i] = SPAN === 2 && i > 0 && thursdayBeforeAt(i) ? inAt[i - 1] : (weakAt(i) ? 0 : 1);
+    }`,
+  tip: '"Hold " + FUND_NAME + ", and " + OUT_NAME + " on " + (SPAN === 2 ? "the Thursday and Friday of" : "") + " monthly options expiry" + (ANY ? "" : " when " + SIG_NAME + "\'s RSI(" + RD + ") at the close before is under " + LEVEL) + ".\\nExpiry: the third Friday, or the Thursday before when that Friday is a holiday."',
+  inNote: '"no expiry session next" + (ANY ? "" : ", or the RSI is not under " + LEVEL)', outNote: '"expiry next" + (ANY ? "" : ", RSI under " + LEVEL)',
+});
+
+// #116 Strong Friday (the hidden-strategy search, 11 November 2026): cash, and TQQQ for one session after a Friday
+// close above Thursday's high, held to Monday's close.
+CODE[116] = bareReading({
+  name: BT + "Strong Friday",
+  params: [btFundParam("Hold {}"),
+    btChoice("hold", "For", "How many sessions the fund is held after the close that buys.", "for {}", 1, BT_SESSIONS),
+    btSignalParam("after {}", "tqqq", bareFundOptions(BT_HL_FUNDS)),
+    btChoice("day", "Closes on a", "The weekday whose close can buy.", "closes on a {}", 5, BT_WEEKDAYS),
+    btChoice("compare", "Over the day before's", "High: the close must clear the day before's high, a strong close.\nClose: any up close.", "over the day before's {}.", "high",
+      [{ value: "high", label: "high" }, { value: "close", label: "close" }])],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"', splitDefault: false,
+  unit: "%", icon: "trending-up",
+  panel: '"Strong " + DAY_NAME + ", " + SIG_NAME', readLabel: 'SIG_NAME + " " + DAY_NAME + " close over the day before\'s " + (BY_HIGH ? "high" : "close")', levelLabel: '"Level"',
+  column: ["Over", "On the weekday set: the signal's close over the day before's high (or close), in percent."], levelColumn: ["Level", "Above 0 buys."],
+  setup: `    const HOLD = Math.max(1, Math.round(+p.hold) || 1), DAY = Math.round(+p.day), BY_HIGH = p.compare !== "close";
+    const DAY_NAME = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][DAY];
+    if (!DAY_NAME) throw new Error("Closes on a: no such choice, " + p.day);
+    const HIGH = data[SIG + "High"];
+    if (BY_HIGH && !HIGH) throw new Error("No daily highs for " + SIG_NAME + " (data." + SIG + "High)");
+    const readingAt = (i) => { if (i < 1 || new Date(dates[i] + "T12:00:00Z").getUTCDay() !== DAY) return null; const ref = BY_HIGH ? HIGH[i - 1] : S[i - 1]; return S[i] > 0 && ref > 0 ? (S[i] / ref - 1) * 100 : null; };
+    const levelAt = (i) => 0;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) for (let k = 0; k < HOLD && i - k >= 0; k++) { const r = readingAt(i - k); if (r !== null && r > 0) { inAt[i] = 1; break; } }`,
+  tip: '"Hold " + FUND_NAME + " for " + HOLD + (HOLD === 1 ? " session" : " sessions") + " after " + SIG_NAME + " closes a " + DAY_NAME + " over the day before\'s " + (BY_HIGH ? "high" : "close") + ".\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"a strong " + DAY_NAME + " close within the last " + HOLD + (HOLD === 1 ? " session" : " sessions")', outNote: '"no strong " + DAY_NAME + " close to act on"',
+});
+
+// #117 Steady climb (the hidden-strategy search, 11 November 2026): cash, and TQQQ for one session after TQQQ rose 3% to 8%
+// over 5 days with its 2-day RSI between 85 and 95.
+CODE[117] = bareReading({
+  name: BT + "Steady climb",
+  params: [btFundParam("Hold {}"),
+    btChoice("hold", "For", "How many sessions the fund is held after the close that buys.", "for {}", 1, BT_SESSIONS),
+    btSignalParam("after {}", "tqqq", BT_FUND_OPTIONS),
+    btNum("days", "Rise over (days)", "How many trading days the rise covers.", "rose over {} days", 5, btSteps(2, 20, 1)),
+    btNum("riseMin", "Rise from (%)", "The smallest rise that buys.", "by {}", 3, btSteps(-5, 20, 0.5), "%"),
+    btChoice("riseMax", "Rise up to", "The largest rise that buys. A rise beyond it is a spike, not a climb.", "to {}", 8, [{ value: 999, label: "no limit" }].concat(btLevelChoices(btSteps(1, 30, 0.5), "%"))),
+    btNum("rsiDays", "RSI over (days)", "How many closes the RSI covers.", "with its RSI over {} days", 2, btSteps(2, 20, 1)),
+    btNum("rsiMin", "RSI from", "The lowest RSI that buys.", "from {}", 85, btSteps(0, 99, 1)),
+    btNum("rsiMax", "RSI up to", "The highest RSI that buys.", "to {}.", 95, btSteps(1, 100, 1))],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"', splitDefault: false,
+  unit: "%", icon: "trending-up",
+  panel: '"Steady climb, " + SIG_NAME', readLabel: 'SIG_NAME + " " + N + "-day rise"', levelLabel: '"Rise from"',
+  column: ["Rise", "The signal fund's rise over the days set, in percent."], levelColumn: ["Rise from", "The smallest rise that buys."],
+  lines: '[{ key: "rsi", label: SIG_NAME + " RSI(" + RD + ")", unit: "num", group: SIG_NAME + " RSI(" + RD + ")" }]',
+  row: '          rsi: rsi[i] === rsi[i] ? rsi[i] : null,',
+  setup: `${WILDER_RSI_SNIPPET}
+${BT_RETURN_SNIPPET}
+    const HOLD = Math.max(1, Math.round(+p.hold) || 1), N = Math.max(1, Math.round(+p.days) || 5), RD = Math.max(2, Math.round(+p.rsiDays) || 2);
+    const LO = +p.riseMin, HI = +p.riseMax, RLO = +p.rsiMin, RHI = +p.rsiMax;
+    if (!(HI > LO)) throw new Error("Steady climb: the rise up to (" + HI + "%) must be above the rise from (" + LO + "%)");
+    if (!(RHI > RLO)) throw new Error("Steady climb: the RSI up to (" + RHI + ") must be above the RSI from (" + RLO + ")");
+    const rsi = wilderRsi(S, RD, p.endIdx);
+    const readingAt = (i) => retPct(S, i, N);
+    const levelAt = (i) => LO;
+    const climbAt = (i) => { const r = readingAt(i); return r !== null && r >= LO && r <= HI && rsi[i] === rsi[i] && rsi[i] >= RLO && rsi[i] <= RHI; };
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) for (let k = 0; k < HOLD && i - k >= 0; k++) if (climbAt(i - k)) { inAt[i] = 1; break; }`,
+  tip: '"Hold " + FUND_NAME + " for " + HOLD + (HOLD === 1 ? " session" : " sessions") + " after " + SIG_NAME + " rose " + LO + "% to " + (HI >= 999 ? "any amount" : HI + "%") + " over " + N + " days with its RSI(" + RD + ") between " + RLO + " and " + RHI + ".\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"a steady climb within the last " + HOLD + (HOLD === 1 ? " session" : " sessions")', outNote: '"no steady climb to act on"',
+});
+
+// #118 Down-trend late week (the weekday study of 23 November 2026): TQQQ, and cash for Thursday and Friday sessions when
+// TQQQ closed under its 50-day average the close before.
+const BT_SESSION_SETS = [["45", "Thursday and Friday"], ["4", "Thursday"], ["5", "Friday"], ["345", "Wednesday to Friday"], ["451", "Thursday to Monday"], ["51", "Friday and Monday"],
+  ["1", "Monday"], ["2", "Tuesday"], ["3", "Wednesday"], ["12345", "every weekday"]].map(([value, label]) => ({ value, label }));
+CODE[118] = bareReading({
+  name: BT + "Down-trend late week",
+  params: [btFundParam("Hold {}"),
+    btChoice("sessions", "Out on", "The weekday sessions sat out in a down trend.", "except on {}", "45", BT_SESSION_SETS),
+    btSignalParam("when {}", "tqqq", BT_FUND_OPTIONS),
+    btNum("days", "Line over (days)", "How many closes the line covers.", "closed under its {}-day", 50, BT_DAYS),
+    btChoice("stat", "Line", "The line the close is read against.", "{} the close before.", "mean", [{ value: "mean", label: "average" }, { value: "median", label: "median" }])],
+  park: btParkOut("cash"), splitDefault: false,
+  unit: "%", icon: "trending-down",
+  panel: '"Down trend, " + SIG_NAME + " vs its " + W + "-day " + STAT_NAME', readLabel: 'SIG_NAME + " vs its " + W + "-day " + STAT_NAME', levelLabel: '"Level"',
+  column: ["Vs line", "The signal fund's close against its line, in percent. Under 0 is a down trend."], levelColumn: ["Level", "Under 0, the chosen weekdays are sat out."],
+  setup: `${bareFn(rollingMedian)}
+${BT_CALENDAR_SNIPPET}
+    const W = Math.max(2, Math.round(+p.days) || 50), MEDIAN = p.stat === "median", STAT_NAME = MEDIAN ? "median" : "average";
+    const SET = String(p.sessions).split("").map(Number);
+    if (!SET.length || SET.some(d => !(d >= 1 && d <= 5))) throw new Error("Out on: no such choice, " + p.sessions);
+    const line = new Float64Array(p.endIdx + 1).fill(NaN);
+    if (MEDIAN) line.set(rollingMedian(S, W, 0, p.endIdx));
+    else { let sum = 0, n = 0; for (let i = 0; i <= p.endIdx; i++) { if (S[i] > 0) { sum += S[i]; n++; } if (i - W >= 0 && S[i - W] > 0) { sum -= S[i - W]; n--; } if (i >= W - 1 && n === W) line[i] = sum / W; } }
+    const readingAt = (i) => (line[i] > 0 && S[i] > 0 ? (S[i] / line[i] - 1) * 100 : null);
+    const levelAt = (i) => 0;
+    const inAt = new Uint8Array(p.endIdx + 1).fill(1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); if (r !== null && r < 0 && SET.includes(weekdayOf(nextDateOf(i)))) inAt[i] = 0; }`,
+  tip: '"Hold " + FUND_NAME + ", and " + OUT_NAME + " for the chosen weekday sessions when " + SIG_NAME + " closed under its " + W + "-day " + STAT_NAME + " the close before."',
+  inNote: '"no down-trend session next"', outNote: '"a down trend, and the next session is one sat out"',
+});
+
+// #119 First trading day (the calendar study, 11 November 2026): cash, and TQQQ for the first session of each month.
+// The start day can count from the month's end (the last day, the 2nd to last ...), a turn-of-the-month window; a session's
+// place from the month's end counts the rows after it, and after the data's last row the month's remaining weekdays.
+const BT_MONTH_DAYS = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5].map(v => ({ value: v, label: v === -1 ? "last" : v < 0 ? ["", "", "2nd", "3rd", "4th", "5th"][-v] + " to last" : ["", "1st", "2nd", "3rd", "4th", "5th"][v] }));
+CODE[119] = bareReading({
+  name: BT + "First trading day",
+  params: [btFundParam("Hold {}"),
+    btChoice("len", "For", "How many sessions the fund is held from the start day.", "for {}", 1, BT_SESSIONS),
+    btChoice("start", "From the", "The month's trading day the hold starts on. Counted from the month's end, it starts in the month before.", "from the {} trading day of each month.", 1, BT_MONTH_DAYS)],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"', splitDefault: false,
+  unit: "num", decimals: 0, icon: "calendar",
+  panel: '"Trading day of the month"', readLabel: '"Next session\'s trading day of the month"',
+  column: ["Day of month", "The next session's trading day in its month: 1 is the first."],
+  setup: `${BT_CALENDAR_SNIPPET}
+    const LEN = Math.max(1, Math.round(+p.len) || 1), START = Math.round(+p.start);
+    if (!(START >= 1 && START <= 5) && !(START <= -1 && START >= -5)) throw new Error("From the: no such choice, " + p.start);
+    const START_NAME = ${JSON.stringify(Object.fromEntries(BT_MONTH_DAYS.map(o => [o.value, o.label])))}[START];
+    // A session's place in its month from the start (1 = first) and from the end (-1 = last), for every row and the
+    // session after the last; past that the month's remaining weekdays stand in for its sessions.
+    const M = dates.length, fromStart = new Int32Array(M + 1), fromEnd = new Int32Array(M + 1);
+    for (let s = 0; s <= M; s++) fromStart[s] = s > 0 && sessionDate(s - 1).slice(0, 7) === sessionDate(s).slice(0, 7) ? fromStart[s - 1] + 1 : 1;
+    const weekdaysLeftAfter = (iso) => { const d = new Date(iso + "T12:00:00Z"), m = d.getUTCMonth(); let k = 0; for (;;) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCMonth() !== m) return k; if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) k++; } };
+    for (let s = M; s >= 0; s--) { const iso = sessionDate(s);
+      fromEnd[s] = s < M && sessionDate(s + 1).slice(0, 7) === iso.slice(0, 7) ? fromEnd[s + 1] - 1 : (s < M ? -1 : -1 - weekdaysLeftAfter(iso)); }
+    const startsAt = (s) => (START > 0 ? fromStart[s] === START : fromEnd[s] === START);
+    const readingAt = (i) => fromStart[i + 1];
+    const levelAt = (i) => null;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) for (let k = 0; k < LEN && i + 1 - k >= 0; k++) if (startsAt(i + 1 - k)) { inAt[i] = 1; break; }`,
+  tip: '"Hold " + FUND_NAME + " for " + LEN + (LEN === 1 ? " session" : " sessions") + " from the " + START_NAME + " trading day of each month.\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"the next session is in the month\'s window"', outNote: '"the next session is outside the month\'s window"',
+});
+
+// #120 and #121: the two of the bare search of 29 November 2026 (the user, the same message: "and try to find more bare
+// strategies please") that beat random timing with the same days in TQQQ in both halves of 2010-2025.
+// #120 Bollinger dip-buy: cash, and TQQQ from a QQQ close under its 10-day lower band (2 deviations under the 10-day
+// average) until a close back over the average.
+const BT_BAND_EXITS = [{ value: "middle", label: "the middle line" }, { value: "upper", label: "the upper band" }];
+CODE[120] = bareReading({
+  name: BT + "Bollinger dip-buy",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("from a close of {}", "qqq", BT_FUND_OPTIONS),
+    btNum("deviations", "Under the band by (deviations)", "How many standard deviations under its average the close must be: the lower band.", "more than {} deviations", 2, btSteps(0.5, 4, 0.25)),
+    btNum("window", "Band over (days)", "How many closes the average and the deviation cover.", "under its {}-day average", 10, BT_DAYS),
+    btChoice("exit", "Until a close over", "The middle line: the average. The upper band: as far over it as the lower band is under.", "until a close over {}.", "middle", BT_BAND_EXITS)],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
+  unit: "num", decimals: 2, icon: "trending-up",
+  panel: '"Bollinger band of " + SIG_NAME', readLabel: 'SIG_NAME + " deviations from its " + W + "-day average"', levelLabel: '"Lower band"',
+  column: ["Deviations", "The signal's close against its average, in standard deviations: −2 is the usual lower band."], levelColumn: ["Lower band", "The deviations a close must be under to buy."],
+  lines: '[{ key: "exitLevel", label: EXIT_UPPER ? "Upper band" : "Middle line", unit: "num" }]',
+  row: '          exitLevel: EXIT_UPPER ? K : 0,',
+  setup: `    const W = Math.max(2, Math.round(+p.window) || 10), K = +p.deviations, EXIT_UPPER = p.exit === "upper";
+    if (!(K > 0)) throw new Error("Under the band by: no such choice, " + p.deviations);
+    if (p.exit !== "middle" && p.exit !== "upper") throw new Error("Until a close over: no such choice, " + p.exit);
+    // The close's distance from its W-day average in W-day standard deviations (the population deviation, as the bands use).
+    const z = new Float64Array(p.endIdx + 1).fill(NaN);
+    for (let i = W - 1; i <= p.endIdx; i++) { let s = 0, s2 = 0, ok = true; for (let k = 0; k < W; k++) { const v = S[i - k]; if (!(v > 0)) { ok = false; break; } s += v; s2 += v * v; }
+      if (!ok) continue; const mean = s / W, sd = Math.sqrt(Math.max(0, s2 / W - mean * mean)); if (sd > 0) z[i] = (S[i] - mean) / sd; }
+    const readingAt = (i) => (z[i] === z[i] ? z[i] : null);
+    const levelAt = (i) => -K;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    let holding = false;
+    for (let i = 0; i <= p.endIdx; i++) { const v = z[i]; if (v === v) { if (!holding && v < -K) holding = true; else if (holding && v > (EXIT_UPPER ? K : 0)) holding = false; } inAt[i] = holding ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " from a close of " + SIG_NAME + " more than " + K + " deviations under its " + W + "-day average until a close over " + (EXIT_UPPER ? "the upper band" : "the average") + ".\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"in since a close under the lower band"', outNote: '"no close under the lower band to act on"',
+});
+
+// #121 Weekly reversal: cash, and TQQQ for the week after a week QQQ ended down (its last close under the week before's).
+// A month in place of the week, or the week after an up week, are settings.
+const BT_PERIODS = [{ value: "week", label: "week" }, { value: "month", label: "month" }];
+CODE[121] = bareReading({
+  name: BT + "Weekly reversal",
+  params: [btFundParam("Hold {}"),
+    btChoice("period", "For the next", "The fund is held for the next week (or month) after one that ended the way set.", "for the next {}", "week", BT_PERIODS),
+    btSignalParam("after one where {}", "qqq", BT_FUND_OPTIONS),
+    btChoice("direction", "Ended", "Down: buys after a fall, a reversal. Up: buys after a rise, a continuation.", "ended {}", "down", [{ value: "down", label: "down" }, { value: "up", label: "up" }]),
+    btNum("by", "By more than (%)", "How far the period's last close must be under (or over) the last close of the period before.", "by more than {}.", 0, btSteps(0, 15, 0.5), "%")],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
+  unit: "%", icon: "rotate-ccw",
+  panel: '"The " + PERIOD + " of " + SIG_NAME', readLabel: 'SIG_NAME + " over the last " + PERIOD', levelLabel: '"Level"',
+  column: ["Period", "The signal's return over the last full week (or month), in percent: its last close against the last close of the one before."], levelColumn: ["Level", "The return a period must end beyond to buy."],
+  setup: `${BT_CALENDAR_SNIPPET}
+    const MONTH = p.period === "month", PERIOD = MONTH ? "month" : "week", DOWN = p.direction !== "up", BY = +p.by;
+    if (p.period !== "week" && p.period !== "month") throw new Error("For the next: no such choice, " + p.period);
+    if (p.direction !== "down" && p.direction !== "up") throw new Error("Ended: no such choice, " + p.direction);
+    // A row is its period's last when the next session is in another week (Monday to Friday) or month.
+    const weekOf = (iso) => Math.floor((Date.parse(iso) / 86400000 + 3) / 7);
+    const lastAt = (i) => (MONTH ? nextDateOf(i).slice(0, 7) !== dates[i].slice(0, 7) : weekOf(nextDateOf(i)) !== weekOf(dates[i]));
+    const ret = new Float64Array(p.endIdx + 1).fill(NaN), inAt = new Uint8Array(p.endIdx + 1);
+    let prevEnd = -1, state = 0, lastRet = NaN;
+    for (let i = 0; i <= p.endIdx; i++) {
+      if (lastAt(i)) { if (prevEnd >= 0 && S[i] > 0 && S[prevEnd] > 0) { lastRet = (S[i] / S[prevEnd] - 1) * 100; state = (DOWN ? lastRet < -BY : lastRet > BY) ? 1 : 0; } prevEnd = i; }
+      ret[i] = lastRet; inAt[i] = state;
+    }
+    const readingAt = (i) => (ret[i] === ret[i] ? ret[i] : null);
+    const levelAt = (i) => (DOWN ? -BY : BY);`,
+  tip: '"Hold " + FUND_NAME + " for the " + PERIOD + " after a " + PERIOD + " where " + SIG_NAME + " ended " + (DOWN ? "down" : "up") + " by more than " + BY + "%.\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"the last " + PERIOD + " ended " + (DOWN ? "down" : "up")', outNote: '"the last " + PERIOD + " did not end " + (DOWN ? "down" : "up") + " enough"',
+});
+
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----
 // What they share: the books, the check days, and the move to today's target with the log row.
 const BT_MIX_HEAD = `${MIX_BOOKS_SNIPPET}
