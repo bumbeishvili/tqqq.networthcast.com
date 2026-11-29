@@ -9,7 +9,8 @@
  * and #45 at the user's picks on the same map ("set these defaults for three new strategies, but start with 84-25").
  * #108 "84-25 - Bare Distance from the high" and #109 "84-25 - Bare Four-way rotation": #88 and #95 at the user's picks
  * on the same map (29 November 2026: "Put this as a new strategy and call it 84-25 bare distance from high", "also do
- * the same with this, new strategy, 84-25 same name").
+ * the same with this, new strategy, 84-25 same name"); #110 "84-25 - Bare IBS": #99 at the user's pick on the same
+ * map ("include this for 84-25").
  * Pure Node — no browser/server. Checks, for each, on the repo's own price history:
  *   1. its settings are its 10-25 entry's, in the same order, with the ones the pick moved and no other, each an option;
  *   2. it trades as that entry does with those set by hand, row for row: a lump sum from 1984, contributions and a
@@ -102,6 +103,10 @@ const PICKS = [
     moved: { lookback: 210, sig1: 'sso', sig2: 'spy', sig3: 'qld', hold3: 'soxx', hold4: 'spxl', level: -18.5, park: 'soxx', when: 'week', splitDays: true },
     map: '39.2%, 51.6%', before: '29.7%, 99.8%', lump: '38.3%, 51.6%', since2010: '32.1%, 51.2%',
     rules: [/SSO, SPY, QLD and QQQ .* 210 days/, /TQQQ while SSO leads, PSQ while SPY leads, SOXX while QLD leads, SPXL while QQQ leads/, /SOXX when even the leader is down 18\.5%/] },
+  { n: 110, from: 99, name: '84-25 - Bare IBS', fromName: 'Bare IBS', tips: [],
+    moved: { signal: 'spy', buyAt: 0.24, sellAt: 0.54, splitDays: true },
+    map: '38.2%, 53.0%', before: '33.3%, 95.7%', lump: '34.4%, 53.1%', since2010: '46.5%, 44.6%',
+    rules: [/Buy SOXL: SPY closes in the bottom 0\.24 of its day’s range/, /SPY closes above 0\.54 of its range, into GLD/, /SPY’s highs and lows, which start in January 1993\. Before them it holds GLD/] },
 ];
 const { dates } = data, at = d => dates.findIndex(x => x >= d);
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
