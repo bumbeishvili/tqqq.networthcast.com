@@ -7654,6 +7654,118 @@ CODE[121] = bareReading({
   tip: '"Hold " + FUND_NAME + " for the " + PERIOD + " after a " + PERIOD + " where " + SIG_NAME + " ended " + (DOWN ? "down" : "up") + " by more than " + BY + "%.\\nBetween trades hold " + OUT_NAME + "."',
   inNote: '"the last " + PERIOD + " ended " + (DOWN ? "down" : "up")', outNote: '"the last " + PERIOD + " did not end " + (DOWN ? "down" : "up") + " enough"',
 });
+// #122-#124: rules found on the web (the user, 29 November 2026: "can you try to find more bare strategies? surf the web and
+// really try to find them") that beat random timing with the same days in TQQQ on 2010-2025 and in both its halves, each
+// at the rule as published, and the three of the five the user chose ("let's include these three, don't forget to add
+// bare-test to them"; Double 7s and Rising short rate left out). The dip-buys read a fund's daily highs and lows (TQQQ, QQQ or SPY).
+const BT_DIP_EXITS = [{ value: "high", label: "the day before's high" }, { value: "close", label: "the day before's close" }];
+// The state machine of a dip-buy: in from a close the entry allows until a close the exit allows.
+const BT_DIP_MACHINE = `    const inAt = new Uint8Array(p.endIdx + 1);
+    let holding = false;
+    for (let i = 0; i <= p.endIdx; i++) { if (!holding && entryAt(i)) holding = true; else if (holding && exitAt(i)) holding = false; inAt[i] = holding ? 1 : 0; }`;
+const BT_HL_SETUP = `    const HIGH = data[SIG + "High"], LOW = data[SIG + "Low"];
+    if (!HIGH || !LOW) throw new Error("No daily highs and lows for " + SIG_NAME + " (data." + SIG + "High, data." + SIG + "Low)");
+    const hasBar = (i) => i >= 0 && HIGH[i] > 0 && LOW[i] > 0 && S[i] > 0;
+    const ibsAt = (i) => (hasBar(i) && HIGH[i] > LOW[i] ? (S[i] - LOW[i]) / (HIGH[i] - LOW[i]) : null);`;
+const BT_DIP_EXIT_SETUP = `    if (p.exit !== "high" && p.exit !== "close") throw new Error("Until a close over: no such choice, " + p.exit);
+    const EXIT_HIGH = p.exit === "high";
+    const overYesterday = (i) => i > 0 && S[i] > 0 && (EXIT_HIGH ? HIGH[i - 1] > 0 && S[i] > HIGH[i - 1] : S[i - 1] > 0 && S[i] > S[i - 1]);`;
+
+// #122 IBS and RSI dip (Quantified Strategies, "Nasdaq (QQQ) Mean Reversion"): cash, and TQQQ from a QQQ close in the bottom
+// quarter of its day's range (IBS under 0.25) with its 5-day RSI under 25, until a close over the day before's high.
+CODE[122] = bareReading({
+  name: BT + "IBS and RSI dip",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("from a close of {}", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("ibsUnder", "IBS under", "Where the close sits in the day's range: 0 at the low, 1 at the high.", "in the bottom {} of its day's range", 0.25, btSteps(0.05, 0.6, 0.05)),
+    btNum("rsiDays", "RSI over (days)", "How many closes the RSI covers.", "with its RSI over {} days", 5, btSteps(2, 20, 1)),
+    btNum("rsiUnder", "RSI under", "The RSI the close must be under.", "under {}", 25, btSteps(5, 50, 1)),
+    btChoice("exit", "Until a close over", "The day before's high: the textbook exit. Its close: an earlier one.", "until a close over {}.", "high", BT_DIP_EXITS)],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
+  unit: "num", decimals: 2, icon: "trending-up",
+  panel: '"IBS of " + SIG_NAME', readLabel: 'SIG_NAME + " IBS"', levelLabel: '"IBS level"',
+  column: ["IBS", "Where the close sits in the day's range: 0 at the low, 1 at the high."], levelColumn: ["IBS level", "The IBS a close must be under to buy."],
+  lines: '[{ key: "rsi", label: SIG_NAME + " RSI(" + RD + ")", unit: "num", group: SIG_NAME + " RSI(" + RD + ")" }]',
+  row: '          rsi: rsi[i] === rsi[i] ? rsi[i] : null,',
+  setup: `${WILDER_RSI_SNIPPET}
+${BT_HL_SETUP}
+${BT_DIP_EXIT_SETUP}
+    const IBS = +p.ibsUnder, RD = Math.max(2, Math.round(+p.rsiDays) || 5), RU = +p.rsiUnder;
+    const rsi = wilderRsi(S, RD, p.endIdx);
+    const readingAt = (i) => ibsAt(i);
+    const levelAt = (i) => IBS;
+    const entryAt = (i) => { const b = ibsAt(i); return b !== null && b < IBS && rsi[i] === rsi[i] && rsi[i] < RU; };
+    const exitAt = overYesterday;
+${BT_DIP_MACHINE}`,
+  tip: '"Hold " + FUND_NAME + " from a close of " + SIG_NAME + " in the bottom " + IBS + " of its day\'s range with its RSI(" + RD + ") under " + RU + ", until a close over the day before\'s " + (EXIT_HIGH ? "high" : "close") + ".\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"in since a close low in its range with a low RSI"', outNote: '"no low close with a low RSI to act on"',
+});
+
+// #123 Williams %R dip (Quantified Strategies, "Williams %R strategy, 2 rules"): cash, and TQQQ from a close with QQQ's 5-day
+// %R under -90 until a close over the day before's high or a %R over -30.
+CODE[123] = bareReading({
+  name: BT + "Williams %R dip",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("from a close of {}", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("days", "%R over (days)", "How many days' highs and lows the %R covers.", "with its Williams %R over {} days", 5, btSteps(2, 30, 1)),
+    btNum("buyUnder", "Under", "-100 is a close at the period's low, 0 at its high.", "under {}", -90, btSteps(-99, -50, 1)),
+    btNum("sellOver", "Until a %R over", "The %R that sells.", "until a %R over {}", -30, btSteps(-80, -5, 5)),
+    btBool("sellOnHigh", "Or a close over the day before's high", "Yes: a close over the day before's high sells too, as published.", "or a close over the day before's high: {}.", true)],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
+  unit: "num", decimals: 0, icon: "trending-up",
+  panel: '"Williams %R of " + SIG_NAME', readLabel: 'SIG_NAME + " %R(" + N + ")"', levelLabel: '"Buy under"',
+  column: ["%R", "Williams %R: -100 is a close at the period's low, 0 at its high."], levelColumn: ["Buy under", "The %R a close must be under to buy."],
+  lines: '[{ key: "sellLevel", label: "Sell over", unit: "num" }]',
+  row: '          sellLevel: SELL,',
+  setup: `${BT_HL_SETUP}
+    const N = Math.max(1, Math.round(+p.days) || 5), BUY = +p.buyUnder, SELL = +p.sellOver, ON_HIGH = p.sellOnHigh === true;
+    const wr = new Float64Array(p.endIdx + 1).fill(NaN);
+    for (let i = N - 1; i <= p.endIdx; i++) { let hh = -Infinity, ll = Infinity, ok = true; for (let k = 0; k < N; k++) { if (!hasBar(i - k)) { ok = false; break; } hh = Math.max(hh, HIGH[i - k]); ll = Math.min(ll, LOW[i - k]); }
+      if (ok && hh > ll) wr[i] = (hh - S[i]) / (hh - ll) * -100; }
+    const readingAt = (i) => (wr[i] === wr[i] ? wr[i] : null);
+    const levelAt = (i) => BUY;
+    const entryAt = (i) => wr[i] === wr[i] && wr[i] < BUY;
+    const exitAt = (i) => (wr[i] === wr[i] && wr[i] > SELL) || (ON_HIGH && i > 0 && HIGH[i - 1] > 0 && S[i] > HIGH[i - 1]);
+${BT_DIP_MACHINE}`,
+  tip: '"Hold " + FUND_NAME + " from a close with " + SIG_NAME + "\'s %R(" + N + ") under " + BUY + " until a %R over " + SELL + (ON_HIGH ? " or a close over the day before\'s high" : "") + ".\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"in since a %R under " + BUY', outNote: '"no %R under " + BUY + " to act on"',
+});
+
+// #124 Rubber band (Quantified Strategies' "Rubber Band" mean reversion; its published rules are behind a paywall, so this
+// is the rule as its free articles describe it): cash, and TQQQ from a QQQ close 2.5 average day ranges (of the last 25
+// days) under its 10-day high, in the bottom 0.3 of its day's range, until a close over the day before's high.
+CODE[124] = bareReading({
+  name: BT + "Rubber band",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("from a close of {}", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("multiple", "Ranges under the high", "How many average day ranges under the recent high the close must be.", "more than {} average day ranges", 2.5, btSteps(0.5, 5, 0.25)),
+    btNum("rangeDays", "Range over (days)", "How many days the average high-to-low range covers.", "of the last {} days", 25, btSteps(5, 60, 1)),
+    btNum("highDays", "Under the high of (days)", "How many days back the high is taken from.", "under its {}-day high", 10, btSteps(3, 30, 1)),
+    btChoice("ibsUnder", "IBS under", "Where the close sits in the day's range: 0 at the low, 1 at the high.\nAny: no such condition.", "in the bottom {} of its day's range", 0.3,
+      [{ value: 1.01, label: "any part" }].concat(btSteps(0.05, 0.6, 0.05).map(v => ({ value: v, label: String(v) })))),
+    btChoice("exit", "Until a close over", "The day before's high: the textbook exit. Its close: an earlier one.", "until a close over {}.", "high", BT_DIP_EXITS)],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
+  unit: "num", decimals: 2, icon: "trending-up",
+  panel: '"Rubber band, " + SIG_NAME', readLabel: 'SIG_NAME + " ranges under its " + HD + "-day high"', levelLabel: '"Buy at"',
+  column: ["Ranges under", "How many average day ranges the close is under the recent high."], levelColumn: ["Buy at", "The ranges under the high that buy."],
+  setup: `${BT_HL_SETUP}
+${BT_DIP_EXIT_SETUP}
+    const M = +p.multiple, RN = Math.max(1, Math.round(+p.rangeDays) || 25), HD = Math.max(1, Math.round(+p.highDays) || 10), IBS = +p.ibsUnder;
+    const under = new Float64Array(p.endIdx + 1).fill(NaN);
+    for (let i = Math.max(RN, HD) - 1; i <= p.endIdx; i++) { let rs = 0, hh = -Infinity, ok = true;
+      for (let k = 0; k < RN; k++) { if (!hasBar(i - k)) { ok = false; break; } rs += HIGH[i - k] - LOW[i - k]; }
+      for (let k = 0; ok && k < HD; k++) { if (!hasBar(i - k)) { ok = false; break; } hh = Math.max(hh, HIGH[i - k]); }
+      if (ok && rs > 0) under[i] = (hh - S[i]) / (rs / RN); }
+    const readingAt = (i) => (under[i] === under[i] ? under[i] : null);
+    const levelAt = (i) => M;
+    const entryAt = (i) => { const b = ibsAt(i); return under[i] === under[i] && under[i] > M && b !== null && b < IBS; };
+    const exitAt = overYesterday;
+${BT_DIP_MACHINE}`,
+  tip: '"Hold " + FUND_NAME + " from a close of " + SIG_NAME + " more than " + M + " average day ranges (of the last " + RN + " days) under its " + HD + "-day high" + (IBS > 1 ? "" : ", in the bottom " + IBS + " of its day\'s range") + ", until a close over the day before\'s " + (EXIT_HIGH ? "high" : "close") + ".\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"in since a stretched close under the high"', outNote: '"no stretched close under the high to act on"',
+});
+
+
 // #115 and #116 at the user's picks on the map of 2010-2025 (29 November 2026: "also set these two as default, remove test
 // from them"). #115: the Thursday and Friday of expiry week (the expiry day), TQQQ's 5-day RSI (2) under 60 (50); the map
 // 69.2% a year, max drawdown 68.4% (56.5%, 78.4%). #116: GLD (TQQQ) for 8 sessions (1) after SPY's (TQQQ's) Tuesday close

@@ -22,10 +22,11 @@ const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'o
 const { dates } = data, at = d => dates.findIndex(x => x >= d), T = dates.length;
 const A = at('2010-01-04') - 1, Z = at('2026-01-01') - 1, NOW = T - 1;
 // #115 and #116 at the user's map picks since 29 November 2026 ("also set these two as default, remove test from them").
-// #117-#119 at the user's map picks since later that evening ("set these defaults").
+// #117-#119 at the user's map picks since later that evening ("set these defaults"); #122-#124 the web finds the user chose
+// (the same evening: "let's include these three, don't forget to add bare-test to them").
 const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare Steady climb', 118: 'Bare Down-trend late week', 119: 'Bare First trading day',
-  120: 'Bare test - Bollinger dip-buy', 121: 'Bare test - Weekly reversal' };
-// The one-session trades switch at one close by default; #120 and #121, held for days, at two as the library's others do,
+  120: 'Bare test - Bollinger dip-buy', 121: 'Bare test - Weekly reversal', 122: 'Bare test - IBS and RSI dip', 123: 'Bare test - Williams %R dip', 124: 'Bare test - Rubber band' };
+// The one-session trades switch at one close by default; #120-#124, held for days, at two as the library's others do,
 // and #119 at its pick.
 const ONE_CLOSE = new Set([115, 116, 117, 118]);
 const run = (n, settings = {}, { from = A, to = NOW, d = data } = {}) => strategyOf(n).run(d, { ...defaultsOf(strategyOf(n)), ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
@@ -44,7 +45,7 @@ const page = { console, window: {}, document: stub, localStorage: stub, setTimeo
 vm.createContext(page);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
 
-for (const n of [115, 116, 117, 118, 119, 120, 121]) {
+for (const n of [115, 116, 117, 118, 119, 120, 121, 122, 123, 124]) {
   const st = strategyOf(n), params = settingsOf(st), D = defaultsOf(st), tag = `#${n}`;
   // ---- 1. The card and the settings ----
   const card = page.LIBRARY.find(e => e.n === n);
@@ -120,6 +121,19 @@ const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, p
   const wk = (iso) => Math.floor((Date.parse(iso) / 864e5 + 3) / 7), want = new Array(T).fill(false); let prev = -1, state = false;
   for (let i = 0; i < T; i++) { const last = i + 1 >= T || wk(dates[i + 1]) !== wk(dates[i]); if (last) { if (prev >= 0) state = data.qqq[i] < data.qqq[prev]; prev = i; } want[i] = state; }
   checkSessions('#121: TQQQ for exactly the weeks after a down week of QQQ', 121, {}, 'TQQQ', i => want[i]); }
+
+// #122-#124: the dip-buys, in from a close the entry allows until a close the exit allows, worked out here from QQQ.
+{ const Q = data.qqq, QH = data.qqqHigh, QL = data.qqqLow, r5 = rsiOf(Q, 5), bar = (i) => QH[i] > 0 && QL[i] > 0;
+  const machine = (enter, exit) => { const f = new Array(T).fill(false); let on = false; for (let i = 0; i < T; i++) { if (!on && enter(i)) on = true; else if (on && exit(i)) on = false; f[i] = on; } return f; };
+  const ibs = (i) => (bar(i) && QH[i] > QL[i] ? (Q[i] - QL[i]) / (QH[i] - QL[i]) : NaN), overHigh = (i) => i > 0 && QH[i - 1] > 0 && Q[i] > QH[i - 1];
+  const a = machine(i => ibs(i) < 0.25 && r5[i] < 25, overHigh);
+  checkSessions('#122: TQQQ from exactly the QQQ closes with IBS under 0.25 and RSI(5) under 25, to a close over the day before\'s high', 122, {}, 'TQQQ', i => a[i]);
+  const wr = (i) => { let hh = -Infinity, ll = Infinity; for (let k = 0; k < 5; k++) { if (!bar(i - k)) return NaN; hh = Math.max(hh, QH[i - k]); ll = Math.min(ll, QL[i - k]); } return hh > ll ? (hh - Q[i]) / (hh - ll) * -100 : NaN; };
+  const b = machine(i => wr(i) < -90, i => wr(i) > -30 || overHigh(i));
+  checkSessions('#123: TQQQ from exactly the closes with QQQ\'s %R(5) under -90, to a %R over -30 or a close over the day before\'s high', 123, {}, 'TQQQ', i => b[i]);
+  const stretched = (i) => { if (i < 25) return false; let rs = 0, hh = -Infinity; for (let k = 0; k < 25; k++) { if (!bar(i - k)) return false; rs += QH[i - k] - QL[i - k]; } for (let k = 0; k < 10; k++) hh = Math.max(hh, QH[i - k]); return (hh - Q[i]) / (rs / 25) > 2.5 && ibs(i) < 0.3; };
+  const c = machine(stretched, overHigh);
+  checkSessions('#124: TQQQ from exactly the QQQ closes 2.5 ranges under the 10-day high with IBS under 0.3, to a close over the day before\'s high', 124, {}, 'TQQQ', i => c[i]); }
 
 // ---- 5. The next session after the data's last close ----
 { const cut = (iso) => { const k = dates.indexOf(iso); return { k, d: Object.fromEntries(Object.entries(data).map(([key, v]) => [key, Array.isArray(v) && v.length === T ? v.slice(0, k + 1) : v])) }; };
