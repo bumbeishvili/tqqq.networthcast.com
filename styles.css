@@ -902,6 +902,7 @@
   /* The second line: the funds (or the count while the first mix is made), under the live dot and the label. */
   .sl-mix-funds { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
   .sl-mix-fund { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .sl-fund { font-weight: 600; color: var(--text-muted); }   /* a fund's name; its colour comes inline (slFundHtml), cash keeps this grey */
   .sl-mix-fund b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
   .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */

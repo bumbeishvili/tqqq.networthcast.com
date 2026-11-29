@@ -1276,12 +1276,16 @@ function slRecentReturns(run, data) {
 // "10, 21 and 42"
 const slAndList = (items) => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
 const slFundName = (fund) => fund === 'cash' ? 'cash' : fund.toUpperCase();
+// A fund's name in its colour, the one its lines wear on the charts (js/data.js FUND_COLORS; the user: "use
+// consistent colors we have for funds"). Cash has none and stays grey.
+const slFundHtml = (fund) => `<span class="sl-fund"${FUND_COLORS[fund] ? ` style="color:${FUND_COLORS[fund]}"` : ''}>${slFundName(fund)}</span>`;
 const slWholePct = (part) => Math.round(part * 100) + '%';
 // One strategy's holdings in words: "TQQQ", or "84% TQQQ + 16% cash". A part under half a percent (a pile kept beside
-// the rest) is left out of the words; the mix counts it.
-function slPartsWords(parts) {
+// the rest) is left out of the words; the mix counts it. `name` writes a fund's name, `space` goes between a share and
+// its fund.
+function slPartsWords(parts, name = slFundName, space = ' ') {
   const shown = parts.filter(([, part]) => part >= 0.005);
-  return shown.length === 1 ? slFundName(shown[0][0]) : shown.map(([fund, part]) => `${slWholePct(part)} ${slFundName(fund)}`).join(' + ');
+  return shown.length === 1 ? name(shown[0][0]) : shown.map(([fund, part]) => `${slWholePct(part)}${space}${name(fund)}`).join(' + ');
 }
 // The mix from each strategy's { s, now }: { bar, card }, the markup of the header's bar and of its ⓘ's card ('' when
 // there is nothing to explain). A list's ties keep the library's order.
@@ -1305,11 +1309,11 @@ function slMixMarkup(rows, data) {
   const icon = '<span class="info-icon sl-mix-info" tabindex="0" role="button" aria-label="How the mix is made" data-ph-capture-attribute-action="home-mix-info">ⓘ</span>';
   const top = funds.slice(0, SL_MIX_SHOWN);
   const chips = top.map(([fund, part], i) =>
-    `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundName(fund)}${i === top.length - 1 ? icon : ''}</span>`).join('');
+    `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${i === top.length - 1 ? icon : ''}</span>`).join('');
   return { bar: slMixBar(chips), card: slMixCardHtml(inMix, funds, unknown, rows.length, close) };
 }
-// A strategy's holdings in words for a narrow cell: "50% SOXS + 50% SOXL" breaks only at the plus.
-const slPartsHtml = (parts) => _escHtml(slPartsWords(parts)).replace(/% /g, '%&nbsp;');
+// A strategy's holdings for a narrow cell, each fund in its colour: "50% SOXS + 50% SOXL" breaks only at the plus.
+const slPartsHtml = (parts) => slPartsWords(parts, slFundHtml, '&nbsp;');
 // A return as a whole signed percent: "+39%", "−12%", "0%".
 function slSignedPct(fraction) {
   const pct = Math.round(fraction * 100);
@@ -1324,7 +1328,7 @@ function slMixCardHtml(inMix, funds, unknown, count, close) {
     + `${SL_MIX_WINDOWS.map(closes => `<td class="num">${slSignedPct(r.recent[closes])}</td>`).join('')}</tr>`).join('');
   return `<p>The ${SL_MIX_TOP} strategies with the best return over the last ${slAndList(SL_MIX_WINDOWS)} closes (about ${slAndList(weeks)} weeks), out of the ${count} in the library, and what they hold after ${close}.</p>`
     + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the mix, split evenly between its ${SL_MIX_TOP}, so a strategy on every list has ${slWholePct(1 / SL_MIX_TOP)}. Returns leave out deposits; cash earns each strategy's own interest.</p>`
-    + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundName(fund)}</span>`).join('')}</div>`
+    + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundHtml(fund)}</span>`).join('')}</div>`
     + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th>${weeks.map(w => `<th class="num">${w} wk</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
     + (unknown.length ? `<p class="sl-mix-card-note">Left out, holdings its log does not give at every close of the last ${d3.max(SL_MIX_WINDOWS)}: ${_escHtml(unknown.join(', '))}</p>` : '');
 }
