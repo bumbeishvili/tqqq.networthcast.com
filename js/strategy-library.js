@@ -910,8 +910,9 @@ function slComplexity(s) {
 
 // Evaluate a library strategy's code and run it over [si, ei] at its defaults: its log.
 const slRunCode = (code, data, si, ei) => slRunCodeFull(code, data, si, ei).log;
-// The same run in full: { result, log, contributions } — what the strategy's run returned, its log, and the deposits
-// it was given by date (a card's line of what it holds reads all three, slNowFor).
+// The same run in full: { result, log, contributions, params } — what the strategy's run returned, its log, the
+// deposits it was given by date, and the settings it ran with (a card's line of what it holds and the header's mix
+// read them, slNowFor).
 function slRunCodeFull(code, data, si, ei) {
   const mod = slModule(code);
   const entryDate = data.dates[si], exitDate = data.dates[ei];
@@ -935,7 +936,7 @@ function slRunCodeFull(code, data, si, ei) {
     p[sp.id] = v;
   }
   const res = mod.run(data, p);
-  return { result: res, log: Array.isArray(res) ? res : (res && res.log), contributions };
+  return { result: res, log: Array.isArray(res) ? res : (res && res.log), contributions, params: p };
 }
 
 // --- preset entries (native 9sig / SMA configs) -------------------------
@@ -1128,15 +1129,17 @@ const SL_NOW_WINDOW = '2010';
 // percent: the latest close's value less the deposit it took, against the value at the close before. A log keeps only
 // some days (trades, month ends, its last), so that value is the shorter run's last row, as a sidebar row's comes from
 // its run to yesterday's close (js/saved-configs.js scheduleCustomYesterdayRun); exit-shifted runs are exact for code,
-// which books each deposit on its date. null where either row is not at its close. All null for a run with no log.
+// which books each deposit on its date. null where either row is not at its close. Also `recent`, the run's returns
+// over the header mix's windows (slRecentReturns). All null for a run with no log.
 function slNowOf(run, before, data) {
   const log = run && run.log;
-  if (!Array.isArray(log) || !log.length) return { event: null, held: null, end: null, sessionPct: null };
+  if (!Array.isArray(log) || !log.length) return { event: null, held: null, end: null, sessionPct: null, recent: null };
   const lastIdx = data.dates.length - 1, last = log[log.length - 1];
   const atCloses = last.date === data.dates[lastIdx] && before && before.date === data.dates[lastIdx - 1] && before.value > 0;
   return {
     event: dayEventOf(log), held: heldAtEnd(log), end: runEndHoldings(run.result, log, data),
     sessionPct: atCloses ? ((last.value - (run.contributions[last.date] || 0)) / before.value - 1) * 100 : null,
+    recent: slRecentReturns(run, data),
   };
 }
 // Those facts for entry s (a code entry) on the data as it stands now, with the data version they stand on and the
@@ -1218,28 +1221,60 @@ function refreshLibraryNowLines() {
 // it possible to display this in the app itself?", "homepage" (the header's empty middle marked), "I want to have a
 // lower filter of 12% cagr", and last "Let's remove star part from this currently hold functionality", "Also remove
 // currently hold functionality in from strategy library panel (both starred and unstarred), we already have it in
-// home". So it is the header's alone, for every strategy in the library: each one's holdings after the latest close
-// (slNowFor's end holdings, valued at that close) times its CAGR since the last close of last year (the "2026–today"
-// column, SL_YEAR_TO_DATE: annualised, money-weighted) over the sum of those CAGRs. One under SL_MIX_MIN_CAGR weighs
-// nothing. The three largest show; the ⓘ lists every fund and the strategies' weights. Made a few strategies at a
-// time (SL_YIELD_MS) once the page has drawn, sharing the runs the library's cards and sorts keep, and made again
-// when the data changes.
+// home". So it is the header's alone, for every strategy in the library.
+// The weights changed the same night. A backtest of the mix, each day's mix held from the close the strategies trade
+// at to the next, scored this year-to-date weighting at 160% CAGR / 38% drawdown over 2012-2025 and +71% in 2026 to
+// 27 Nov; the blend below scored 153% / 29% and +266%. The user: "great use blend then". So: the 5 strategies with
+// the best return over each of the last 10, 21 and 42 closes (SL_MIX_WINDOWS), each list an equal part of the mix and
+// split evenly between its 5, times each one's holdings after the latest close (slNowFor's end holdings, valued at
+// that close). The three largest funds show; the ⓘ lists every fund and the strategies' shares. Made a few strategies
+// at a time (SL_YIELD_MS) once the page has drawn, from the runs the library's cards keep, and made again when the
+// data changes.
 
-// A strategy's end holdings as parts of its value at the latest close of `data`: [[fund, part]], cash as 'cash'. null
-// when a held fund has no close there or the cash is under zero: parts that would not add up to its value.
-function slHoldingParts(end, data) {
-  const lastIdx = data.dates.length - 1;
-  const values = Object.entries(end.h).filter(([, shares]) => shares > 0).map(([fund, shares]) => [fund, shares * (data[fund] ? data[fund][lastIdx] : NaN)]);
+// Holdings { h, cash } as parts of their value at close `idx` of `data` (the latest by default): [[fund, part]], cash
+// as 'cash'. null when a held fund has no close there or the cash is under zero: parts that would not add up to the
+// value.
+function slHoldingParts(end, data, idx = data.dates.length - 1) {
+  const values = Object.entries(end.h).filter(([, shares]) => shares > 0).map(([fund, shares]) => [fund, shares * (data[fund] ? data[fund][idx] : NaN)]);
   if (end.cash !== 0) values.push(['cash', end.cash]);
   if (!values.every(([, value]) => value >= 0)) return null;
   const total = d3.sum(values, ([, value]) => value);
   return total > 0 ? values.map(([fund, value]) => [fund, value / total]) : null;
 }
 const SL_MIX_SHOWN = 3;   // funds on the title bar; the ⓘ has the rest
-// The lowest CAGR this year that gets a weight, in percent (the user, 2026-11-29: "I want to have a lower filter of
-// 12% cagr, so we filter out anything bellow").
-const SL_MIX_MIN_CAGR = 12;
-const SL_MIX_TIP_STRATEGIES = 12;   // strategies the ⓘ names by weight; the rest as a count
+// The windows the mix ranks the strategies over, in closes (about 2, 4 and 8 weeks), and how many it takes from each.
+const SL_MIX_WINDOWS = [10, 21, 42];
+const SL_MIX_TOP = 5;
+// A run's holdings through time, [{ date, h, cash }]: the daily holdings list a multi-fund strategy returns, else each
+// log row read as runEndHoldings reads a run's last. A row it cannot read is passed over, so the holdings before it
+// stand until the next one.
+function slRunControls(run, data) {
+  const list = run.result && Array.isArray(run.result.holdings) && run.result.holdings.length ? run.result.holdings : null;
+  const read = list
+    ? list.map(entry => [entry.date, runEndHoldings({ holdings: [entry] }, null, data)])
+    : run.log.map(row => [row.date, runEndHoldings(null, [row], data)]);
+  return read.filter(([, end]) => end).map(([date, end]) => ({ date, ...end }));
+}
+// A run's return over each of SL_MIX_WINDOWS to the latest close of `data`, { [closes]: fraction }. At every close it
+// holds what it held after that close's trades, its cash earning its own cash interest (none for a strategy without
+// that setting), so a deposit is not a gain. null when, at a close in the longest window, it held nothing yet or held
+// what does not add up (slHoldingParts): its returns are not known, and the mix lists it as left out.
+function slRecentReturns(run, data) {
+  const controls = slRunControls(run, data), lastIdx = data.dates.length - 1, from = lastIdx - d3.max(SL_MIX_WINDOWS);
+  const cashDay = Math.pow(1 + (run.params.cashRate || 0) / 100, 1 / 252) - 1;
+  const growth = [];   // growth[t]: from close t to close t + 1
+  let ci = -1;
+  for (let t = from; t < lastIdx; t++) {
+    while (ci + 1 < controls.length && controls[ci + 1].date <= data.dates[t]) ci++;
+    const parts = ci >= 0 ? slHoldingParts(controls[ci], data, t) : null;
+    if (!parts) return null;
+    growth[t] = d3.sum(parts, ([fund, part]) => part * (fund === 'cash' ? 1 + cashDay : data[fund][t + 1] / data[fund][t]));
+    if (!(growth[t] > 0)) return null;
+  }
+  return Object.fromEntries(SL_MIX_WINDOWS.map(closes => [closes, growth.slice(lastIdx - closes, lastIdx).reduce((total, g) => total * g, 1) - 1]));
+}
+// "10, 21 and 42"
+const slAndList = (items) => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
 const slFundName = (fund) => fund === 'cash' ? 'cash' : fund.toUpperCase();
 const slWholePct = (part) => Math.round(part * 100) + '%';
 // One strategy's holdings in words: "TQQQ", or "84% TQQQ + 16% cash". A part under half a percent (a pile kept beside
@@ -1248,31 +1283,30 @@ function slPartsWords(parts) {
   const shown = parts.filter(([, part]) => part >= 0.005);
   return shown.length === 1 ? slFundName(shown[0][0]) : shown.map(([fund, part]) => `${slWholePct(part)} ${slFundName(fund)}`).join(' + ');
 }
-// The mix from each strategy's { s, ytd, now }: its markup.
+// The mix from each strategy's { s, now }: its markup. A list's ties keep the library's order.
 function slMixHtml(rows, data) {
-  const weighed = [], under = [], unknown = [];
-  for (const { s, ytd, now } of rows) {
-    const parts = now.end ? slHoldingParts(now.end, data) : null;
-    if (!parts) unknown.push(s.name);
-    else if (!ytd || !(ytd.cagr >= SL_MIX_MIN_CAGR)) under.push(s.name);
-    else weighed.push({ s, ytd: ytd.cagr, parts });
+  const ranked = [], unknown = [], longest = d3.max(SL_MIX_WINDOWS);
+  for (const { s, now } of rows) {
+    const parts = now.end && now.recent ? slHoldingParts(now.end, data) : null;
+    if (parts) ranked.push({ s, parts, recent: now.recent, share: 0 });
+    else unknown.push(s.name);
   }
-  const lastDate = data.dates[data.dates.length - 1], yearBefore = +lastDate.slice(0, 4) - 1;
-  if (!weighed.length) return `${SL_MIX_LABEL}<span class="sl-mix-none">nothing: no strategy has a ${SL_MIX_MIN_CAGR}% CAGR since ${yearBefore} ended</span>`;
-  const total = d3.sum(weighed, r => r.ytd);
-  weighed.forEach(r => { r.weight = r.ytd / total; });
-  const funds = d3.sort(d3.rollups(weighed.flatMap(r => r.parts.map(([fund, part]) => ({ fund, part: part * r.weight }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
-  const byWeight = d3.sort(weighed, (a, b) => b.weight - a.weight);
+  if (!ranked.length) return `${SL_MIX_LABEL}<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${longest} closes</span>`;
+  for (const closes of SL_MIX_WINDOWS) {
+    const top = d3.sort(ranked, (a, b) => b.recent[closes] - a.recent[closes]).slice(0, SL_MIX_TOP);
+    for (const r of top) r.share += 1 / top.length / SL_MIX_WINDOWS.length;
+  }
+  const inMix = d3.sort(ranked.filter(r => r.share > 0), (a, b) => b.share - a.share);
+  const funds = d3.sort(d3.rollups(inMix.flatMap(r => r.parts.map(([fund, part]) => ({ fund, part: part * r.share }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
+  const close = _miniCloseName(Date.parse(data.dates[data.dates.length - 1]), false);
   const tip = [
-    `What the ${rows.length} strategies in the library hold after ${_miniCloseName(Date.parse(lastDate), false)}, together: each one's holdings weighted by its CAGR since the last close of ${yearBefore}, over the sum of those CAGRs. A CAGR under ${SL_MIX_MIN_CAGR}% weighs nothing.`,
+    `What the strategies with the best returns of late hold after ${close}. Of the ${rows.length} in the library, the ${SL_MIX_TOP} with the best return over the last ${slAndList(SL_MIX_WINDOWS)} closes (about ${slAndList(SL_MIX_WINDOWS.map(closes => Math.round(closes / 5)))} weeks), one list for each. Each list is 1/${SL_MIX_WINDOWS.length} of the mix, split evenly between its ${SL_MIX_TOP}, so a strategy on every list has ${slWholePct(1 / SL_MIX_TOP)}. The returns leave out deposits; cash earns each strategy's own interest.`,
     '',
     ...funds.map(([fund, part]) => `${slWholePct(part)} ${slFundName(fund)}`),
     '',
-    'Weight, CAGR this year, holds:',
-    ...byWeight.slice(0, SL_MIX_TIP_STRATEGIES).map(r => `${slWholePct(r.weight)}  ${r.s.name}: ${fmtPct(r.ytd)}, ${slPartsWords(r.parts)}`),
-    ...(byWeight.length > SL_MIX_TIP_STRATEGIES ? [`and ${byWeight.length - SL_MIX_TIP_STRATEGIES} more, ${slWholePct(byWeight[SL_MIX_TIP_STRATEGIES].weight)} or less each`] : []),
-    ...(under.length ? ['', `Weighing nothing, CAGR under ${SL_MIX_MIN_CAGR}% this year: ${under.join(', ')}`] : []),
-    ...(unknown.length ? ['', `Left out, holdings its log does not give: ${unknown.join(', ')}`] : []),
+    `Share, strategy: holds; return over the last ${SL_MIX_WINDOWS.join(' / ')} closes`,
+    ...inMix.map(r => `${slWholePct(r.share)}  ${r.s.name}: ${slPartsWords(r.parts)}; ${SL_MIX_WINDOWS.map(closes => fmtPct(r.recent[closes] * 100)).join(' / ')}`),
+    ...(unknown.length ? ['', `Left out, holdings its log does not give at every close of the last ${longest}: ${unknown.join(', ')}`] : []),
   ].join('\n');
   // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own.
   const icon = `<span class="info-icon sl-mix-info" tabindex="0" data-tip-wide data-tip="${esc(tip).replace(/\n/g, '&#10;')}">ⓘ</span>`;
@@ -1324,7 +1358,7 @@ async function slUpdateMix() {
       if (job !== _slMixJob) return;
       slice = performance.now();
     }
-    rows.push({ s, ytd: slSortWindow(st, s, SL_YEAR_TO_DATE), now: slNowFor(s) });
+    rows.push({ s, now: slNowFor(s) });
   }
   body.innerHTML = slMixHtml(rows, buildCustomData());
 }
