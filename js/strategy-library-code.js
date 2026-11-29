@@ -7853,6 +7853,10 @@ CODE[124] = withDefaults(CODE[124], { name: "Bare Rubber band", defaults: { fund
 // #126 at the user's pick on the same map ("set this as bare version"): SPXL (TQQQ) for one session after SQQQ (TQQQ)
 // closed down 1 day (3) in a row, SOXL between trades (cash), a switch over two days (one close); the map 73.2%, 59.2%
 // (21.5%, 31.5%). SQQQ down is a QQQ up day; over two days the session after a single one is spent in cash.
+// #125 at the user's pick on the same map ("se this default for 2010-2025"): SOXL (TQQQ) for 1 session (5) after SPXL
+// (QQQ) closed under its lowest close of the 6 (3) before it, no trend filter (200-day), TQQQ between trades (cash); the
+// map 75.4%, 59.5% (38.4%, 56.8%). #131, its 84-25 copy below, keeps its own settings.
+CODE[125] = withDefaults(CODE[125], { name: "Bare Pullback in an up trend", defaults: { fund: "soxl", hold: 1, signal: "spxl", lowDays: 6, trendDays: 0, park: "tqqq" } });
 CODE[126] = withDefaults(CODE[126], { name: "Bare Down days in a row", defaults: { fund: "spxl", signal: "sqqq", days: 1, park: "soxl", splitDays: true } });
 
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----

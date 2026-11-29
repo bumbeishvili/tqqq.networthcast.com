@@ -26,7 +26,7 @@ const A = at('2010-01-04') - 1, Z = at('2026-01-01') - 1, NOW = T - 1;
 // (the same evening: "let's include these three, don't forget to add bare-test to them").
 const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare Steady climb', 118: 'Bare Down-trend late week', 119: 'Bare First trading day',
   120: 'Bare Bollinger dip-buy', 121: 'Bare Weekly reversal', 122: 'Bare IBS and RSI dip', 123: 'Bare Williams %R dip', 124: 'Bare Rubber band',
-  125: 'Bare test - Pullback in an up trend', 126: 'Bare Down days in a row' };   // #126 at the user's pick since ("set this as bare version")   // #125, #126: "let's add these two, add as test"
+  125: 'Bare Pullback in an up trend', 126: 'Bare Down days in a row' };   // #125 and #126 at the user's picks since   // #126 at the user's pick since ("set this as bare version")   // #125, #126: "let's add these two, add as test"
 // The one-session trades switch at one close by default; #120-#124, held for days, at two as the library's others do,
 // and #119 at its pick.
 const ONE_CLOSE = new Set([115, 116, 117, 118, 122]);   // #122 at its pick too
@@ -51,7 +51,7 @@ for (const n of [115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126]) {
   // ---- 1. The card and the settings ----
   const card = page.LIBRARY.find(e => e.n === n);
   ck(`${tag}: card "${NAMES[n]}", tag bare, runnable, shown`, !!card && card.name === NAMES[n] && st.name === NAMES[n] && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
-  if ((n >= 115 && n <= 124) || n === 126) ck(`${tag}: the test name kept for saved copies`, (card.formerNames || []).includes(NAMES[n].replace('Bare ', 'Bare test - ')), JSON.stringify(card.formerNames));
+  if (n >= 115 && n <= 126) ck(`${tag}: the test name kept for saved copies`, (card.formerNames || []).includes(NAMES[n].replace('Bare ', 'Bare test - ')), JSON.stringify(card.formerNames));
   const optionValue = o => (o && typeof o === 'object' ? o.value : o);
   ck(`${tag}: every default is one of its options`, params.every(p => p.options.some(o => optionValue(o) === D[p.id])), params.filter(p => !p.options.some(o => optionValue(o) === D[p.id])).map(p => p.id).join());
   ck(`${tag}: cash interest and trading cost, fit: false; ${ONE_CLOSE.has(n) ? 'one close' : 'two closes'} by default`, ['cashRate', 'tradeCost'].every(id => params.find(p => p.id === id && p.fit === false)) && D.splitDays === !ONE_CLOSE.has(n), JSON.stringify({ split: D.splitDays }));
@@ -160,7 +160,10 @@ const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, p
 { // #125: TQQQ for 5 sessions after a QQQ close under its lowest close of the 3 before it, over its 200-day average.
   const Q = data.qqq, a200 = (i) => { let s = 0; for (let k = 0; k < 200; k++) s += Q[i - k]; return s / 200; };
   const pull = (i) => i >= 200 && Q[i] < Math.min(Q[i - 1], Q[i - 2], Q[i - 3]) && Q[i] > a200(i);
-  checkSessions('#125: TQQQ for exactly the 5 sessions after each QQQ close under its 3-close low over its 200-day average', 125, {}, 'TQQQ', i => [0, 1, 2, 3, 4].some(k => pull(i - k)));
+  checkSessions('#125 textbook: TQQQ for exactly the 5 sessions after each QQQ close under its 3-close low over its 200-day average', 125, { fund: 'tqqq', hold: 5, signal: 'qqq', lowDays: 3, trendDays: 200, park: 'cash' }, 'TQQQ', i => [0, 1, 2, 3, 4].some(k => pull(i - k)));
+  // The pick at one close: SOXL for the session after each SPXL close under the lowest of its 6 closes before, TQQQ otherwise.
+  const X = data.spxl, pull6 = (i) => i >= 6 && X[i] < Math.min(X[i - 1], X[i - 2], X[i - 3], X[i - 4], X[i - 5], X[i - 6]);
+  checkSessions('#125 at the pick, at one close: SOXL for exactly the session after each SPXL close under its 6-close low', 125, { splitDays: false }, 'SOXL', i => pull6(i));
   // #126: TQQQ for one session after a third (or later) TQQQ close in a row under the close before.
   const down3 = (i) => i >= 3 && P[i] < P[i - 1] && P[i - 1] < P[i - 2] && P[i - 2] < P[i - 3];
   checkSessions('#126 textbook: TQQQ for exactly the session after each third down close in a row of TQQQ', 126, { fund: 'tqqq', signal: 'tqqq', days: 3, park: 'cash', splitDays: false }, 'TQQQ', i => down3(i));
