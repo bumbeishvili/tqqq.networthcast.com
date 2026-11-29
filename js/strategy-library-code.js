@@ -7367,6 +7367,7 @@ ${btNum("longest", "Farthest (trading days back)", "How many trading days back t
 ${btNum("level", "Above by more than (%)", "Today's close counts against a past close when it is more than this above it.", "For every one of them it is more than {} above,", 0, btSteps(-30, 30, 0.5), "%")}
 ${btChoice("fund", "Fund when above", "For every past close today's is above, an equal part of the money goes into this fund.", "an equal part of the money goes into {}.", "tqqq", BT_FUND_OPTIONS)}
 ${btChoice("park", "The rest in", "Where the rest of the money is.", "The rest is in {}.", "cash", BT_OUT_OPTIONS)}
+${btChoice("mixed", "Beats only some", "What the money is in when today's close beats some of the past closes but not all.\nThe split: an equal part per close beaten, as above.", "When it beats only some of them, hold {}.", "split", [{ value: "split", label: "the split" }].concat(BT_OUT_OPTIONS))}
 ${btWhenParam("Checked, and the split reset, at {}.")}
     ${mixCostParams("Yearly rate earned on money held in cash.")}
   ],
@@ -7383,7 +7384,14 @@ ${BT_MIX_HEAD}
     const a = Math.max(1, Math.round(+p.shortest) || 63), b = Math.max(a, Math.round(+p.longest) || 252), K = Math.max(1, Math.round(+p.count) || 4), LEVEL = (+p.level || 0) / 100;
     const lookbacks = Array.from({ length: K }, (_, k) => Math.round(K === 1 ? a : a + (b - a) * k / (K - 1)));
     const votesAt = (i) => { let v = 0; for (const L of lookbacks) { if (!(i - L >= 0 && S[i] > 0 && S[i - L] > 0)) return null; if (S[i] / S[i - L] - 1 > LEVEL) v++; } return v; };
-    const targetOf = (v) => { const w = v === null ? 0 : v / K, t = {}; if (w > 0) t[FUND] = w; if (PARK !== "cash" && w < 1) t[PARK] = 1 - w; return t; };
+    // Some but not all beaten: the split, or one holding instead (the user, 2026-11-29: half SOXS and half SOXL "does
+    // not do anything more than harm ... it's better to keep cash").
+    const MIXED = p.mixed || "split";
+    if (MIXED !== "split" && MIXED !== "cash" && !data[MIXED]) throw new Error("No prices for " + MIXED.toUpperCase() + " (data." + MIXED + ")");
+    const targetOf = (v) => {
+      if (MIXED !== "split" && v !== null && v > 0 && v < K) return MIXED === "cash" ? {} : { [MIXED]: 1 };
+      const w = v === null ? 0 : v / K, t = {}; if (w > 0) t[FUND] = w; if (PARK !== "cash" && w < 1) t[PARK] = 1 - w; return t;
+    };
     // The last check before the Entry decides what the Entry holds.
     let votes = null;
     for (let j = p.startIdx - 1; j >= 0; j--) if (isCheck(j)) { votes = votesAt(j); break; }
@@ -7581,7 +7589,7 @@ CODE[89] = withDefaults(CODE[89], { name: "Bare Short-term reversal", defaults: 
 //   #91, seven moved: SOXL held (TQQQ) while SSO's (QQQ's) 13-day (10) volatility is under 1.02 (1) times its 260-day
 //   (60) one, GLD otherwise (cash), a switch at one close. 79.6%, 52.9% (31.0%, 71.7%; the map: 80.2%, 52.8% and 30.9%,
 //   71.7%).
-CODE[85] = withDefaults(CODE[85], { name: "Bare SOXL, out after SPY run-ups", defaults: { fund: "soxs", signal: "spy", shortest: 200, longest: 550, count: 2, level: 30, when: "day", park: "soxl", splitDays: false } });
+CODE[85] = withDefaults(CODE[85], { name: "Bare SOXL, out after SPY run-ups", defaults: { fund: "soxs", signal: "spy", shortest: 200, longest: 550, count: 2, level: 30, when: "day", park: "soxl", mixed: "cash", splitDays: false } });
 CODE[90] = withDefaults(CODE[90], { name: "Bare Volatility switch", defaults: { fund: "gld", signal: "gld", window: 320, level: 15.5, park: "soxl" } });
 CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { fund: "soxl", signal: "sso", shortDays: 13, longDays: 260, level: 1.02, park: "gld", splitDays: false } });
 // #92, #93 and #94 (28 November 2026, "set these defaults"):

@@ -33,8 +33,8 @@ const FITTED = {
     textbook: { signal: 'qqq', outPct: 10, window: 252, backPct: 7, park: 'cash' }, before: '23.8%, 56.8%' },
   89: { name: 'Bare Short-term reversal', defaults: { fund: 'soxl', signal: 'tqqq', days: 4, level: -8, park: 'spxl' }, map: '63.9%, 45.7%',
     textbook: { fund: 'tqqq', signal: 'qqq', days: 5, level: -3, park: 'qqq' }, before: '29.7%, 37.2%' },
-  85: { name: 'Bare SOXL, out after SPY run-ups', was: 'Momentum vote', defaults: { fund: 'soxs', signal: 'spy', shortest: 200, longest: 550, count: 2, level: 30, when: 'day', park: 'soxl', splitDays: false }, map: '81.8%, 73.7%',
-    textbook: { fund: 'tqqq', signal: 'qqq', shortest: 63, longest: 252, count: 4, level: 0, when: 'month', park: 'cash', splitDays: true }, before: '32.4%, 69.9%' },
+  85: { name: 'Bare SOXL, out after SPY run-ups', was: 'Momentum vote', defaults: { fund: 'soxs', signal: 'spy', shortest: 200, longest: 550, count: 2, level: 30, when: 'day', park: 'soxl', mixed: 'cash', splitDays: false }, map: '87.2%, 73.7%',
+    textbook: { fund: 'tqqq', signal: 'qqq', shortest: 63, longest: 252, count: 4, level: 0, when: 'month', park: 'cash', mixed: 'split', splitDays: true }, before: '32.4%, 69.9%' },
   90: { name: 'Bare Volatility switch', defaults: { fund: 'gld', signal: 'gld', window: 320, level: 15.5, park: 'soxl' }, map: '74.5%, 54.3%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 20, level: 25, park: 'qqq' }, before: '39.5%, 65.9%' },
   91: { name: 'Bare Volatility trend', defaults: { fund: 'soxl', signal: 'sso', shortDays: 13, longDays: 260, level: 1.02, park: 'gld', splitDays: false }, map: '79.6%, 52.9%',
@@ -287,18 +287,20 @@ cusumCheck('the textbook rule', FITTED[107].textbook, Q, 0.1, 5);
 // ---- 5. The mixed-fund entries ----
 const monthEnd = i => dates[i + 1].slice(0, 7) !== dates[i].slice(0, 7);
 // The vote: at each check the votes are the count of lookbacks up more than the level, counted here, and the fund's
-// share is the votes over the count.
-const voteCheck = (name, settings, px, lookbacks, level, isCheck) => {
+// share is the votes over the count; with `mixed` cash (the pick since 29 November 2026), some but not all votes hold
+// cash and no fund.
+const voteCheck = (name, settings, px, lookbacks, level, isCheck, mixed = 'split') => {
   if (!logs[85]) return;
   const off = [];
   for (const { r, i } of rowsOf(85, settings)) {
     if (!isCheck(i)) continue;
     let v = 0; for (const L of lookbacks) if (px[i] / px[i - L] - 1 > level) v++;
-    if (r.votes !== v || !near(r.share, v / lookbacks.length * 100, 0.1)) off.push(`${r.date}: votes ${r.votes} (${v}), share ${r.share && r.share.toFixed(2)}`);
+    const some = mixed === 'cash' && v > 0 && v < lookbacks.length, share = some ? 0 : v / lookbacks.length * 100;
+    if (r.votes !== v || !near(r.share, share, 0.1) || (some && r.held !== 'CASH')) off.push(`${r.date}: votes ${r.votes} (${v}), share ${r.share && r.share.toFixed(2)}, held ${r.held}`);
   }
   ck(`#85 momentum vote (${name}): at each check the votes are the independent count and the share is the votes over the count`, off.length === 0, off.slice(0, 3).join(' | '));
 };
-voteCheck('the pick: SOXS by SPY up more than 30% over 200 and 550 days, every close', undefined, SPY, [200, 550], 0.30, () => true);
+voteCheck('the pick: SOXS by SPY up more than 30% over 200 and 550 days, cash when only one, every close', undefined, SPY, [200, 550], 0.30, () => true, 'cash');
 voteCheck('the textbook rule', FITTED[85].textbook, Q, [63, 126, 189, 252], 0, monthEnd);
 // The ladder, at one close: the fund of the rung the volatility sat in at the last check at or before the row.
 const ladderCheck = (name, settings, px, W, L1, L2, funds, isCheck) => {
