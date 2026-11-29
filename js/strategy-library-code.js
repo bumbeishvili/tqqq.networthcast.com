@@ -7654,6 +7654,12 @@ CODE[121] = bareReading({
   tip: '"Hold " + FUND_NAME + " for the " + PERIOD + " after a " + PERIOD + " where " + SIG_NAME + " ended " + (DOWN ? "down" : "up") + " by more than " + BY + "%.\\nBetween trades hold " + OUT_NAME + "."',
   inNote: '"the last " + PERIOD + " ended " + (DOWN ? "down" : "up")', outNote: '"the last " + PERIOD + " did not end " + (DOWN ? "down" : "up") + " enough"',
 });
+// #115 and #116 at the user's picks on the map of 2010-2025 (29 November 2026: "also set these two as default, remove test
+// from them"). #115: the Thursday and Friday of expiry week (the expiry day), TQQQ's 5-day RSI (2) under 60 (50); the map
+// 69.2% a year, max drawdown 68.4% (56.5%, 78.4%). #116: GLD (TQQQ) for 8 sessions (1) after SPY's (TQQQ's) Tuesday close
+// (Friday's) over the day before's high, SOXL between trades (cash); the map 61.3%, 64.3% (15.3%, 13.3%).
+CODE[115] = withDefaults(CODE[115], { name: "Bare Expiry day", defaults: { span: 2, rsiDays: 5, rsiUnder: 60 } });
+CODE[116] = withDefaults(CODE[116], { name: "Bare Strong Friday", defaults: { fund: "gld", hold: 8, signal: "spy", day: 2, park: "soxl" } });
 
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----
 // What they share: the books, the check days, and the move to today's target with the log row.

@@ -21,7 +21,8 @@ let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
 const { dates } = data, at = d => dates.findIndex(x => x >= d), T = dates.length;
 const A = at('2010-01-04') - 1, Z = at('2026-01-01') - 1, NOW = T - 1;
-const NAMES = { 115: 'Bare test - Expiry day', 116: 'Bare test - Strong Friday', 117: 'Bare test - Steady climb', 118: 'Bare test - Down-trend late week', 119: 'Bare test - First trading day',
+// #115 and #116 at the user's map picks since 29 November 2026 ("also set these two as default, remove test from them").
+const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare test - Steady climb', 118: 'Bare test - Down-trend late week', 119: 'Bare test - First trading day',
   120: 'Bare test - Bollinger dip-buy', 121: 'Bare test - Weekly reversal' };
 // The one-session trades switch at one close by default; #120 and #121, held for days, at two as the library's others do.
 const ONE_CLOSE = new Set([115, 116, 117, 118, 119]);
@@ -46,6 +47,7 @@ for (const n of [115, 116, 117, 118, 119, 120, 121]) {
   // ---- 1. The card and the settings ----
   const card = page.LIBRARY.find(e => e.n === n);
   ck(`${tag}: card "${NAMES[n]}", tag bare, runnable, shown`, !!card && card.name === NAMES[n] && st.name === NAMES[n] && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
+  if (n === 115 || n === 116) ck(`${tag}: the test name kept for saved copies`, (card.formerNames || []).includes(NAMES[n].replace('Bare ', 'Bare test - ')), JSON.stringify(card.formerNames));
   const optionValue = o => (o && typeof o === 'object' ? o.value : o);
   ck(`${tag}: every default is one of its options`, params.every(p => p.options.some(o => optionValue(o) === D[p.id])), params.filter(p => !p.options.some(o => optionValue(o) === D[p.id])).map(p => p.id).join());
   ck(`${tag}: cash interest and trading cost, fit: false; ${ONE_CLOSE.has(n) ? 'one close' : 'two closes'} by default`, ['cashRate', 'tradeCost'].every(id => params.find(p => p.id === id && p.fit === false)) && D.splitDays === !ONE_CLOSE.has(n), JSON.stringify({ split: D.splitDays }));
@@ -78,11 +80,17 @@ const checkSessions = (name, n, settings, fundIn, picks) => {
   for (let i = A; i < NOW; i++) { const want = picks(i), got = h.get(dates[i]); if ((got === fundIn) !== want) wrong.push(`${dates[i]} ${got}`); }
   ck(name, wrong.length === 0, `${wrong.length} closes: ${wrong.slice(0, 4).join(', ')}`);
 };
-{ const r2 = rsiOf(P, 2);
-  checkSessions('#115: SQQQ after exactly the closes before an expiry session with TQQQ\'s RSI(2) under 50', 115, {}, 'SQQQ', i => expiryRow(i + 1) && r2[i] < 50);
-  checkSessions('#115, any level: SQQQ before every expiry session', 115, { rsiUnder: 999 }, 'SQQQ', i => expiryRow(i + 1));
-  checkSessions('#115, Thursday and Friday of expiry week: SQQQ for both, the RSI read before the Thursday', 115, { span: 2, rsiUnder: 999 }, 'SQQQ', i => expiryRow(i + 1) || (weekday(dates[i + 1]) === 4 && i + 2 < T && thirdFriday(dates[i + 2]))); }
-checkSessions('#116: TQQQ after exactly the Friday closes above Thursday\'s high', 116, {}, 'TQQQ', i => weekday(dates[i]) === 5 && data.tqqqHigh[i - 1] > 0 && P[i] > data.tqqqHigh[i - 1]);
+const TEXTBOOK_115 = { span: 1, rsiDays: 2, rsiUnder: 50 }, TEXTBOOK_116 = { fund: 'tqqq', hold: 1, signal: 'tqqq', day: 5, park: 'cash' };
+const thursdayBefore = (s) => s + 1 < T && weekday(dates[s]) === 4 && thirdFriday(dates[s + 1]);
+{ const r2 = rsiOf(P, 2), r5 = rsiOf(P, 5);
+  checkSessions('#115 textbook: SQQQ after exactly the closes before an expiry session with TQQQ\'s RSI(2) under 50', 115, TEXTBOOK_115, 'SQQQ', i => expiryRow(i + 1) && r2[i] < 50);
+  checkSessions('#115, any level: SQQQ before every expiry session', 115, { span: 1, rsiUnder: 999 }, 'SQQQ', i => expiryRow(i + 1));
+  checkSessions('#115, Thursday and Friday of expiry week: SQQQ for both, the RSI read before the Thursday', 115, { span: 2, rsiUnder: 999 }, 'SQQQ', i => expiryRow(i + 1) || thursdayBefore(i + 1));
+  checkSessions('#115 at the pick: SQQQ for the Thursday and Friday of expiry week after TQQQ\'s RSI(5) under 60 the close before the Thursday', 115, {}, 'SQQQ',
+    i => (thursdayBefore(i + 1) && r5[i] < 60) || (expiryRow(i + 1) && (thursdayBefore(i) ? r5[i - 1] < 60 : r5[i] < 60))); }
+checkSessions('#116 textbook: TQQQ after exactly the Friday closes above Thursday\'s high', 116, TEXTBOOK_116, 'TQQQ', i => weekday(dates[i]) === 5 && data.tqqqHigh[i - 1] > 0 && P[i] > data.tqqqHigh[i - 1]);
+checkSessions('#116 at the pick: GLD for exactly the 8 sessions after each Tuesday close of SPY above Monday\'s high', 116, {}, 'GLD',
+  i => [0, 1, 2, 3, 4, 5, 6, 7].some(k => i - k >= 1 && weekday(dates[i - k]) === 2 && data.spyHigh[i - k - 1] > 0 && data.spy[i - k] > data.spyHigh[i - k - 1]));
 { const r2 = rsiOf(P, 2);
   checkSessions('#117: TQQQ after exactly the closes with a 5-day rise of 3% to 8% and RSI(2) of 85 to 95', 117, {}, 'TQQQ', i => { const g = (P[i] / P[i - 5] - 1) * 100; return g >= 3 && g <= 8 && r2[i] >= 85 && r2[i] <= 95; }); }
 { const avg = (i) => { let s = 0; for (let k = 0; k < 50; k++) s += P[i - k]; return s / 50; };
