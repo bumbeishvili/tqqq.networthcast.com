@@ -64,6 +64,13 @@ const withWithdrawals = (dates, amount) =>
 const withCashOnEveryRow = code => code.replace(/log\.push\(\{/g, 'log.push({ __cash: cash, ');
 const loggingEveryDay = code => withCashOnEveryRow(code).replace(/if \(contributed !== 0 \|\|/g, 'if (true ||');
 const defaultOf = param => (param.default && typeof param.default === 'object' && 'value' in param.default) ? param.default.value : param.default;
+// `re` replaced in `code` where `marker` stands, once: an error when the marker is missing, so a renamed setting fails loudly.
+function replaceOnce(code, marker, re, to) {
+  if (code.split(marker).length !== 2) throw new Error('replaceOnce: "' + marker + '" is not in the code exactly once');
+  const out = code.replace(re, to);
+  if (out === code) throw new Error('replaceOnce: nothing replaced at "' + marker + '"');
+  return out;
+}
 function run(code, contributions) {
   const strategy = new Function('"use strict"; return (' + code + '\n);')();
   const params = Object.fromEntries((strategy.params || []).filter(param => param.id != null).map(param => [param.id, defaultOf(param)]));
@@ -100,7 +107,10 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
 {
   let investedCases = 0, cashCases = 0;
   strategyIds.forEach(n => {
-    const everyDay = loggingEveryDay(CODE[n]);
+    // #112 holds SOXL one close at a time, so no quiet day is fully invested on the day before too: it is checked
+    // holding up to 5 closes, the same books.
+    const code = n === 112 ? replaceOnce(CODE[n], '{ id: "parkCloses", label: "Hold the rest",', /(\{ id: "parkCloses", label: "Hold the rest",[^\n]*?, default: )1,/, '$15,') : CODE[n];
+    const everyDay = loggingEveryDay(code);
     const { log: plain, tradeCost } = run(everyDay, DEPOSITS);
     const quietDay = isWanted => plain.findIndex((row, k) => k > 0 && row.action === 'hold' && !DEPOSITS[row.date] &&
       row.value > 3 * WITHDRAWAL && isWanted(row) && isWanted(plain[k - 1]));
@@ -150,9 +160,9 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
   // Entries added on 2026-11-04, after the rule: no saved copy of them lacks
   // it, and their books (MIX_BOOKS_SNIPPET) pay withdrawals in cover(), which
   // sections 1-3 check like everyone else's.
-  // #85, #92, #95 and #100 (the Bare test entries on the mixed-fund books, 2026-11-28) the same, and #109 and #111
-  // (#95 and #85 at other defaults, 2026-11-29).
-  const ADDED_AFTER_RULE = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111];
+  // #85, #92, #95 and #100 (the Bare test entries on the mixed-fund books, 2026-11-28) the same, and #109, #111
+  // (#95 and #85 at other defaults, 2026-11-29), and #112 (#85 again).
+  const ADDED_AFTER_RULE = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112];
   strategyIds.filter(n => !ADDED_AFTER_RULE.includes(n)).forEach(n => {
     const lib = COST_CASH_BASE[n] || CODE[n];
     const preRule = lib.replace(WITHDRAWAL_BLOCK, '');

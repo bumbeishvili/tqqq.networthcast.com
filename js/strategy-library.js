@@ -716,6 +716,13 @@ STRATEGY_LIBRARY.push({ n: 111, name: 'Bare SOXL, cash after SPY run-ups', tag: 
   rules: 'Holds SOXL, and cash when SPY has run up a lot.\nChecked at every close: SPY today against its closes 200 and 550 trading days back.\nMore than 30% above either one: cash.\nAbove neither: SOXL.\nSwitch: at the same close.',
   here: '—',
   reported: 'Your request (29 November 2026), from your copy of Bare SOXL, out after SPY run-ups: only SOXL and cash, at the library’s settings for the rest (SPY against its closes 200 and 550 trading days back, 30%, every close). Since 2010 it holds SOXL on 1,891 of 4,253 closes and cash on 2,362. $100K once, Q1 2010 to Q4 2025: 80.7% a year, max drawdown 73.7% (86.5% and 73.7% for Bare SOXL, out after SPY run-ups, which holds SOXS when SPY beats both); with $80K and $3K a month 87.6%. January to 27 November 2026: +44.9% (+55.0%).' });
+// #112: #111 holding SOXL only one close after each switch into it (the user, the same day: "buy soxl, go out on the
+// second day, even if spy stays low, then [when it] comes out and sygnals again, then I want to buy again", to cut the
+// drawdown of long SOXL stays).
+STRATEGY_LIBRARY.push({ n: 112, name: 'Bare SOXL for a day after SPY run-ups', tag: 'bare', runnable: true,
+  rules: 'Buys SOXL for one close each time a SPY run-up ends, and holds cash the rest of the time.\nRun-up over: SPY’s close is no longer more than 30% above its close 200 or 550 trading days back, after being above one or both.\nSOXL: bought at that close, sold at the next, even if SPY stays low.\nThen: cash until SPY runs up and the run-up ends again.',
+  here: '—',
+  reported: 'Your request (29 November 2026), from Bare SOXL, cash after SPY run-ups, to cut the drawdown of long SOXL stays: SOXL for one close after each switch into it, then cash until SPY runs up and the switch comes again. A setting holds it longer, up to a number of closes; the rule’s own switch out comes first. $100K once, Q1 2010 to Q4 2025, by how long it holds SOXL: 1 close 7.9% a year, max drawdown 28.7% (70 buys); up to 2 closes 14.2%, 24.4%; up to 3 closes 18.4%, 35.1%; up to 5 closes 23.9%, 28.3%; up to 10 closes 15.6%, 49.7%; while the rule says so (Bare SOXL, cash after SPY run-ups) 80.7%, 73.7%. January to 27 November 2026: +44.9%, one buy, on 20 November, and SOXL rose 39.9% at the next close.' });
 
 // Library order keeps each family of names together (the user, 2026-11-27: "in library order make sure that all
 // 10-25 84-25 min and bare strategies are together"). Each run of prefixes is one block, standing where the first

@@ -7367,6 +7367,7 @@ ${btNum("longest", "Farthest (trading days back)", "How many trading days back t
 ${btNum("level", "Above by more than (%)", "Today's close counts against a past close when it is more than this above it.", "For every one of them it is more than {} above,", 0, btSteps(-30, 30, 0.5), "%")}
 ${btChoice("fund", "Fund when above", "For every past close today's is above, an equal part of the money goes into this fund.", "an equal part of the money goes into {}.", "tqqq", BT_OUT_OPTIONS)}
 ${btChoice("park", "The rest in", "Where the rest of the money is.", "The rest is in {}.", "cash", BT_OUT_OPTIONS)}
+${btChoice("parkCloses", "Hold the rest", "How long the rest is held after each switch into it, at most.\nThe rule's own switch out still comes first.\nAfter that, cash until the rule switches out and back in again.", "Hold it {}.", 0, [{ value: 0, label: "while the rule says so" }].concat([1, 2, 3, 5, 10, 21].map(n => ({ value: n, label: (n === 1 ? "for 1 close" : "for up to " + n + " closes") + " after each switch into it, then cash until the next" }))))}
 ${btChoice("mixed", "Beats only some", "What the money is in when today's close beats some of the past closes but not all.\nThe split: an equal part per close beaten, as above.", "When it beats only some of them, hold {}.", "split", [{ value: "split", label: "the split" }].concat(BT_OUT_OPTIONS))}
 ${btWhenParam("Checked, and the split reset, at {}.")}
     ${mixCostParams("Yearly rate earned on money held in cash.")}
@@ -7393,6 +7394,11 @@ ${BT_MIX_HEAD}
       if (MIXED !== "split" && v !== null && v > 0 && v < K) return MIXED === "cash" ? {} : { [MIXED]: 1 };
       const w = v === null ? 0 : v / K, t = {}; if (w > 0 && FUND !== "cash") t[FUND] = w; if (PARK !== "cash" && w < 1) t[PARK] = 1 - w; return t;
     };
+    // Hold the rest only so many closes after each switch into it (the user, 29 November 2026: "buy soxl, go out on
+    // the second day, even if spy stays low, then [when it] comes out and sygnals again, then I want to buy again").
+    // sinceIn: closes since the votes last fell to none; null without such a switch (at the Entry, say), which holds cash.
+    const PARK_CLOSES = Math.max(0, Math.round(+p.parkCloses) || 0);
+    let sinceIn = null;
     // The last check before the Entry decides what the Entry holds.
     let votes = null;
     for (let j = p.startIdx - 1; j >= 0; j--) if (isCheck(j)) { votes = votesAt(j); break; }
@@ -7400,8 +7406,12 @@ ${BT_MIX_HEAD}
     for (let i = p.startIdx; i <= p.endIdx; i++) {
 ${BT_MIX_DAY_HEAD}
       let rebalance = false;
+      const was = votes;
       if (isCheck(i)) { const v = votesAt(i); if (v !== null) { rebalance = true; why = "above " + v + " of " + K + " past closes at " + WHEN_SAID + " (" + lookbacks.join(", ") + " trading days back)"; votes = v; } }
-      const target = targetOf(votes);
+      if (votes === 0) sinceIn = was !== null && was > 0 ? 0 : (sinceIn === null ? null : sinceIn + 1); else sinceIn = null;
+      const spent = PARK_CLOSES > 0 && votes === 0 && (sinceIn === null || sinceIn >= PARK_CLOSES);
+      if (spent) { rebalance = true; why = sinceIn === null ? "no switch into " + (PARK === "cash" ? "cash" : PARK.toUpperCase()) + " yet: cash" : "held " + PARK_CLOSES + (PARK_CLOSES === 1 ? " close" : " closes") + " since the switch: cash"; }
+      const target = spent ? {} : targetOf(votes);
 ${btMixLoop(`          votes: votes, share: value > 0 ? (FUND === "cash" ? 100 - (PARK === "cash" ? 0 : (sh[PARK] || 0) * priceOf(PARK, i) / value * 100) : (sh[FUND] || 0) * priceOf(FUND, i) / value * 100) : 0,`)}
     }
     // The count is a plain number and the share a percent: each its own panel (a panel takes one unit).
@@ -7595,6 +7605,8 @@ CODE[85] = withDefaults(CODE[85], { name: "Bare SOXL, out after SPY run-ups", de
 // interesting edge ... I want just cash and soxl buy and out from the next day, no waiting ... create and I'll test"):
 // SOXL while SPY beats neither past close, cash when it beats one or both, every switch at one close.
 CODE[111] = withDefaults(CODE[85], { name: "Bare SOXL, cash after SPY run-ups", defaults: { fund: "cash", park: "soxl", mixed: "cash", splitDays: false } });
+// #112: #111 holding SOXL one close after each switch into it, then cash until SPY runs up and the switch comes again.
+CODE[112] = withDefaults(CODE[85], { name: "Bare SOXL for a day after SPY run-ups", defaults: { fund: "cash", park: "soxl", mixed: "cash", parkCloses: 1, splitDays: false } });
 CODE[90] = withDefaults(CODE[90], { name: "Bare Volatility switch", defaults: { fund: "gld", signal: "gld", window: 320, level: 15.5, park: "soxl" } });
 CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { fund: "soxl", signal: "sso", shortDays: 13, longDays: 260, level: 1.02, park: "gld", splitDays: false } });
 // #92, #93 and #94 (28 November 2026, "set these defaults"):
