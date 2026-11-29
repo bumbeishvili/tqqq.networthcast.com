@@ -544,10 +544,10 @@ STRATEGY_LIBRARY.push(
     rules: 'Buys SOXL when SPY closes near its daily low, and GLD when near its high.\nBuy SOXL: SPY closes in the bottom 0.24 of its day’s range, an IBS under 0.24.\nSell: SPY closes above 0.544 of its range, into GLD.\nSwitch: sell at one close, buy at the next.\nData: needs SPY’s highs and lows, which start in January 1993. Before them it holds GLD.',
     here: '—',
     reported: 'Your request (29 November 2026): Bare IBS after a pick on the map of Q1 1984 to Q4 2025, as a strategy of its own, and its sell level from your next run of that map the same day. Four settings moved (Bare IBS’s in brackets): SPY’s day range (QQQ’s), buy under 0.24 (0.208), sell over 0.544 (0.8), a switch over two days (one close). Your map, with $80K and $3K a month on 1984 to 2025: 39.2% a year, max drawdown 53.0% (38.5% at a sell level of 0.54); here 39.0% and 53.0% (33.3%, 95.7% at Bare IBS’s). With one setting 10% off, at worst 35.0% and 64.5% on your map. SPY’s highs and lows start on 29 January 1993, so it holds GLD until then; its first SOXL buy is on 16 February 1993. $100K once: 1984 to 2025 35.1% a year, max drawdown 53.1%; Q1 2010 to Q4 2025 47.3% (max drawdown 44.6%) against 86.9% (61.7%) for Bare IBS; January to 27 November 2026 −41.5% against −10.5%. Since 1984 it holds GLD on 7,428 of 10,584 closes, SOXL on 1,284 and cash on 1,872 between switches.' },
-  { n: 113, name: '84-25 - Bare SOXL, out after SPY run-ups', tag: 'picked', runnable: true,
+  { n: 113, name: '84-25 - Bare Run-up switch', formerNames: ['84-25 - Bare SOXL, out after SPY run-ups'], tag: 'picked', runnable: true,
     rules: 'Holds GLD, TQQQ or QID by how far SSO is above its past closes.\nChecked at every close: SSO today against its closes 140, 177, 215 and 252 trading days back.\nMore than 27.5% above all 4: QID.\nAbove some: TQQQ.\nAbove none: GLD.\nSwitch: sell and buy at the same close.',
     here: '—',
-    reported: 'Your request (29 November 2026): Bare SOXL, out after SPY run-ups after a pick on the map of Q1 1984 to Q4 2025, as a strategy of its own. Eight settings moved from its settings that morning (in brackets): SSO’s close (SPY’s) against 4 past closes (2), 140 (200) to 252 (550) trading days back, more than 27.5% (30%); QID when above all (SOXS), TQQQ when above some (cash), GLD when above none (SOXL). Your map, with $80K and $3K a month on 1984 to 2025: 41.3% a year, max drawdown 51.6% (25.9%, 100.0%); here 41.0% and 51.6%. With one setting 10% off, at worst 26.1% and 72.4% on your map. $100K once: 1984 to 2025 38.2% a year, max drawdown 54.2%; Q1 2010 to Q4 2025 31.2% (max drawdown 51.6%) against 88.4% (64.0%) for Bare SOXL, out after SPY run-ups at its pick on 2010–2025; January to 27 November 2026 +16.8% against −6.8%. Since 1984 it holds GLD on 5,369 of 10,584 closes, TQQQ on 3,841 and QID on 1,374.' });
+    reported: 'Your request (29 November 2026): Bare SOXL, out after SPY run-ups after a pick on the map of Q1 1984 to Q4 2025, as a strategy of its own. Eight settings moved from its settings that morning (in brackets): SSO’s close (SPY’s) against 4 past closes (2), 140 (200) to 252 (550) trading days back, more than 27.5% (30%); QID when above all (SOXS), TQQQ when above some (cash), GLD when above none (SOXL). Your map, with $80K and $3K a month on 1984 to 2025: 41.3% a year, max drawdown 51.6% (25.9%, 100.0%); here 41.0% and 51.6%. With one setting 10% off, at worst 26.1% and 72.4% on your map. $100K once: 1984 to 2025 38.2% a year, max drawdown 54.2%; Q1 2010 to Q4 2025 31.2% (max drawdown 51.6%) against 88.4% (64.0%) for Bare Run-up switch at its pick on 2010–2025; January to 27 November 2026 +16.8% against −6.8%. Since 1984 it holds GLD on 5,369 of 10,584 closes, TQQQ on 3,841 and QID on 1,374.' });
 
 // #84-#107 "Bare test - …": the building blocks of the sheet "TQQQ strategy building blocks (200)" that the library
 // had no form of (the picks in _raw/bare-strategy-candidates.md), each at its textbook settings (the user, 28 November
@@ -560,14 +560,17 @@ STRATEGY_LIBRARY.push(
 // same day: "when I make my 2010-25 optimization you can then remove test names"); the old name stays as a former name
 // so saved copies still resolve.
 const BARE_TEST_SWITCH = 'A switch between two funds sells at one close and buys at the next.';
-// `was`: the name the entry had before a rename (its textbook name), so saved copies under "Bare test - <was>" or
-// "Bare <was>" still resolve.
-const bareTestCard = ({ n, name, was, rules, settings, row, evidence, numbers: [cagr, dd, trades, held, y2026], source, pick }) => ({
-  n, name: (pick ? 'Bare ' : 'Bare test - ') + name, ...(pick ? { formerNames: ['Bare test - ' + (was || name)].concat(was ? ['Bare ' + was] : []) } : {}), tag: 'bare', runnable: true,
+// `was`: the names the entry had before renames, its textbook name first, so saved copies under "Bare test - <first>" or
+// "Bare <any>" still resolve.
+const bareTestCard = ({ n, name, was, rules, settings, row, evidence, numbers: [cagr, dd, trades, held, y2026], source, pick }) => {
+  const formerly = [].concat(was || []);
+  return {
+  n, name: (pick ? 'Bare ' : 'Bare test - ') + name, ...(pick ? { formerNames: ['Bare test - ' + (formerly[0] || name)].concat(formerly.map(w => 'Bare ' + w)) } : {}), tag: 'bare', runnable: true,
   rules: (pick ? pick.rules : rules) + '\n\nAs settings: ' + settings + (pick ? '' : ' ' + BARE_TEST_SWITCH),
   here: '—',
   reported: pick ? pick.reported : `Bare test: row ${row} of the building-blocks sheet (28 November 2026), ${evidence} evidence there, at its textbook settings until you fit it on 2010–2025. Q1 2010 to Q4 2025, $100K once: ${cagr}% a year, max drawdown ${dd}%; ${held}, ${trades} trades. January to 27 November 2026: ${y2026}. ${source}`,
-});
+  };
+};
 STRATEGY_LIBRARY.push(...[
   { n: 84, name: 'Time-series momentum', row: 28, evidence: 'strong', numbers: [30.9, 72.6, 46, 'in TQQQ on 91% of closes', '−6.8%'],
     rules: 'Hold TQQQ while QQQ’s return over the last 252 trading days is above 0%; cash otherwise. Checked daily.',
@@ -575,7 +578,8 @@ STRATEGY_LIBRARY.push(...[
     source: 'Moskowitz, Ooi and Pedersen 2012; the “beat cash” leg of Bare dual momentum, alone and daily.',
     pick: { rules: 'Holds GLD while SPY’s return over the last 552 trading days is above 28% plus what T-bills paid over those days, and SOXL otherwise.\nChecked: daily.\nSwitch: sell at one close, buy at the next.',
       reported: 'The defaults are your second pick on the map of 2010–2025 (29 November 2026): 552 days (550), above 28% (30%) plus the short rate over those days (off), a switch over two days (one close). Your map, with $80K and $3K a month: 86.0% a year, max drawdown 73.7% (before: 80.0%, 73.7%); here 85.4% and 73.7% (79.5%, 73.7%). With one setting 10% off, at worst 58.0% and 80.5% on your map. Q1 2010 to Q4 2025, $100K once: 81.1% a year (76.3% before), max drawdown 73.7%, 21 February to 20 March 2020; 2010–17 58.6% (60.0%), 2018–25 106.6% (94.1%); in GLD on 2,020 of 4,025 closes, SOXL on 1,895 and cash on 110 between switches. January to 27 November 2026: up 43.4% against 14.4% before and −6.8% for TQQQ. The first pick (28 November 2026) moved six settings from the textbook ones in brackets: GLD held (TQQQ) while SPY’s (QQQ’s) return over 550 days (252) is above 30% (0%), SOXL while out (cash), a switch at one close (two days). These are the years it was fitted on: on 1984–2025 (prices before 2010 reconstructed) it makes 17.8% a year with a 100% drawdown from January 2001 to November 2008 (19.1%, 91% before). What it holds now is gold while the S&P’s two-year return is high and SOXL otherwise; the textbook rule (row 28 of the building-blocks sheet, strong evidence there) read one fund’s own return.' } },
-  { n: 85, name: 'SOXL, out after SPY run-ups', was: 'Momentum vote', row: 30, evidence: 'moderate', numbers: [31.3, 69.9, 67, 'in TQQQ on 94% of closes', '−13.2%'],
+  // Renamed "Run-up switch" on 29 November 2026 (the user: "Can you just have general names for them").
+  { n: 85, name: 'Run-up switch', was: ['Momentum vote', 'SOXL, out after SPY run-ups'], row: 30, evidence: 'moderate', numbers: [31.3, 69.9, 67, 'in TQQQ on 94% of closes', '−13.2%'],
     rules: 'Hold a share of the money in TQQQ equal to the share of 4 lookbacks (63, 126, 189 and 252 days) over which QQQ’s return is above 0%; the rest in cash. Counted, and the shares reset, at each month’s last close.',
     settings: 'the fund compared, how many past closes, the nearest and the farthest, the level, the fund the money goes into for each past close beaten, where the rest is, what it holds when it beats only some (the split, cash or a fund), how often it checks (every close, or each week’s or month’s last close), one trade per day, cash interest and trading cost.',
     source: 'A partial position by a vote; nothing else in the library holds a fraction by one.',

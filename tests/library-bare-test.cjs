@@ -33,7 +33,7 @@ const FITTED = {
     textbook: { signal: 'qqq', outPct: 10, window: 252, backPct: 7, park: 'cash' }, before: '23.8%, 56.8%' },
   89: { name: 'Bare Short-term reversal', defaults: { fund: 'soxl', signal: 'tqqq', days: 4, level: -8, park: 'spxl' }, map: '63.9%, 45.7%',
     textbook: { fund: 'tqqq', signal: 'qqq', days: 5, level: -3, park: 'qqq' }, before: '29.7%, 37.2%' },
-  85: { name: 'Bare SOXL, out after SPY run-ups', was: 'Momentum vote', defaults: { fund: 'tqqq', signal: 'soxx', shortest: 294, longest: 440, count: 2, level: 21.5, when: 'day', park: 'soxl', mixed: 'sqqq', splitDays: false }, map: '92.4%, 64.0%',
+  85: { name: 'Bare Run-up switch', was: 'Momentum vote', defaults: { fund: 'tqqq', signal: 'soxx', shortest: 294, longest: 440, count: 2, level: 21.5, when: 'day', park: 'soxl', mixed: 'sqqq', splitDays: false }, map: '92.4%, 64.0%',
     textbook: { fund: 'tqqq', signal: 'qqq', shortest: 63, longest: 252, count: 4, level: 0, when: 'month', park: 'cash', mixed: 'split', splitDays: true }, before: '32.4%, 69.9%' },
   90: { name: 'Bare Volatility switch', defaults: { fund: 'gld', signal: 'gld', window: 320, level: 15.5, park: 'soxl' }, map: '74.5%, 54.3%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 20, level: 25, park: 'qqq' }, before: '39.5%, 65.9%' },

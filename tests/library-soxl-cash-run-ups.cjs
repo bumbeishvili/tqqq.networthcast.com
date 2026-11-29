@@ -1,5 +1,5 @@
 /*
- * Library strategy #111, "Bare SOXL, cash after SPY run-ups": #85 "Bare SOXL, out after SPY run-ups" with only SOXL
+ * Library strategy #111, "Bare SOXL, cash after SPY run-ups": #85 "Bare Run-up switch" (was "Bare SOXL, out after SPY run-ups") with only SOXL
  * and cash (the user, 29 November 2026: "I want just cash and soxl buy and out from the next day, no waiting ...
  * create and I'll test"). Pure Node — no browser/server. Checks, on the repo's own price history:
  *   1. its code is #85's but for its name and four defaults: cash for the fund and for "beats only some", SOXL for
@@ -27,7 +27,7 @@ const mine = strategyOf(111), base = strategyOf(85), D = defaultsOf(mine), B = d
   const changed = Object.keys(D).filter(id => D[id] !== B[id]);
   ck('the defaults are its own: SPY against 200 and 550 days back at 30%, cash for the fund and "beats only some", SOXL for the rest', Object.entries(MOVED).every(([id, v]) => D[id] === v) && changed.every(id => id in MOVED), changed.map(id => `${id} ${B[id]} -> ${D[id]}`).join(', '));
   const strip = t => t.replace(/, default: [^,}]+/g, '');
-  ck('the code is #85\'s but for its name and defaults', strip(CODE[111].replace('"Bare SOXL, cash after SPY run-ups"', '"Bare SOXL, out after SPY run-ups"')) === strip(CODE[85]));
+  ck('the code is #85\'s but for its name and defaults', strip(CODE[111].replace('"Bare SOXL, cash after SPY run-ups"', '"Bare Run-up switch"')) === strip(CODE[85]));
 }
 
 // ---- 2. Its holding on every close ----
@@ -51,7 +51,7 @@ const mine = strategyOf(111), base = strategyOf(85), D = defaultsOf(mine), B = d
   const changed = Object.keys(DD).filter(id => DD[id] !== D[id]);
   ck('#112: #111\'s defaults but for holding SOXL one close', DD.parkCloses === 1 && changed.join() === 'parkCloses', changed.join());
   const strip = t => t.replace(/, default: [^,}]+/g, '');
-  ck('#112: the code is #85\'s but for its name and defaults', strip(CODE[112].replace('"Bare SOXL for a day after SPY run-ups"', '"Bare SOXL, out after SPY run-ups"')) === strip(CODE[85]));
+  ck('#112: the code is #85\'s but for its name and defaults', strip(CODE[112].replace('"Bare SOXL for a day after SPY run-ups"', '"Bare Run-up switch"')) === strip(CODE[85]));
   const at = new Map(dates.map((d, i) => [d, i])), beaten = i => [200, 550].filter(L => spy[i] / spy[i - L] - 1 > 0.30).length;
   for (const N of [1, 5]) {
     // SOXL from each close where the count falls to none, for N closes at most: a close above again ends it first.

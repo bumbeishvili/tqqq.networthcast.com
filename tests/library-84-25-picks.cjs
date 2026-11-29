@@ -10,7 +10,7 @@
  * #108 "84-25 - Bare Distance from the high" and #109 "84-25 - Bare Four-way rotation": #88 and #95 at the user's picks
  * on the same map (29 November 2026: "Put this as a new strategy and call it 84-25 bare distance from high", "also do
  * the same with this, new strategy, 84-25 same name"); #110 "84-25 - Bare IBS": #99 at the user's pick on the same
- * map ("include this for 84-25"); #113 "84-25 - Bare SOXL, out after SPY run-ups": #85 at the user's pick on the same
+ * map ("include this for 84-25"); #113 "84-25 - Bare Run-up switch" (was "84-25 - Bare SOXL, out after SPY run-ups"): #85 at the user's pick on the same
  * map ("set these two for 84-25 and bare versions").
  * Pure Node — no browser/server. Checks, for each, on the repo's own price history:
  *   1. its settings are its 10-25 entry's, in the same order, with the ones the pick moved and no other, each an option;
@@ -108,7 +108,7 @@ const PICKS = [
     moved: { signal: 'spy', buyAt: 0.24, sellAt: 0.544, splitDays: true },
     map: '39.0%, 53.0%', before: '33.3%, 95.7%', lump: '35.1%, 53.1%', since2010: '47.3%, 44.6%',
     rules: [/Buy SOXL: SPY closes in the bottom 0\.24 of its day’s range/, /SPY closes above 0\.544 of its range, into GLD/, /SPY’s highs and lows, which start in January 1993\. Before them it holds GLD/] },
-  { n: 113, from: 85, name: '84-25 - Bare SOXL, out after SPY run-ups', fromName: 'Bare SOXL, out after SPY run-ups', tips: [],
+  { n: 113, from: 85, name: '84-25 - Bare Run-up switch', fromName: 'Bare Run-up switch', tips: [],
     moved: { signal: 'sso', count: 4, shortest: 140, longest: 252, level: 27.5, fund: 'qid', park: 'gld', mixed: 'tqqq' },
     map: '41.0%, 51.6%', before: '27.1%, 99.0%', lump: '38.2%, 54.2%', since2010: '31.2%, 51.6%',
     rules: [/SSO .* 140, 177, 215 and 252 trading days back/, /27\.5% above all 4: QID/, /Above some: TQQQ/, /Above none: GLD/] },
