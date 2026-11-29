@@ -5074,7 +5074,9 @@ const FIT_2010_2025_LATE_WEEK = { section: "Late-week SOXS", trendTip: "Off here
 // 10-25 - SOXL, TQQQ it lost 9.1 points (its own lead rule already picks SOXL), so it came in off there. Off, a
 // strategy trades as before, row for row. The user's map picks of 29 November ("set these two as defaults") put the
 // 10-25 pair on other readings: 10-25 - TQQQ-QQQ floor turns on SOXL at 39% over its closes 50 and 420 back, and
-// 10-25 - SOXL, TQQQ, QQQ on, read on GLD at 29.5% over its closes 325 and 550 back. The 84-25 pair stays on SOXX.
+// 10-25 - SOXL, TQQQ, QQQ on, read on GLD at 29.5% over its closes 325 and 550 back. The user's 84-25 picks later that
+// day read it on QLD at 44.5% over 175 and 325 back (84-25 - TQQQ-QQQ floor turns) and on SSO at 1% over 126 and 175
+// back (84-25 - SOXL, TQQQ, QQQ).
 const RU_DAYS = [50, 63, 84, 100, 126, 150, 175, 200, 225, 252, 275, 294, 300, 325, 350, 378, 400, 420, 440, 460, 480, 504, 550, 600, 650, 700, 756];
 const RU_FUNDS = ["soxx", "soxl", "qqq", "tqqq", "spy", "sso", "qld", "spxl", "gld"];
 function withRunUpSoxl(base, spec) {
@@ -5144,12 +5146,20 @@ CODE[74] = fitWithDefaults(74, FIT_2010_2025, FIT_2010_2025_DEFAULTS, FIT_2010_2
 // on the next month's first day; the late-week RSI skip at 29.5. These values give the note's max drawdown on 1984
 // to 2025, 54.7%, to the decimal, and with $80K and $3K a month a money-weighted 154.2% a year (the note: 154.3%).
 // The numbers are on the card. It is fitted on 1984 to 2025, so those years are no test of it.
+// The user's third pick on the same map, 29 November 2026 ("set these as defaults"), 20 moved (the ones before in
+// brackets): the lookback 563 days (555), ±55 (49); the ceiling 126% (132%), SQQQ there with no limit (63 days), back at
+// 28% (27%); SQQQ 14 days at most (3); NFCI over 0.276 (0.27); SOXL's lead over 330 days (220), held from under 20% (10%)
+// until it turns down 55 points (65) once its high is over 20% (-15%), only at closes with SOXL over its 200-day average
+// (100-day); Big days 10% up (14.5%); the Month-end dip not at 88.5% or more under the high (68%); the late-week RSI
+// skip at 29.7 (29.5), the lagging week by more than 5% (4.5%); the run-up read on SSO (SOXX) at 1% (21.5%) above its
+// closes 126 (294) and 175 (440) back. The screenshot did not show the map's own numbers.
 const FIT_1984_2025 = "84-25 - SOXL, TQQQ, QQQ";   // was "SOXL, TQQQ, QQQ - 1984-2025 fit", then "1984 - SOXL, TQQQ, QQQ", on 26 November 2026
 const FIT_1984_2025_DEFAULTS = {
-  lookbackDays: 555, startAvgDays: 49, topLead: 132, topDays: 63, backLead: 27, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
-  sqqqMaxDays: 3, nfciVeto: 0.27, soxlLeadDays: 220, soxlLeadEnter: 10, soxlSell: "turn", soxlTrail: 65, soxlTrailFrom: -15, soxlConfirm: 100, bigRise: 14.5, bigDrop: 21.5,
-  dipUnder: 33, dipUnderMax: 68, dipSellDay: 1, lateRsiSkip: true, lateRsiLevel: 29.5, lateLagDays: 11, lateLagBy: 4.5, lateTrendDays: 38,
-  runUpSoxl: true };   // SOXL while semis are cheap (withRunUpSoxl), 29 November 2026
+  lookbackDays: 563, startAvgDays: 55, topLead: 126, topDays: 0, backLead: 28, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
+  sqqqMaxDays: 14, nfciVeto: 0.276, soxlLeadDays: 330, soxlLeadEnter: 20, soxlSell: "turn", soxlTrail: 55, soxlTrailFrom: 20, soxlConfirm: 200, bigRise: 10, bigDrop: 21.5,
+  dipUnder: 33, dipUnderMax: 88.5, dipSellDay: 1, lateRsiSkip: true, lateRsiLevel: 29.7, lateLagDays: 11, lateLagBy: 5, lateTrendDays: 38,
+  // SOXL after no run-up (withRunUpSoxl), on since 29 November 2026; read on SSO at the third pick.
+  runUpSoxl: true, runUpSignal: "sso", runUpLevel: 1, runUpNear: 126, runUpFar: 175 };
 const FIT_1984_2025_LATE_WEEK = { section: "Late-week SQQQ", trendTip: "On here, at 38 days.",
   tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, it buys a fund at one weekday's close and sells it at another's." };
 CODE[76] = fitWithDefaults(76, FIT_1984_2025, FIT_1984_2025_DEFAULTS, FIT_1984_2025_LATE_WEEK);
@@ -6719,11 +6729,19 @@ CODE[79] = withDefaults(CODE[41], { name: "84-25 - Min - Overextension + crash e
 // (40); the credit veto 1.19 (0.5); Big days 13% up, 20.5% down (8.6%, 16.3%). With $80K and $3K a month on 1984-2025
 // 95.5% a year, max drawdown 51.5% (71.3%, 86.1% before); the screenshot did not show the map's numbers. No tip quotes a
 // default.
+// The user's next pick on the same map, 29 November 2026 ("set these as defaults"), 21 moved (the ones before in
+// brackets): the lookback 559 days (557), ±77 (84); the ceiling 107% (106%), SQQQ there 10 days at most (no limit); the
+// floor at −6% (12%), back within 108 days (1) after 7 closes (1) 0.5 points over (0); re-entry after 14 closes (2) at
+// −60% (24%); the deep buy at −57% (−50.5%), sold 19% under (14.5%); the overextended line 59.5% (58%) over the 237-day
+// median (231); the credit veto 1.15 (1.19); Big days 14.5% up (13%); a switch over two days (one close); the run-up read
+// on QLD (SOXX) at 44.5% (21.5%) above its closes 175 (294) and 325 (440) back. The map: 130.8% a year, max drawdown
+// 57.5% (100.8%, 57.5%). The re-entry line sits under the floor (and under the deep buy), so a break buys back after 14
+// closes at almost any lead; while the lead stays under the floor it sells again at the next close (the card's note gives
+// the counts).
 CODE[80] = withDefaults(CODE[50], { name: "84-25 - TQQQ-QQQ floor turns", defaults: {
-  lookbackDays: 557, startAvgDays: 84, topLead: 106, topDays: 0, backLead: 31, floorLead: 12, floorBackDays: 1, floorBackOver: 0, floorBackCloses: 1,
-  reentryLead: 24, reentryCloses: 2, deepLead: -50.5, overPct: 58, overWindow: 231, sqqqMaxDays: 18, deepGuard: 14.5, nfciVeto: 1.19, bigRise: 13, bigDrop: 20.5,
-  // Kept as they were when #50 moved to its pick of 29 November: the switch at one close and the run-up read on SOXX.
-  splitDays: false, runUpSignal: "soxx", runUpLevel: 21.5, runUpNear: 294, runUpFar: 440 } });
+  lookbackDays: 559, startAvgDays: 77, topLead: 107, topDays: 10, backLead: 31, floorLead: -6, floorBackDays: 108, floorBackOver: 0.5, floorBackCloses: 7,
+  reentryLead: -60, reentryCloses: 14, deepLead: -57, overPct: 59.5, overWindow: 237, sqqqMaxDays: 18, deepGuard: 19, nfciVeto: 1.15, bigRise: 14.5, bigDrop: 20.5,
+  splitDays: true, runUpSignal: "qld", runUpLevel: 44.5, runUpNear: 175, runUpFar: 325 } });
 // #81, #82 and #83: #44, #48 and #45 at the user's picks on the map of Q1 1984 to Q4 2025 (28 November 2026: "set these
 // defaults for three new strategies, but start with 84-25 like with others"). No tip quotes a default.
 //   #81, nine moved from #44: the median over 340 closes (251), out over 74.5% (55.5%) into PSQ (SOXS); the crash exit

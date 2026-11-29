@@ -3,13 +3,15 @@
  * #50 "10-25 - TQQQ-QQQ floor turns", #80 "84-25 - TQQQ-QQQ floor turns", #76 "84-25 - SOXL, TQQQ, QQQ" and #74 "10-25 -
  * SOXL, TQQQ, QQQ". The user, 29 November 2026: "If we are integrating it either in 10-25 or 84-25 strategies, their
  * counterparts should also get it", then "override it"; #74 came in off and the user's map pick the same day ("set
- * these two as defaults") turned it on there, read on GLD, and moved #50's reading to SOXL. Pure Node. Checks, on the
+ * these two as defaults") turned it on there, read on GLD, and moved #50's reading to SOXL; the 84-25 picks after it
+ * ("set these as defaults") read it on QLD (#80) and SSO (#76). Pure Node. Checks, on the
  * repo's own price history:
  *   1. the five settings, last, on, at each strategy's reading: the fund, the level, the two closes back;
  *   2. on against off from the last close of 2009: holdings differ only at closes with no run-up (the fund no more
- *      than the level above both its closes those days back), or, where a switch takes two days (#50), at the one close
- *      after such a close where the two already differed: the second leg of a switch under way (SOXL sold to cash when
- *      the run-up comes back; SQQQ bought from the cash of a switch into SOXL); and SOXL comes only where off holds TQQQ;
+ *      than the level above both its closes those days back), or, where a switch takes two days (#50, #80), at the closes
+ *      after such a close where the two already differed and one of them trades: the legs of a switch under way (SOXL sold to cash when
+ *      the run-up comes back; SQQQ bought from the cash of a switch into SOXL), #50 and #80; and SOXL comes only where
+ *      off holds TQQQ;
  *   3. $100K once, Q1 2010 to Q4 2025, on and off;
  *   4. a buy of SOXL for no run-up says so; the chart's panel and the log rows carry the readings; off (#53, the 1983
  *      fit), neither.
@@ -28,8 +30,8 @@ const IDS = ['runUpSoxl', 'runUpSignal', 'runUpLevel', 'runUpNear', 'runUpFar'];
 // n: [the reading, on and off: CAGR %, max drawdown %]
 const CASES = {
   50: [{ fund: 'soxl', level: 39, near: 50, far: 420 }, '272.3, 37.8', '162.1, 39.9'],
-  80: [{ fund: 'soxx', level: 21.5, near: 294, far: 440 }, '133.9, 43.2', '109.9, 43.1'],
-  76: [{ fund: 'soxx', level: 21.5, near: 294, far: 440 }, '198.6, 51.2', '170.7, 51.2'],
+  80: [{ fund: 'qld', level: 44.5, near: 175, far: 325 }, '146.8, 47.2', '104.8, 45.2'],
+  76: [{ fund: 'sso', level: 1, near: 126, far: 175 }, '230.3, 42.6', '196.3, 42.3'],
   74: [{ fund: 'gld', level: 29.5, near: 325, far: 550 }, '438.5, 47.2', '354.6, 39.0'],   // 438.6 counted from the first row, after the first buy's cost (the card)
 };
 const run = (st, s, a, b) => st.run(data, { ...defaultsOf(st), ...s, initial: 100000, contributions: {}, startIdx: a, endIdx: b, dailyDisplay: true });
@@ -45,13 +47,17 @@ for (const [n, [reading, onFig, offFig]] of Object.entries(CASES)) {
   // ---- 2. On against off ----
   const on = run(st, { runUpSoxl: true }, A, NOW).log, off = run(st, { runUpSoxl: false }, A, NOW).log;
   const outside = [], wrongSoxl = []; let swapped = 0;
-  const twoDays = D.splitDays === true; let carried = 0;
+  const twoDays = D.splitDays === true; let carried = 0, carriedPrev = false;
+  const traded = row => !!row.action && row.action !== 'hold';
   on.forEach((r, k) => { const o = off[k], i = at.get(r.date);
-    // Over two days a switch under way at the last close with no run-up finishes at the next one.
-    const carry = twoDays && k > 0 && cheap(at.get(on[k - 1].date)) && on[k - 1].held !== off[k - 1].held;
-    if (r.held !== o.held && !cheap(i)) { if (carry) carried++; else outside.push(`${r.date} ${o.held}->${r.held}`); }
+    // Over two days a switch under way at the last close with no run-up finishes at a later one: a chain of closes,
+    // each with a trade in one of the two and the two already apart the close before (#80, 22-23 January 2020: SOXL
+    // sold to cash as QLD runs up, then SQQQ bought from that cash while off still sells TQQQ).
+    const carry = twoDays && k > 0 && on[k - 1].held !== off[k - 1].held && (cheap(at.get(on[k - 1].date)) || carriedPrev) && (traded(r) || traded(o));
+    carriedPrev = false;
+    if (r.held !== o.held && !cheap(i)) { if (carry) { carried++; carriedPrev = true; } else outside.push(`${r.date} ${o.held}->${r.held}`); }
     if (/SOXL/.test(r.held) && !/SOXL/.test(o.held)) { if (!(cheap(i) && /TQQQ/.test(o.held))) wrongSoxl.push(`${r.date} ${o.held}->${r.held}`); else swapped++; } });
-  ck(`${tag}: on and off differ only at closes with no run-up${twoDays ? `, or one close after, a switch under way (${carried})` : ''}`, on.length === off.length && on.length > 4000 && outside.length === 0 && (twoDays ? carried > 0 : carried === 0), outside.slice(0, 3).join(' | '));
+  ck(`${tag}: on and off differ only at closes with no run-up${twoDays ? `, or the closes after, a switch under way (${carried})` : ''}`, on.length === off.length && on.length > 4000 && outside.length === 0 && (twoDays ? carried > 0 : carried === 0), outside.slice(0, 3).join(' | '));
   ck(`${tag}: its SOXL comes only where off holds TQQQ (${swapped} closes)`, wrongSoxl.length === 0 && swapped > 100, wrongSoxl.slice(0, 3).join(' | '));
   // ---- 3. The figures ----
   const fOn = figures(run(st, { runUpSoxl: true }, A, Z)), fOff = figures(run(st, { runUpSoxl: false }, A, Z));

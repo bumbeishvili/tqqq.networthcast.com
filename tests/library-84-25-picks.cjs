@@ -65,20 +65,20 @@ const PICKS = [
       /When TQQQ closes 7% under its 90-day moving average, after 4 closes in a row under that average and while the average rises less than 87% a year/,
       /sell to GLD, and buy TQQQ back once the price recovers above that level\. Checked daily; a switch sells and buys at the same close\./,
       /\n\nAs settings: every setting of 10-25 - Min - Overextension \+ crash exit\.$/] },
-  // #80 with "SOXL after no run-up" on since 29 November 2026 (withRunUpSoxl): before it 95.5%, 51.5% at the pick,
-  // 71.3%, 86.1% before it, 93.1%, 54.8% once and 109.9%, 43.1% on 2010-2025. When #50 moved to its next pick that day,
-  // #80 kept the switch at one close and the run-up's reading on SOXX: five more settings differ from #50's, the same
-  // values as before. "Before" is #50 at its own defaults.
+  // #80 at the user's next pick on the same map (29 November 2026: "set these as defaults"), 21 moved from its first:
+  // 100.3%, 57.5% before (with "SOXL after no run-up", on since that morning), 96.8%, 61.1% once and 133.9%, 43.2% on
+  // 2010-2025. The map: 130.8%, 57.5% (100.8%, 57.5%). Its switch over two days is #50's since #50's pick that day, so
+  // splitDays is not among the moved. "Before" is #50 at its own defaults.
   { n: 80, from: 50, name: '84-25 - TQQQ-QQQ floor turns', fromName: '10-25 - TQQQ-QQQ floor turns', tips: [],
-    moved: { lookbackDays: 557, startAvgDays: 84, topLead: 106, topDays: 0, backLead: 31, floorLead: 12, floorBackDays: 1, floorBackOver: 0, floorBackCloses: 1, reentryLead: 24, reentryCloses: 2, deepLead: -50.5, overPct: 58, overWindow: 231, sqqqMaxDays: 18, deepGuard: 14.5, nfciVeto: 1.19, bigRise: 13, bigDrop: 20.5,
-      splitDays: false, runUpSignal: 'soxx', runUpLevel: 21.5, runUpNear: 294, runUpFar: 440 },
-    map: '100.3%, 57.5%', before: '93.6%, 93.4%', lump: '96.8%, 61.1%', since2010: '133.9%, 43.2%',
+    moved: { lookbackDays: 559, startAvgDays: 77, topLead: 107, topDays: 10, backLead: 31, floorLead: -6, floorBackDays: 108, floorBackOver: 0.5, floorBackCloses: 7, reentryLead: -60, reentryCloses: 14, deepLead: -57, overPct: 59.5, overWindow: 237, sqqqMaxDays: 18, deepGuard: 19, nfciVeto: 1.15, bigRise: 14.5, bigDrop: 20.5,
+      runUpSignal: 'qld', runUpLevel: 44.5, runUpNear: 175, runUpFar: 325 },
+    map: '130.1%, 57.5%', before: '93.6%, 93.4%', lump: '123.8%, 74.8%', since2010: '146.8%, 47.2%',
     rules: [/^Hold TQQQ, but step aside when its lead over QQQ, counted from their average price \(a geometric mean\) 1\.9 to 2\.5 years ago/m,
-      /Ceiling: at 106% ahead \(TQQQ grew 2\.06 times as much as QQQ\), switch to SQQQ\. Back to TQQQ at 31% ahead\./,
-      /Floor: under 12% ahead, sell to cash\. Within 1 day of the break, 1 close at 12% ahead or more buys TQQQ back; after that, 2 closes in a row at 24% ahead\./,
-      /Deep buy: at 50\.5% behind, buy TQQQ back\. The floor stays off until it is 24% ahead again\./, /more than 58% above its 231-day median, hold SQQQ\./,
-      /Hold SQQQ at most 18 days in a row, then cash\.\nSell a deep buy that falls 14\.5%/, /\(NFCI\) is above 1\.19\./, /closes a Monday under the prior day's low/, /SOXX is no more than 21\.5% above both its closes 294 and 440 trading days back/,
-      /Big days: after TQQQ rises 13% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 20\.5% or more in a day, buy TQQQ and sell at the next close\.$/] },
+      /Ceiling: at 107% ahead \(TQQQ grew 2\.07 times as much as QQQ\), switch to SQQQ for up to 10 days, then cash\. Back to TQQQ at 31% ahead\./,
+      /Floor: more than 6% behind, sell to cash\. Within 108 days of the break, 7 closes in a row no more than 5\.5% behind buy TQQQ back\. At any time, 14 closes in a row no more than 60% behind also buy it back\./,
+      /Deep buy: at 57% behind, buy TQQQ back\./, /more than 59\.5% above its 237-day median, hold SQQQ\./,
+      /Hold SQQQ at most 18 days in a row, then cash\.\nSell a deep buy that falls 19%/, /\(NFCI\) is above 1\.15\./, /closes a Monday under the prior day's low/, /QLD is no more than 44\.5% above both its closes 175 and 325 trading days back/,
+      /Big days: after TQQQ rises 14\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 20\.5% or more in a day, buy TQQQ and sell at the next close\.$/] },
   { n: 81, from: 44, name: '84-25 - NFCI, overextend, crash', fromName: '10-25 - NFCI, overextend, crash', tips: [],
     moved: { window: 340, overPct: 74.5, park: 'psq', exitPct: -25, crashAsset: 'qid', slopeGate: 37, belowGate: 74, nfciTh: 0.26, splitDays: false },
     map: '57.9%, 64.0%', before: '29.5%, 98.1%', lump: '57.3%, 64.1%', since2010: '60.0%, 62.9%',
@@ -212,6 +212,19 @@ for (const pick of PICKS) {
   const log = run(strategyOf(81)), moves = log.filter((row, k) => k > 0 && row.held === 'QID' && log[k - 1].held !== 'QID').map(row => dates.indexOf(row.date));
   const off = moves.filter(i => !(T[i] < 0.75 * average(i) && closesUnder(i) >= 74));
   ck(`#81: each of its ${moves.length} moves into QID comes at a close 25% under the 210-day moving average, after 74 closes under it`, moves.length > 0 && off.length === 0, off.map(i => dates[i]).join(', '));
+}
+
+// ---- #80's floor, as its card words it: the re-entry 60% behind buys back inside the 108 days too ("At any time"), and
+// a deep buy can be sold by the floor two closes later ("The floor can sell it again two closes later") ----
+{
+  const log = run(strategyOf(80)), card = page.LIBRARY.find(e => e.n === 80).rules;
+  let brokeAt = -1; const early = [], deepThenFloor = [], tooSoon = [];
+  log.forEach((row, k) => { const note = row.note || '';
+    if (/under the floor \(-6%\)/.test(note)) brokeAt = k;
+    if (/14 closes in a row at -60% or more/.test(note) && brokeAt >= 0 && k - brokeAt <= 108) early.push(row.date);
+    if (/at or past the deep buy \(-57%\)/.test(note)) { if (/under the floor/.test(log[k + 1] && log[k + 1].note || '')) tooSoon.push(row.date); if (/under the floor/.test(log[k + 2] && log[k + 2].note || '')) deepThenFloor.push(row.date); } });
+  ck(`#80's card: "At any time, 14 closes in a row no more than 60% behind" (${early.length} re-entries inside 108 closes of a break)`, /At any time, 14 closes in a row no more than 60% behind also buy it back\./.test(card) && early.length > 0, early.slice(0, 3).join());
+  ck(`#80's card: a deep buy sold by the floor two closes later, never one (${deepThenFloor.length} times)`, /The floor can sell it again two closes later\./.test(card) && deepThenFloor.length > 0 && tooSoon.length === 0, tooSoon.slice(0, 3).join());
 }
 
 // ---- #82's crash exit reads an RSI, whose rise counts as 0: with the limit on the rise off it trades the same ----
