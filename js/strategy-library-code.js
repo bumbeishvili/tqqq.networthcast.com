@@ -7710,6 +7710,34 @@ CODE[112] = withDefaults(CODE[85], { name: "Bare SOXL for a day after SPY run-up
 // against 4 past closes, 140 to 252 trading days back, 27.5%; QID when above all, TQQQ when above some, GLD when above
 // none. The map: 41.3% a year, max drawdown 51.6% (25.9%, 100.0%).
 CODE[113] = withDefaults(CODE[85], { name: "84-25 - Bare Run-up switch", defaults: { signal: "sso", count: 4, shortest: 140, longest: 252, level: 27.5, fund: "qid", park: "gld", mixed: "tqqq", when: "day", splitDays: false } });
+// #114: Bare overextension (#26) with the switch into its short fund only at the close of a chosen weekday (the user,
+// 29 November 2026: "let's add rule, as buy sqqq on tuesday close when overextended and make it a dropdown and include
+// any day as an option and I will test myself if it has any edge, create it as overextension copy"). While TQQQ is over
+// the line and the day has not come, it keeps TQQQ; the way back is #26's, the first close not over the line. "Any day"
+// trades as #26 does, row for row. SQQQ as the short fund and Tuesday as the day, as asked.
+const OVER_DAYS = ["any", "1", "2", "3", "4", "5"];
+const OVER_DAY_NAMES = { any: "any day", 1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday" };
+CODE[114] = withDefaults([
+  ['    { id: "threshold",', `    { id: "entryDay", label: "Switch day", tip: "The weekday whose close the switch into the fund held when out waits for.\\nUntil that close it keeps the main fund. Any day switches at once.", text: "Switch to it only at the close of {}.", default: "any", options: ${JSON.stringify(OVER_DAYS.map(v => ({ value: v, label: v === "any" ? "any day" : "a " + OVER_DAY_NAMES[v] })))} },
+    { id: "threshold",`, 'the threshold setting'],
+  ['    const cost = (p.tradeCost || 0) / 100;\n', `    const cost = (p.tradeCost || 0) / 100;
+    // The switch day (#114): "any", or a weekday, 1 (Monday) to 5 (Friday).
+    const ENTRY_DAY = String(p.entryDay);
+    if (!${JSON.stringify(OVER_DAYS)}.includes(ENTRY_DAY)) throw new Error("Switch day: no such choice, " + p.entryDay);
+    const DAY_NAME = ${JSON.stringify(OVER_DAY_NAMES)}[ENTRY_DAY];
+    const onEntryDay = (i) => ENTRY_DAY === "any" || String(new Date(data.dates[i] + "T12:00:00Z").getUTCDay()) === ENTRY_DAY;
+`, 'the cost line'],
+  ['      if (median > 0 && px[i] > 0) want = over > thr ? p.park : p.asset;\n', `      // Over the line, the switch into the fund held when out waits for the switch day's close; the way back does not wait.
+      const waiting = median > 0 && px[i] > 0 && over > thr && held !== p.park && !onEntryDay(i);
+      if (median > 0 && px[i] > 0) want = over > thr && !waiting ? p.park : p.asset;
+      if (waiting && !note) note = "over the line; " + (p.park === "cash" ? "cash" : p.park.toUpperCase()) + " at " + DAY_NAME + "'s close";
+`, 'the holding decision'],
+  ['        note = "price " + (over >= 0 ? "+" : "−") + Math.abs(over * 100).toFixed(1) + "% vs " + W + "d " + CN;\n',
+   '        note = "price " + (over >= 0 ? "+" : "−") + Math.abs(over * 100).toFixed(1) + "% vs " + W + "d " + CN + (want === p.park && ENTRY_DAY !== "any" ? ", at " + DAY_NAME + "\'s close" : "");\n', 'the trade note'],
+  ['          action: stretched ? (K === "cash" ? "Stay in cash" : "Buy " + K) : "Buy " + A,\n          note: stretched ? "price is more than " + (p.threshold || 0) + "% above its " + CN : "price is within the normal band",\n',
+   '          action: stretched ? (held !== p.park ? "Hold " + A : K === "cash" ? "Stay in cash" : "Buy " + K) : "Buy " + A,\n          note: stretched ? "price is more than " + (p.threshold || 0) + "% above its " + CN + (held !== p.park ? "; " + K + " at the next " + DAY_NAME + "\'s close" : "") : "price is within the normal band",\n', 'the decision'],
+  ['            sub: stretched ? "exceeded — out of " + A :', '            sub: stretched ? (held !== p.park ? "exceeded — " + K + " at the next " + DAY_NAME + "\'s close" : "exceeded — out of " + A) :', 'the sell trigger card'],
+].reduce((text, [find, repl, what]) => replacedOnce(text, find, repl, `#114: #26's ${what}`), CODE[26]), { name: "Bare overextension, weekday switch", defaults: { park: "sqqq", entryDay: "2" } });
 CODE[90] = withDefaults(CODE[90], { name: "Bare Volatility switch", defaults: { fund: "gld", signal: "gld", window: 320, level: 15.5, park: "soxl" } });
 CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { fund: "soxl", signal: "sso", shortDays: 13, longDays: 260, level: 1.02, park: "gld", splitDays: false } });
 // #92, #93 and #94 (28 November 2026, "set these defaults"):
