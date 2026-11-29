@@ -1273,7 +1273,10 @@ function slRecentReturns(run, data) {
   }
   return Object.fromEntries(SL_MIX_WINDOWS.map(closes => [closes, growth.slice(lastIdx - closes, lastIdx).reduce((total, g) => total * g, 1) - 1]));
 }
-// "10, 21 and 42"
+// A window in closes as the reader is told it, in weeks (about 5 closes a week): 10 → 2, 21 → 4, 42 → 8. The user: "why
+// user needs to process both 10 21 and 41 days, when we could just show 2,4,8 weeks".
+const slWeeks = (closes) => Math.round(closes / 5);
+// "2, 4 and 8"
 const slAndList = (items) => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
 const slFundName = (fund) => fund === 'cash' ? 'cash' : fund.toUpperCase();
 // A fund's name in its colour, the one its lines wear on the charts (js/data.js FUND_COLORS; the user: "use
@@ -1296,7 +1299,7 @@ function slMixMarkup(rows, data) {
     if (parts) ranked.push({ s, parts, recent: now.recent, share: 0 });
     else unknown.push(s.name);
   }
-  if (!ranked.length) return { bar: slMixBar(`<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${longest} closes</span>`), card: '' };
+  if (!ranked.length) return { bar: slMixBar(`<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${slWeeks(longest)} weeks</span>`), card: '' };
   for (const closes of SL_MIX_WINDOWS) {
     const top = d3.sort(ranked, (a, b) => b.recent[closes] - a.recent[closes]).slice(0, SL_MIX_TOP);
     for (const r of top) r.share += 1 / top.length / SL_MIX_WINDOWS.length;
@@ -1322,15 +1325,15 @@ function slSignedPct(fraction) {
 // The ⓘ's card: what the mix is, every fund in it, a row for each strategy in it (its share, what it holds, its return
 // over each window), and the strategies left out.
 function slMixCardHtml(inMix, funds, unknown, count, close) {
-  const weeks = SL_MIX_WINDOWS.map(closes => Math.round(closes / 5));
+  const weeks = SL_MIX_WINDOWS.map(slWeeks);
   // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css).
   const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${slPartsHtml(r.parts)}</span></td><td class="sl-mix-card-holds">${slPartsHtml(r.parts)}</td>`
     + `${SL_MIX_WINDOWS.map(closes => `<td class="num">${slSignedPct(r.recent[closes])}</td>`).join('')}</tr>`).join('');
-  return `<p>The ${SL_MIX_TOP} strategies with the best return over the last ${slAndList(SL_MIX_WINDOWS)} closes (about ${slAndList(weeks)} weeks), out of the ${count} in the library, and what they hold after ${close}.</p>`
+  return `<p>The ${SL_MIX_TOP} strategies with the best return over the last ${slAndList(weeks)} weeks, out of the ${count} in the library, and what they hold after ${close}.</p>`
     + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the mix, split evenly between its ${SL_MIX_TOP}, so a strategy on every list has ${slWholePct(1 / SL_MIX_TOP)}. Returns leave out deposits; cash earns each strategy's own interest.</p>`
     + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundHtml(fund)}</span>`).join('')}</div>`
     + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th>${weeks.map(w => `<th class="num">${w} wk</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
-    + (unknown.length ? `<p class="sl-mix-card-note">Left out, holdings its log does not give at every close of the last ${d3.max(SL_MIX_WINDOWS)}: ${_escHtml(unknown.join(', '))}</p>` : '');
+    + (unknown.length ? `<p class="sl-mix-card-note">Left out, holdings its log does not give at every close of the last ${slWeeks(d3.max(SL_MIX_WINDOWS))} weeks: ${_escHtml(unknown.join(', '))}</p>` : '');
 }
 // The card, one for the page, made on first use and placed under the ⓘ (above it when there is more room there),
 // inside the window; taller than the room there, it scrolls. It shows while the ⓘ is hovered or focused (a tap
