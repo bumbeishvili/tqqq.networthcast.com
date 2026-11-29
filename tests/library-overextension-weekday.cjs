@@ -89,7 +89,8 @@ for (const d of DAYS.slice(1)) {
   vm.createContext(page);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
   const card = page.LIBRARY.find(e => e.n === 114), order = page.LIBRARY.map(e => e.n);
-  ck('the card: its name, runnable, beside Bare overextension', !!card && card.name === mine.name && card.runnable === true && !card.hidden && order[order.indexOf(114) - 1] === 26, card && card.name);
+  // Hidden on 29 November 2026 (the user: "no edge, remove it"): off the catalog, still runnable for saved copies.
+  ck('the card: its name, runnable, hidden, beside Bare overextension', !!card && card.name === mine.name && card.runnable === true && card.hidden === true && order[order.indexOf(114) - 1] === 26, card && card.name);
   const facts = ['TQQQ', 'SQQQ', '54%', '240', 'Tuesday', 'any day'].filter(f => !card.rules.includes(f));
   ck('the card\'s rules name the funds, the line and the day', !facts.length, facts.join());
 }
