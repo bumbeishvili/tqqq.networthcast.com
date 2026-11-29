@@ -5054,6 +5054,62 @@ const FIT_2010_2025_DEFAULTS = {
   bigRise: 8.5, bigDrop: 16.5, dipDay: 4, dipUnder: 51.5, dipUnderMax: 73.5, dipSellDay: 4, lateFund: "soxs", lateBackDay: 2, lateRsiSkip: true, lateRsiDays: 18, lateRsiLevel: 42, lateLagDays: 15, lateLagBy: 1, lateTrend: false, lateTrendDays: 37 };
 const FIT_2010_2025_LATE_WEEK = { section: "Late-week SOXS", trendTip: "Off here.",
   tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, it buys a fund at one weekday's close and sells it at another's." };
+// ===== SOXL while semis are cheap (withRunUpSoxl), from Bare Run-up switch =====
+// The user, 29 November 2026: "that bare run up switch had interesting edge ... try to integrate strength in our
+// frontier strategies where it matches in their weaknesses", then "If we are integrating it either in 10-25 or 84-25
+// strategies, their counterparts should also get it", "Ok, let's integrate", "override it". Run-up switch's strongest
+// state: SOXL while SOXX is no more than 21.5% above both its closes 294 and 440 trading days back made 324.6% a year
+// on 2010-2025. Here that state turns the strategy's final TQQQ (its rules', a Monday or Big-days trade, a late-week
+// trade) into SOXL. On the holdings of 2010-2025 (scratchpad mixbt/runup-*.cjs): 10-25 - TQQQ-QQQ floor turns +40.9
+// points a year at no extra drawdown, 84-25 - TQQQ-QQQ floor turns +25.1, 84-25 - SOXL, TQQQ, QQQ +28.3; across 45
+// nudged signals (lookbacks +-10%, level 16.5-26.5%) at worst +20.4, +12.2 and +10.9, and up in both halves. On
+// 10-25 - SOXL, TQQQ it lost 9.1 points (its own lead rule already picks SOXL), so there the setting is off. Off, a
+// strategy trades as before, row for row.
+const RU_DAYS = [50, 63, 84, 100, 126, 150, 175, 200, 225, 252, 275, 294, 300, 325, 350, 378, 400, 420, 440, 460, 480, 504, 550, 600, 650, 700, 756];
+const RU_FUNDS = ["soxx", "soxl", "qqq", "tqqq", "spy", "sso", "qld", "spxl", "gld"];
+function withRunUpSoxl(base, spec) {
+  const once = (text, find, repl, what) => {
+    const at = text.indexOf(find);
+    if (at < 0 || text.indexOf(find, at + 1) >= 0) throw new Error(`withRunUpSoxl(${spec.name}): ${what} must appear exactly once in the base`);
+    return text.slice(0, at) + repl + text.slice(at + find.length);
+  };
+  const on = { runUpSoxl: true };
+  const params = `,
+    { section: "SOXL while semis are cheap" },
+    { id: "runUpSoxl", label: "SOXL while semis are cheap", tip: "Yes: SOXL is held wherever the strategy would hold TQQQ, while semis are cheap.\\nCheap: the fund below is no more than the level above both its past closes.\\nThis is the strongest part of Bare Run-up switch.", text: "Hold SOXL instead of TQQQ while semis are cheap: {}.", type: "bool", default: false, options: [
+      { value: true, label: "Yes" }, { value: false, label: "No" } ] },
+    { id: "runUpSignal", label: "Semis read on", tip: "The fund whose past closes say whether semis are cheap.", text: "Cheap: {}'s close is no more than", when: ${JSON.stringify(on)}, default: "soxx", options: ${JSON.stringify(RU_FUNDS.map(f => ({ value: f, label: f.toUpperCase() })))} },
+    { id: "runUpLevel", label: "Above by no more than (%)", tip: "How far above its past closes the fund can be and still count as cheap.", text: "{} above both its close", unit: "%", when: ${JSON.stringify(on)}, default: 21.5, options: ${JSON.stringify(Array.from({ length: 121 }, (_, k) => k / 2))} },
+    { id: "runUpNear", label: "Nearer close (trading days back)", tip: "How many trading days back the nearer past close is.", text: "{} trading days back", when: ${JSON.stringify(on)}, default: 294, options: ${JSON.stringify(RU_DAYS)} },
+    { id: "runUpFar", label: "Farther close (trading days back)", tip: "How many trading days back the farther past close is.", text: "and its close {} days back.", when: ${JSON.stringify(on)}, default: 440, options: ${JSON.stringify(RU_DAYS)} }`;
+  let t = once(base, '\n  ],\n  columns: [', params + '\n  ],\n  columns: [', 'the end of the settings');
+  const priceLine = '    const priceOf = (id, i) => (id === "cash" || !data[id]) ? 0 : (data[id][i] || 0);\n';
+  t = once(t, priceLine, priceLine + `    // SOXL while semis are cheap (withRunUpSoxl): the fund's close no more than the level above both past closes.
+    const RU_ON = p.runUpSoxl === true, RU_SIG_ID = p.runUpSignal || "soxx", RU_SIG = data[RU_SIG_ID];
+    const RU_NEAR = Math.max(1, Math.round(+p.runUpNear || 294)), RU_FAR = Math.max(1, Math.round(+p.runUpFar || 440)), RU_LEVEL = p.runUpLevel == null ? 21.5 : +p.runUpLevel;
+    if (RU_ON && !RU_SIG) throw new Error("No prices for " + RU_SIG_ID.toUpperCase() + " (data." + RU_SIG_ID + ")");
+    const ruAbove = (i, L) => (i - L >= 0 && RU_SIG[i] > 0 && RU_SIG[i - L] > 0 ? (RU_SIG[i] / RU_SIG[i - L] - 1) * 100 : null);
+    const ruCheap = (i) => { if (!RU_ON) return false; const a = ruAbove(i, RU_NEAR), b = ruAbove(i, RU_FAR); return a !== null && b !== null && !(a > RU_LEVEL) && !(b > RU_LEVEL); };
+`, 'the price lookup');
+  const swap = '      if (want === "tqqq" && ruCheap(i) && priceOf("soxl", i) > 0) want = "soxl";\n';
+  if (t.includes('      want = lateWeek(i, want);\n')) t = once(t, '      want = lateWeek(i, want);\n', '      want = lateWeek(i, want);\n' + swap, 'the last holding step');
+  else t = once(t, '      const want = bigDay(i, tmHold(i, capSq(i, wantNow(i))));\n', '      let want = bigDay(i, tmHold(i, capSq(i, wantNow(i))));\n' + swap, 'the holding decision');
+  // The trade's reason: why SOXL, then the rules' own reason (for TQQQ, when the cheap semis alone made it SOXL).
+  const r = t.indexOf('const reason = (i, w) => ');
+  if (r < 0 || t.indexOf('const reason = (i, w) => ', r + 1) >= 0) throw new Error(`withRunUpSoxl(${spec.name}): the trade reason must appear exactly once in the base`);
+  const lineStart = t.lastIndexOf('\n', r) + 1, indent = t.slice(lineStart, r), lineEnd = t.indexOf('\n', r) + 1;
+  t = t.slice(0, r) + 'const reasonBeforeRunUp = (i, w) => ' + t.slice(r + 'const reason = (i, w) => '.length, lineEnd)
+    + indent + 'const reason = (i, w) => w === "soxl" && ruCheap(i) ? "semis are cheap: " + RU_SIG_ID.toUpperCase() + " " + ruAbove(i, RU_NEAR).toFixed(1) + "% above its close " + RU_NEAR + " trading days back and " + ruAbove(i, RU_FAR).toFixed(1) + "% above " + RU_FAR + " back, both no more than " + RU_LEVEL + "%; " + reasonBeforeRunUp(i, typeof soxlOnAt !== "undefined" && soxlOnAt[i] ? w : "tqqq") : reasonBeforeRunUp(i, w);\n'
+    + t.slice(lineEnd);
+  t = once(t, 'action: action, note: note,', 'action: action, note: note, ruNear: RU_ON ? ruAbove(i, RU_NEAR) : null, ruFar: RU_ON ? ruAbove(i, RU_FAR) : null, ruLevel: RU_ON ? RU_LEVEL : null,', 'the log row');
+  if (!t.endsWith('    return res;\n  }\n}')) throw new Error(`withRunUpSoxl(${spec.name}): the base must end with its result`);
+  return t.slice(0, -'    return res;\n  }\n}'.length)
+    // The chart's panel, from the settings: this end can sit in a wrapper outside the run that read them.
+    + '    if (p.runUpSoxl === true) { const ruName = (p.runUpSignal || "soxx").toUpperCase(); res.lines.push({ key: "ruNear", label: ruName + " above its close " + Math.max(1, Math.round(+p.runUpNear || 294)) + " days back", unit: "%", group: "Semis run-up" }, { key: "ruFar", label: ruName + " above its close " + Math.max(1, Math.round(+p.runUpFar || 440)) + " days back", unit: "%", group: "Semis run-up" }, { key: "ruLevel", label: "Cheap at or under", unit: "%", group: "Semis run-up" }); }\n'
+    + '    return res;\n  }\n}';
+}
+// Fit gets the setting, off, so its copies below (#74, #76) are built with it; #76 turns it on.
+CODE[53] = withRunUpSoxl(CODE[53], { name: "SOXL, TQQQ, QQQ - 1983 fit" });
 // A late-week text as #53's spec writes it into the settings, and as #74's does. (The weekend check's tip quoted each
 // copy's own Monday averages until 29 November 2026; no tip quotes study figures since.)
 const lateWeekTexts = (late) => [
@@ -5082,7 +5138,8 @@ const FIT_1984_2025 = "84-25 - SOXL, TQQQ, QQQ";   // was "SOXL, TQQQ, QQQ - 198
 const FIT_1984_2025_DEFAULTS = {
   lookbackDays: 555, startAvgDays: 49, topLead: 132, topDays: 63, backLead: 27, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
   sqqqMaxDays: 3, nfciVeto: 0.27, soxlLeadDays: 220, soxlLeadEnter: 10, soxlSell: "turn", soxlTrail: 65, soxlTrailFrom: -15, soxlConfirm: 100, bigRise: 14.5, bigDrop: 21.5,
-  dipUnder: 33, dipUnderMax: 68, dipSellDay: 1, lateRsiSkip: true, lateRsiLevel: 29.5, lateLagDays: 11, lateLagBy: 4.5, lateTrendDays: 38 };
+  dipUnder: 33, dipUnderMax: 68, dipSellDay: 1, lateRsiSkip: true, lateRsiLevel: 29.5, lateLagDays: 11, lateLagBy: 4.5, lateTrendDays: 38,
+  runUpSoxl: true };   // SOXL while semis are cheap (withRunUpSoxl), 29 November 2026
 const FIT_1984_2025_LATE_WEEK = { section: "Late-week SQQQ", trendTip: "On here, at 38 days.",
   tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, it buys a fund at one weekday's close and sells it at another's." };
 CODE[76] = fitWithDefaults(76, FIT_1984_2025, FIT_1984_2025_DEFAULTS, FIT_1984_2025_LATE_WEEK);
@@ -6609,6 +6666,8 @@ CODE[49] = withDefaults(BUY_BACK_TURN_BASE, { name: "10-25 - Extend buy-back tur
 const TQQQ_QQQ_TURN_BASE = CODE[50];
 CODE[50] = withDefaults(TQQQ_QQQ_TURN_BASE, { name: "10-25 - TQQQ-QQQ floor turns", defaults: {
   lookbackDays: 553, startAvgDays: 66, topLead: 124, topDays: 18, floorLead: 9, floorBackDays: 5, floorBackCloses: 2, deepLead: -32.5, overPct: 53.5, overWindow: 234, bigRise: 8.6, bigDrop: 16.3, splitDays: false } });
+// SOXL while semis are cheap, on (withRunUpSoxl, above #74); 84-25 - TQQQ-QQQ floor turns below inherits it.
+CODE[50] = withDefaults(withRunUpSoxl(CODE[50], { name: "10-25 - TQQQ-QQQ floor turns" }), { name: "10-25 - TQQQ-QQQ floor turns", defaults: { runUpSoxl: true } });
 CODE[45] = withDefaults(BUY_BACK_BASE, { name: "10-25 - Stretch buy-back", defaults: {
   window: 234, overPct: 53.5, park: "soxs", crashAsset: "gld", confirmDays: 35, dipReentry: 97, sliceStop: 6.5, sliceCap: 2, splitDays: false } });
 

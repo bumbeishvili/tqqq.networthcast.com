@@ -3,7 +3,8 @@
  * copy after two picks on the map of 1984 to 2025, the second set as the defaults on 26 November 2026 (the #76 section of
  * js/strategy-library-code.js).
  * Pure Node — no browser/server. Checks, on the repo's own price history:
- *   1. its settings are #53's, in the same order, with the 28 defaults moved and no other;
+ *   1. its settings are #53's, in the same order, with the 28 defaults moved and no other, and "SOXL while semis are
+ *      cheap" on (29 November 2026);
  *   2. it trades as #53 does with those 28 set by hand, row for row, with a lump sum, with contributions
  *      and a withdrawal, and with one trade per day;
  *   3. its texts are #53's but for its name and the three late-week texts that state facts of a strategy's
@@ -23,11 +24,13 @@ const ck = (name, ok, detail) => {
 };
 
 const FIT = 53, MINE = 76;
-// The 28 settings that differ from #53's: the second pick's 20 and the first pick's others.
+// The 28 settings that differ from #53's: the second pick's 20 and the first pick's others; and since 29 November
+// 2026 "SOXL while semis are cheap" (withRunUpSoxl), on here and off in #53.
 const MOVED = {
   lookbackDays: 555, startAvgDays: 49, topLead: 132, topDays: 63, backLead: 27, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
   sqqqMaxDays: 3, nfciVeto: 0.27, soxlLeadDays: 220, soxlLeadEnter: 10, soxlSell: 'turn', soxlTrail: 65, soxlTrailFrom: -15, soxlConfirm: 100, bigRise: 14.5, bigDrop: 21.5,
   dipUnder: 33, dipUnderMax: 68, dipSellDay: 1, lateRsiSkip: true, lateRsiLevel: 29.5, lateLagDays: 11, lateLagBy: 4.5, lateTrendDays: 38,
+  runUpSoxl: true,
 };
 const { dates, tqqq: T, soxl: SOXL } = data, at = d => dates.findIndex(x => x >= d);
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
@@ -45,7 +48,7 @@ const pct = v => (v * 100).toFixed(1) + '%';
   ck('#53\'s settings, in the same order', ids.join() === settingsOf(fit).map(p => p.id).join(), ids.join());
   const d = defaultsOf(mine), d53 = defaultsOf(fit);
   const moved = ids.filter(id => JSON.stringify(d[id]) !== JSON.stringify(d53[id]));
-  ck('the 28 defaults moved, and no other', moved.length === 28 && moved.slice().sort().join() === Object.keys(MOVED).sort().join() && moved.every(id => d[id] === MOVED[id]),
+  ck('the 28 defaults and the run-up moved, and no other', moved.length === 29 && moved.slice().sort().join() === Object.keys(MOVED).sort().join() && moved.every(id => d[id] === MOVED[id]),
     moved.map(id => `${id} ${JSON.stringify(d53[id])} -> ${JSON.stringify(d[id])}`).join(', '));
   const byId = Object.fromEntries(settingsOf(mine).map(p => [p.id, p]));
   ck('each of them is one of its setting\'s own choices', Object.entries(MOVED).every(([id, v]) => byId[id].options.some(o => (o && typeof o === 'object' ? o.value : o) === v)));
@@ -55,7 +58,7 @@ const pct = v => (v * 100).toFixed(1) + '%';
 {
   const monthly = Object.fromEntries(dates.slice(Y2010 + 1, END + 1).filter((date, k, all) => k === 0 || all[k - 1].slice(0, 7) !== date.slice(0, 7)).map(date => [date, 4000]));
   const withMoney = { ...monthly, '2020-06-15': -50000 };
-  ck('a lump sum from 1984: #53 with the 28, row for row', sameRows(run(mine, {}, { from: Y84 }), run(fit, MOVED, { from: Y84 })));
+  ck('a lump sum from 1984: #53 with the 29, row for row', sameRows(run(mine, {}, { from: Y84 }), run(fit, MOVED, { from: Y84 })));
   ck('contributions and a withdrawal: row for row', sameRows(run(mine, {}, { contributions: withMoney }), run(fit, MOVED, { contributions: withMoney })));
   ck('one trade per day: row for row', sameRows(run(mine, { splitDays: true }), run(fit, { ...MOVED, splitDays: true })));
   ck('and the two differ at their defaults, so the checks above can fail', !sameRows(run(mine), run(fit)));
@@ -89,12 +92,14 @@ const pct = v => (v * 100).toFixed(1) + '%';
 // ---- 4. The user's note ----
 {
   ck('1984 to 2025: #53\'s max drawdown 87.1%, as the note\'s "before"', pct(fallOf(run(fit, {}, { from: Y84 }))) === '87.1%', pct(fallOf(run(fit, {}, { from: Y84 }))));
-  ck('and its own 54.7%, as the second note\'s "after"', pct(fallOf(run(mine, {}, { from: Y84 }))) === '54.7%', pct(fallOf(run(mine, {}, { from: Y84 }))));
+  ck('and its own 54.7%, as the second note\'s "after" (the run-up off)', pct(fallOf(run(mine, { runUpSoxl: false }, { from: Y84 }))) === '54.7%', pct(fallOf(run(mine, { runUpSoxl: false }, { from: Y84 }))));
+  ck('with the run-up on, as the default: 63.3%', pct(fallOf(run(mine, {}, { from: Y84 }))) === '63.3%', pct(fallOf(run(mine, {}, { from: Y84 }))));
 }
 
 // ---- 5. SOXL, as the card says ----
 {
-  const log = run(mine, {}, { from: Y84 }), avg100 = i => SOXL.slice(i - 99, i + 1).reduce((s, v) => s + v, 0) / 100;
+  // The lead rule's own SOXL: the run-up off (its SOXL while semis are cheap does not wait for the average).
+  const log = run(mine, { runUpSoxl: false }, { from: Y84 }), avg100 = i => SOXL.slice(i - 99, i + 1).reduce((s, v) => s + v, 0) / 100;
   const inSoxl = log.filter(r => r.held === 'SOXL');
   ck('SOXL is held, and only at closes over its 100-day average', inSoxl.length > 100 && inSoxl.every(r => { const i = at(r.date); return SOXL[i] > avg100(i); }), `${inSoxl.length} closes`);
   const level = run(mine, { soxlSell: 'level' }, { from: Y84 });

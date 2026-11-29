@@ -11,6 +11,8 @@
  *      switch over two days;
  *   3. the map's numbers, on the app's own rate, at the pick and before; $100K once;
  *   4. the card: the new name, the old one kept for saved copies, rules at the pick with its Big days numbers.
+ * #50 has "SOXL while semis are cheap" since 29 November 2026 (withRunUpSoxl), on: checks 1-3 read it with that off,
+ * and its figures with it on are checked too.
  *
  *   node tests/library-turn-picks.cjs
  */
@@ -43,7 +45,7 @@ const PICKS = [
       /Big days: after TQQQ rises 8\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 16\.4% or more in a day, buy TQQQ and sell at the next close\.$/] },
   { n: 50, name: '10-25 - TQQQ-QQQ floor turns', former: 'TQQQ vs QQQ + Turnaround Monday', base: 'TQQQ_QQQ_TURN_BASE',
     moved: { lookbackDays: 553, startAvgDays: 66, topLead: 124, topDays: 18, floorLead: 9, floorBackDays: 5, floorBackCloses: 2, deepLead: -32.5, overPct: 53.5, overWindow: 234, bigRise: 8.6, bigDrop: 16.3, splitDays: false },
-    map: '172.7%, 37.3%', before: '146.7%, 38.3%', lump: '170.4%, 41.2%',
+    map: '172.7%, 37.3%', before: '146.7%, 38.3%', lump: '170.4%, 41.2%', runUp: { map: '214.3%, 39.8%', lump: '211.3%, 41.3%' },
     rules: [/1\.9 to 2\.5 years ago/, /Ceiling: at 124% ahead \(TQQQ grew 2\.24 times as much as QQQ\), switch to SQQQ for up to 18 days, then cash\. Back to TQQQ at 25% ahead\./,
       /Floor: under 9% ahead, sell to cash\. Within 5 days of the break, 2 closes in a row at 11% ahead or more buy TQQQ back; after that, 5 closes in a row at 25% ahead\./, /Deep buy: at 32\.5% behind/, /more than 53\.5% above its 234-day median/,
       /Hold SQQQ at most 40 days/, /falls 25%/, /NFCI\) is above 0\.5\./, /A switch between two funds sells and buys at the same close\./, /closes a Monday under the prior day's low/,
@@ -68,7 +70,9 @@ for (const pick of PICKS) {
   // ---- 1. The defaults ----
   const d = defaultsOf(mine), was = defaultsOf(base);
   ck(`${tag}: the new name, the old code name kept for saved copies`, mine.name === pick.name && base.name === pick.former, mine.name);
-  ck(`${tag}: the settings are the code's before`, settingsOf(mine).map(p => p.id).join() === settingsOf(base).map(p => p.id).join());
+  // "SOXL while semis are cheap" (withRunUpSoxl) adds its five settings after the code's own; off, the code trades as before.
+  const RUN_UP_IDS = ['runUpSoxl', 'runUpSignal', 'runUpLevel', 'runUpNear', 'runUpFar'], off = pick.runUp ? { runUpSoxl: false } : {};
+  ck(`${tag}: the settings are the code's before${pick.runUp ? ', then the run-up\'s five' : ''}`, settingsOf(mine).map(p => p.id).join() === settingsOf(base).map(p => p.id).concat(pick.runUp ? RUN_UP_IDS : []).join());
   const wrong = Object.keys(was).filter(id => JSON.stringify(d[id]) !== JSON.stringify(id in pick.moved ? pick.moved[id] : was[id]));
   ck(`${tag}: the ones the pick moved, the rest kept`, wrong.length === 0 && Object.keys(pick.moved).every(id => JSON.stringify(was[id]) !== JSON.stringify(pick.moved[id])), wrong.map(id => `${id} ${d[id]}`).join(', '));
   const byId = Object.fromEntries(settingsOf(mine).map(p => [p.id, p]));
@@ -80,23 +84,26 @@ for (const pick of PICKS) {
   // ---- 2. The code before at the pick, row for row ----
   const withMoney = { ...firstCloses(4000), '2020-06-15': -50000 };
   [['a lump sum', {}, {}], ['contributions and a withdrawal', {}, withMoney], ['a switch over two days', { splitDays: true }, {}]].forEach(([what, settings, contributions]) => {
-    ck(`${tag}, ${what}: the code before at the pick, row for row`, sameRows(run(mine, settings, contributions).log, run(base, { ...pick.moved, ...settings }, contributions).log));
+    ck(`${tag}, ${what}: the code before at the pick, row for row${pick.runUp ? ' (the run-up off)' : ''}`, sameRows(run(mine, { ...off, ...settings }, contributions).log, run(base, { ...pick.moved, ...settings }, contributions).log));
   });
 
   // ---- 3. The map's numbers ----
   // The map's rate is the chart's (cfgMoneyWeightedCAGR -> moneyWeightedCAGR in js/metrics.js): the strategy gets each $3K
   // at the month's first close, the rate counts it at the month's last (the page's monthlyData rows).
   const contributions = firstCloses(3000);
-  const mapRate = (strategy) => {
-    const log = run(strategy, {}, contributions, 80000).log, final = log[log.length - 1].value;
+  const mapRate = (strategy, settings = {}) => {
+    const log = run(strategy, settings, contributions, 80000).log, final = log[log.length - 1].value;
     const rate = moneyWeightedCAGR(80000, 3000, 0, dates[START], dates[END], years(dates[START], dates[END]), final, monthEnds, 80000 + 3000 * Object.keys(contributions).length);
     return `${rate.toFixed(1)}%, ${(fallOf(log) * 100).toFixed(1)}%`;
   };
-  ck(`${tag}: $80K and $3K a month at the pick: ${pick.map}`, mapRate(mine) === pick.map, mapRate(mine));
+  ck(`${tag}: $80K and $3K a month at the pick: ${pick.map}`, mapRate(mine, off) === pick.map, mapRate(mine, off));
+  if (pick.runUp) ck(`${tag}: and with the run-up on, as the default: ${pick.runUp.map}`, mapRate(mine) === pick.runUp.map, mapRate(mine));
   ck(`${tag}: the settings before: ${pick.before}`, mapRate(base) === pick.before, mapRate(base));
-  const lump = run(mine).log, perYear = Math.pow(lump[lump.length - 1].value / lump[0].value, 1 / years(lump[0].date, lump[lump.length - 1].date)) - 1;
+  const lump = run(mine, off).log, perYear = Math.pow(lump[lump.length - 1].value / lump[0].value, 1 / years(lump[0].date, lump[lump.length - 1].date)) - 1;
   const lumpText = `${(perYear * 100).toFixed(1)}%, ${(fallOf(lump) * 100).toFixed(1)}%`;
   ck(`${tag}: $100K once: ${pick.lump}`, lumpText === pick.lump, lumpText);
+  if (pick.runUp) { const on = run(mine).log, y = Math.pow(on[on.length - 1].value / on[0].value, 1 / years(on[0].date, on[on.length - 1].date)) - 1, t = `${(y * 100).toFixed(1)}%, ${(fallOf(on) * 100).toFixed(1)}%`;
+    ck(`${tag}: $100K once with the run-up on: ${pick.runUp.lump}`, t === pick.runUp.lump, t); }
 
   // ---- 4. The card ----
   const card = page.LIBRARY.find(e => e.n === pick.n);

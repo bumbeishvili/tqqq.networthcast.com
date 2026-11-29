@@ -25,6 +25,9 @@ const ck = (name, ok, detail) => {
 const FIT = 53, STEADY = 71;
 const CEILING = 100, SOXL_EXIT = 10;   // #71's two changed defaults
 const PILE_IDS = ['soxlPile', 'pileHandover', 'pileFloor'];
+// #53 gained "SOXL while semis are cheap" (withRunUpSoxl) on 29 November 2026, after #71 was made from it: off in #53,
+// absent here.
+const RUN_UP_IDS = ['runUpSoxl', 'runUpSignal', 'runUpLevel', 'runUpNear', 'runUpFar'];
 const LEFT_ALONE = ['topLead', 'backLead', 'bearUnder', 'bearSlope', 'bearCloses', 'sqqqMaxDays', 'nfciVeto', 'soxlSell', 'soxlLeadExit', 'soxlTrail', 'soxlTrailFrom'];
 const START = data.dates.findIndex(d => d >= '2010-01-04'), END = data.dates.findIndex(d => d > '2025-12-31') - 1;
 const run = (n, settings, contributions) => { const strategy = strategyOf(n); return strategy.run(data, { ...testDefaults(n, defaultsOf(strategy)), ...settings, initial: 100000, contributions, startIdx: START, endIdx: END, dailyDisplay: true }); };
@@ -34,7 +37,7 @@ const fit = strategyOf(FIT), steady = strategyOf(STEADY);
 // ---- 1. The settings ----
 {
   const fitIds = settingsOf(fit).map(param => param.id), ids = settingsOf(steady).map(param => param.id);
-  ck('its settings are #53\'s less the pile\'s three, in the same order', ids.join() === fitIds.filter(id => !PILE_IDS.includes(id)).join(), ids.join());
+  ck('its settings are #53\'s less the pile\'s three and the run-up\'s five, in the same order', ids.join() === fitIds.filter(id => !PILE_IDS.includes(id) && !RUN_UP_IDS.includes(id)).join(), ids.join());
   ck('it has no contributions section', !steady.params.some(param => /Contributions/.test(param.section || '')));
   const fitDefaults = testDefaults(FIT, defaultsOf(fit)), defaults = defaultsOf(steady);
   const moved = ids.filter(id => JSON.stringify(defaults[id]) !== JSON.stringify(fitDefaults[id]));

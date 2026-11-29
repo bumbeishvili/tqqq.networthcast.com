@@ -65,9 +65,11 @@ const PICKS = [
       /When TQQQ closes 7% under its 90-day moving average, after 4 closes in a row under that average and while the average rises less than 87% a year/,
       /sell to GLD, and buy TQQQ back once the price recovers above that level\. Checked daily; a switch sells and buys at the same close\./,
       /\n\nAs settings: every setting of 10-25 - Min - Overextension \+ crash exit\.$/] },
+  // #80 with "SOXL while semis are cheap" on since 29 November 2026 (withRunUpSoxl): before it 95.5%, 51.5% at the pick,
+  // 71.3%, 86.1% before it, 93.1%, 54.8% once and 109.9%, 43.1% on 2010-2025.
   { n: 80, from: 50, name: '84-25 - TQQQ-QQQ floor turns', fromName: '10-25 - TQQQ-QQQ floor turns', tips: [],
     moved: { lookbackDays: 557, startAvgDays: 84, topLead: 106, topDays: 0, backLead: 31, floorLead: 12, floorBackDays: 1, floorBackOver: 0, floorBackCloses: 1, reentryLead: 24, reentryCloses: 2, deepLead: -50.5, overPct: 58, overWindow: 231, sqqqMaxDays: 18, deepGuard: 14.5, nfciVeto: 1.19, bigRise: 13, bigDrop: 20.5 },
-    map: '95.5%, 51.5%', before: '71.3%, 86.1%', lump: '93.1%, 54.8%', since2010: '109.9%, 43.1%',
+    map: '100.3%, 57.5%', before: '79.3%, 86.8%', lump: '96.8%, 61.1%', since2010: '133.9%, 43.2%',
     rules: [/^Hold TQQQ, but step aside when its lead over QQQ, counted from their average price \(a geometric mean\) 1\.9 to 2\.5 years ago/m,
       /Ceiling: at 106% ahead \(TQQQ grew 2\.06 times as much as QQQ\), switch to SQQQ\. Back to TQQQ at 31% ahead\./,
       /Floor: under 12% ahead, sell to cash\. Within 1 day of the break, 1 close at 12% ahead or more buys TQQQ back; after that, 2 closes in a row at 24% ahead\./,
