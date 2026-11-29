@@ -13,6 +13,8 @@
  * map ("include this for 84-25"); #113 "84-25 - Bare Run-up switch" (was "84-25 - Bare SOXL, out after SPY run-ups"): #85 at the user's pick on the same
  * map ("set these two for 84-25 and bare versions"); #127 "84-25 - Bare Williams %R dip" and #128 "84-25 - Bare Down-trend
  * late week": #123 and #118 at the user's picks on the same map ("let's add those two finished strategies as 84-25 - bare").
+ * #129 "84-25 - Bare floor", #130 "84-25 - Bare Steady climb" and #131 "84-25 - Bare Pullback in an up trend": #65, #117 and
+ * #125 at the user's picks on the same map ("set new 84-25 strategy with this", "also set these two for 84-25 version").
  * Pure Node — no browser/server. Checks, for each, on the repo's own price history:
  *   1. its settings are its 10-25 entry's, in the same order, with the ones the pick moved and no other, each an option;
  *   2. it trades as that entry does with those set by hand, row for row: a lump sum from 1984, contributions and a
@@ -128,6 +130,20 @@ const PICKS = [
     moved: { fund: 'qld', sessions: '51', signal: 'soxl', park: 'qid' },
     map: '48.8%, 81.7%', before: '28.7%, 99.7%', lump: '49.1%, 81.7%', since2010: '26.3%, 63.8%',
     rules: [/Holds QLD, and QID for Friday and Monday sessions after SOXL closed under its 2-day average/] },
+  // #129-#131: #65, #117 and #125 at the user's picks on the same map ("set new 84-25 strategy with this", "also set these
+  // two for 84-25 version").
+  { n: 129, from: 65, name: '84-25 - Bare floor', fromName: 'Bare floor', tips: [],
+    moved: { startAvgDays: 127, floorLead: -30, floorBackOver: 1, floorBackCloses: 2, reentryLead: -69, reentryCloses: 12, park: 'psq', splitDays: false },
+    map: '37.6%, 80.2%', before: '28.7%, 100.0%', lump: '36.7%, 80.2%', since2010: '43.8%, 72.6%',
+    rules: [/Holds TQQQ, and PSQ when TQQQ’s lead over QQQ falls more than 30% behind/, /after 12 closes in a row with the lead at −69% or more/, /within 20 days of the break, after 2 closes in a row at −29% or more/] },
+  { n: 130, from: 117, name: '84-25 - Bare Steady climb', fromName: 'Bare Steady climb', tips: [],
+    moved: { fund: 'tqqq', hold: 10, signal: 'sqqq', days: 5, riseMin: -0.5, riseMax: 7.5, rsiDays: 2, rsiMin: 77, rsiMax: 92, park: 'gld', splitDays: true },
+    map: '49.5%, 52.3%', before: '37.7%, 100.0%', lump: '47.3%, 57.5%', since2010: '44.2%, 50.6%',
+    rules: [/Holds GLD, and TQQQ for 10 sessions after SQQQ moved between −0\.5% and \+7\.5% over 5 days with its 2-day RSI between 77 and 92/] },
+  { n: 131, from: 125, name: '84-25 - Bare Pullback in an up trend', fromName: 'Bare test - Pullback in an up trend', tips: [],
+    moved: { fund: 'gld', hold: 3, signal: 'psq', lowDays: 2, trendDays: 60, park: 'qld', splitDays: false },
+    map: '31.7%, 56.8%', before: '20.7%, 80.5%', lump: '27.7%, 71.4%', since2010: '32.9%, 40.2%',
+    rules: [/Holds QLD, and GLD for 3 sessions after PSQ closes under its lowest close of the 2 before it while over its 60-day average/] },
 ];
 const { dates } = data, at = d => dates.findIndex(x => x >= d);
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1;

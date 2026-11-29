@@ -8284,6 +8284,17 @@ CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signa
 // (SOXL), QID while out (SOXS), Friday and Monday (Wednesday to Friday), read on SOXL (QID); 48.7%, 81.7% (29.0%, 99.7%).
 CODE[127] = withDefaults(CODE[123], { name: "84-25 - Bare Williams %R dip", defaults: { signal: "spy", days: 10, buyUnder: -93, sellOver: -80, park: "gld", splitDays: false } });
 CODE[128] = withDefaults(CODE[118], { name: "84-25 - Bare Down-trend late week", defaults: { fund: "qld", sessions: "51", signal: "soxl", park: "qid" } });
+// #129, #130 and #131: #65, #117 and #125 at the user's picks on the same map, strategies of their own (29 November 2026:
+// "set new 84-25 strategy with this", then "also set these two for 84-25 version"). #129: the start price averaged over
+// ±127 days (51), the floor at -30% (5%), back within 20 days after 2 closes (4) 1 point over (2), re-entry after 12
+// closes (4) at -69% (-66%), PSQ after the break (SOXL), one close (two); the map 37.7%, 80.2% (29.0%, 100.0%). #130: TQQQ
+// (SOXS) for 10 sessions (8) after SQQQ (SOXL) moved over 5 days (8) by -0.5% (13.5%) to 7.5% (16%) with its 2-day (5)
+// RSI from 77 (55) to 92 (72), GLD between trades (SOXL), two days (one close); 49.7%, 51.9% (38.1%, 100.0%). #131: GLD
+// (TQQQ) for 3 sessions (5) after PSQ (QQQ) closed under its lowest close of the 2 (3) before it while over its 60-day
+// (200) average, QLD between trades (cash), one close (two); 31.9%, 56.8% (21.0%, 80.4%).
+CODE[129] = withDefaults(CODE[65], { name: "84-25 - Bare floor", defaults: { startAvgDays: 127, floorLead: -30, floorBackOver: 1, floorBackCloses: 2, reentryLead: -69, reentryCloses: 12, park: "psq", splitDays: false } });
+CODE[130] = withDefaults(CODE[117], { name: "84-25 - Bare Steady climb", defaults: { fund: "tqqq", hold: 10, signal: "sqqq", days: 5, riseMin: -0.5, riseMax: 7.5, rsiDays: 2, rsiMin: 77, rsiMax: 92, park: "gld", splitDays: true } });
+CODE[131] = withDefaults(CODE[125], { name: "84-25 - Bare Pullback in an up trend", defaults: { fund: "gld", hold: 3, signal: "psq", lowDays: 2, trendDays: 60, park: "qld", splitDays: false } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get
