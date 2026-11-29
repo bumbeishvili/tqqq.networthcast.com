@@ -23,11 +23,11 @@ const { moneyWeightedCAGR } = require('../js/metrics.js');
 // The ones the user has fitted on the map of 2010-2025: their picks as defaults, "test" out of the name, the old name
 // kept as a former name; the map's measure ($80K and $3K a month) at the pick and at the textbook settings before.
 const FITTED = {
-  84: { name: 'Bare Time-series momentum', defaults: { fund: 'gld', signal: 'spy', lookback: 552, level: 28, hurdle: true, park: 'soxl', splitDays: true }, map: '85.4%, 73.7%',
+  84: { name: 'Bare Return switch', was: 'Time-series momentum', defaults: { fund: 'gld', signal: 'spy', lookback: 552, level: 28, hurdle: true, park: 'soxl', splitDays: true }, map: '85.4%, 73.7%',
     textbook: { fund: 'tqqq', signal: 'qqq', lookback: 252, level: 0, hurdle: false, park: 'cash', splitDays: true }, before: '30.3%, 72.5%' },
-  86: { name: 'Bare Risk-adjusted momentum', defaults: { fund: 'spxl', signal: 'soxx', window: 2, level: -2, lessCash: true, park: 'soxl' }, map: '67.8%, 54.3%',
+  86: { name: 'Bare Risk-adjusted return switch', was: 'Risk-adjusted momentum', defaults: { fund: 'spxl', signal: 'soxx', window: 2, level: -2, lessCash: true, park: 'soxl' }, map: '67.8%, 54.3%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 126, level: 0.5, lessCash: false, park: 'cash' }, before: '26.5%, 70.5%' },
-  87: { name: 'Bare Smooth momentum', defaults: { fund: 'gld', signal: 'spxl', window: 280, level: 16.5, upShare: 54, park: 'soxl' }, map: '81.7%, 73.4%',
+  87: { name: 'Bare Steady-climb switch', was: 'Smooth momentum', defaults: { fund: 'gld', signal: 'spxl', window: 280, level: 16.5, upShare: 54, park: 'soxl' }, map: '81.7%, 73.4%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 252, level: 0, upShare: 52, park: 'cash' }, before: '25.1%, 72.5%' },
   88: { name: 'Bare Distance from the high', defaults: { signal: 'tqqq', outPct: 2.5, window: 2, backPct: 0, park: 'soxl' }, map: '77.4%, 59.5%',
     textbook: { signal: 'qqq', outPct: 10, window: 252, backPct: 7, park: 'cash' }, before: '23.8%, 56.8%' },
@@ -39,7 +39,7 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', window: 20, level: 25, park: 'qqq' }, before: '39.5%, 65.9%' },
   91: { name: 'Bare Volatility trend', defaults: { fund: 'soxl', signal: 'sso', shortDays: 13, longDays: 260, level: 1.02, park: 'gld', splitDays: false }, map: '79.6%, 52.9%',
     textbook: { fund: 'tqqq', signal: 'qqq', shortDays: 10, longDays: 60, level: 1, park: 'cash', splitDays: true }, before: '31.0%, 71.7%' },
-  92: { name: 'Bare Leverage ladder', defaults: { signal: 'soxx', window: 27, level1: 37.5, fundMid: 'soxs', level2: 41, fundHigh: 'soxx', when: 'week' }, map: '81.9%, 51.4%',
+  92: { name: 'Bare Volatility ladder', was: 'Leverage ladder', defaults: { signal: 'soxx', window: 27, level1: 37.5, fundMid: 'soxs', level2: 41, fundHigh: 'soxx', when: 'week' }, map: '81.9%, 51.4%',
     textbook: { signal: 'qqq', window: 20, level1: 20, fundMid: 'qld', level2: 35, fundHigh: 'qqq', when: 'day' }, before: '46.8%, 57.2%' },
   93: { name: 'Bare Drift against drag', defaults: { fund: 'soxl', signal: 'soxx', driftDays: 220, lessRate: true, multiple: 3.2, varDays: 3, park: 'gld', splitDays: false }, map: '67.0%, 44.8%',
     textbook: { fund: 'tqqq', signal: 'qqq', driftDays: 252, lessRate: false, multiple: 2, varDays: 63, park: 'qqq', splitDays: true }, before: '30.3%, 57.0%' },
@@ -67,7 +67,7 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', window: 252, age: 60, park: 'cash' }, before: '29.3%, 69.9%' },
   105: { name: 'Bare Worst day', defaults: { fund: 'soxl', signal: 'qid', window: 2, fall: -1, park: 'tqqq' }, map: '74.8%, 65.6%',
     textbook: { fund: 'tqqq', signal: 'tqqq', window: 20, fall: -10, park: 'cash' }, before: '37.7%, 71.2%' },
-  106: { name: 'Bare Gold against stocks', defaults: { signal: 'qld', riskFund: 'tqqq', window: 2, park: 'soxl' }, map: '80.7%, 63.6%',
+  106: { name: 'Bare Two-fund ratio switch', was: 'Gold against stocks', defaults: { signal: 'qld', riskFund: 'tqqq', window: 2, park: 'soxl' }, map: '80.7%, 63.6%',
     textbook: { signal: 'gld', riskFund: 'spy', window: 200, park: 'cash' }, before: '5.2%, 74.8%' },
   107: { name: 'Bare CUSUM', defaults: { signal: 'qld', drift: 0.59, threshold: 0.5, park: 'soxl' }, map: '104.3%, 57.6%',
     textbook: { signal: 'qqq', drift: 0.1, threshold: 5, park: 'cash' }, before: '18.3%, 81.4%' },

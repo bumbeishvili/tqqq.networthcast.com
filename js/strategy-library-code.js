@@ -251,7 +251,7 @@ function upgradeSavedCode(code) { return upgradeDailyDisplay(upgradeWithdrawalHa
 // for entries renamed since copies of them were made. null for code that is not
 // a library copy. Used by js/saved-configs.js to bring unedited copies up to
 // the current library code at load.
-const LIBRARY_FORMER_NAMES = { 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote', 'Bare Momentum vote', 'Bare SOXL, out after SPY run-ups'], 113: ['84-25 - Bare SOXL, out after SPY run-ups'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 92: ['Bare test - Leverage ladder'], 93: ['Bare test - Drift against drag'], 94: ['Bare test - Autocorrelation regime'], 96: ['Bare test - Credit change'], 97: ['Bare test - Credit spread'], 95: ['Bare test - Four-way rotation'], 98: ['Bare test - Short rate'], 99: ['Bare test - IBS'], 100: ['Bare test - CPPI'], 101: ['Bare test - ADX'], 102: ['Bare test - Efficiency ratio'], 103: ['Bare test - Parabolic SAR'], 104: ['Bare test - Days since the high'], 105: ['Bare test - Worst day'], 106: ['Bare test - Gold against stocks'], 107: ['Bare test - CUSUM'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
+const LIBRARY_FORMER_NAMES = { 57: ['Bare Turnaround Monday'], 58: ['Bare credit veto'], 61: ['Bare crash exit'], 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum', 'Bare Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum', 'Bare Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum', 'Bare Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote', 'Bare Momentum vote', 'Bare SOXL, out after SPY run-ups'], 113: ['84-25 - Bare SOXL, out after SPY run-ups'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 92: ['Bare test - Leverage ladder', 'Bare Leverage ladder'], 93: ['Bare test - Drift against drag'], 94: ['Bare test - Autocorrelation regime'], 96: ['Bare test - Credit change'], 97: ['Bare test - Credit spread'], 95: ['Bare test - Four-way rotation'], 98: ['Bare test - Short rate'], 99: ['Bare test - IBS'], 100: ['Bare test - CPPI'], 101: ['Bare test - ADX'], 102: ['Bare test - Efficiency ratio'], 103: ['Bare test - Parabolic SAR'], 104: ['Bare test - Days since the high'], 105: ['Bare test - Worst day'], 106: ['Bare test - Gold against stocks', 'Bare Gold against stocks'], 107: ['Bare test - CUSUM'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
 const codeName = code => { const m = /^\s*name:\s*"([^"]+)"/m.exec(String(code || '')); return m ? m[1] : null; };
 function libraryEntryOf(code) {
   const name = codeName(code);
@@ -5509,7 +5509,7 @@ ${TM_CHART_ROW}`,
 // #57's defaults since 27 November 2026: the user's pick on the map of 2010-2025 ("set these two as defaults"): a Friday
 // close under SPY's prior close buys TQQQ, the first close over it sells, QLD between trades (were Monday, TQQQ's low
 // and high, cash). With $80K and $3K a month 43.8% a year, max drawdown 45.9% (before: 29.8%, 31.4%).
-CODE[57] = withDefaults(CODE[57], { name: "Bare Turnaround Monday", defaults: { tmDay: 5, tmLevels: "close", tmSignal: "spy", park: "qld" } });
+CODE[57] = withDefaults(CODE[57], { name: "Bare Turnaround day", defaults: { tmDay: 5, tmLevels: "close", tmSignal: "spy", park: "qld" } });
 
 // #58 Bare credit veto: the NFCI rule of #44, #47 and their children as the whole strategy: TQQQ,
 // and another fund while the index reads above the level. No price rule lifts it early (#44's "crash
@@ -5518,7 +5518,7 @@ CODE[57] = withDefaults(CODE[57], { name: "Bare Turnaround Monday", defaults: { 
 // 2025 ("set this default for bare credit veto"): over -0.76 SPXL is held, so it holds SPXL on most
 // closes; they were 0.4, #44's level, and cash, which since 2010 never traded.
 CODE[58] = bareStrategy({
-  name: "Bare credit veto",
+  name: "Bare Credit stress switch",
   params: `    { id: "nfciVeto", label: "Credit veto (NFCI above)", tip: "The Chicago Fed's weekly index of credit stress.\\n0 is average, higher is tighter.\\nEach reading is used a week after its week ends.", text: "Hold TQQQ, and leave it while credit stress (NFCI) is above {}.", default: -0.76, options:
       Array.from({ length: 151 }, (_, k) => +(-1 + 0.02 * k).toFixed(2)) },`,
   columns: `    { key: "nfci", label: "NFCI", tip: "The Chicago Fed's weekly index of credit stress.\\nAbove 0 is tighter than average.\\nEach reading is used a week after its week ends." },`,
@@ -5796,7 +5796,7 @@ CODE[62] = bareStrategy({
 // 53.3%, 60.3% (48.5%, 82.6%); crash exit 69.4%, 62.1% (46.3%, 69.9%); sell line 72.7%, 63.6% (37.7%, 48.1%).
 CODE[59] = withDefaults(CODE[59], { name: "Bare month-end dip", defaults: { dipDay: 6, dipUnder: 5, dipUnderMax: 68, dipSellDay: 3, park: "soxx" } });
 CODE[60] = withDefaults(CODE[60], { name: "Bare big days", defaults: { bigRise: 5 } });
-CODE[61] = withDefaults(CODE[61], { name: "Bare crash exit", defaults: { window: 20, exitPct: -4.5, slopeGate: 76, belowGate: 1, park: "soxl" } });
+CODE[61] = withDefaults(CODE[61], { name: "Bare Below-median switch", defaults: { window: 20, exitPct: -4.5, slopeGate: 76, belowGate: 1, park: "soxl" } });
 CODE[62] = withDefaults(CODE[62], { name: "Bare sell line", defaults: { window: 7, exitPct: -8.5, confirmDays: 1, park: "soxl" } });
 
 // #63 Bare buy-back line: the dip-buy of #45 as a trade of its own. In #45 the line only acts
@@ -7571,15 +7571,15 @@ ${btMixLoop(`          floorValue: floorAt(), share: value > 0 ? (sh[FUND] || 0)
 // and 30.2%, 72.5%). On 1984-2025 it loses everything (a 100% drawdown, 2001 to 2008): fitted to these years.
 // The user's second pick on the map of 2010-2025 (29 November 2026, "set this as default"): 552 days (550), 28% (30%),
 // the short rate added (off), a switch over two days (one close); the map: 86.0% a year, max drawdown 73.7% (80.0%, 73.7%).
-CODE[84] = withDefaults(CODE[84], { name: "Bare Time-series momentum", defaults: { fund: "gld", signal: "spy", lookback: 552, level: 28, hurdle: true, park: "soxl", splitDays: true } });
+CODE[84] = withDefaults(CODE[84], { name: "Bare Return switch", defaults: { fund: "gld", signal: "spy", lookback: 552, level: 28, hurdle: true, park: "soxl", splitDays: true } });
 // #86 and #87 (28 November 2026, "set these two"), six moved each, one trade per day kept on:
 //   #86: SPXL held (TQQQ) while SOXX's (QQQ's) return over 2 days (126), less the short rate (off), over its volatility
 //   is above −2 (0.5), SOXL while out (cash). With $80K and $3K a month on 2010-2025 67.8% a year, max drawdown 54.3%
 //   (26.5%, 70.5% before; the map: 68.3%, 54.3% and 26.7%, 70.5%).
 //   #87: GLD held (TQQQ) while SPXL's (QQQ's) return over 280 days (252) is above 16.5% (0%) and more than 54% (52%) of
 //   those days were up days, SOXL while out (cash). 81.7%, 73.4% (25.1%, 72.5%; the map: 82.2%, 73.4% and 25.0%, 72.4%).
-CODE[86] = withDefaults(CODE[86], { name: "Bare Risk-adjusted momentum", defaults: { fund: "spxl", signal: "soxx", window: 2, level: -2, lessCash: true, park: "soxl" } });
-CODE[87] = withDefaults(CODE[87], { name: "Bare Smooth momentum", defaults: { fund: "gld", signal: "spxl", window: 280, level: 16.5, upShare: 54, park: "soxl" } });
+CODE[86] = withDefaults(CODE[86], { name: "Bare Risk-adjusted return switch", defaults: { fund: "spxl", signal: "soxx", window: 2, level: -2, lessCash: true, park: "soxl" } });
+CODE[87] = withDefaults(CODE[87], { name: "Bare Steady-climb switch", defaults: { fund: "gld", signal: "spxl", window: 280, level: 16.5, upShare: 54, park: "soxl" } });
 // #88 and #89 (28 November 2026, "set these two"), five moved each, one trade per day kept on:
 //   #88: the high read on TQQQ (QQQ) over 2 days (252), out more than 2.5% under it (10%), back within 0% (7%), SOXL
 //   while out (cash): out after a close 2.5% under the one before, back after a close at or over it. With $80K and $3K
@@ -7627,7 +7627,7 @@ CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { f
 //   67.0%, 44.8% (30.3%, 57.0%; the map: 67.7%, 44.8% and 30.5%, 56.9%).
 //   #94, four moved: the autocorrelation of QLD's (QQQ's) returns over 16 days (126) at or above −0.08 (0), GLD
 //   otherwise (QQQ). 67.9%, 48.5% (20.9%, 70.9%; the map: 68.3%, 48.5% and 21.0%, 70.8%).
-CODE[92] = withDefaults(CODE[92], { name: "Bare Leverage ladder", defaults: { signal: "soxx", window: 27, level1: 37.5, fundMid: "soxs", level2: 41, fundHigh: "soxx", when: "week" } });
+CODE[92] = withDefaults(CODE[92], { name: "Bare Volatility ladder", defaults: { signal: "soxx", window: 27, level1: 37.5, fundMid: "soxs", level2: 41, fundHigh: "soxx", when: "week" } });
 CODE[93] = withDefaults(CODE[93], { name: "Bare Drift against drag", defaults: { fund: "soxl", signal: "soxx", driftDays: 220, lessRate: true, multiple: 3.2, varDays: 3, park: "gld", splitDays: false } });
 CODE[94] = withDefaults(CODE[94], { name: "Bare Autocorrelation regime", defaults: { signal: "qld", window: 16, level: -0.08, park: "gld" } });
 // #96 and #97 (28 November 2026, "set these two"):
@@ -7682,7 +7682,7 @@ CODE[105] = withDefaults(CODE[105], { name: "Bare Worst day", defaults: { fund: 
 //   a year, max drawdown 63.6% (5.2%, 74.8% before; the map: 81.6%, 63.6% and 4.9%, 74.7%).
 //   #107, four moved: QLD's (QQQ's) daily returns, drift 0.59% (0.1%), alarm at 0.5% (5%), SOXL while out (cash).
 //   104.3%, 57.6% (18.3%, 81.4%; the map: 104.9%, 57.6% and 18.6%, 81.4%).
-CODE[106] = withDefaults(CODE[106], { name: "Bare Gold against stocks", defaults: { signal: "qld", riskFund: "tqqq", window: 2, park: "soxl" } });
+CODE[106] = withDefaults(CODE[106], { name: "Bare Two-fund ratio switch", defaults: { signal: "qld", riskFund: "tqqq", window: 2, park: "soxl" } });
 CODE[107] = withDefaults(CODE[107], { name: "Bare CUSUM", defaults: { signal: "qld", drift: 0.59, threshold: 0.5, park: "soxl" } });
 // #108 and #109: Bare Distance from the high and Bare Four-way rotation at the user's picks on the map of Q1 1984 to Q4
 // 2025, each a strategy of its own (29 November 2026: "Put this as a new strategy and call it 84-25 bare distance from
