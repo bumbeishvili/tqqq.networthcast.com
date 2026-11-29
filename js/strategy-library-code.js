@@ -7550,7 +7550,9 @@ ${btMixLoop(`          floorValue: floorAt(), share: value > 0 ? (sh[FUND] || 0)
 // (252) is above 30% (0%), SOXL while out (cash), a switch at one close (two days); the short-rate hurdle stays off.
 // With $80K and $3K a month on 2010-2025 79.5% a year, max drawdown 73.7% (30.3%, 72.5% before; the map: 80.0%, 73.7%
 // and 30.2%, 72.5%). On 1984-2025 it loses everything (a 100% drawdown, 2001 to 2008): fitted to these years.
-CODE[84] = withDefaults(CODE[84], { name: "Bare Time-series momentum", defaults: { fund: "gld", signal: "spy", lookback: 550, level: 30, park: "soxl", splitDays: false } });
+// The user's second pick on the map of 2010-2025 (29 November 2026, "set this as default"): 552 days (550), 28% (30%),
+// the short rate added (off), a switch over two days (one close); the map: 86.0% a year, max drawdown 73.7% (80.0%, 73.7%).
+CODE[84] = withDefaults(CODE[84], { name: "Bare Time-series momentum", defaults: { fund: "gld", signal: "spy", lookback: 552, level: 28, hurdle: true, park: "soxl", splitDays: true } });
 // #86 and #87 (28 November 2026, "set these two"), six moved each, one trade per day kept on:
 //   #86: SPXL held (TQQQ) while SOXX's (QQQ's) return over 2 days (126), less the short rate (off), over its volatility
 //   is above −2 (0.5), SOXL while out (cash). With $80K and $3K a month on 2010-2025 67.8% a year, max drawdown 54.3%
