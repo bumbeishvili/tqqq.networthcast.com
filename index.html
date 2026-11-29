@@ -34,7 +34,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.15.4/beautify.min.js" defer></script>
-<link rel="stylesheet" href="styles.css?v=715">
+<link rel="stylesheet" href="styles.css?v=716">
 </head>
 <body>
 
@@ -199,7 +199,7 @@
              filled by renderTxSummary() in js/transactions.js. -->
         <div class="tx-follow" id="tx-follow-row" hidden>
           <label for="select-tx-follow">Day change like</label>
-          <span class="info-icon" tabindex="0" data-tip="Your sheet has values but no holdings, so Portfolio and Profit show this strategy's move since yesterday's close, applied to your latest value.">ⓘ</span>
+          <span class="info-icon" tabindex="0" data-tip="Your sheet has values but no holdings.&#10;Portfolio and Profit use this strategy's move since yesterday's close, applied to your latest value.">ⓘ</span>
           <select class="inline-select" id="select-tx-follow"></select>
         </div>
       </div>
@@ -221,17 +221,17 @@
           <div class="chart-loading-text" id="chart-loading-text">Loading market data&hellip;</div>
         </div>
         <button type="button" id="chart-log-toggle" class="chart-log-toggle" aria-pressed="false" title="Toggle logarithmic Y-axis">log</button>
-        <button type="button" id="chart-inflation-toggle" class="chart-infl-toggle" aria-pressed="false" title="Deinflate every line by ~3%/yr average inflation, so values are shown in constant start-of-view dollars — real growth, not the part that's just prices rising.">deinflated $</button>
+        <button type="button" id="chart-inflation-toggle" class="chart-infl-toggle" aria-pressed="false" title="Take out 3% a year, about average inflation, from every line. Values read in dollars of the first day shown, so you see real growth.">deinflated $</button>
         <!-- Zoom controls (js/chart.js's renderChartZoomUi): a hint, and
              Latest → and Reset zoom after a zoom. -->
         <div class="chart-zoom-ui" id="chart-zoom-ui">
           <span class="chart-zoom-hint" id="chart-zoom-hint"></span>
           <!-- − and +: a touch screen's zoom (js/chart.js, zoomFromEnd). Hidden for a mouse, which has the wheel. -->
           <span class="chart-zoom-steps" id="chart-zoom-steps" hidden>
-            <button type="button" class="chart-zoom-btn" id="chart-zoom-out" aria-label="Zoom out" title="A longer period, ending where this one ends">−</button>
-            <button type="button" class="chart-zoom-btn" id="chart-zoom-in" aria-label="Zoom in" title="A shorter period, ending where this one ends">+</button>
+            <button type="button" class="chart-zoom-btn" id="chart-zoom-out" aria-label="Zoom out" title="Longer period, same end">−</button>
+            <button type="button" class="chart-zoom-btn" id="chart-zoom-in" aria-label="Zoom in" title="Shorter period, same end">+</button>
           </span>
-          <button type="button" class="chart-zoom-btn" id="chart-zoom-latest" hidden title="Exit is before the latest day. Click to slide the period to end on it, at the same length.">Latest →</button>
+          <button type="button" class="chart-zoom-btn" id="chart-zoom-latest" hidden title="Exit is before the latest day. Click to end the period on the latest day, keeping its length.">Latest →</button>
           <button type="button" class="chart-zoom-btn" id="chart-zoom-reset" hidden>Reset zoom</button>
         </div>
       </div>
@@ -453,7 +453,7 @@
         <option value="sso">SSO</option>
         <option value="spxl">SPXL</option><option value="sqqq">SQQQ</option><option value="gld">GLD</option><option value="soxl">SOXL</option><option value="soxx">SOXX</option><option value="soxs">SOXS</option><option value="psq">PSQ</option><option value="qid">QID</option>
       </select>
-      <span class="info-icon" tabindex="0" data-tip="By default the safety slice (your cash %) is held as cash, earning the rate below. Pick QQQ/SPY/etc. instead to hold that slice in that fund — new money and rebalances buy into it, and the cash interest stops applying. Picking a leveraged fund leverages both slices.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="What the safety slice, your cash share, is held in.&#10;Cash earns the cash interest.&#10;A fund: new money and rebalances buy into it, and no cash interest is paid.&#10;A leveraged fund here leverages both slices.">ⓘ</span>
       and use remaining <span id="9sig-stock-pct">60%</span> to buy
       <select class="inline-select" id="select-9sig-underlying">
         <option value="tqqq" selected>TQQQ</option>
@@ -502,7 +502,7 @@
         <option value="20">20.0%</option>
       </select>
       a year.
-      <span class="info-icon" tabindex="0" data-tip="Annual interest the 9sig strategy's idle cash earns between rebalances. Independent of the SMA and Invested Compounded rates.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="Yearly interest on 9sig's idle cash between rebalances.&#10;Separate from the SMA and Invested Compounded rates.">ⓘ</span>
     </div>
 
     <div class="adaptive-line">
@@ -513,7 +513,7 @@
         <option value="quarterly" selected>quarterly</option>
         <option value="yearly">yearly</option>
       </select>
-      <span class="info-icon" tabindex="0" data-tip="How often you rebalance. Classical 9sig is quarterly with a 9% per-quarter target, so the growth rate next to this is read as 'per chosen period' — quarterly + 9% means the target grows 9% every quarter.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="How often you rebalance.&#10;The target growth is per period: quarterly at 9% grows the target 9% a quarter.&#10;Classic 9sig is quarterly at 9%.">ⓘ</span>
       and grow the target by
       <select class="inline-select" id="select-9sig-growth">
         <option value="0.5">0.5%</option>
@@ -672,7 +672,7 @@
         <option value="149">149%</option>
         <option value="150">150%</option>
       </select>.
-      <span class="info-icon" tabindex="0" data-tip="A 9% target growth per quarter is the standard setting for 3× ETFs (TQQQ, SPXL) — drop it for 2× (QLD, SSO).">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="How much the target grows each period.&#10;9% a quarter is standard for 3× funds like TQQQ and SPXL.&#10;Use less for 2× funds like QLD and SSO.">ⓘ</span>
     </div>
     <div class="adaptive-line">
       In a crash, hold instead of selling once the stock has fallen
@@ -719,7 +719,7 @@
         <option value="60">5 years</option>
       </select>
       high.
-      <span class="info-icon" tabindex="0" data-tip="When the stock has fallen this far below its recent peak, skip the usual sell for up to two quarters in a row (standard 9sig is quarterly) so you don't dump at the bottom. The lookback window controls how far back 'recent peak' looks — standard 9sig uses 2 years.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="Once the stock is this far below its past high, 9sig skips the sell.&#10;It skips up to 2 rebalances in a row, so you don't sell at the bottom.&#10;The other choice sets how far back to look for the high. Standard 9sig uses 2 years.">ⓘ</span>
     </div>
     <div class="adaptive-line">
       After a big rally, take profits back down to
@@ -768,7 +768,7 @@
         <option value="500">500%</option>
       </select>
       in one period.
-      <span class="info-icon" tabindex="0" data-tip="If the stock jumps this much in a single quarter (standard 9sig is quarterly), force a rebalance back to your starting stock weight so a runaway spike doesn't leave you too concentrated in the fund. Set to off to let a rally run.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="A gain this big in one period takes profits.&#10;It sells back down to the stock share you picked.&#10;This keeps one big spike from leaving you too heavy in the fund.&#10;Off: let a rally run.">ⓘ</span>
     </div>
     <div class="adaptive-line">
       A buy never spends more than
@@ -784,7 +784,7 @@
         <option value="100">100%</option>
       </select>
       of your cash.
-      <span class="info-icon" tabindex="0" data-tip="When the signal says buy, this caps how much of your cash goes in, so you always keep some spare cash. Standard 9sig spends 90% (keeps 10%). Set to 100% to spend all your cash on every buy.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="The most of your cash one buy can spend, so you keep some spare.&#10;Standard 9sig spends 90% and keeps 10%.&#10;100%: spend all your cash on every buy.">ⓘ</span>
     </div>
     <div class="adaptive-line">
       Each rebalance trade costs
@@ -804,7 +804,7 @@
         <option value="1">1%</option>
       </select>
       in fees and slippage.
-      <span class="info-icon" tabindex="0" data-tip="Trading cost charged on the dollars traded at each rebalance — sells, buys, spike resets, and any contribution deployed straight into stock. 0.02% is a realistic retail estimate; raise it to see how much a wider spread costs.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="Charged on every buy and sell, as a share of the amount traded.">ⓘ</span>
     </div>
   </div>
 </div>
@@ -1127,7 +1127,7 @@
         <option value="10">10</option>
       </select>
       days.
-      <span class="info-icon" tabindex="0" data-tip="Stops jumpy in-and-out trading.&#10;The price must stay on the new side of the line this many days before you trade.&#10;&#10;Example: set to 3 —&#10;if QQQ dips below the line for a day then bounces, you don't sell. It must close below 3 days straight.&#10;&#10;0 = trade the first day it crosses.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="Days in a row the signal must hold before a trade.&#10;It stops jumpy in-and-out trading.&#10;Example: at 3, QQQ must close below the line 3 days in a row to sell.&#10;0: trade the first day it crosses.">ⓘ</span>
     </div>
     <div class="adaptive-line">
       After any trade, wait
@@ -1140,7 +1140,7 @@
         <option value="5">5</option>
       </select>
       trading days before the next.
-      <span class="info-icon" tabindex="0" data-tip="Cash-account settlement (T+N).&#10;&#10;After you buy or sell, the money/shares haven't settled yet — so you can't make the next trade for this many trading days. Models the real broker rule where selling too soon after a buy (or buying right after a sell) isn't allowed.&#10;&#10;Example: set to 2 — sell on Monday, you can't buy back until Wednesday.&#10;&#10;0 = settles instantly (no restriction).">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="Trading days to wait after a trade before the next one.&#10;Like a cash account (T+N): money or shares take this long to settle.&#10;Example: at 2, a Monday sale can buy back on Wednesday at the earliest.&#10;0: no wait.">ⓘ</span>
     </div>
     <div class="adaptive-line">
       Also sell when RSI(<select class="inline-select sma-rsi-win" id="select-sma-rsi-oh-window">
@@ -1173,7 +1173,7 @@
         <option value="28">28</option>
         <option value="29">29</option>
         <option value="30">30</option>
-      </select>)<span class="info-icon" tabindex="0" data-tip="RSI is a 0–100 speed gauge:&#10;• above ~70 = ran up fast, often pulls back&#10;• below ~30 = beaten down, often bounces&#10;&#10;The number inside RSI( ) = how many days it looks back (2–30).&#10;2 = twitchy, reacts to every wiggle. 30 = smooth and slow. 10 is a common middle.&#10;&#10;This is the sell-side RSI only — the buy rule below has its own.">ⓘ</span> is
+      </select>)<span class="info-icon" tabindex="0" data-tip="How many days the RSI looks back.&#10;Fewer days swing faster. 10 is a common middle.&#10;RSI runs 0 to 100.&#10;Over 70 or so, the price often pulls back. Under 30 or so, it often bounces.&#10;This is the sell RSI. The buy rule has its own.">ⓘ</span> is
       <select class="inline-select" id="select-sma-rsi-oh">
         <option value="10">above 10</option>
         <option value="15">above 15</option>
@@ -1247,7 +1247,7 @@
         <option value="90">below 90</option>
         <option value="0">at any level (off)</option>
       </select>
-      <span class="info-icon" tabindex="0" data-tip="After a buy signal, wait for the price to cool off instead of chasing.&#10;&#10;Example: set to 40 —&#10;you hold until RSI dips under 40 (a pullback), then buy.&#10;&#10;The number inside RSI( ) = look-back days (2–30).&#10;Off = buy as soon as the buy signal appears.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="After a buy signal, waits to buy until the RSI is under this.&#10;Example: at 40, it waits for a pullback that takes the RSI under 40.&#10;The number in RSI( ) is how many days it looks back.&#10;Off: buy as soon as the buy signal appears.">ⓘ</span>
     </div>
 
     <div class="strategy-panel-section-label" style="margin-top:18px">What to hold when you sell</div>
@@ -1263,7 +1263,7 @@
         <option value="spxl">SPXL</option><option value="sqqq">SQQQ</option><option value="gld">GLD</option><option value="soxl">SOXL</option><option value="soxx">SOXX</option><option value="soxs">SOXS</option><option value="psq">PSQ</option><option value="qid">QID</option>
       </select>
       instead.
-      <span class="info-icon" tabindex="0" data-tip="What you hold after a sell.&#10;&#10;• cash — just waits, earning the interest rate below&#10;• QQQ / SPY — keeps your money in the plain, non-leveraged market: much safer than the 3× fund, but still grows if the market drifts up&#10;&#10;Example: sell TQQQ → sit in QQQ → jump back to TQQQ when the buy signal returns.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="What the money is in after a sell.&#10;Cash: waits and earns the cash interest.&#10;QQQ or SPY: the plain market without leverage.&#10;Much safer than a 3× fund, and it still grows if the market rises.&#10;Example: sell TQQQ, hold QQQ, back to TQQQ when the buy signal returns.">ⓘ</span>
     </div>
     <div class="adaptive-line" id="sma-cashrate-line">
       That cash earns
@@ -1302,11 +1302,11 @@
         <option value="20">20.0%</option>
       </select>
       a year.
-      <span class="info-icon" tabindex="0" data-tip="While you're out of the market and sitting in cash, this is the yearly interest that cash earns — like a savings account or T-bills.&#10;&#10;Example: 4% = idle cash grows about 4% a year while you wait to buy back in.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="Yearly rate earned on money held in cash.">ⓘ</span>
     </div>
 
 
-    <div class="strategy-panel-section-label" style="margin-top:18px">Ease into your trades <span class="info-icon" tabindex="0" data-tip="By default every trade happens all at once. Here you can spread a buy across several months — a slice each month, so you're not betting everything on one day's price. Only buying is spread; every sell still happens the same day.&#10;&#10;Example: set the backup ease to 5 days — the day the strategy goes out it sells your primary fund to cash right away, then buys into the backup fund a slice each trading day for the next five days. Pick 2 months and it spreads that buy across roughly two months instead. If the buy signal comes back before it finishes, it stops and rotates into the primary fund.">ⓘ</span></div>
+    <div class="strategy-panel-section-label" style="margin-top:18px">Ease into your trades <span class="info-icon" tabindex="0" data-tip="Spreads a buy over days or months, a slice each trading day.&#10;Sells always happen at once.&#10;Example: Ease out at 5 days sells the primary fund to cash at once.&#10;It then buys the backup holding over the next 5 trading days.&#10;A buy signal before it ends stops it and switches to the primary fund.">ⓘ</span></div>
     <div class="adaptive-line">
       When you buy, ease into the primary fund over
       <select class="inline-select" id="select-sma-dca-in">
@@ -1364,7 +1364,7 @@
         <option value="105">5 months</option>
         <option value="126">6 months</option>
       </select>.
-      <span class="info-icon" tabindex="0" data-tip="Only matters if you park in QQQ/SPY instead of cash.&#10;&#10;On a sell it dumps the 3× fund right away, then eases into QQQ/SPY over this many months.&#10;&#10;Example: 6 = move a sixth of the money each month for six months.&#10;If the buy signal returns mid-way, it stops and switches back to the 3× fund.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="After a sell, buys the backup holding over this many days or months.&#10;The primary fund is sold at once.&#10;Example: 6 months buys about a sixth of the money each month.&#10;A buy signal midway stops it and goes back to the primary fund.&#10;Not used when the money is held in cash while out.">ⓘ</span>
     </div>
 
     <div class="strategy-panel-section-label" style="margin-top:18px">Trading cost</div>
@@ -1386,10 +1386,10 @@
         <option value="1">1%</option>
       </select>
       in fees and slippage.
-      <span class="info-icon" tabindex="0" data-tip="What each trade costs you — broker fees plus slippage (the gap between the price you expect and the price you actually get).&#10;&#10;Charged on every buy AND every sell, so switching funds pays it twice.&#10;&#10;Example: 0.1% turns a $10,000 buy into $9,990 of fund. A strategy that trades often pays it many times, so raising it shows how much real-world friction eats into the result.">ⓘ</span>
+      <span class="info-icon" tabindex="0" data-tip="Charged on every buy and sell, as a share of the amount traded.">ⓘ</span>
     </div>
 
-    <div class="strategy-panel-section-label" style="margin-top:18px">Bubble insurance <span class="info-icon" tabindex="0" data-tip="A safety brake for bubbles. When the market has run far above its average line (think 1999 or late 2021), holding a 3× fund is extra risky — so this rule sells everything to cash early, no matter what the main buy/sell signal says. It measures how far the ticker you pick sits above its own moving average, and it's separate from &quot;What to hold when you sell&quot; above (that only decides where normal trend exits go).">ⓘ</span></div>
+    <div class="strategy-panel-section-label" style="margin-top:18px">Bubble insurance <span class="info-icon" tabindex="0" data-tip="Sells everything to cash when a fund runs far above its average.&#10;A brake for bubbles like 1999 or late 2021, when a 3× fund is extra risky.&#10;It acts whatever the main buy or sell signal says.&#10;It always goes to cash. &quot;What to hold when you sell&quot; covers normal exits only.">ⓘ</span></div>
     <div class="adaptive-line">
       Sell everything to cash when
       <select class="inline-select" id="select-sma-bg-asset">
@@ -1466,26 +1466,26 @@
      returning browsers fetch the new files instead of serving stale cached
      copies (a stale JS file against fresh HTML throws null-element errors).
      Keep this in sync with APP_VERSION in controls.js. -->
-<script src="js/data.js?v=715"></script>
-<script src="js/utils.js?v=715"></script>
-<script src="js/simulate.js?v=715"></script>
-<script src="js/metrics.js?v=715"></script>
-<script src="js/chart.js?v=715"></script>
-<script src="js/controls.js?v=715"></script>
-<script src="js/date-picker.js?v=715"></script>
-<script src="js/transactions.js?v=715"></script>
-<script src="js/analytics.js?v=715"></script>
-<script src="js/years-held-chart.js?v=715"></script>
-<script src="js/years-held.js?v=715"></script>
-<script src="js/preview-dropdown.js?v=715"></script>
-<script src="js/signal-chart.js?v=715"></script>
-<script src="js/saved-configs.js?v=715"></script>
-<script src="js/settings-map-chart.js?v=715"></script>
-<script src="js/settings-map.js?v=715"></script>
-<script src="js/strategy-library-code.js?v=715"></script>
-<script src="js/strategy-library.js?v=715"></script>
-<script src="js/init.js?v=715"></script>
-<script src="js/app-install.js?v=715"></script>
+<script src="js/data.js?v=716"></script>
+<script src="js/utils.js?v=716"></script>
+<script src="js/simulate.js?v=716"></script>
+<script src="js/metrics.js?v=716"></script>
+<script src="js/chart.js?v=716"></script>
+<script src="js/controls.js?v=716"></script>
+<script src="js/date-picker.js?v=716"></script>
+<script src="js/transactions.js?v=716"></script>
+<script src="js/analytics.js?v=716"></script>
+<script src="js/years-held-chart.js?v=716"></script>
+<script src="js/years-held.js?v=716"></script>
+<script src="js/preview-dropdown.js?v=716"></script>
+<script src="js/signal-chart.js?v=716"></script>
+<script src="js/saved-configs.js?v=716"></script>
+<script src="js/settings-map-chart.js?v=716"></script>
+<script src="js/settings-map.js?v=716"></script>
+<script src="js/strategy-library-code.js?v=716"></script>
+<script src="js/strategy-library.js?v=716"></script>
+<script src="js/init.js?v=716"></script>
+<script src="js/app-install.js?v=716"></script>
 
 </body>
 </html>

@@ -338,7 +338,8 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
   const specs = [...new Set(lines.map(customLineGroup))].map(name => {
     const own = lines.filter(ln => customLineGroup(ln) === name);
     const unit = own.every(ln => ln.unit === '%') ? '%' : own.every(ln => ln.unit === 'num') ? 'num' : '$';
-    const negative = unit === '%' && own.some(ln => log.some(r => r && typeof r[ln.key] === 'number' && isFinite(r[ln.key]) && r[ln.key] < 0));
+    // At or below zero: a share that is 0% on some days (all in the other fund) is a stretch a log axis would drop.
+    const negative = unit === '%' && own.some(ln => log.some(r => r && typeof r[ln.key] === 'number' && isFinite(r[ln.key]) && r[ln.key] <= 0));
     // Its size counts the lines the strategy declares in it, hidden ones too,
     // so hiding a line never resizes the chart.
     const count = lines.filter(ln => customLineGroup(ln) === name).length;
@@ -668,7 +669,7 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
   const restChipX = W - 2 / k - chipW;   // the Latest chip's place at rest, with no Reset beside it
   const btnY = compact ? plotBottom + (padB - btnH) / 2 : axisTopH + 1 / k;
   // The Latest chip: shown while the latest date is off screen to the right; a click brings the window to it at the same span.
-  const latestChip = x => `<g class="mini-latest" role="button"><title>The latest date is off screen to the right. Click to jump to it at this zoom.</title><rect x="${x.toFixed(1)}" y="${btnY.toFixed(2)}" width="${chipW.toFixed(1)}" height="${btnH.toFixed(2)}" rx="${(3 / k).toFixed(2)}"/><text x="${(x + chipW / 2).toFixed(1)}" y="${(btnY + 7.3 / k).toFixed(2)}" text-anchor="middle" font-family="JetBrains Mono" font-size="${(7 / k).toFixed(2)}" font-weight="600">Latest →</text></g>`;
+  const latestChip = x => `<g class="mini-latest" role="button"><title>Jump to the latest date at this zoom.</title><rect x="${x.toFixed(1)}" y="${btnY.toFixed(2)}" width="${chipW.toFixed(1)}" height="${btnH.toFixed(2)}" rx="${(3 / k).toFixed(2)}"/><text x="${(x + chipW / 2).toFixed(1)}" y="${(btnY + 7.3 / k).toFixed(2)}" text-anchor="middle" font-family="JetBrains Mono" font-size="${(7 / k).toFixed(2)}" font-weight="600">Latest →</text></g>`;
   // Where the compact layout's date labels must stop: left of whichever button sits in that corner.
   const axisEnd = !compact ? W : offRest ? (atEnd ? btnX : chipX) - 4 / k : atEnd ? W : restChipX - 4 / k;
   // Date labels just under the plot, on a tall chart in the band above the
@@ -713,7 +714,7 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
     zoomUi = (!compact && hint && hintW(hint) <= room ? `<text x="${hintRight.toFixed(1)}" ${hintAttrs} fill="rgba(122,122,166,0.6)">${hint}</text>` : '') + (atEnd ? '' : latestChip(restChipX));
   } else {
     const factor = ((T1 - T0) / (t1 - t0)).toFixed(1);
-    const resetBtn = `<g class="mini-zoom-reset" role="button"><title>Back to the full range. ${MINI_TOUCH_UI ? 'The − and + under the chart zoom, a drag pans.' : `${MOD_KEY} + scroll zooms, ${MOD_KEY} + drag pans.`}</title><rect x="${btnX.toFixed(1)}" y="${btnY.toFixed(2)}" width="${btnW.toFixed(1)}" height="${btnH.toFixed(2)}" rx="${(3 / k).toFixed(2)}"/><text x="${(btnX + btnW / 2).toFixed(1)}" y="${(btnY + 7.3 / k).toFixed(2)}" text-anchor="middle" font-family="JetBrains Mono" font-size="${(7 / k).toFixed(2)}" font-weight="600">Reset zoom</text></g>`;
+    const resetBtn = `<g class="mini-zoom-reset" role="button"><title>Back to the full range. ${MINI_TOUCH_UI ? 'Zoom with − and + under the chart. Drag to pan.' : `${MOD_KEY} + scroll to zoom. ${MOD_KEY} + drag to pan.`}</title><rect x="${btnX.toFixed(1)}" y="${btnY.toFixed(2)}" width="${btnW.toFixed(1)}" height="${btnH.toFixed(2)}" rx="${(3 / k).toFixed(2)}"/><text x="${(btnX + btnW / 2).toFixed(1)}" y="${(btnY + 7.3 / k).toFixed(2)}" text-anchor="middle" font-family="JetBrains Mono" font-size="${(7 / k).toFixed(2)}" font-weight="600">Reset zoom</text></g>`;
     if (atEnd) {
       const long = MINI_TOUCH_UI ? `×${factor} · drag to pan` : `×${factor} · ${MOD_KEY} + drag to pan`;
       const hint = hintW(long) <= padR - btnW - 8 / k ? long : `×${factor}`;
@@ -737,8 +738,8 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
     const stepW = 38 / k, stepH = 26 / k, stepY = H - stepsH + (stepsH - stepH) / 2;
     const inX = W - 2 / k - stepW, outX = inX - 8 / k - stepW;
     const chip = (x, step, sign, title, off) => `<g class="mini-zoom-step${off ? ' is-off' : ''}" data-step="${step}" role="button"><title>${title}</title><rect x="${x.toFixed(1)}" y="${stepY.toFixed(2)}" width="${stepW.toFixed(1)}" height="${stepH.toFixed(2)}" rx="${(6 / k).toFixed(2)}"/><text x="${(x + stepW / 2).toFixed(1)}" y="${(stepY + stepH / 2).toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono" font-size="${(15 / k).toFixed(2)}" font-weight="600">${sign}</text></g>`;
-    zoomSteps = chip(outX, 'out', '−', 'A longer stretch, ending where this one ends.', t1 - t0 >= T1 - T0)
-      + chip(inX, 'in', '+', 'A shorter stretch, ending where this one ends.', t1 - t0 <= minSpan);
+    zoomSteps = chip(outX, 'out', '−', 'Zoom out, same end date', t1 - t0 >= T1 - T0)
+      + chip(inX, 'in', '+', 'Zoom in, same end date', t1 - t0 <= minSpan);
   }
   // The end of the data, when it is on screen: a dotted line at the latest
   // date with its date above it, and a dot closing each line. Drawn outside
@@ -1354,12 +1355,12 @@ const _miniListedTrades = group => group.items.slice(0, MINI_EVENT.maxListed);
 const _miniTradesOn = (data, d) => (data.events || []).flatMap(g => g.items).filter(it => it.date === d);
 function _miniEventRows(group) {
   const listed = _miniListedTrades(group), unlisted = group.items.length - listed.length;
-  return (group.items.length > 1 ? `<div class="mct-ev-head">${group.items.length} trades in this band</div>` : '')
+  return (group.items.length > 1 ? `<div class="mct-ev-head">${group.items.length} trades here</div>` : '')
     + listed.map(it => `<div class="mct-ev"><span class="mct-dot" style="background:${it.color};box-shadow:0 0 0 2px ${it.ring}${it.part ? `;clip-path:${_miniWedgeClip(it.part[0], it.part[1])}` : ''}"></span>`
         + `<span>${_escHtml(_miniMoveText(it))}</span><span class="mct-ev-when">${_escHtml(_miniWeekdayDate(it.date))}</span>`
         + (it.note ? `<div class="mct-ev-note">${_escHtml(it.note)}</div>` : '')
         + (it.beforeClose != null ? `<div class="mct-ev-note mct-ev-open">${_miniNotFinal(it.beforeClose)}</div>` : '') + `</div>`).join('')
-    + (unlisted > 0 ? `<div class="mct-ev-head">and ${unlisted} more — zoom in to split this band</div>` : '');
+    + (unlisted > 0 ? `<div class="mct-ev-head">and ${unlisted} more. Zoom in to see the rest.</div>` : '');
 }
 // Wheel over the chart with the modifier held zooms the time axis around the
 // cursor; the panel must not scroll meanwhile, hence passive: false. Without

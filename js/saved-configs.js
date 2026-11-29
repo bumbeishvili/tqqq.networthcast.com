@@ -1014,9 +1014,9 @@ from them at every daily close. Leave it out when each log row holds one fund (h
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
   ],
   columns: [
-    { key: "signalPrice", label: "Signal", tip: "Closing price of the fund the trend signal is read from — the plain index, not the leveraged fund you trade." },
-    { key: "signalSma", label: "Center", tip: "The center line of the signal fund over your chosen window — moving average or median, per the Center line setting. Above it means in-trend, below means out." },
-    { key: "abovePct", label: "Above line", tip: "How far the signal sits above (+) or below (−) its center line. The trade fires once this passes your cross buffer." }
+    { key: "signalPrice", label: "Signal", tip: "Closing price of the fund the trend is read from. Usually the plain index, which can differ from the fund you trade." },
+    { key: "signalSma", label: "Center", tip: "The signal fund's center line over the Window you set. A moving average or median, per the Center line setting. Above it: in the trend. Below it: out." },
+    { key: "abovePct", label: "Above line", tip: "How far the price is above (+) or below (−) its line. It trades once this passes your buffer." }
   ],
   lines: [
     { key: "signalPrice", label: "Signal price" },    // the close the rule reads — first, so crossings show
@@ -1110,10 +1110,10 @@ from them at every daily close. Leave it out when each log row holds one fund (h
             value: (inTrend ? "▲ " : "▼ ") + pctStr, tone: inTrend ? "good" : "bad",
             icon: inTrend ? "trendUp" : "trendDown",
             sub: sig[p.endIdx].toFixed(2) + " vs " + sma.toFixed(2) + (useMed ? " median" : " avg"),
-            tip: "The signal fund's last close against its " + p.window + "-day moving average. Above the average means hold " + A + "; below means move to " + K + "." },
+            tip: "The signal fund's last close against its " + p.window + "-day moving average. Above it: hold " + A + ". Below it: move to " + K + "." },
           { label: "Cross buffer", value: "±" + (p.band || 0) + "%", icon: "sliders",
             sub: p.band ? "dead zone around the average" : "no buffer — trades on any cross",
-            tip: "How far past the average the price must travel before the trade fires. A wider buffer means fewer whipsaw trades but a later entry and exit." }
+            tip: "How far past the average the price must move before it trades. A wider buffer means fewer whipsaw trades, but later entries and exits." }
         ],
         decision: {
           action: inTrend ? "Buy " + A : (K === "cash" ? "Stay in cash" : "Buy " + K),
@@ -3180,7 +3180,7 @@ function buildPanelSaveBarHtml(type) {
   if (savedConfigInPanel(type)) return '';
   return `
     <div class="config-savebar">
-      <button type="button" class="config-savebar-btn primary" data-sc-savenew="${type}" title="Save the current settings as a new saved strategy">Save as strategy</button>
+      <button type="button" class="config-savebar-btn primary" data-sc-savenew="${type}" title="Save settings as a new strategy">Save as strategy</button>
     </div>`;
 }
 // A built-in panel's Settings header, above its controls (js/chart.js
@@ -4172,7 +4172,7 @@ const fitYearList = () => d3.range(fitYearOfQuarter(fitFirstQuarter()), fitYearO
 function fitYearPickHtml(end, choices) {
   const chart = fitChartPeriod(), years = fitYearList(), chartEnd = end.id === 'fromYear' ? chart.entryIdx : chart.exitIdx;
   const picked = choices[end.id] ? String(Math.max(+choices[end.id], years[0])) : '';
-  return `<select class="inline-select fit-year" data-fit-year="${end.id}" aria-label="${end.name}" title="${end.name}${choices[end.id] ? '' : ': as the chart, ' + qLabel(quarterlyData[chartEnd][0])}">`
+  return `<select class="inline-select fit-year" data-fit-year="${end.id}" aria-label="${end.name}" title="${end.name}${choices[end.id] ? '' : ': follows the chart, ' + qLabel(quarterlyData[chartEnd][0])}">`
     + `<option value=""${picked ? '' : ' selected'}>${fitYearOfQuarter(chartEnd)}</option><hr>`
     + years.map(y => `<option value="${y}"${picked === String(y) ? ' selected' : ''}>${y}</option>`).join('') + `</select>`;
 }
@@ -4673,19 +4673,19 @@ function buildFitStrategyHtml(key, valueHtml) {
 // table for free; the strategy's own `columns` metadata overrides any of these
 // and supplies the labels/tips for whatever extra keys it invented.
 const CUSTOM_LOG_COLS = {
-  date:          { label: 'Date', tip: "The trading day this row happened on.&#10;&#10;The log only lists days the strategy logged something — trades, contributions and its periodic snapshots." },
-  action:        { label: 'Action', tip: "What the strategy did on this day — buy, sell, switch (one fund straight into another), rebalance, an ease-in slice of a phased buy, a monthly contribution, or a plain hold snapshot.&#10;&#10;Rows that trade are drawn as a symbol on the chart line; hover the row to light it up.&#10;&#10;The (%) in brackets is the gain or loss since the PREVIOUS row, with any contribution on this row removed — so it's the holding's own return." },
-  note:          { label: 'Note', tip: "The strategy's own comment on this row — usually why the rule fired." },
-  held:          { label: 'Holding', tip: "What you owned right after this row. CASH means sitting out of the market." },
-  price:         { label: 'Price', tip: "Closing price of the asset in the Holding column that day. Blank on cash rows. Price × Shares equals Holdings." },
-  shares:        { label: 'Shares', tip: "How many shares of the held asset you owned after this row. 0 when fully in cash." },
+  date:          { label: 'Date', tip: "The trading day of this row.\nThe log lists only days with a trade, a contribution or a regular update." },
+  action:        { label: 'Action', tip: "What the strategy did that day.\n• Switch: one fund straight into another\n• Ease-in: one part of a buy spread over time\n• Hold: a regular update, no trade\nTrades show as a symbol on the chart line. Hover the row to light it up.\nThe (%) is the holding's own gain or loss since the row above, contributions left out." },
+  note:          { label: 'Note', tip: "The strategy's own note on this row.\nUsually why it traded." },
+  held:          { label: 'Holding', tip: "What you held after this line.\nCASH means out of the market." },
+  price:         { label: 'Price', tip: "Closing price that day of the fund in the Holding column.\nBlank when in cash.\nPrice × Shares = Holdings." },
+  shares:        { label: 'Shares', tip: "Shares you held after this line.\n0 when all in cash." },
   holdingsValue: { label: 'Holdings', tip: "Dollar value of everything you hold that isn't cash." },
   stockVal:      { label: 'Holdings', tip: "Dollar value of everything you hold that isn't cash." },
-  cash:          { label: 'Cash', tip: "Dollars sitting in cash after this row, waiting to be put back to work." },
-  value:         { label: 'Total', tip: "Your entire portfolio that day: holdings + cash. This is the number the strategy's line plots on the chart." },
-  invested:      { label: 'Invested', tip: "Total money you had put in by this date — the starting amount plus every contribution so far.&#10;&#10;Total minus Invested is your profit." },
+  cash:          { label: 'Cash', tip: "Dollars in cash after this line." },
+  value:         { label: 'Total', tip: "Your whole portfolio that day: holdings plus cash.\nThe chart line plots this number." },
+  invested:      { label: 'Invested', tip: "All the money you put in by this date.\nThe starting amount plus every contribution.\nTotal minus Invested is your profit." },
   contributed:   { label: 'New $', tip: "New cash added on this row. Blank when nothing went in." },
-  fee:           { label: 'Fee', tip: "Trading cost paid on this row's trade, if the strategy models one." },
+  fee:           { label: 'Fee', tip: "Trading cost paid on this trade, if the strategy charges one." },
 };
 // Left-to-right column order for the known keys; anything else follows in
 // first-seen order.
@@ -4783,7 +4783,7 @@ function buildCustomLogTableHtml(log, columns, lines) {
     return t ? _escHtml(String(t)).replace(/\n/g, '&#10;') : null;
   };
   const th = (label, tip) => `<th>${_escHtml(label)}${tip ? ` <span class="info-icon" tabindex="0" data-tip="${tip}">ⓘ</span>` : ''}</th>`;
-  const head = th('#', "Row number — the first logged row is 0, then each row counts up, so the last number is how many events the strategy recorded over this window.")
+  const head = th('#', "Row number, starting at 0.&#10;The last number is how many events the strategy logged.")
     + keys.map(k => th(titleOf(k), tipOf(k))).join('');
 
   const kindOf = (r) => (typeof customActionKind === 'function') ? customActionKind(r && r.action) : 'hold';

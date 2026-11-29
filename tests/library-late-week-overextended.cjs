@@ -17,7 +17,7 @@
  *   6. the line's trades are marked in its panel and say why, and the dashboard
  *      carries its card and its reading in today's call;
  *   7. the entry is that code at the user's second pick on the map of 2010-2025 (27 November 2026) under its new name:
- *      its defaults and nine tips, and the map's drawdown with the map's money.
+ *      its defaults (its tips are the base's plain ones), and the map's drawdown with the map's money.
  * Sections 1-6 check the line on the code as it was before the pick (LATE_WEEK_OVER_BASE, which #75 is built from):
  * the line on TQQQ into SQQQ, Min's fund TQQQ, which #71's line and #72's holdings read the same way. #72 there is #72
  * as it was before its own pick of 27 November 2026 (MIN_LATE_WEEK_BASE), the code #73 is built from.
@@ -165,7 +165,7 @@ const minHeld = Object.fromEntries(run(MIN, OWN).log.map(row => [index[row.date]
   const moved = Object.keys(d).filter(id => JSON.stringify(d[id]) !== JSON.stringify(was[id]));
   ck('its defaults are the code before at the pick\'s 16, and no other', moved.slice().sort().join() === Object.keys(PICK).sort().join() && moved.every(id => d[id] === PICK[id]), moved.map(id => `${id} ${was[id]} -> ${d[id]}`).join(', '));
   const tipsMoved = settingsOf(now).filter(p => p.tip !== settingsOf(overBase).find(q => q.id === p.id).tip).map(p => p.id);
-  ck('nine tips swapped: six plain, the line\'s three on its own facts', tipsMoved.join() === 'weekendCheck,rsiSkip,rsiLevel,lagTake,lagBy,lagHold,overTake,overPct,overHold', tipsMoved.join());
+  ck('every tip as the code before: plain, no study figures (29 November 2026)', tipsMoved.length === 0, tipsMoved.join());
   const E2025 = dates.findIndex(d => d >= '2026-01-01') - 1, monthly = Object.fromEntries(dates.slice(START + 1, E2025 + 1).filter((date, k, all) => k === 0 || all[k - 1].slice(0, 7) !== date.slice(0, 7)).map(date => [date, 3000]));
   const log = now.run(data, { ...d, initial: 80000, contributions: monthly, startIdx: START, endIdx: E2025, dailyDisplay: true }).log;
   let peak = 0, fall = 0; log.forEach(r => { peak = Math.max(peak, r.value); fall = Math.max(fall, 1 - r.value / peak); });

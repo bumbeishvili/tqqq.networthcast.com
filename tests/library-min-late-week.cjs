@@ -4,7 +4,7 @@
  *   1. its defaults are the code's before the pick (MIN_LATE_WEEK_BASE) with the seven the pick moved;
  *   2. it trades as that code does at those seven, row for row: a lump sum, contributions and a withdrawal, one trade
  *      per day, cash in between;
- *   3. five tips are redone at the pick and the rest are the code's before;
+ *   3. every tip is the code's before: plain, with no study figures (since 29 November 2026 no tip quotes one);
  *   4. the map's numbers: with $80K and $3K a month, the max drawdown 41.2% (the map: 41.2%) and a money-weighted
  *      168.8% a year (the map: 169.2%); $100K lump sum 170.4% a year.
  *
@@ -21,7 +21,6 @@ const ck = (name, ok, detail) => {
 
 const MOVED = { trendUnder: -1.5, rsiFund: 'qqq', rsiLevel: 41.5, lagFund: 'spxl', lagDays: 2, lagVs: 'qld', lagBy: 1.5 };
 const WAS = { trendUnder: 0, rsiFund: 'tqqq', rsiLevel: 40, lagFund: 'soxx', lagDays: 20, lagVs: 'qqq', lagBy: 2 };
-const TIPPED = ['weekendCheck', 'rsiLevel', 'lagTake', 'lagBy', 'lagHold'];
 const { dates } = data;
 const START = dates.findIndex(d => d >= '2010-01-04') - 1, END = dates.findIndex(d => d >= '2026-01-01') - 1;
 const mine = strategyOf(72);
@@ -57,10 +56,8 @@ const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.valu
 {
   const tips = (s) => Object.fromEntries(settingsOf(s).map(p => [p.id, p.tip]));
   const now = tips(mine), was = tips(base);
-  ck('five tips redone', TIPPED.every(id => now[id] !== was[id]), TIPPED.filter(id => now[id] === was[id]).join());
-  ck('the rest as before', Object.keys(was).filter(id => !TIPPED.includes(id)).every(id => now[id] === was[id]));
-  ck('the lag tips name the pick\'s funds', /SPXL trailed QLD by more than 1\.5% over 2 days/.test(now.lagTake) && /2 days with 1\.5%/.test(now.lagBy));
-  ck('the level tip names the pick\'s level', /most at 41\.5/.test(now.rsiLevel));
+  ck('every tip as the code before', Object.keys(was).every(id => now[id] === was[id]), Object.keys(was).filter(id => now[id] !== was[id]).join());
+  ck('no tip quotes a study figure', Object.values(now).every(t => !/% a year|most at|best of them|\bof the \d+ settings/.test(t || '')), Object.values(now).find(t => /% a year|most at|best of them/.test(t || '')));
 }
 
 // ---- 4. The map's numbers ----

@@ -4365,6 +4365,15 @@
     box-shadow: var(--shadow-md);
   }
 
+  /* A tooltip fades with any dimmed element it sits in (an ::after cannot escape its ancestors' opacity): a hidden
+     strategy row, an off card or setting, a hidden legend chip. While its ⓘ is hovered or focused, the element shows
+     at full strength, so the tooltip is solid. (The user: "make sure transparent card tooltip hover elements are not
+     transparent".) */
+  :is(.saved-config-pill.is-hidden, .sl-card-off, .custom-param-group.off, .custom-param-line.off, .legend-chip.legend-hidden,
+      .custom-lines-chart .mini-line-toggle.legend-hidden, .tx-line-toggle.is-off, #contrib-controls.is-own-money > :not(.contrib-own-note)):has(.info-icon:is(:hover, :focus)) {
+    opacity: 1;
+  }
+
   /* The tooltip's stand-in for measuring (js/controls.js infoTipHeight): the
      same box and type as the ::after above, off screen and unseen. */
   .info-tip-measure {

@@ -609,7 +609,7 @@ function buildLegendChipsHtml(indices, opts) {
          </button>`
       : '';
     out.push(
-      `<div class="legend-chip${isHidden ? ' legend-hidden' : ''}" data-idx="${i}" role="button" tabindex="0" title="Click eye/name to toggle">
+      `<div class="legend-chip${isHidden ? ' legend-hidden' : ''}" data-idx="${i}" role="button" tabindex="0" title="Click the eye or name to show or hide">
         <svg class="legend-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           ${isHidden
             ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
@@ -790,18 +790,18 @@ function buildSignalMetricsHtml() {
     `${above ? '▲' : '▼'} ${above ? '+' : '−'}${Math.abs(pct).toFixed(2)}%`,
     above ? 'positive' : 'negative',
     `${fmtLogPrice(price)} vs ${fmtLogPrice(sma)} avg`,
-    `The signal ticker's latest close vs its ${win}-day moving average.&#10;&#10;Above the average = the trend rule leans IN (hold the 3× fund); below = OUT. This is the core buy/sell signal.`));
+    `The signal ticker's latest close against its ${win}-day moving average.&#10;Above = the trend rule is in and holds the 3× fund. Below = out.&#10;This is the main buy and sell signal.`));
   cards.push(statCard(`Days ${above ? 'above' : 'below'} avg`, 'clock', String(days), '',
     `since ${AN} last crossed`,
-    `How many trading days in a row ${AN} has stayed on its current side of the moving average — i.e. how long the current trend signal has held without flipping.`));
+    `Trading days in a row ${AN} has stayed on this side of the moving average.&#10;That is how long the current trend signal has held.`));
   if (entryBuf > 0 || exitBuf > 0) cards.push(statCard('Buffer bands', 'sliders',
     `+${entryBuf}% / −${exitBuf}%`, '',
     `buy &gt; ${fmtLogPrice(enterAt)} · sell &lt; ${fmtLogPrice(exitAt)}`,
-    `The price gates your buffers create: you only BUY once price is ${entryBuf}% above the average, and only SELL once it is ${exitBuf}% below. This dead-zone stops flip-flopping right at the line.`));
+    `The prices your buffers set.&#10;You buy only once the price is ${entryBuf}% above the average. You sell only once it is ${exitBuf}% below.&#10;The gap between them stops flip-flopping at the line.`));
   cards.push(rsiCard('sell', ohWin, rsiOh, 'above',
-    `Relative Strength Index over ${ohWin} days on ${AN} — a 0–100 momentum gauge.&#10;&#10;How it's calculated:&#10;1. Each day, take the close-to-close change; split into up moves and down moves.&#10;2. Keep a ${ohWin}-day average of each, Wilder-smoothed: newAvg = (prevAvg × ${ohWin - 1} + today) ÷ ${ohWin}.&#10;3. RS = avg gain ÷ avg loss.&#10;4. RSI = 100 − 100 ÷ (1 + RS).&#10;&#10;50 = ups & downs balanced · above ~70 = ran up fast · below ~30 = sold off hard.&#10;&#10;Sell rule: exit when RSI climbs above your overheat level${rsiOh > 0 ? ` (${rsiOh})` : ''}.`));
+    `Relative Strength Index of ${AN} over ${ohWin} days: a 0–100 momentum gauge.&#10;How it's calculated:&#10;1. Take each day's change from the previous close. Split it into up moves and down moves.&#10;2. Keep a ${ohWin}-day Wilder-smoothed average of each: newAvg = (prevAvg × ${ohWin - 1} + today) ÷ ${ohWin}.&#10;3. RS = avg gain ÷ avg loss.&#10;4. RSI = 100 − 100 ÷ (1 + RS).&#10;50 = ups and downs balanced. Above about 70 = ran up fast. Below about 30 = sold off hard.&#10;Sell rule: sell when RSI climbs above your overheat level${rsiOh > 0 ? ` (${rsiOh})` : ''}.`));
   cards.push(rsiCard('buy', coolWin, rsiCool, 'below',
-    `Relative Strength Index over ${coolWin} days on ${AN} — a 0–100 momentum gauge.&#10;&#10;How it's calculated:&#10;1. Each day, take the close-to-close change; split into up moves and down moves.&#10;2. Keep a ${coolWin}-day average of each, Wilder-smoothed: newAvg = (prevAvg × ${coolWin - 1} + today) ÷ ${coolWin}.&#10;3. RS = avg gain ÷ avg loss.&#10;4. RSI = 100 − 100 ÷ (1 + RS).&#10;&#10;50 = balanced · above ~70 = overbought · below ~30 = oversold.&#10;&#10;Buy rule: wait until RSI cools below your level${rsiCool > 0 ? ` (${rsiCool})` : ''} before re-entering, so you don't buy an overheated top.`));
+    `Relative Strength Index of ${AN} over ${coolWin} days: a 0–100 momentum gauge.&#10;How it's calculated:&#10;1. Take each day's change from the previous close. Split it into up moves and down moves.&#10;2. Keep a ${coolWin}-day Wilder-smoothed average of each: newAvg = (prevAvg × ${coolWin - 1} + today) ÷ ${coolWin}.&#10;3. RS = avg gain ÷ avg loss.&#10;4. RSI = 100 − 100 ÷ (1 + RS).&#10;50 = ups and downs balanced. Above about 70 = ran up fast. Below about 30 = sold off hard.&#10;Buy rule: wait until RSI cools below your level${rsiCool > 0 ? ` (${rsiCool})` : ''} before buying back, so you don't buy at an overheated top.`));
 
   const bgArr = smaAtDailyByKey[bgAsset + '_' + bgWin];
   if (bgArr && bgArr[di] != null) {
@@ -813,7 +813,7 @@ function buildSignalMetricsHtml() {
     cards.push(statCard(`${bgAsset.toUpperCase()} vs ${bgWin}-day avg`, 'shield',
       `${babove >= 0 ? '+' : '−'}${Math.abs(babove).toFixed(2)}%`,
       armed ? 'negative' : (babove >= 0 ? 'positive' : 'negative'), sub,
-      `The bubble-insurance gauge: how far ${bgAsset.toUpperCase()} sits above its own ${bgWin}-day average.&#10;&#10;${bgGtfo > 0 ? `When it reaches +${bgGtfo}%, the brake sells everything to cash — no matter what the main signal says.` : 'The brake is off (no cash trigger set).'}`));
+      `Bubble insurance gauge: how far ${bgAsset.toUpperCase()} sits above its own ${bgWin}-day average.&#10;${bgGtfo > 0 ? `At +${bgGtfo}%, the brake sells everything to cash, whatever the main signal says.` : 'The brake is off. No cash trigger is set.'}`));
   }
 
   // --- "Right now" decision -------------------------------------------------
@@ -1003,18 +1003,18 @@ function buildSmaLogTableHtml(smaLog) {
       <table>
         <thead>
           <tr>
-            <th># <span class="info-icon" tabindex="0" data-tip="Event number. Start is 0 (your opening position), then each row — every trade and every monthly contribution — counts up, so the last number is the total number of events over this window.">ⓘ</span></th>
-            <th>Date <span class="info-icon" tabindex="0" data-tip="The trading day this row happened on.&#10;&#10;The log only lists days the strategy actually did something — most days it just holds and aren't shown.">ⓘ</span></th>
-            <th>Action <span class="info-icon" tabindex="0" data-tip="What the strategy did on this day:&#10;&#10;• Start — your very first position&#10;• Sell A → cash — sold your holding out to cash&#10;• Buy B — bought into B&#10;A switch shows as TWO rows on the same day — a sell then a buy — because it's two real trades, each paying the trading cost.&#10;• Buy more B — an ease slice: when a buy is spread out, each daily slice is its own trade (its own fee). The 'Hide ease-in slices' box collapses these.&#10;• + $X — a monthly contribution went in&#10;• Bubble: sell A → cash — the bubble brake sold everything to cash&#10;• Bubble over: buy B — the brake let go and bought back in&#10;• End of range — a final snapshot at the end of your dates (no trade); its Total matches the chart's endpoint&#10;&#10;The (%) in brackets is the gain or loss since the PREVIOUS action — how much the position you were holding earned over that stretch. Contributions added in between are removed, so it's the holding's own return: green for up, red for down.">ⓘ</span></th>
-            <th>Holding <span class="info-icon" tabindex="0" data-tip="What you actually owned right after this trade:&#10;&#10;• ${ulName} — the 3× fund, fully invested&#10;• QQQ / SPY — a plain, un-leveraged fund (much safer)&#10;• CASH — sitting out of the market&#10;&#10;This can differ from the trend signal: when the bubble brake fires, the trend may still say 'in' while you're actually parked in cash.">ⓘ</span></th>
-            <th>Mix <span class="info-icon" tabindex="0" data-tip="How the money is split right now, as percentages: how much sits in your primary fund (${ulName}) or backup fund vs cash.&#10;&#10;Mid-ease you're partly deployed — e.g. '58% SPXL · 42% cash' as the backup buy fills in slice by slice.">ⓘ</span></th>
-            <th>Fund Price <span class="info-icon" tabindex="0" data-tip="The closing price of the fund you were actually holding on this day — whatever is in the Holding column (your primary fund when in-trend, your backup fund when out).&#10;&#10;Blank (—) on cash rows. Fund Price × Fund Shares always equals Stock Val.">ⓘ</span></th>
-            <th>Fund Shares <span class="info-icon" tabindex="0" data-tip="How many shares of the fund in the Holding column you held after this trade.&#10;&#10;0 only when you were fully in cash — so this reads 0 on every bubble-brake and sell-to-cash row. It's non-zero whenever you hold any fund, primary or backup.">ⓘ</span></th>
-            <th>Stock Val <span class="info-icon" tabindex="0" data-tip="The dollar value of whatever fund you were holding at this point — everything in the portfolio except cash.">ⓘ</span></th>
-            <th>Cash <span class="info-icon" tabindex="0" data-tip="How much was sitting in cash after this trade, earning the cash interest rate until it's put back to work.">ⓘ</span></th>
-            <th>Total <span class="info-icon" tabindex="0" data-tip="Your entire portfolio value that day: fund value + cash. This is the number the strategy's line plots on the chart.">ⓘ</span></th>
-            <th>Invested <span class="info-icon" tabindex="0" data-tip="Total money you had put in by this date — your starting amount plus every contribution so far.&#10;&#10;Total minus Invested is your profit.">ⓘ</span></th>
-            <th>Fee <span class="info-icon" tabindex="0" data-tip="The trading cost paid on THIS row's trade (your fee % × the amount traded). Sells and every buy slice each pay it.&#10;&#10;Contributions, Start snapshot, and End of range pay nothing (—).">ⓘ</span></th>
+            <th># <span class="info-icon" tabindex="0" data-tip="Event number.&#10;0 is your first position. Each trade and each monthly contribution adds 1.">ⓘ</span></th>
+            <th>Date <span class="info-icon" tabindex="0" data-tip="The trading day of this event.&#10;The log lists only days the strategy did something. Days it just held are not shown.">ⓘ</span></th>
+            <th>Action <span class="info-icon" tabindex="0" data-tip="What the strategy did that day:&#10;• Start = your first position&#10;• Sell A → cash = sold your holding to cash&#10;• Buy B = bought B&#10;• Buy more B = one part of a spread-out buy, with its own fee. 'Hide ease-in slices' hides these&#10;• + $X = a monthly contribution went in&#10;• Bubble: sell A → cash = the bubble brake sold everything to cash&#10;• Bubble over: buy B = the brake let go and bought back in&#10;• End of range = a final snapshot on your last day, no trade. Its Total matches the chart's end&#10;A switch is 2 lines on one day, a sell then a buy. Each pays the trading cost.&#10;The (%) is the holding's own gain or loss since the previous action, without contributions. Green is up, red is down.">ⓘ</span></th>
+            <th>Holding <span class="info-icon" tabindex="0" data-tip="What you owned right after this trade:&#10;• ${ulName} = the 3× fund, fully invested&#10;• QQQ / SPY = a plain, unleveraged fund, much safer&#10;• CASH = out of the market&#10;This can differ from the trend signal. When the bubble brake fires, the trend may still say 'in' while you sit in cash.">ⓘ</span></th>
+            <th>Mix <span class="info-icon" tabindex="0" data-tip="How your money is split after this trade: primary fund (${ulName}) or backup fund, and cash.&#10;During a spread-out buy you're partly in. Example: '58% SPXL · 42% cash' while the backup buy fills in.">ⓘ</span></th>
+            <th>Fund Price <span class="info-icon" tabindex="0" data-tip="Closing price that day of the fund in the Holding column.&#10;That is your primary fund when in, your backup fund when out.&#10;Blank (—) when you hold cash. Fund Price × Fund Shares = Stock Val.">ⓘ</span></th>
+            <th>Fund Shares <span class="info-icon" tabindex="0" data-tip="Shares of the fund in the Holding column after this trade.&#10;0 only when you're fully in cash, as after every bubble-brake or sell-to-cash trade.">ⓘ</span></th>
+            <th>Stock Val <span class="info-icon" tabindex="0" data-tip="Dollar value of the fund you held: everything in the portfolio except cash.">ⓘ</span></th>
+            <th>Cash <span class="info-icon" tabindex="0" data-tip="Cash after this trade. It earns the cash interest rate until it's invested again.">ⓘ</span></th>
+            <th>Total <span class="info-icon" tabindex="0" data-tip="Your whole portfolio that day: fund value + cash.&#10;The strategy's line on the chart shows this number.">ⓘ</span></th>
+            <th>Invested <span class="info-icon" tabindex="0" data-tip="Money you had put in by this date: your starting amount plus every contribution so far.&#10;Total minus Invested is your profit.">ⓘ</span></th>
+            <th>Fee <span class="info-icon" tabindex="0" data-tip="Trading cost paid on this trade: your fee % × the amount traded.&#10;Every sell and every part of a spread-out buy pays it.&#10;Contributions, Start and End of range pay nothing (—).">ⓘ</span></th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -1045,7 +1045,7 @@ function fmtLogShares(n) {
 // Tooltip shown on a log's last (current-period) row. That period hasn't
 // closed yet, so its values are the latest daily snapshot and move until the
 // period ends.
-const LOG_LATEST_TIP = "Latest reading, and this period hasn't closed yet. The price is a snapshot taken only a couple of hours into the trading day, so it can move a lot over the remaining ~6 hours and may not match the actual close. It refreshes with each next day's data.";
+const LOG_LATEST_TIP = "Latest reading. This period hasn't closed yet.&#10;The price is a snapshot from a couple of hours into the trading day. It can move a lot in the remaining 6 hours or so and may differ from the close.&#10;It updates with each next day's data.";
 function latestBadge(isLast) {
   return isLast ? ` <span class="info-icon" tabindex="0" data-tip="${LOG_LATEST_TIP}">ⓘ</span>` : '';
 }
@@ -1077,7 +1077,7 @@ function buildSimpleLogTableHtml(title, log, valueAt, typeFor) {
     ${logSectionHeaderHtml(title)}
     <div class="quarter-table-wrap">
       <table>
-        <thead><tr><th># <span class="info-icon" tabindex="0" data-tip="Row number — the first row is 0, then each counts up.">ⓘ</span></th><th>Date</th><th>Type</th><th>New $</th><th>Value</th></tr></thead>
+        <thead><tr><th># <span class="info-icon" tabindex="0" data-tip="Period number, starting at 0.">ⓘ</span></th><th>Date</th><th>Type</th><th>New $</th><th>Value</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
@@ -1119,7 +1119,7 @@ function buildBuyHoldLogTableHtml(title, log, series, ulName) {
     ${logTogglesRowHtml(logTradesToggleHtml(tradeCount))}
     <div class="quarter-table-wrap">
       <table>
-        <thead><tr><th># <span class="info-icon" tabindex="0" data-tip="Row number in the full price history (the initial buy is 0). When there are no contributions the table collapses to just the first and last rows, so the numbers can jump.">ⓘ</span></th><th>Date</th><th>Type</th><th>New $</th><th>${ulName} Price</th><th>${ulName} Shares</th><th>Value</th></tr></thead>
+        <thead><tr><th># <span class="info-icon" tabindex="0" data-tip="Period number, counting every period. The first buy is 0.&#10;With no contributions the table shows only the first and last periods, so the numbers can jump.">ⓘ</span></th><th>Date</th><th>Type</th><th>New $</th><th>${ulName} Price</th><th>${ulName} Shares</th><th>Value</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
@@ -1170,7 +1170,7 @@ function buildLogTableHtml(d) {
       <table>
         <thead>
           <tr>
-            <th># <span class="info-icon" tabindex="0" data-tip="Row number. The initial position is 0, then each rebalance counts up — so the last number is the total number of rebalances.">ⓘ</span></th>
+            <th># <span class="info-icon" tabindex="0" data-tip="Rebalance number.&#10;0 is your first position. Each rebalance adds 1, so the last number is the count of rebalances.">ⓘ</span></th>
             <th>Date</th>
             <th>Type</th>
             <th>New $</th>
@@ -1180,7 +1180,7 @@ function buildLogTableHtml(d) {
             <th>Target</th>
             <th>Cash</th>
             <th>Total Portfolio</th>
-            <th>Fee <span class="info-icon" tabindex="0" data-tip="The trading cost (your fee % × the dollars traded) paid on this rebalance — sells, buys, spike resets, and any contribution deployed straight into stock. A rebalance that only HOLDs pays nothing (—).">ⓘ</span></th>
+            <th>Fee <span class="info-icon" tabindex="0" data-tip="Trading cost paid on this rebalance: your fee % × the dollars traded.&#10;It applies to sells, buys, spike resets and any contribution put straight into stock.&#10;A HOLD pays nothing (—).">ⓘ</span></th>
             <th class="log-action">Action</th>
           </tr>
         </thead>
@@ -1217,13 +1217,13 @@ function renderStatsGrid(idx) {
   return `
     <div class="strategy-stats">
       ${statCard('CAGR', m.cagr >= 0 ? 'trendUp' : 'trendDown', cagrStr, cagrCls, Number.isFinite(m.cagrYear) ? `${dataYear()} so far: ${fmtWholePct(m.cagrYear)}` : '',
-        'Money-weighted annual growth rate (IRR).&#10;&#10;Each contributed dollar is weighted by how long it was actually invested, so early money counts for more than a simple end÷start rate would give.')}
+        'Money-weighted yearly growth rate (IRR).&#10;Each dollar counts by how long it was invested, so early money counts more than in a simple end ÷ start rate.')}
       ${statCard('Starting Balance', 'dollar', fmtFull(Math.round(m.start)), '', '',
-        'Your position value at the start of the selected date range — the initial amount put to work here.')}
+        'Value at the start of the selected period: the initial amount put to work.')}
       ${statCard('Ending Balance', 'flag', fmtFull(Math.round(m.end)), '', '',
-        'Portfolio value at the end of the selected date range. This is where the strategy line lands on the chart.')}
+        'Portfolio value at the end of the selected period.&#10;The strategy line ends here on the chart.')}
       ${statCard('Max Drawdown', 'trendDown', ddStr, 'negative', [ddRange, m.ddYear ? `${dataYear()} so far: ${fmtCardDD(m.ddYear.pct)}` : ''].filter(Boolean).join('<br>'),
-        'The worst peak-to-trough drop over the range, revalued at every daily close (so intra-quarter crashes count). The dates below show when it happened.')}
+        'The worst drop from a peak to a low in this period.&#10;Checked at every daily close, so crashes within a quarter count.&#10;The dates below show when it happened.')}
     </div>
   `;
 }
@@ -4407,7 +4407,7 @@ function render() {
   chart.canvas.addEventListener('pointerup', fingerGone);
   chart.canvas.addEventListener('pointercancel', fingerGone);
   const zoomReset = document.getElementById('chart-zoom-reset');
-  zoomReset.title = `Back to the Entry and Exit from before the zoom. ${MOD_KEY} + scroll zooms, ${MOD_KEY} + drag pans.`;
+  zoomReset.title = `Go back to the Entry and Exit from before the zoom. ${MOD_KEY} + scroll to zoom, ${MOD_KEY} + drag to pan.`;
   zoomReset.addEventListener('click', resetChartZoom);
   document.getElementById('chart-zoom-latest').addEventListener('click', zoomToLatest);
   document.getElementById('chart-zoom-in').addEventListener('click', () => zoomFromEnd(0.5));

@@ -33,7 +33,7 @@ const FITTED = {
     textbook: { signal: 'qqq', outPct: 10, window: 252, backPct: 7, park: 'cash' }, before: '23.8%, 56.8%' },
   89: { name: 'Bare Short-term reversal', defaults: { fund: 'soxl', signal: 'tqqq', days: 4, level: -8, park: 'spxl' }, map: '63.9%, 45.7%',
     textbook: { fund: 'tqqq', signal: 'qqq', days: 5, level: -3, park: 'qqq' }, before: '29.7%, 37.2%' },
-  85: { name: 'Bare Momentum vote', defaults: { fund: 'soxs', signal: 'spy', shortest: 200, longest: 550, count: 2, level: 30, when: 'day', park: 'soxl', splitDays: false }, map: '81.8%, 73.7%',
+  85: { name: 'Bare SOXL, out after SPY run-ups', was: 'Momentum vote', defaults: { fund: 'soxs', signal: 'spy', shortest: 200, longest: 550, count: 2, level: 30, when: 'day', park: 'soxl', splitDays: false }, map: '81.8%, 73.7%',
     textbook: { fund: 'tqqq', signal: 'qqq', shortest: 63, longest: 252, count: 4, level: 0, when: 'month', park: 'cash', splitDays: true }, before: '32.4%, 69.9%' },
   90: { name: 'Bare Volatility switch', defaults: { fund: 'gld', signal: 'gld', window: 320, level: 15.5, park: 'soxl' }, map: '74.5%, 54.3%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 20, level: 25, park: 'qqq' }, before: '39.5%, 65.9%' },
@@ -103,7 +103,7 @@ for (const n of NEW) {
   if (fitted) {
     const D0 = defaultsOf(st);
     ck(`#${n} fitted: the defaults are the pick`, Object.keys(fitted.defaults).every(id => D0[id] === fitted.defaults[id]), JSON.stringify(Object.fromEntries(Object.keys(fitted.defaults).map(id => [id, D0[id]]))));
-    ck(`#${n} fitted: the old name is a former name of the card and resolves to the entry`, !!card && (card.formerNames || []).includes('Bare test - ' + fitted.name.slice(5)) && CODE.libraryEntryOf(`{\n  name: "Bare test - ${fitted.name.slice(5)}",\n}`) === n);
+    ck(`#${n} fitted: the old name is a former name of the card and resolves to the entry`, !!card && (card.formerNames || []).includes('Bare test - ' + (fitted.was || fitted.name.slice(5))) && (!fitted.was || (card.formerNames || []).includes('Bare ' + fitted.was)) && CODE.libraryEntryOf(`{\n  name: "Bare test - ${fitted.was || fitted.name.slice(5)}",\n}`) === n);
   }
   const D = defaultsOf(st);
   // A number between two of a setting's options counts: the map can pick one (Bare IBS's buy level 0.208), and the

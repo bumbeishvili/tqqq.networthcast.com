@@ -66,7 +66,7 @@ const pct = v => (v * 100).toFixed(1) + '%';
   const texts = strategy => strategy.params.map(p => [p.id || 'section', p.section || p.label, p.text || '', p.tip || '']);
   const a = texts(mine), b = texts(fit);
   const changed = a.map((row, k) => (row.join('|') === b[k].join('|') ? null : row[0] === 'section' ? 'section ' + row[1] : row[0])).filter(Boolean);
-  ck('only the late-week section, its weekend check and its down trend read differently from #53\'s', changed.join() === 'section Late-week SQQQ,lateWeekend,lateTrend', changed.join());
+  ck('only its down trend reads differently from #53\'s (the section\'s and the weekend check\'s tips are plain since 29 November 2026)', changed.join() === 'lateTrend', changed.join());
   ck('the code is #53\'s but for its name, its defaults and those three', (() => {
     const strip = t => t.replace(/, default: [^,}]+/g, '').replace(/tip: "[^"]*"/g, 'tip');
     return strip(CODE[FIT].replace('"SOXL, TQQQ, QQQ - 1983 fit"', '"84-25 - SOXL, TQQQ, QQQ"')) === strip(CODE[MINE]);
@@ -77,14 +77,13 @@ const pct = v => (v * 100).toFixed(1) + '%';
   const g = late.map(t => data.sqqq[at(log[t.to].date)] / data.sqqq[at(log[t.from].date)] - 1);
   const avg = (100 * g.reduce((s, v) => s + v, 0) / g.length).toFixed(1), up = Math.round(100 * g.filter(v => v > 0).length / g.length);
   const section = mine.params.find(p => p.section === 'Late-week SQQQ'), byId = Object.fromEntries(settingsOf(mine).map(p => [p.id, p]));
-  ck(`the section counts its own trades: ${late.length}, ${up}% up, ${avg}% each`, section.tip.includes(`${late.length} trades, ${up}% of them up, ${avg}% each on average`), section.tip);
+  ck(`the section's tip carries no trade counts (its own: ${late.length}, ${up}% up, ${avg}% each)`, !/trades, \d+% of them up/.test(section.tip), section.tip);
   const wd = dates.map(ds => new Date(ds + 'T12:00:00Z').getUTCDay()), rows = new Map(run(mine, { lateWeekend: false }).map(r => [r.date, r])), under = [], over = [];
   for (let i = Y2010; i < END; i++) if (wd[i] === 3 && rows.get(dates[i]) && rows.get(dates[i]).lateTrade && wd[i + 1] === 4 && wd[i + 2] === 5 && wd[i + 3] === 1) (T[i + 2] < T[i] ? under : over).push(T[i + 3] / T[i + 2] - 1);
   const mean = xs => 100 * xs.reduce((s, v) => s + v, 0) / xs.length, signed = v => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
-  ck(`the weekend check's Mondays are its own: ${mean(under).toFixed(2)}%, ${mean(over).toFixed(2)}%`,
-    byId.lateWeekend.tip.includes(`TQQQ fell ${(-mean(under)).toFixed(2)}% on average on the Monday after such a close and moved ${signed(mean(over))} after the others.`), byId.lateWeekend.tip);
+  ck(`the weekend check's tip quotes no Monday averages (its own: ${mean(under).toFixed(2)}%, ${mean(over).toFixed(2)}%)`, !/on average/.test(byId.lateWeekend.tip), byId.lateWeekend.tip);
   ck('the down trend\'s tip names its 38 days', /On here, at 38 days\.$/.test(byId.lateTrend.tip), byId.lateTrend.tip);
-  ck('#53\'s text keeps its own facts', /122 trades, 47% of them up/.test(CODE[FIT]) && !/83 trades/.test(CODE[FIT]));
+  ck('#53\'s text quotes no trade counts either', !/\d+ trades, \d+% of them up/.test(CODE[FIT]));
 }
 
 // ---- 4. The user's note ----

@@ -310,7 +310,7 @@ function updateDeployAvailability() {
   if (wrap) {
     wrap.style.opacity = hasMonthly ? '' : '0.45';
     wrap.style.cursor  = hasMonthly ? 'pointer' : 'not-allowed';
-    wrap.title = hasMonthly ? '' : 'Set a Monthly Contribution above $0 — this only splits new contributions, not the initial amount.';
+    wrap.title = hasMonthly ? '' : 'Set a Monthly Contribution above $0 first. This only splits monthly contributions.';
   }
 }
 
@@ -532,7 +532,7 @@ if (inflPill) inflPill.addEventListener('click', () => {
     fill.style.left = ep + '%';
     fill.style.width = (xp - ep) + '%';
     entryThumb.classList.toggle('thumb-locked', entryLocked());
-    entryThumb.title = entryLocked() ? 'Entry is set by your uploaded transactions — clear them to adjust' : '';
+    entryThumb.title = entryLocked() ? 'Your uploaded transactions set Entry. Clear them to change it.' : '';
     positionThumbLabels(ep, xp);
   }
 

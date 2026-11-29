@@ -67,20 +67,20 @@ const monthly = amount => Object.fromEntries(dates.slice(START + 1, END + 1).fil
   const texts = strategy => strategy.params.map(param => [param.id || 'section', param.section || param.label, param.text || '', param.tip || '']);
   const a = texts(mine), b = texts(fit);
   const changed = a.map((row, k) => (row.join('|') === b[k].join('|') ? null : row[0] === 'section' ? 'section ' + row[1] : row[0])).filter(Boolean);
-  ck('only the late-week section, its weekend check and its down trend read differently from #53\'s', changed.join() === 'section Late-week SOXS,lateWeekend,lateTrend', changed.join());
+  ck('only the late-week section\'s name and its down trend read differently from #53\'s', changed.join() === 'section Late-week SOXS,lateTrend', changed.join());
   const section = mine.params.find(param => param.section === 'Late-week SOXS'), byId = Object.fromEntries(settingsOf(mine).map(param => [param.id, param]));
   // The facts the three state, from this strategy's own run (lump sum, Q1 2010 to Q4 2025).
   const log = run(mine, {}), late = []; let open = null, at = d => dates.findIndex(x => x >= d);
   log.forEach((r, k) => { if (r.lateTrade && !open) open = { from: k }; if (!r.lateTrade && open) { late.push({ ...open, to: k }); open = null; } });
   const g = late.map(t => data.soxs[at(log[t.to].date)] / data.soxs[at(log[t.from].date)] - 1);
   const avg = (100 * g.reduce((s, v) => s + v, 0) / g.length).toFixed(1), up = Math.round(100 * g.filter(v => v > 0).length / g.length);
-  ck(`the late-week section is named for its fund and counts this strategy's own trades: ${late.length}, ${up}% up, ${avg}% each`, !!section && section.tip.includes(`${late.length} trades, ${up}% of them up, ${avg}% each on average`), section && section.tip);
+  ck(`the late-week section is named for its fund, and its tip carries no trade counts (its own: ${late.length}, ${up}% up, ${avg}% each)`, !!section && !/trades, \d+% of them up/.test(section.tip), section && section.tip);
   const T = data.tqqq, wd = dates.map(ds => new Date(ds + 'T12:00:00Z').getUTCDay()), rows = new Map(run(mine, { lateWeekend: false }).map(r => [r.date, r])), under = [], over = [];
   for (let i = START; i < END; i++) if (wd[i] === 3 && rows.get(dates[i]) && rows.get(dates[i]).lateTrade && wd[i + 1] === 4 && wd[i + 2] === 5 && wd[i + 3] === 1) (T[i + 2] < T[i] ? under : over).push(T[i + 3] / T[i + 2] - 1);
   const mean = xs => 100 * xs.reduce((s, v) => s + v, 0) / xs.length, signed = v => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
-  ck(`the weekend check's tip gives this strategy's Mondays: ${mean(under).toFixed(2)}%, ${mean(over).toFixed(2)}%`, byId.lateWeekend.tip.includes(`TQQQ fell ${(-mean(under)).toFixed(2)}% on average on the Monday after such a close and moved ${signed(mean(over))} after the others.`), byId.lateWeekend.tip);
+  ck(`the weekend check's tip quotes no Monday averages (its own: ${mean(under).toFixed(2)}%, ${mean(over).toFixed(2)}%)`, !/on average/.test(byId.lateWeekend.tip), byId.lateWeekend.tip);
   ck('the down trend\'s tip says it is off here', /Off here\.$/.test(byId.lateTrend.tip), byId.lateTrend.tip);
-  ck('#53\'s text keeps its own section and facts', /section: "Late-week SQQQ"/.test(CODE[FIT]) && !/Late-week SOXS/.test(CODE[FIT]) && /122 trades, 47% of them up/.test(CODE[FIT]));
+  ck('#53\'s text keeps its own section, with no trade counts', /section: "Late-week SQQQ"/.test(CODE[FIT]) && !/Late-week SOXS/.test(CODE[FIT]) && !/\d+ trades, \d+% of them up/.test(CODE[FIT]));
 }
 
 // ---- 4. The map's numbers ----
@@ -112,7 +112,7 @@ const monthly = amount => Object.fromEntries(dates.slice(START + 1, END + 1).fil
   const card = page.LIBRARY.find(entry => entry.n === FIT_2010), other = page.LIBRARY.find(entry => entry.n === 53);
   ck('the card\'s late-week sentence names the Tuesday sale', card.rules.includes('hold SOXS from Wednesday’s close to Tuesday’s, and over the weekend only if TQQQ ends Friday under that Wednesday’s close.'), card.rules.match(/Late-week SOXS:[^\n]*/)[0]);
   ck('the 1983 fit\'s card keeps Monday', other.rules.includes('from Wednesday’s close to Monday’s'));
-  ck(`the card counts the ${COUNT} settings moved`, card.rules.startsWith(`Fitted to 2010-2025: SOXL, TQQQ, QQQ - 1983 fit with ${COUNT} settings moved.`), card.rules.split('\n')[0]);
+  ck(`the card starts with what it does, no fit history (${COUNT} settings moved)`, !/^Fitted to/.test(card.rules) && /^[A-Z][^\n]{10,}\./.test(card.rules), card.rules.split('\n')[0]);
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : 'library 2010-2025 fit: all checks passed');

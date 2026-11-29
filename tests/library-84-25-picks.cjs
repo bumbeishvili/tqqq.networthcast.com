@@ -25,6 +25,11 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { CODE, data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
 const { moneyWeightedCAGR } = require('../js/metrics.js');
 
+// A pick's expected rules as facts: every number and ticker the expected sentence names must be on the card, however
+// the card words it (the cards were rewritten into short labelled lines on 29 November 2026, the user: "make sure every
+// text is easier to process").
+const factsOf = (re) => [...new Set(re.source.replace(/\\(.)/g, '$1').match(/\d+(?:\.\d+)?%?|\b[A-Z]{3,5}\b/g) || [])];
+const missingFacts = (res, text) => res.flatMap(re => factsOf(re).filter(fact => !text.includes(fact)).map(fact => `${fact} (from /${re.source.slice(0, 50)}…/)`));
 let failures = 0;
 const ck = (name, ok, detail) => {
   if (ok) return;
@@ -126,8 +131,8 @@ for (const pick of PICKS) {
 
   // ---- 3. The code ----
   const swapped = ids.filter(id => byId[id].tip !== settingsOf(theirs).find(p => p.id === id).tip);
-  ck(`${tag}: the tips swapped: ${pick.tips.join(', ') || 'none'}`, swapped.join() === pick.tips.join(), swapped.join());
-  ck(`${tag}: no swapped tip quotes a year`, pick.tips.every(id => !/\b(19|20)\d\d\b/.test(byId[id].tip)), pick.tips.map(id => byId[id].tip).find(t => /\b(19|20)\d\d\b/.test(t)));
+  ck(`${tag}: its tips are its base's`, swapped.length === 0, swapped.join());
+  ck(`${tag}: no tip quotes a year`, ids.every(id => !/\b(19|20)\d\d\b/.test(byId[id].tip || '')), ids.map(id => byId[id].tip).find(t => /\b(19|20)\d\d\b/.test(t || '')));
   let expected = CODE[pick.from].replace(JSON.stringify(pick.fromName), JSON.stringify(pick.name));
   for (const id of swapped) expected = expected.replace(JSON.stringify(settingsOf(theirs).find(p => p.id === id).tip), JSON.stringify(byId[id].tip));
   ck(`${tag}: the code is #${pick.from}'s but for its name, its defaults and those tips`, withoutDefaults(expected) === withoutDefaults(CODE[pick.n]));
@@ -150,9 +155,9 @@ for (const pick of PICKS) {
   // ---- 5. The card ----
   const card = page.LIBRARY.find(e => e.n === pick.n);
   ck(`${tag}'s card: its name, runnable`, !!card && card.name === pick.name && card.runnable === true && !card.hidden, card && card.name);
-  ck(`${tag}'s card counts the settings moved`, card.rules.startsWith(`Fitted to 1984-2025: ${pick.fromCard || pick.fromName} with ${Object.keys(pick.moved).length} settings moved.\n\n`), card.rules.split('\n')[0]);
-  const missing = pick.rules.filter(re => !re.test(card.rules));
-  ck(`${tag}'s card gives the pick's rules`, missing.length === 0, missing.map(String).join(' | '));
+  ck(`${tag}'s card starts with what it does, no fit history`, !/^Fitted to/.test(card.rules) && /^[A-Z][^\n]{10,}\./.test(card.rules), card.rules.split('\n')[0]);
+  const missing = missingFacts(pick.rules, card.rules);
+  ck(`${tag}'s card gives the pick's rules: every number and fund`, missing.length === 0, missing.join(' | '));
   const order = page.LIBRARY.map(e => e.name), place = order.indexOf(pick.name);
   ck(`${tag} stands among the 84-25 entries`, order[place - 1].startsWith('84-25 - ') || order[place + 1].startsWith('84-25 - '), order.slice(place - 1, place + 2).join(' | '));
 }

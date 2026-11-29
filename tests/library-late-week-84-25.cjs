@@ -5,9 +5,8 @@
  *   1. its settings are #73's, in the same order, with the 13 defaults moved and no other;
  *   2. it trades as #73 does with those 13 set by hand, row for row, with a lump sum, with
  *      contributions and a withdrawal, and with one trade per day;
- *   3. its texts are #73's but for its name and seven tips: the four that quoted a study of other
- *      settings are plain, and the line's three quote this strategy's own facts, which are checked
- *      here against its runs;
+ *   3. its texts are #73's but for its name: every tip plain, with no study figures (29 November 2026), and its
+ *      levels since 2010 make 111% to 115% a year;
  *   4. it has the map's drawdown of the second pick: 70.2% on 1984 to 2025.
  *
  *   node tests/library-late-week-84-25.cjs
@@ -24,8 +23,7 @@ const ck = (name, ok, detail) => {
 const OVER = 73, MINE = 75;
 // The third pick, where it differs from #73's defaults.
 const MOVED = { trendUnder: -3.5, trendDays: 28, rsiFund: 'spy', rsiDays: 5, rsiLevel: 32, lagFund: 'sso', lagDays: 18, lagVs: 'qld', lagBy: 1, lagHold: 'weekend', overFund: 'soxx', overPct: 44, overWindow: 234 };
-const TIPS = ['rsiLevel', 'lagTake', 'lagBy', 'lagHold', 'overTake', 'overPct', 'overHold'];
-const { dates, sqqq: SQ } = data, at = d => dates.findIndex(x => x >= d);
+const { dates } = data, at = d => dates.findIndex(x => x >= d);
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1, LAST = dates.length - 1;
 // #75 is built from #73's code before the user's pick of 27 November 2026 for #73 (LATE_WEEK_OVER_BASE).
 const over = new Function('"use strict"; return (' + CODE.LATE_WEEK_OVER_BASE + '\n);')(), mine = strategyOf(MINE);
@@ -61,25 +59,16 @@ const pct = v => (v * 100).toFixed(1) + '%';
   const byId = s => Object.fromEntries(settingsOf(s).map(p => [p.id, p]));
   const a = byId(mine), b = byId(over);
   const swapped = Object.keys(a).filter(id => a[id].tip !== b[id].tip);
-  ck('seven tips swapped, the rest #73\'s', swapped.join() === TIPS.join(), swapped.join());
-  ck('no swapped tip quotes #73\'s settings or the studies of other settings', TIPS.every(id => !/\b54%|242|255|20 days with 2%|most at 40|TQQQ closed/.test(a[id].tip)), TIPS.map(id => a[id].tip).find(t => /\b54%|242|255|20 days with 2%|most at 40|TQQQ closed/.test(t)));
+  ck('every tip is #73\'s', swapped.length === 0, swapped.join());
+  ck('no tip quotes a study figure', Object.values(a).every(p => !/% a year|most at|stretches|\b54%|242|255|20 days with 2%|TQQQ closed/.test(p.tip || '')), Object.values(a).map(p => p.tip).find(t => /% a year|most at|stretches/.test(t || '')));
   ck('the code is #73\'s but for its name, its defaults and those tips', (() => {
     let t = CODE.LATE_WEEK_OVER_BASE.replace('"Late-week + overextended SQQQ"', '"84-25 - Late-week + overextended"');
     for (const id of Object.keys(a)) { if (a[id].tip !== b[id].tip) t = t.replace(JSON.stringify(b[id].tip), JSON.stringify(a[id].tip)); }
     return t.replace(/, default: [^,}]+/g, '') === CODE[MINE].replace(/, default: [^,}]+/g, '');
   })());
-  // The line's facts its tips quote, from its own runs (1984 to 2025, $100K).
-  const cagr = settings => pct(perYear(run(mine, settings, { from: Y84 })));
-  const own = cagr({});
-  ck(`the level's tip: 40% ${cagr({ overPct: 40 })}, 44% ${own}, 47% ${cagr({ overPct: 47 })}, 50% ${cagr({ overPct: 50 })}`, a.overPct.tip.includes(`40% made ${cagr({ overPct: 40 })} a year, 44% ${own}, 47% ${cagr({ overPct: 47 })}, 50% ${cagr({ overPct: 50 })}`), a.overPct.tip);
+  // Its levels since 2010, from its own runs ($100K).
   const since = [35, 40, 44, 45, 50, 55].map(l => perYear(run(mine, { overPct: l })) * 100);
   ck('and since 2010 every level from 35% to 55% makes 111% to 115%', since.every(v => Math.round(v) >= 111 && Math.round(v) <= 115), since.map(v => v.toFixed(1)).join(', '));
-  ck(`the held fund's tip: cash ${cagr({ overHold: 'cash' })} against ${own}`, a.overHold.tip.includes(`made ${cagr({ overHold: 'cash' })} a year in 1984-2025 against ${own}`), a.overHold.tip);
-  const stays = (from, to) => { const log = run(mine, {}, { from, to }), out = []; let s = -1;
-    log.forEach((r, k) => { const on = r.overRel > MOVED.overPct; if (on && s < 0) s = k; if (!on && s >= 0) { out.push(SQ[at(log[k].date)] / SQ[at(log[s].date)] > 1); s = -1; } }); return out; };
-  const all = stays(Y84, END), recent = stays(Y2010, END);
-  ck(`the rule's tip: ${all.length} stretches since 1984, SQQQ up over ${all.filter(Boolean).length}; ${recent.length} since 2010, up over ${recent.filter(Boolean).length}`,
-    a.overTake.tip.includes(`in ${all.length} stretches, and SQQQ rose over ${all.filter(Boolean).length} of them; since 2010 in ${recent.length}, and SQQQ rose over ${recent.filter(Boolean).length}.`), a.overTake.tip);
 }
 
 // ---- 4. The map's numbers ----

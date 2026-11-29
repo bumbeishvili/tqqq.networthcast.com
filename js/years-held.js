@@ -23,7 +23,7 @@ const YEARS_HELD_DEFAULT_COMPARISON = 'bh-tqqq';
 // yearsHeldStat -> its name in the sentence's dropdown and the tooltip.
 const YEARS_HELD_MEASURES = { median: 'Median', average: 'Average', best: 'Best', worst: 'Worst' };
 // The info icon's text; the start years it names come from the build.
-const yearsHeldInfoText = (startYears) => `Each point is the ${YEARS_HELD_MEASURES[yearsHeldMeasure].toLowerCase()} money-weighted CAGR over the start years${startYears ? ` ${startYears[0]}–${startYears[1]}` : ''} that were held that long: in at the start of the year, out at the end of a year.`;
+const yearsHeldInfoText = (startYears) => `Each point is the ${YEARS_HELD_MEASURES[yearsHeldMeasure].toLowerCase()} money-weighted CAGR for that many years held.\nIt counts every start year${startYears ? ` ${startYears[0]}–${startYears[1]}` : ''} held that long.\nEach hold runs from the start of a year to the end of a year.`;
 
 let yearsHeldKeys = [];        // the lines drawn, as heatmap keys, in the order added
 let yearsHeldYearMin = null;   // earliest start year counted; null = the data's first
@@ -316,8 +316,8 @@ function drawYearsHeld(plot, lines, wholeYearCells, startYears) {
   // What a point is, in the sentence's info icon; a line with windows that
   // gave no value says how many were left out, and one with no line says why.
   const leftOut = lines.filter(l => l.solved < wholeYearCells).map(l => l.ownMoney
-    ? ` ${l.label} brings its own deposits, so it is not measured against this window's and has no line.`
-    : ` ${l.label}: ${wholeYearCells - l.solved} of ${wholeYearCells} windows had no value and are left out.`).join('');
+    ? `\n${l.label} brings its own deposits, so it has no line here.`
+    : `\n${l.label}: ${wholeYearCells - l.solved} of ${wholeYearCells} holding periods had no value and are left out.`).join('');
   document.getElementById('years-held-info').dataset.tip = yearsHeldInfoText(startYears) + leftOut;
 
   const series = lines.filter(l => l.solved).map(l => ({

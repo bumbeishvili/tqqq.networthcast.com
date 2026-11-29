@@ -582,7 +582,7 @@ function _txColPickerHtml(p) {
         </select>
       </label>
       <label>Portfolio value column
-        <select id="tx-actual-col" class="inline-select" title="Optional: a column with your account's ACTUAL total value on that date — drawn as the 'My portfolio' line so you can compare what is against what the strategies say could have been.">
+        <select id="tx-actual-col" class="inline-select" title="Optional. A column with your account's real total value on each date. It draws the 'My portfolio' line, to compare with what the strategies could have made.">
           <option value="" ${p.actualCol == null ? 'selected' : ''}>— none —</option>
           ${Array.from({ length: colCount }, (_, i) => `<option value="${i}" ${p.actualCol === i ? 'selected' : ''}>${_txEscHtml(_txColLabel(i, p.headers))}</option>`).join('')}
         </select>

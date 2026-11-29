@@ -18,6 +18,11 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { CODE, data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
 const { moneyWeightedCAGR } = require('../js/metrics.js');
 
+// A pick's expected rules as facts: every number and ticker the expected sentence names must be on the card, however
+// the card words it (the cards were rewritten into short labelled lines on 29 November 2026, the user: "make sure every
+// text is easier to process").
+const factsOf = (re) => [...new Set(re.source.replace(/\\(.)/g, '$1').match(/\d+(?:\.\d+)?%?|\b[A-Z]{3,5}\b/g) || [])];
+const missingFacts = (res, text) => res.flatMap(re => factsOf(re).filter(fact => !text.includes(fact)).map(fact => `${fact} (from /${re.source.slice(0, 50)}…/)`));
 let failures = 0;
 const ck = (name, ok, detail) => {
   if (ok) return;
@@ -96,8 +101,8 @@ for (const pick of PICKS) {
   // ---- 4. The card ----
   const card = page.LIBRARY.find(e => e.n === pick.n);
   ck(`${tag}'s card: the new name, the old one kept for saved copies`, card.name === pick.name && (card.formerNames || []).includes(pick.former), card.name);
-  const missing = pick.rules.filter(re => !re.test(card.rules));
-  ck(`${tag}'s card gives the pick's rules`, missing.length === 0, missing.map(String).join(' | '));
+  const missing = missingFacts(pick.rules, card.rules);
+  ck(`${tag}'s card gives the pick's rules: every number and fund`, missing.length === 0, missing.join(' | '));
 }
 
 console.log(failures ? `${failures} failure(s)` : 'library-turn-picks: all checks pass');

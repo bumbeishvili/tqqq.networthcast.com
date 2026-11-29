@@ -106,8 +106,8 @@ const MAP_PLATEAU_TIP = [
   'The bigger the dot, the less its result drops in that test.',
   'Cliff: a small change makes it much worse.',
 ].join('\n');
-const MAP_UNTESTED_TIP = 'Not tested yet with a setting a little off. Click it to test it now.';
-const MAP_TOP_TIP = 'The line joins the dots with the highest CAGR. For the same max drawdown, no dot has a higher one.';
+const MAP_UNTESTED_TIP = 'Not tested yet with a setting a little off.\nClick it to test it now.';
+const MAP_TOP_TIP = 'The line joins the dots with the highest CAGR.\nFor the same max drawdown, no dot has a higher one.';
 const MAP_BEST_YEARS = 7;   // the time over which the best is judged: the max drawdown at its start, the CAGR after it (2.5, then 5, then 7 at the user's word, 2026-11-26)
 const MAP_BEST_MIN_CAGR = 12;   // % a year: a dot under this is never the best (the user, 2026-11-26: "make sure the cagr under 12 never wins")
 const MAP_BEST_LABEL = 'Best';   // the combination that makes the most in that time, the green point
