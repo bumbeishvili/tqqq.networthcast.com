@@ -1,7 +1,7 @@
 /*
  * "SOXL while semis are cheap" (withRunUpSoxl in js/strategy-library-code.js), from Bare Run-up switch's strongest
  * state, in #50 "10-25 - TQQQ-QQQ floor turns", #80 "84-25 - TQQQ-QQQ floor turns", #76 "84-25 - SOXL, TQQQ, QQQ" (on)
- * and #74 "10-25 - SOXL, TQQQ" (off: it lost there). The user, 29 November 2026: "If we are integrating it either in
+ * and #74 "10-25 - SOXL, TQQQ, QQQ" (off: it lost there). The user, 29 November 2026: "If we are integrating it either in
  * 10-25 or 84-25 strategies, their counterparts should also get it", then "override it". Pure Node. Checks, on the
  * repo's own price history:
  *   1. the five settings, last, at SOXX, 21.5%, 294 and 440 trading days back; on in three, off in #74;
