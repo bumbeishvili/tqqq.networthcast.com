@@ -7787,6 +7787,16 @@ CODE[119] = withDefaults(CODE[119], { name: "Bare First trading day", defaults: 
 // trades (cash); 45.1%, 48.8% (27.2%, 56.5%).
 CODE[120] = withDefaults(CODE[120], { name: "Bare Bollinger dip-buy", defaults: { fund: "soxl", signal: "soxx", deviations: 0.5, window: 3, park: "tqqq" } });
 CODE[121] = withDefaults(CODE[121], { name: "Bare Weekly reversal", defaults: { fund: "soxl", signal: "tqqq", by: 9, park: "qld" } });
+// #122, #123 and #124 at the user's picks on the same map, the same night ("set these as defaults"). #122: SOXL (TQQQ) from
+// a close of TQQQ (QQQ) in the bottom 0.5 (0.25) of its day's range with its 2-day (5) RSI under 35 (25), out over the day
+// before's close (high), GLD between trades (cash), one close (two); the map 71.7%, 46.7% (24.2%, 40.5%). #123: SOXL
+// (TQQQ) from QQQ's 15-day (5) %R under -51 (-90) until a %R over -75 (-30) or a close over the day before's high, TQQQ
+// between trades (cash); 93.3%, 56.1% (30.7%, 41.4%). #124: SOXL (TQQQ) from a TQQQ (QQQ) close more than 0.5 (2.5)
+// average ranges of 11 days (25) under its 5-day (10) high, in the bottom 0.55 (0.3) of its range, out over the day
+// before's close (high), GLD between trades (cash); 87.1%, 40.0% (29.2%, 44.6%).
+CODE[122] = withDefaults(CODE[122], { name: "Bare IBS and RSI dip", defaults: { fund: "soxl", signal: "tqqq", ibsUnder: 0.5, rsiDays: 2, rsiUnder: 35, exit: "close", park: "gld", splitDays: false } });
+CODE[123] = withDefaults(CODE[123], { name: "Bare Williams %R dip", defaults: { fund: "soxl", days: 15, buyUnder: -51, sellOver: -75, park: "tqqq" } });
+CODE[124] = withDefaults(CODE[124], { name: "Bare Rubber band", defaults: { fund: "soxl", signal: "tqqq", multiple: 0.5, rangeDays: 11, highDays: 5, ibsUnder: 0.55, exit: "close", park: "gld" } });
 
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----
 // What they share: the books, the check days, and the move to today's target with the log row.
