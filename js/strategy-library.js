@@ -1358,13 +1358,13 @@ function slMixMarkup(rows, data) {
   const ranked = [], unknown = [], longest = d3.max(SL_MIX_WINDOWS);
   for (const { s, now } of rows) {
     const parts = now.end && now.recent ? slHoldingParts(now.end, data) : null;
-    if (parts) ranked.push({ s, parts, recent: now.recent, share: 0 });
+    if (parts) ranked.push({ s, parts, recent: now.recent, share: 0, topIn: new Set() });   // topIn: the windows whose top it made
     else unknown.push(s.name);
   }
   if (!ranked.length) return { bar: slMixBar(`<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${slWeeks(longest)} weeks</span>`), card: '' };
   for (const closes of SL_MIX_WINDOWS) {
     const top = d3.sort(ranked, (a, b) => b.recent[closes] - a.recent[closes]).slice(0, SL_MIX_TOP);
-    for (const r of top) r.share += 1 / top.length / SL_MIX_WINDOWS.length;
+    for (const r of top) { r.share += 1 / top.length / SL_MIX_WINDOWS.length; r.topIn.add(closes); }
   }
   const inMix = d3.sort(ranked.filter(r => r.share > 0), (a, b) => b.share - a.share);
   const funds = d3.sort(d3.rollups(inMix.flatMap(r => r.parts.map(([fund, part]) => ({ fund, part: part * r.share }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
@@ -1389,12 +1389,18 @@ function slSignedPct(fraction) {
 function slMixCardHtml(inMix, funds, unknown, count, close) {
   const weeks = SL_MIX_WINDOWS.map(slWeeks);
   // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css).
-  const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${slPartsHtml(r.parts)}</span></td><td class="sl-mix-card-holds">${slPartsHtml(r.parts)}</td>`
-    + `${SL_MIX_WINDOWS.map(closes => `<td class="num">${slSignedPct(r.recent[closes])}</td>`).join('')}</tr>`).join('');
+  // Complexity: the catalog's points at the strategy's defaults (slComplexity; the user: "add one column, called
+  // complexity").
+  const points = (s) => { const c = slComplexity(s); return c ? String(Math.round(c.points)) : '—'; };
+  // Like what it holds, it goes under the name on a narrow screen (styles.css).
+  const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${slPartsHtml(r.parts)} · complexity ${points(r.s)}</span></td><td class="sl-mix-card-holds">${slPartsHtml(r.parts)}</td><td class="num sl-mix-card-cx">${points(r.s)}</td>`
+    // A return outside that window's top is faded: it gave the strategy no share (the user: "dim out areas that are
+    // not considered").
+    + `${SL_MIX_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.recent[closes])}</td>`).join('')}</tr>`).join('');
   return `<p>What the best recent strategies hold after ${close}. It ranks the ${count} strategies in the library by return over the last ${slAndList(weeks)} weeks. It takes the top ${SL_MIX_TOP} of each list.</p>`
-    + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the blend, split evenly between its ${SL_MIX_TOP}. A strategy on every list gets ${slWholePct(1 / SL_MIX_TOP)}. Returns leave out deposits. Cash earns each strategy's own interest.</p>`
+    + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the blend, split evenly between its ${SL_MIX_TOP}. A strategy on every list gets ${slWholePct(1 / SL_MIX_TOP)}. A faded return missed that list's top ${SL_MIX_TOP}. Complexity: 1 point for each yes/no setting in use, more for settings with more choices. Returns leave out deposits. Cash earns each strategy's own interest.</p>`
     + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundHtml(fund)}</span>`).join('')}</div>`
-    + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th>${weeks.map(w => `<th class="num">${w} wk</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
+    + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${weeks.map(w => `<th class="num">${w} wk</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
     + (unknown.length ? `<p class="sl-mix-card-note">Left out, holdings unknown on some days of the last ${slWeeks(d3.max(SL_MIX_WINDOWS))} weeks: ${_escHtml(unknown.join(', '))}</p>` : '');
 }
 // The card, one for the page, made on first use and placed under the ⓘ (above it when there is more room there),

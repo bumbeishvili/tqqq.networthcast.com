@@ -958,10 +958,12 @@
   .sl-mix-card-table :is(th, td):last-child { padding-right: 0; }
   .sl-mix-card-table .num { text-align: right; white-space: nowrap; }
   .sl-mix-card-table td.num { font-family: 'JetBrains Mono', monospace; color: var(--text); }   /* the share too, which `table td:first-child` greys */
-  /* What a strategy holds: a column of its own on a wide card, a muted line under the name on a narrow screen. */
+  .sl-mix-card-table td.sl-mix-card-out { opacity: 0.35; }   /* a return outside that window's top: it gave no share */
+  /* What a strategy holds and its complexity: columns of their own on a wide card, a muted line under the name on a
+     narrow screen. */
   .sl-mix-card-sub { display: none; }
   @media (max-width: 600px) {
-    .sl-mix-card-table .sl-mix-card-holds { display: none; }
+    .sl-mix-card-table :is(.sl-mix-card-holds, .sl-mix-card-cx) { display: none; }
     .sl-mix-card-sub { display: block; color: var(--text-muted); }
   }
   /* The live dot before the mix (js/strategy-library.js slUpdateLive): green and pulsing while the prices are live,
