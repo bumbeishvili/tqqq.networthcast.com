@@ -25,7 +25,7 @@ const A = at('2010-01-04') - 1, Z = at('2026-01-01') - 1, NOW = T - 1;
 // #117-#119 at the user's map picks since later that evening ("set these defaults"); #122-#124 the web finds the user chose
 // (the same evening: "let's include these three, don't forget to add bare-test to them").
 const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare Steady climb', 118: 'Bare Down-trend late week', 119: 'Bare First trading day',
-  120: 'Bare test - Bollinger dip-buy', 121: 'Bare test - Weekly reversal', 122: 'Bare test - IBS and RSI dip', 123: 'Bare test - Williams %R dip', 124: 'Bare test - Rubber band' };
+  120: 'Bare Bollinger dip-buy', 121: 'Bare Weekly reversal', 122: 'Bare test - IBS and RSI dip', 123: 'Bare test - Williams %R dip', 124: 'Bare test - Rubber band' };
 // The one-session trades switch at one close by default; #120-#124, held for days, at two as the library's others do,
 // and #119 at its pick.
 const ONE_CLOSE = new Set([115, 116, 117, 118]);
@@ -50,7 +50,7 @@ for (const n of [115, 116, 117, 118, 119, 120, 121, 122, 123, 124]) {
   // ---- 1. The card and the settings ----
   const card = page.LIBRARY.find(e => e.n === n);
   ck(`${tag}: card "${NAMES[n]}", tag bare, runnable, shown`, !!card && card.name === NAMES[n] && st.name === NAMES[n] && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
-  if (n >= 115 && n <= 119) ck(`${tag}: the test name kept for saved copies`, (card.formerNames || []).includes(NAMES[n].replace('Bare ', 'Bare test - ')), JSON.stringify(card.formerNames));
+  if (n >= 115 && n <= 121) ck(`${tag}: the test name kept for saved copies`, (card.formerNames || []).includes(NAMES[n].replace('Bare ', 'Bare test - ')), JSON.stringify(card.formerNames));
   const optionValue = o => (o && typeof o === 'object' ? o.value : o);
   ck(`${tag}: every default is one of its options`, params.every(p => p.options.some(o => optionValue(o) === D[p.id])), params.filter(p => !p.options.some(o => optionValue(o) === D[p.id])).map(p => p.id).join());
   ck(`${tag}: cash interest and trading cost, fit: false; ${ONE_CLOSE.has(n) ? 'one close' : 'two closes'} by default`, ['cashRate', 'tradeCost'].every(id => params.find(p => p.id === id && p.fit === false)) && D.splitDays === !ONE_CLOSE.has(n), JSON.stringify({ split: D.splitDays }));
@@ -116,11 +116,21 @@ const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, p
   const want = new Array(T).fill(false); let on = false;
   for (let i = 9; i < T; i++) { let s = 0, s2 = 0; for (let k = 0; k < 10; k++) { s += data.qqq[i - k]; s2 += data.qqq[i - k] ** 2; } const m = s / 10, sd = Math.sqrt(Math.max(0, s2 / 10 - m * m)), zz = (data.qqq[i] - m) / sd;
     if (!on && zz < -2) on = true; else if (on && zz > 0) on = false; want[i] = on; }
-  checkSessions('#120: TQQQ from exactly the closes under QQQ\'s lower band to the first close over its average', 120, {}, 'TQQQ', i => want[i]); }
+  checkSessions('#120 textbook: TQQQ from exactly the closes under QQQ\'s lower band to the first close over its average', 120, { fund: 'tqqq', signal: 'qqq', deviations: 2, window: 10, park: 'cash' }, 'TQQQ', i => want[i]);
+  // The pick: SOXL from a SOXX close more than 0.5 deviations under its 3-day average to a close over it (at one close, so
+  // the holding follows the rule's closes; TQQQ between trades).
+  const pick = new Array(T).fill(false); let in3 = false; const X = data.soxx;
+  for (let i = 2; i < T; i++) { const m = (X[i] + X[i - 1] + X[i - 2]) / 3, sd = Math.sqrt(Math.max(0, (X[i] ** 2 + X[i - 1] ** 2 + X[i - 2] ** 2) / 3 - m * m)), zz = (X[i] - m) / sd;
+    if (sd > 0) { if (!in3 && zz < -0.5) in3 = true; else if (in3 && zz > 0) in3 = false; } pick[i] = in3; }
+  checkSessions('#120 at the pick, at one close: SOXL from exactly the SOXX closes 0.5 deviations under its 3-day average to a close over it', 120, { splitDays: false }, 'SOXL', i => pick[i]); }
 { // #121: the week after a week whose last QQQ close is under the last close of the week before.
   const wk = (iso) => Math.floor((Date.parse(iso) / 864e5 + 3) / 7), want = new Array(T).fill(false); let prev = -1, state = false;
   for (let i = 0; i < T; i++) { const last = i + 1 >= T || wk(dates[i + 1]) !== wk(dates[i]); if (last) { if (prev >= 0) state = data.qqq[i] < data.qqq[prev]; prev = i; } want[i] = state; }
-  checkSessions('#121: TQQQ for exactly the weeks after a down week of QQQ', 121, {}, 'TQQQ', i => want[i]); }
+  checkSessions('#121 textbook: TQQQ for exactly the weeks after a down week of QQQ', 121, { fund: 'tqqq', signal: 'qqq', by: 0, park: 'cash' }, 'TQQQ', i => want[i]);
+  // The pick: SOXL for the week after a week TQQQ ended down more than 9% (at one close; QLD between trades).
+  const pick = new Array(T).fill(false); let p2 = -1, s2 = false;
+  for (let i = 0; i < T; i++) { const last = i + 1 >= T || wk(dates[i + 1]) !== wk(dates[i]); if (last) { if (p2 >= 0) s2 = data.tqqq[i] / data.tqqq[p2] - 1 < -0.09; p2 = i; } pick[i] = s2; }
+  checkSessions('#121 at the pick, at one close: SOXL for exactly the weeks after TQQQ ended a week down more than 9%', 121, { splitDays: false }, 'SOXL', i => pick[i]); }
 
 // #122-#124: the dip-buys, in from a close the entry allows until a close the exit allows, worked out here from QQQ.
 { const Q = data.qqq, QH = data.qqqHigh, QL = data.qqqLow, r5 = rsiOf(Q, 5), bar = (i) => QH[i] > 0 && QL[i] > 0;

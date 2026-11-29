@@ -7781,6 +7781,12 @@ CODE[116] = withDefaults(CODE[116], { name: "Bare Strong Friday", defaults: { fu
 CODE[117] = withDefaults(CODE[117], { name: "Bare Steady climb", defaults: { fund: "soxs", hold: 8, signal: "soxl", days: 8, riseMin: 13.5, riseMax: 16, rsiDays: 5, rsiMin: 55, rsiMax: 72, park: "soxl" } });
 CODE[118] = withDefaults(CODE[118], { name: "Bare Down-trend late week", defaults: { fund: "soxl", sessions: "345", signal: "qid", days: 2, park: "soxs" } });
 CODE[119] = withDefaults(CODE[119], { name: "Bare First trading day", defaults: { len: 7, start: -5, park: "soxx", splitDays: true } });
+// #120 and #121 at the user's picks on the same map, the same night ("set these as defaults"). #120: SOXL (TQQQ) from a
+// close of SOXX (QQQ) more than 0.5 deviations (2) under its 3-day (10) average, TQQQ between trades (cash); the map 82.0%,
+// 68.6% (20.3%, 51.7%). #121: SOXL (TQQQ) for the week after one TQQQ (QQQ) ended down more than 9% (0%), QLD between
+// trades (cash); 45.1%, 48.8% (27.2%, 56.5%).
+CODE[120] = withDefaults(CODE[120], { name: "Bare Bollinger dip-buy", defaults: { fund: "soxl", signal: "soxx", deviations: 0.5, window: 3, park: "tqqq" } });
+CODE[121] = withDefaults(CODE[121], { name: "Bare Weekly reversal", defaults: { fund: "soxl", signal: "tqqq", by: 9, park: "qld" } });
 
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----
 // What they share: the books, the check days, and the move to today's target with the log row.
