@@ -8273,6 +8273,13 @@ CODE[109] = withDefaults(CODE[95], { name: "84-25 - Bare Four-way rotation", def
 // Its sell level moved again the same day, on the user's next run of that map ("update this"): 0.544 (0.54); the map:
 // 39.2% a year, max drawdown 53.0% (38.5%, 53.0%).
 CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signal: "spy", buyAt: 0.24, sellAt: 0.544, splitDays: true } });
+// #127 and #128: #123 and #118 at the user's picks on the map of Q1 1984 to Q4 2025, strategies of their own (29 November
+// 2026: "let's add those two finished strategies as 84-25 - bare ... their names as new strategies"). #127: SPY's (QQQ's)
+// %R over 10 days (15) under -93 (-51), sold over -80 (-75), GLD between trades (TQQQ), one close (two); the map 43.2% a
+// year, max drawdown 39.3% (35.8%, 99.5%). SPY's highs and lows start in January 1993: it holds GLD until then. #128: QLD
+// (SOXL), QID while out (SOXS), Friday and Monday (Wednesday to Friday), read on SOXL (QID); 48.7%, 81.7% (29.0%, 99.7%).
+CODE[127] = withDefaults(CODE[123], { name: "84-25 - Bare Williams %R dip", defaults: { signal: "spy", days: 10, buyUnder: -93, sellOver: -80, park: "gld", splitDays: false } });
+CODE[128] = withDefaults(CODE[118], { name: "84-25 - Bare Down-trend late week", defaults: { fund: "qld", sessions: "51", signal: "soxl", park: "qid" } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get

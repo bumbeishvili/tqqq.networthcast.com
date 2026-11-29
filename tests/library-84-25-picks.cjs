@@ -11,7 +11,8 @@
  * on the same map (29 November 2026: "Put this as a new strategy and call it 84-25 bare distance from high", "also do
  * the same with this, new strategy, 84-25 same name"); #110 "84-25 - Bare IBS": #99 at the user's pick on the same
  * map ("include this for 84-25"); #113 "84-25 - Bare Run-up switch" (was "84-25 - Bare SOXL, out after SPY run-ups"): #85 at the user's pick on the same
- * map ("set these two for 84-25 and bare versions").
+ * map ("set these two for 84-25 and bare versions"); #127 "84-25 - Bare Williams %R dip" and #128 "84-25 - Bare Down-trend
+ * late week": #123 and #118 at the user's picks on the same map ("let's add those two finished strategies as 84-25 - bare").
  * Pure Node — no browser/server. Checks, for each, on the repo's own price history:
  *   1. its settings are its 10-25 entry's, in the same order, with the ones the pick moved and no other, each an option;
  *   2. it trades as that entry does with those set by hand, row for row: a lump sum from 1984, contributions and a
@@ -117,6 +118,16 @@ const PICKS = [
     moved: { signal: 'sso', count: 4, shortest: 140, longest: 252, level: 27.5, fund: 'qid', park: 'gld', mixed: 'tqqq' },
     map: '41.0%, 51.6%', before: '27.1%, 99.0%', lump: '38.2%, 54.2%', since2010: '31.2%, 51.6%',
     rules: [/SSO .* 140, 177, 215 and 252 trading days back/, /27\.5% above all 4: QID/, /Above some: TQQQ/, /Above none: GLD/] },
+  // #127 and #128: #123 and #118 at the user's picks on the same map (29 November 2026: "let's add those two finished
+  // strategies as 84-25 - bare ... their names as new strategies").
+  { n: 127, from: 123, name: '84-25 - Bare Williams %R dip', fromName: 'Bare Williams %R dip', tips: [],
+    moved: { signal: 'spy', days: 10, buyUnder: -93, sellOver: -80, park: 'gld', splitDays: false },
+    map: '42.9%, 39.3%', before: '35.6%, 99.5%', lump: '38.9%, 39.3%', since2010: '32.6%, 37.0%',
+    rules: [/Holds GLD, and SOXL from a close with SPY’s 10-day Williams %R under −93/, /a %R over −80 or a close over the day before’s high/] },
+  { n: 128, from: 118, name: '84-25 - Bare Down-trend late week', fromName: 'Bare Down-trend late week', tips: [],
+    moved: { fund: 'qld', sessions: '51', signal: 'soxl', park: 'qid' },
+    map: '48.8%, 81.7%', before: '28.7%, 99.7%', lump: '49.1%, 81.7%', since2010: '26.3%, 63.8%',
+    rules: [/Holds QLD, and QID for Friday and Monday sessions after SOXL closed under its 2-day average/] },
 ];
 const { dates } = data, at = d => dates.findIndex(x => x >= d);
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
