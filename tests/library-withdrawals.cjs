@@ -161,8 +161,8 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
   // it, and their books (MIX_BOOKS_SNIPPET) pay withdrawals in cover(), which
   // sections 1-3 check like everyone else's.
   // #85, #92, #95 and #100 (the Bare test entries on the mixed-fund books, 2026-11-28) the same, and #109, #111
-  // (#95 and #85 at other defaults, 2026-11-29), and #112 (#85 again).
-  const ADDED_AFTER_RULE = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112];
+  // (#95 and #85 at other defaults, 2026-11-29), and #112 and #113 (#85 again).
+  const ADDED_AFTER_RULE = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113];
   strategyIds.filter(n => !ADDED_AFTER_RULE.includes(n)).forEach(n => {
     const lib = COST_CASH_BASE[n] || CODE[n];
     const preRule = lib.replace(WITHDRAWAL_BLOCK, '');

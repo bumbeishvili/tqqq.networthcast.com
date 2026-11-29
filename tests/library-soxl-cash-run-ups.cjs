@@ -22,9 +22,10 @@ const mine = strategyOf(111), base = strategyOf(85), D = defaultsOf(mine), B = d
 
 // ---- 1. The code ----
 {
-  const MOVED = { fund: 'cash', park: 'soxl', mixed: 'cash', splitDays: false };
+  // #85 moved to a new pick later that day; #111 keeps the settings it was made at (SPY_RUN_UPS_PINNED).
+  const MOVED = { fund: 'cash', park: 'soxl', mixed: 'cash', splitDays: false, signal: 'spy', count: 2, shortest: 200, longest: 550, level: 30, when: 'day' };
   const changed = Object.keys(D).filter(id => D[id] !== B[id]);
-  ck('the defaults are #85\'s but for the fund, "beats only some", the rest and the switch', Object.entries(MOVED).every(([id, v]) => D[id] === v) && changed.every(id => id in MOVED), changed.map(id => `${id} ${B[id]} -> ${D[id]}`).join(', '));
+  ck('the defaults are its own: SPY against 200 and 550 days back at 30%, cash for the fund and "beats only some", SOXL for the rest', Object.entries(MOVED).every(([id, v]) => D[id] === v) && changed.every(id => id in MOVED), changed.map(id => `${id} ${B[id]} -> ${D[id]}`).join(', '));
   const strip = t => t.replace(/, default: [^,}]+/g, '');
   ck('the code is #85\'s but for its name and defaults', strip(CODE[111].replace('"Bare SOXL, cash after SPY run-ups"', '"Bare SOXL, out after SPY run-ups"')) === strip(CODE[85]));
 }

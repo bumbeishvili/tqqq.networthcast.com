@@ -7600,13 +7600,22 @@ CODE[89] = withDefaults(CODE[89], { name: "Bare Short-term reversal", defaults: 
 //   #91, seven moved: SOXL held (TQQQ) while SSO's (QQQ's) 13-day (10) volatility is under 1.02 (1) times its 260-day
 //   (60) one, GLD otherwise (cash), a switch at one close. 79.6%, 52.9% (31.0%, 71.7%; the map: 80.2%, 52.8% and 30.9%,
 //   71.7%).
-CODE[85] = withDefaults(CODE[85], { name: "Bare SOXL, out after SPY run-ups", defaults: { fund: "soxs", signal: "spy", shortest: 200, longest: 550, count: 2, level: 30, when: "day", park: "soxl", mixed: "cash", splitDays: false } });
+// The user's pick on the map of 2010-2025, 29 November 2026 ("set these two for 84-25 and bare versions"): SOXX's close
+// (SPY's) against 294 (200) and 440 (550) trading days back, 21.5% (30%); TQQQ when above both (SOXS), SQQQ when above
+// one (cash), SOXL when above neither. The map: 93.0% a year, max drawdown 64.0% (87.3%, 73.7%).
+CODE[85] = withDefaults(CODE[85], { name: "Bare SOXL, out after SPY run-ups", defaults: { fund: "tqqq", signal: "soxx", shortest: 294, longest: 440, count: 2, level: 21.5, when: "day", park: "soxl", mixed: "sqqq", splitDays: false } });
 // #111: the same rule with only SOXL and cash (the user, 29 November 2026, on their copy of #85: "this one has an
 // interesting edge ... I want just cash and soxl buy and out from the next day, no waiting ... create and I'll test"):
 // SOXL while SPY beats neither past close, cash when it beats one or both, every switch at one close.
-CODE[111] = withDefaults(CODE[85], { name: "Bare SOXL, cash after SPY run-ups", defaults: { fund: "cash", park: "soxl", mixed: "cash", splitDays: false } });
+// Pinned to #85's settings of the day it was made (#85 moved to a new pick later that day), so a saved copy keeps them.
+const SPY_RUN_UPS_PINNED = { signal: "spy", count: 2, shortest: 200, longest: 550, level: 30, when: "day" };
+CODE[111] = withDefaults(CODE[85], { name: "Bare SOXL, cash after SPY run-ups", defaults: { ...SPY_RUN_UPS_PINNED, fund: "cash", park: "soxl", mixed: "cash", splitDays: false } });
 // #112: #111 holding SOXL one close after each switch into it, then cash until SPY runs up and the switch comes again.
-CODE[112] = withDefaults(CODE[85], { name: "Bare SOXL for a day after SPY run-ups", defaults: { fund: "cash", park: "soxl", mixed: "cash", parkCloses: 1, splitDays: false } });
+CODE[112] = withDefaults(CODE[85], { name: "Bare SOXL for a day after SPY run-ups", defaults: { ...SPY_RUN_UPS_PINNED, fund: "cash", park: "soxl", mixed: "cash", parkCloses: 1, splitDays: false } });
+// #113: #85 at the user's pick on the map of Q1 1984 to Q4 2025, a strategy of its own (the same message): SSO's close
+// against 4 past closes, 140 to 252 trading days back, 27.5%; QID when above all, TQQQ when above some, GLD when above
+// none. The map: 41.3% a year, max drawdown 51.6% (25.9%, 100.0%).
+CODE[113] = withDefaults(CODE[85], { name: "84-25 - Bare SOXL, out after SPY run-ups", defaults: { signal: "sso", count: 4, shortest: 140, longest: 252, level: 27.5, fund: "qid", park: "gld", mixed: "tqqq", when: "day", splitDays: false } });
 CODE[90] = withDefaults(CODE[90], { name: "Bare Volatility switch", defaults: { fund: "gld", signal: "gld", window: 320, level: 15.5, park: "soxl" } });
 CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { fund: "soxl", signal: "sso", shortDays: 13, longDays: 260, level: 1.02, park: "gld", splitDays: false } });
 // #92, #93 and #94 (28 November 2026, "set these defaults"):
