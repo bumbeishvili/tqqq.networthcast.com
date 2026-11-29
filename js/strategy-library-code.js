@@ -7650,6 +7650,19 @@ CODE[105] = withDefaults(CODE[105], { name: "Bare Worst day", defaults: { fund: 
 //   104.3%, 57.6% (18.3%, 81.4%; the map: 104.9%, 57.6% and 18.6%, 81.4%).
 CODE[106] = withDefaults(CODE[106], { name: "Bare Gold against stocks", defaults: { signal: "qld", riskFund: "tqqq", window: 2, park: "soxl" } });
 CODE[107] = withDefaults(CODE[107], { name: "Bare CUSUM", defaults: { signal: "qld", drift: 0.59, threshold: 0.5, park: "soxl" } });
+// #108 and #109: Bare Distance from the high and Bare Four-way rotation at the user's picks on the map of Q1 1984 to Q4
+// 2025, each a strategy of its own (29 November 2026: "Put this as a new strategy and call it 84-25 bare distance from
+// high", then "also do the same with this, new strategy, 84-25 same name"). Built on the Bare picks above.
+//   #108, five moved: SOXL's close (TQQQ's), out more than 39% under (2.5%) the high of the last 90 days (2), back
+//   within 19% (0%), GLD while out (SOXL). The map: 33.0% a year, max drawdown 54.0% (26.1%, 99.5%).
+//   #109, ten moved: returns over 210 days (480); SSO, SPY, QLD and QQQ compared (SOXX, SSO, GLD, QQQ), QLD's slot
+//   holding SOXX (SOXL) and QQQ's SPXL (SQQQ); the leader up more than −18.5% (17%), else SOXX (SOXL); checked at each
+//   week's last close (every close), a switch over two days (one close). The map: 39.3% a year, max drawdown 51.6%
+//   (30.0%, 99.8%).
+CODE[108] = withDefaults(CODE[88], { name: "84-25 - Bare Distance from the high", defaults: {
+  signal: "soxl", outPct: 39, window: 90, backPct: 19, park: "gld" } });
+CODE[109] = withDefaults(CODE[95], { name: "84-25 - Bare Four-way rotation", defaults: {
+  lookback: 210, sig1: "sso", sig2: "spy", sig3: "qld", hold3: "soxx", hold4: "spxl", level: -18.5, park: "soxx", when: "week", splitDays: true } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get
