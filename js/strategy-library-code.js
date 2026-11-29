@@ -7660,6 +7660,15 @@ CODE[121] = bareReading({
 // (Friday's) over the day before's high, SOXL between trades (cash); the map 61.3%, 64.3% (15.3%, 13.3%).
 CODE[115] = withDefaults(CODE[115], { name: "Bare Expiry day", defaults: { span: 2, rsiDays: 5, rsiUnder: 60 } });
 CODE[116] = withDefaults(CODE[116], { name: "Bare Strong Friday", defaults: { fund: "gld", hold: 8, signal: "spy", day: 2, park: "soxl" } });
+// #117, #118 and #119 at the user's picks on the same map, the same evening ("set these defaults"). #117: SOXS (TQQQ) for 8
+// sessions (1) after SOXL's (TQQQ's) 8-day (5) rise of 13.5% (3%) to 16% (8%) with its 5-day (2) RSI from 55 (85) to 72
+// (95), SOXL between trades (cash); the map 140.0%, 72.5% (16.0%, 10.0%). #118: SOXL (TQQQ), SOXS while out (cash),
+// Wednesday to Friday (Thursday and Friday), read on QID (TQQQ) against its 2-day (50) average; 102.9%, 79.6% (58.1%,
+// 60.5%). #119: TQQQ for 7 sessions (1) from the 5th to last trading day (1st), SOXX between trades (cash), a switch over
+// two days (one close); 35.1%, 46.9% (7.6%, 20.2%).
+CODE[117] = withDefaults(CODE[117], { name: "Bare Steady climb", defaults: { fund: "soxs", hold: 8, signal: "soxl", days: 8, riseMin: 13.5, riseMax: 16, rsiDays: 5, rsiMin: 55, rsiMax: 72, park: "soxl" } });
+CODE[118] = withDefaults(CODE[118], { name: "Bare Down-trend late week", defaults: { fund: "soxl", sessions: "345", signal: "qid", days: 2, park: "soxs" } });
+CODE[119] = withDefaults(CODE[119], { name: "Bare First trading day", defaults: { len: 7, start: -5, park: "soxx", splitDays: true } });
 
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----
 // What they share: the books, the check days, and the move to today's target with the log row.

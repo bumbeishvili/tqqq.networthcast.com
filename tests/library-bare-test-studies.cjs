@@ -22,10 +22,12 @@ const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'o
 const { dates } = data, at = d => dates.findIndex(x => x >= d), T = dates.length;
 const A = at('2010-01-04') - 1, Z = at('2026-01-01') - 1, NOW = T - 1;
 // #115 and #116 at the user's map picks since 29 November 2026 ("also set these two as default, remove test from them").
-const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare test - Steady climb', 118: 'Bare test - Down-trend late week', 119: 'Bare test - First trading day',
+// #117-#119 at the user's map picks since later that evening ("set these defaults").
+const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare Steady climb', 118: 'Bare Down-trend late week', 119: 'Bare First trading day',
   120: 'Bare test - Bollinger dip-buy', 121: 'Bare test - Weekly reversal' };
-// The one-session trades switch at one close by default; #120 and #121, held for days, at two as the library's others do.
-const ONE_CLOSE = new Set([115, 116, 117, 118, 119]);
+// The one-session trades switch at one close by default; #120 and #121, held for days, at two as the library's others do,
+// and #119 at its pick.
+const ONE_CLOSE = new Set([115, 116, 117, 118]);
 const run = (n, settings = {}, { from = A, to = NOW, d = data } = {}) => strategyOf(n).run(d, { ...defaultsOf(strategyOf(n)), ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
 const sameRows = (a, b) => a.length === b.length && a.every((r, k) => r.value === b[k].value && r.held === b[k].held);
 const weekday = (iso) => new Date(iso + 'T12:00:00Z').getUTCDay();
@@ -47,7 +49,7 @@ for (const n of [115, 116, 117, 118, 119, 120, 121]) {
   // ---- 1. The card and the settings ----
   const card = page.LIBRARY.find(e => e.n === n);
   ck(`${tag}: card "${NAMES[n]}", tag bare, runnable, shown`, !!card && card.name === NAMES[n] && st.name === NAMES[n] && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
-  if (n === 115 || n === 116) ck(`${tag}: the test name kept for saved copies`, (card.formerNames || []).includes(NAMES[n].replace('Bare ', 'Bare test - ')), JSON.stringify(card.formerNames));
+  if (n >= 115 && n <= 119) ck(`${tag}: the test name kept for saved copies`, (card.formerNames || []).includes(NAMES[n].replace('Bare ', 'Bare test - ')), JSON.stringify(card.formerNames));
   const optionValue = o => (o && typeof o === 'object' ? o.value : o);
   ck(`${tag}: every default is one of its options`, params.every(p => p.options.some(o => optionValue(o) === D[p.id])), params.filter(p => !p.options.some(o => optionValue(o) === D[p.id])).map(p => p.id).join());
   ck(`${tag}: cash interest and trading cost, fit: false; ${ONE_CLOSE.has(n) ? 'one close' : 'two closes'} by default`, ['cashRate', 'tradeCost'].every(id => params.find(p => p.id === id && p.fit === false)) && D.splitDays === !ONE_CLOSE.has(n), JSON.stringify({ split: D.splitDays }));
@@ -58,13 +60,14 @@ for (const n of [115, 116, 117, 118, 119, 120, 121]) {
   const cagr = ((Math.pow(log.at(-1).value / log[0].value, 1 / yrs) - 1) * 100).toFixed(1), trades = log.filter(r => ['buy', 'sell', 'switch'].includes(r.action)).length;
   const y = run(n, {}, { from: Z }).log, y26 = (y.at(-1).value / y[0].value - 1) * 100;
   const shown = `${cagr}% a year, max drawdown ${(fall * 100).toFixed(1)}%`, says = card.reported;
-  ck(`${tag}: the card's numbers, ${shown}, ${trades} trades, 2026 ${y26.toFixed(1)}%`, says.includes(shown) && says.includes(`${trades} trades`) && says.includes(`2026: ${y26 >= 0 ? '+' : '−'}${Math.abs(y26).toFixed(1)}%`), says.slice(0, 260));
+  ck(`${tag}: the card's numbers, ${shown}, ${trades} trades, 2026 ${y26.toFixed(1)}%`, says.includes(shown) && says.includes(`${trades.toLocaleString('en-US')} trades`) && says.includes(`2026: ${y26 >= 0 ? '+' : '−'}${Math.abs(y26).toFixed(1)}%`), says.slice(0, 260));
   ck(`${tag}: a row for every day of 2010-2025, and trades`, log.length === Z - A + 1 && trades > 50, `${log.length} rows, ${trades} trades`);
   // ---- 3. Every setting moves the run ----
   const base = run(n, {}, { to: Z }).log, dead = [];
   for (const p of params.filter(p => !['cashRate', 'tradeCost'].includes(p.id))) {
     // One trade per day acts only on a switch between two funds: with cash between trades it is moved with QQQ there.
-    const mode = p.id === 'splitDays' && D.park === 'cash' ? { park: 'qqq' } : {}, against = Object.keys(mode).length ? run(n, mode, { to: Z }).log : base;
+    // A line over 2 closes is the same as an average and as a median: #118's line kind is moved at 50 days.
+    const mode = p.id === 'splitDays' && D.park === 'cash' ? { park: 'qqq' } : p.id === 'stat' && D.days === 2 ? { days: 50 } : {}, against = Object.keys(mode).length ? run(n, mode, { to: Z }).log : base;
     const others = p.options.map(optionValue).filter(v => v !== D[p.id]);
     if (!others.some(v => { try { return !sameRows(run(n, { ...mode, [p.id]: v }, { to: Z }).log, against); } catch (e) { return false; } })) dead.push(p.id);
   }
@@ -91,13 +94,22 @@ const thursdayBefore = (s) => s + 1 < T && weekday(dates[s]) === 4 && thirdFrida
 checkSessions('#116 textbook: TQQQ after exactly the Friday closes above Thursday\'s high', 116, TEXTBOOK_116, 'TQQQ', i => weekday(dates[i]) === 5 && data.tqqqHigh[i - 1] > 0 && P[i] > data.tqqqHigh[i - 1]);
 checkSessions('#116 at the pick: GLD for exactly the 8 sessions after each Tuesday close of SPY above Monday\'s high', 116, {}, 'GLD',
   i => [0, 1, 2, 3, 4, 5, 6, 7].some(k => i - k >= 1 && weekday(dates[i - k]) === 2 && data.spyHigh[i - k - 1] > 0 && data.spy[i - k] > data.spyHigh[i - k - 1]));
-{ const r2 = rsiOf(P, 2);
-  checkSessions('#117: TQQQ after exactly the closes with a 5-day rise of 3% to 8% and RSI(2) of 85 to 95', 117, {}, 'TQQQ', i => { const g = (P[i] / P[i - 5] - 1) * 100; return g >= 3 && g <= 8 && r2[i] >= 85 && r2[i] <= 95; }); }
-{ const avg = (i) => { let s = 0; for (let k = 0; k < 50; k++) s += P[i - k]; return s / 50; };
-  checkSessions('#118: cash for exactly the Thursday and Friday sessions after a close under the 50-day average', 118, {}, 'CASH', i => [4, 5].includes(weekday(dates[i + 1])) && P[i] < avg(i)); }
+const TEXTBOOK_117 = { fund: 'tqqq', hold: 1, signal: 'tqqq', days: 5, riseMin: 3, riseMax: 8, rsiDays: 2, rsiMin: 85, rsiMax: 95, park: 'cash' };
+const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, park: 'cash' }, TEXTBOOK_119 = { len: 1, start: 1, park: 'cash', splitDays: false };
+{ const r2 = rsiOf(P, 2), SX = data.soxl, r5 = rsiOf(SX, 5);
+  checkSessions('#117 textbook: TQQQ after exactly the closes with a 5-day rise of 3% to 8% and RSI(2) of 85 to 95', 117, TEXTBOOK_117, 'TQQQ', i => { const g = (P[i] / P[i - 5] - 1) * 100; return g >= 3 && g <= 8 && r2[i] >= 85 && r2[i] <= 95; });
+  const climb = (i) => { const g = (SX[i] / SX[i - 8] - 1) * 100; return g >= 13.5 && g <= 16 && r5[i] >= 55 && r5[i] <= 72; };
+  checkSessions('#117 at the pick: SOXS for exactly the 8 sessions after each close with SOXL up 13.5% to 16% over 8 days and RSI(5) of 55 to 72', 117, {}, 'SOXS', i => [0, 1, 2, 3, 4, 5, 6, 7].some(k => i - k >= 8 && climb(i - k))); }
+{ const avg = (i) => { let s = 0; for (let k = 0; k < 50; k++) s += P[i - k]; return s / 50; }, Qd = data.qid;
+  checkSessions('#118 textbook: cash for exactly the Thursday and Friday sessions after a close under the 50-day average', 118, TEXTBOOK_118, 'CASH', i => [4, 5].includes(weekday(dates[i + 1])) && P[i] < avg(i));
+  checkSessions('#118 at the pick: SOXS for exactly the Wednesday to Friday sessions after a QID close under its 2-day average', 118, {}, 'SOXS', i => [3, 4, 5].includes(weekday(dates[i + 1])) && Qd[i] < (Qd[i] + Qd[i - 1]) / 2); }
 { const first = (s) => s > 0 && dates[s - 1].slice(0, 7) !== dates[s].slice(0, 7), last = (s) => s + 1 < T && dates[s + 1].slice(0, 7) !== dates[s].slice(0, 7);
-  checkSessions('#119: TQQQ for exactly the first session of each month', 119, {}, 'TQQQ', i => first(i + 1));
-  checkSessions('#119, from the last day for 4 sessions: the turn of the month', 119, { start: -1, len: 4 }, 'TQQQ', i => [0, 1, 2, 3].some(k => last(i + 1 - k))); }
+  // A session's place from its month's end; past the data's last row the month's remaining weekdays count as sessions.
+  const weekdaysLeft = (iso) => { const d = new Date(iso + 'T12:00:00Z'), m = d.getUTCMonth(); let k = 0; for (;;) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCMonth() !== m) return k; if (d.getUTCDay() % 6) k++; } };
+  const fromEnd = (s) => { let k = 0; while (s + k + 1 < T && dates[s + k + 1].slice(0, 7) === dates[s].slice(0, 7)) k++; return -(k + 1) - (s + k + 1 >= T ? weekdaysLeft(dates[T - 1]) : 0); };
+  checkSessions('#119 textbook: TQQQ for exactly the first session of each month', 119, TEXTBOOK_119, 'TQQQ', i => first(i + 1));
+  checkSessions('#119, from the last day for 4 sessions: the turn of the month', 119, { ...TEXTBOOK_119, start: -1, len: 4 }, 'TQQQ', i => [0, 1, 2, 3].some(k => last(i + 1 - k)));
+  checkSessions('#119 at the pick, at one close: TQQQ for exactly the 7 sessions from the 5th to last trading day', 119, { splitDays: false }, 'TQQQ', i => [0, 1, 2, 3, 4, 5, 6].some(k => i + 1 - k >= 0 && fromEnd(i + 1 - k) === -5)); }
 
 { // #120: in from a QQQ close more than 2 deviations under its 10-day average until a close over the average.
   const want = new Array(T).fill(false); let on = false;
@@ -113,7 +125,7 @@ checkSessions('#116 at the pick: GLD for exactly the 8 sessions after each Tuesd
 { const cut = (iso) => { const k = dates.indexOf(iso); return { k, d: Object.fromEntries(Object.entries(data).map(([key, v]) => [key, Array.isArray(v) && v.length === T ? v.slice(0, k + 1) : v])) }; };
   const thu = cut('2026-11-19'), exp = run(115, { rsiUnder: 999 }, { to: thu.k, d: thu.d }).log.at(-1);
   ck('#115 cut at Thursday 19 November 2026: SQQQ after its close for the expiry Friday the data does not hold yet', exp.date === '2026-11-19' && exp.held === 'SQQQ', `${exp.date} ${exp.held}`);
-  const eom = cut('2026-10-30'), fd = run(119, {}, { to: eom.k, d: eom.d }).log.at(-1);
+  const eom = cut('2026-10-30'), fd = run(119, TEXTBOOK_119, { to: eom.k, d: eom.d }).log.at(-1);
   ck('#119 cut at Friday 30 October 2026, the month\'s last close: TQQQ after it for 2 November', fd.date === '2026-10-30' && fd.held === 'TQQQ', `${fd.date} ${fd.held}`); }
 
 // ---- 6. A choice that is not an option ----
