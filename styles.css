@@ -878,8 +878,8 @@
   @media (max-width: 780px) {
     .strategy-library-header .sl-pager { order: 3; flex: 1 1 100%; }
   }
-  /* The current holding mix in the page's header (js/strategy-library.js slUpdateMix): the live dot, the label, the
-     three largest funds with their share and colour, the ⓘ with the rest. */
+  /* The strategy blend in the page's header (js/strategy-library.js slUpdateMix): the live dot and the label on one
+     line, the four largest funds with their share and the ⓘ on the next. */
   .sl-mix {
     flex: 1 1 auto;
     min-width: 0;
@@ -899,10 +899,70 @@
     text-transform: uppercase;
     color: var(--text-muted);
   }
+  /* The second line: the funds (or the count while the first mix is made), under the live dot and the label. */
+  .sl-mix-funds { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
   .sl-mix-fund { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .sl-mix-fund b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
   .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
+  /* The mix's ⓘ card (js/strategy-library.js slOpenMixCard): two short lines, the funds, then a table of the
+     strategies in the mix. Placed by the script (position: fixed); taller than the room it has, it scrolls. */
+  .sl-mix-card {
+    position: fixed;
+    z-index: 10000;
+    width: max-content;
+    max-width: min(560px, calc(100vw - 16px));
+    overflow-y: auto;
+    padding: 10px 12px;
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: var(--shadow-md);
+    font-size: calc(11.5px * var(--ui-scale));
+    line-height: 1.45;
+    overscroll-behavior: contain;
+    outline: none;
+  }
+  .sl-mix-card[hidden] { display: none; }
+  .sl-mix-card p { margin: 0 0 6px; max-width: 62ch; }
+  .sl-mix-card-note { color: var(--text-muted); }
+  .sl-mix-card-funds { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 10px; font-size: calc(12.5px * var(--ui-scale)); }
+  .sl-mix-card-funds b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+  .sl-mix-card-table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+  .sl-mix-card-table th {
+    padding: 0 10px 4px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: calc(10px * var(--ui-scale));
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+    color: var(--text-muted);
+  }
+  /* The page's `table td` rule makes every cell monospace, right-aligned and unwrapped, and its first cell muted: here
+     names and holdings are text that wraps, and only the figures (.num) are monospace on the right. */
+  .sl-mix-card-table td {
+    padding: 4px 10px 4px 0;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border);
+    font-family: inherit;
+    font-size: calc(11px * var(--ui-scale));
+    text-align: left;
+    white-space: normal;
+    color: var(--text);
+  }
+  .sl-mix-card-table tbody tr:last-child td { border-bottom: none; }
+  .sl-mix-card-table :is(th, td):last-child { padding-right: 0; }
+  .sl-mix-card-table .num { text-align: right; white-space: nowrap; }
+  .sl-mix-card-table td.num { font-family: 'JetBrains Mono', monospace; color: var(--text); }   /* the share too, which `table td:first-child` greys */
+  /* What a strategy holds: a column of its own on a wide card, a muted line under the name on a narrow screen. */
+  .sl-mix-card-sub { display: none; }
+  @media (max-width: 600px) {
+    .sl-mix-card-table .sl-mix-card-holds { display: none; }
+    .sl-mix-card-sub { display: block; color: var(--text-muted); }
+  }
   /* The live dot before the mix (js/strategy-library.js slUpdateLive): green and pulsing while the prices are live,
      orange and pulsing at a pre-market or after-hours print, grey and still at a close or a stalled feed. */
   .sl-live {
@@ -946,6 +1006,7 @@
      top right, and this line is under them. */
   @media (max-width: 900px) {
     .header .home-mix { order: 10; flex: 1 1 100%; justify-content: flex-start; margin-top: 6px; margin-right: -250px; }
+    .header .home-mix .sl-mix-funds { justify-content: flex-start; }
   }
   @media (max-width: 600px) {
     .header .home-mix { margin-right: -90px; }

@@ -1241,7 +1241,7 @@ function slHoldingParts(end, data, idx = data.dates.length - 1) {
   const total = d3.sum(values, ([, value]) => value);
   return total > 0 ? values.map(([fund, value]) => [fund, value / total]) : null;
 }
-const SL_MIX_SHOWN = 3;   // funds on the title bar; the ⓘ has the rest
+const SL_MIX_SHOWN = 4;   // funds on the bar (the user: "display 4 holdings"); the ⓘ has the rest
 // The windows the mix ranks the strategies over, in closes (about 2, 4 and 8 weeks), and how many it takes from each.
 const SL_MIX_WINDOWS = [10, 21, 42];
 const SL_MIX_TOP = 5;
@@ -1283,15 +1283,16 @@ function slPartsWords(parts) {
   const shown = parts.filter(([, part]) => part >= 0.005);
   return shown.length === 1 ? slFundName(shown[0][0]) : shown.map(([fund, part]) => `${slWholePct(part)} ${slFundName(fund)}`).join(' + ');
 }
-// The mix from each strategy's { s, now }: its markup. A list's ties keep the library's order.
-function slMixHtml(rows, data) {
+// The mix from each strategy's { s, now }: { bar, card }, the markup of the header's bar and of its ⓘ's card ('' when
+// there is nothing to explain). A list's ties keep the library's order.
+function slMixMarkup(rows, data) {
   const ranked = [], unknown = [], longest = d3.max(SL_MIX_WINDOWS);
   for (const { s, now } of rows) {
     const parts = now.end && now.recent ? slHoldingParts(now.end, data) : null;
     if (parts) ranked.push({ s, parts, recent: now.recent, share: 0 });
     else unknown.push(s.name);
   }
-  if (!ranked.length) return `${SL_MIX_LABEL}<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${longest} closes</span>`;
+  if (!ranked.length) return { bar: slMixBar(`<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${longest} closes</span>`), card: '' };
   for (const closes of SL_MIX_WINDOWS) {
     const top = d3.sort(ranked, (a, b) => b.recent[closes] - a.recent[closes]).slice(0, SL_MIX_TOP);
     for (const r of top) r.share += 1 / top.length / SL_MIX_WINDOWS.length;
@@ -1299,25 +1300,100 @@ function slMixHtml(rows, data) {
   const inMix = d3.sort(ranked.filter(r => r.share > 0), (a, b) => b.share - a.share);
   const funds = d3.sort(d3.rollups(inMix.flatMap(r => r.parts.map(([fund, part]) => ({ fund, part: part * r.share }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
   const close = _miniCloseName(Date.parse(data.dates[data.dates.length - 1]), false);
-  const tip = [
-    `What the strategies with the best returns of late hold after ${close}. Of the ${rows.length} in the library, the ${SL_MIX_TOP} with the best return over the last ${slAndList(SL_MIX_WINDOWS)} closes (about ${slAndList(SL_MIX_WINDOWS.map(closes => Math.round(closes / 5)))} weeks), one list for each. Each list is 1/${SL_MIX_WINDOWS.length} of the mix, split evenly between its ${SL_MIX_TOP}, so a strategy on every list has ${slWholePct(1 / SL_MIX_TOP)}. The returns leave out deposits; cash earns each strategy's own interest.`,
-    '',
-    ...funds.map(([fund, part]) => `${slWholePct(part)} ${slFundName(fund)}`),
-    '',
-    `Share, strategy: holds; return over the last ${SL_MIX_WINDOWS.join(' / ')} closes`,
-    ...inMix.map(r => `${slWholePct(r.share)}  ${r.s.name}: ${slPartsWords(r.parts)}; ${SL_MIX_WINDOWS.map(closes => fmtPct(r.recent[closes] * 100)).join(' / ')}`),
-    ...(unknown.length ? ['', `Left out, holdings its log does not give at every close of the last ${longest}: ${unknown.join(', ')}`] : []),
-  ].join('\n');
-  // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own.
-  const icon = `<span class="info-icon sl-mix-info" tabindex="0" data-tip-wide data-tip="${esc(tip).replace(/\n/g, '&#10;')}">ⓘ</span>`;
+  // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own. Its card is HTML
+  // (slOpenMixCard), so it has no data-tip of its own.
+  const icon = '<span class="info-icon sl-mix-info" tabindex="0" role="button" aria-label="How the mix is made" data-ph-capture-attribute-action="home-mix-info">ⓘ</span>';
   const top = funds.slice(0, SL_MIX_SHOWN);
   const chips = top.map(([fund, part], i) =>
     `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundName(fund)}${i === top.length - 1 ? icon : ''}</span>`).join('');
-  return `${SL_MIX_LABEL}${chips}`;
+  return { bar: slMixBar(chips), card: slMixCardHtml(inMix, funds, unknown, rows.length, close) };
 }
-// The user, the same day: "add, currently hold and live pulsing button", "let's call it current holding mix", then
-// "Call it strategies currently in".
-const SL_MIX_LABEL = '<span class="sl-mix-label">Strategies currently in</span>';
+// A strategy's holdings in words for a narrow cell: "50% SOXS + 50% SOXL" breaks only at the plus.
+const slPartsHtml = (parts) => _escHtml(slPartsWords(parts)).replace(/% /g, '%&nbsp;');
+// A return as a whole signed percent: "+39%", "−12%", "0%".
+function slSignedPct(fraction) {
+  const pct = Math.round(fraction * 100);
+  return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
+}
+// The ⓘ's card: what the mix is, every fund in it, a row for each strategy in it (its share, what it holds, its return
+// over each window), and the strategies left out.
+function slMixCardHtml(inMix, funds, unknown, count, close) {
+  const weeks = SL_MIX_WINDOWS.map(closes => Math.round(closes / 5));
+  // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css).
+  const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${slPartsHtml(r.parts)}</span></td><td class="sl-mix-card-holds">${slPartsHtml(r.parts)}</td>`
+    + `${SL_MIX_WINDOWS.map(closes => `<td class="num">${slSignedPct(r.recent[closes])}</td>`).join('')}</tr>`).join('');
+  return `<p>The ${SL_MIX_TOP} strategies with the best return over the last ${slAndList(SL_MIX_WINDOWS)} closes (about ${slAndList(weeks)} weeks), out of the ${count} in the library, and what they hold after ${close}.</p>`
+    + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the mix, split evenly between its ${SL_MIX_TOP}, so a strategy on every list has ${slWholePct(1 / SL_MIX_TOP)}. Returns leave out deposits; cash earns each strategy's own interest.</p>`
+    + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundName(fund)}</span>`).join('')}</div>`
+    + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th>${weeks.map(w => `<th class="num">${w} wk</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
+    + (unknown.length ? `<p class="sl-mix-card-note">Left out, holdings its log does not give at every close of the last ${d3.max(SL_MIX_WINDOWS)}: ${_escHtml(unknown.join(', '))}</p>` : '');
+}
+// The card, one for the page, made on first use and placed under the ⓘ (above it when there is more room there),
+// inside the window; taller than the room there, it scrolls. It shows while the ⓘ is hovered or focused (a tap
+// focuses it on a touch screen) and goes when the pointer leaves an unfocused ⓘ, the focus leaves the ⓘ and the card,
+// a press lands outside both, or on Escape.
+let _slMixCardHtml = '';
+const SL_MIX_CARD_GAP = 6, SL_MIX_CARD_EDGE = 8;   // px from the ⓘ, and from the window's edges
+function slMixCardEl() {
+  let card = document.getElementById('sl-mix-card');
+  if (!card) {
+    card = document.createElement('div');
+    card.id = 'sl-mix-card';
+    card.className = 'sl-mix-card';
+    card.setAttribute('role', 'tooltip');
+    card.tabIndex = -1;   // a tap inside takes the focus from the ⓘ without closing it
+    card.hidden = true;
+    document.body.appendChild(card);
+  }
+  return card;
+}
+function slOpenMixCard(icon) {
+  const card = slMixCardEl();
+  card.innerHTML = _slMixCardHtml;
+  card.style.maxHeight = '';
+  card.hidden = false;
+  const r = icon.getBoundingClientRect();
+  const below = innerHeight - r.bottom - SL_MIX_CARD_GAP - SL_MIX_CARD_EDGE, above = r.top - SL_MIX_CARD_GAP - SL_MIX_CARD_EDGE;
+  const down = card.offsetHeight <= below || below >= above;
+  card.style.maxHeight = `${down ? below : above}px`;
+  card.style.top = `${down ? r.bottom + SL_MIX_CARD_GAP : r.top - SL_MIX_CARD_GAP - card.offsetHeight}px`;
+  card.style.left = `${Math.max(SL_MIX_CARD_EDGE, Math.min(innerWidth - SL_MIX_CARD_EDGE - card.offsetWidth, r.left + r.width / 2 - card.offsetWidth / 2))}px`;
+  icon.setAttribute('aria-describedby', card.id);
+}
+function slCloseMixCard() {
+  const card = document.getElementById('sl-mix-card');
+  if (card) card.hidden = true;
+  for (const icon of document.querySelectorAll('.sl-mix-info[aria-describedby]')) icon.removeAttribute('aria-describedby');
+}
+// The bar was made again while its card is open: the card follows the new ⓘ with the new figures.
+function slRefreshMixCard() {
+  const card = document.getElementById('sl-mix-card'), icon = document.querySelector('#home-mix .sl-mix-info');
+  if (!card || card.hidden) return;
+  if (icon && _slMixCardHtml) slOpenMixCard(icon);
+  else slCloseMixCard();
+}
+const slMixIconOf = (node) => node && node.closest ? node.closest('.sl-mix-info') : null;
+const slInMixCard = (node) => !!(node && node.closest && node.closest('#sl-mix-card'));
+document.addEventListener('mouseover', (e) => { const icon = slMixIconOf(e.target); if (icon) slOpenMixCard(icon); });
+document.addEventListener('mouseout', (e) => {
+  const icon = slMixIconOf(e.target);
+  if (icon && !icon.contains(e.relatedTarget) && !slInMixCard(e.relatedTarget) && document.activeElement !== icon) slCloseMixCard();
+});
+document.addEventListener('focusin', (e) => { const icon = slMixIconOf(e.target); if (icon) slOpenMixCard(icon); });
+// A focus lost because the bar was made again (slShowMix) is not the reader leaving the ⓘ, nor one that moves between
+// the ⓘ and its card.
+document.addEventListener('focusout', (e) => {
+  if (!(slMixIconOf(e.target) || slInMixCard(e.target)) || _slMixReplacing || !e.target.isConnected) return;
+  if (!slMixIconOf(e.relatedTarget) && !slInMixCard(e.relatedTarget)) slCloseMixCard();
+});
+document.addEventListener('pointerdown', (e) => { if (!slMixIconOf(e.target) && !slInMixCard(e.target)) slCloseMixCard(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') slCloseMixCard(); });
+// The user, the same day: "add, currently hold and live pulsing button", "let's call it current holding mix", "Call it
+// strategies currently in", then, with the blend, "can you also make this two lines, and display 4 holdings" and "say
+// strategy blend".
+const SL_MIX_LABEL = '<span class="sl-mix-label">Strategy blend</span>';
+// The bar: the label (on the live dot's line), then the funds, the count or a note on a line of their own.
+const slMixBar = (second) => `${SL_MIX_LABEL}<span class="sl-mix-funds">${second}</span>`;
 
 // The live dot before the mix: pulsing while the prices are live or at an extended-hours print, still at a close
 // (priceState, js/data.js, as the header's note says it). Its words and its hover text, by the state's kind; `close`
@@ -1351,16 +1427,32 @@ async function slUpdateMix() {
   box.hidden = false;
   const rows = [];
   let slice = performance.now();
+  // The count shows only while the bar has no figures yet: made again (each minute while prices are live), it keeps
+  // the last figures until the new ones are ready.
+  const first = !body.querySelector('.sl-mix-fund');
   for (const s of list) {
     if (performance.now() - slice > SL_YIELD_MS) {
-      body.innerHTML = `${SL_MIX_LABEL}<span class="sl-mix-count">${rows.length} of ${list.length}</span>`;
+      if (first) body.innerHTML = slMixBar(`<span class="sl-mix-count">${rows.length} of ${list.length}</span>`);
       await new Promise(resolve => setTimeout(resolve, 0));
       if (job !== _slMixJob) return;
       slice = performance.now();
     }
     rows.push({ s, now: slNowFor(s) });
   }
-  body.innerHTML = slMixHtml(rows, buildCustomData());
+  slShowMix(body, slMixMarkup(rows, buildCustomData()));
+}
+// The bar's new markup, and its card's. A focused ⓘ (a tapped one, on a touch screen) is replaced by one that keeps
+// the focus, so its open card stays open with the new figures; removing it is not the reader leaving it.
+let _slMixReplacing = false;
+function slShowMix(body, { bar, card }) {
+  const hadFocus = !!slMixIconOf(document.activeElement);
+  _slMixCardHtml = card;
+  _slMixReplacing = true;
+  body.innerHTML = bar;
+  _slMixReplacing = false;
+  const icon = body.querySelector('.sl-mix-info');
+  if (hadFocus && icon) icon.focus({ preventScroll: true });
+  slRefreshMixCard();
 }
 // Everything that follows live prices and prints (js/init.js, each minute one moved): the open library's cards and
 // the header's mix.
