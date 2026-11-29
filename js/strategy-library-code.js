@@ -7674,7 +7674,9 @@ CODE[109] = withDefaults(CODE[95], { name: "84-25 - Bare Four-way rotation", def
 // #110: Bare IBS at the user's pick on the same map (the same day: "include this for 84-25"): SPY's day range (QQQ's),
 // buy under 0.24 (0.208), sell over 0.54 (0.8), a switch over two days (one close). The screenshot did not show the
 // map's numbers. SPY's highs and lows start on 29 January 1993 (QQQ's in October 1985).
-CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signal: "spy", buyAt: 0.24, sellAt: 0.54, splitDays: true } });
+// Its sell level moved again the same day, on the user's next run of that map ("update this"): 0.544 (0.54); the map:
+// 39.2% a year, max drawdown 53.0% (38.5%, 53.0%).
+CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signal: "spy", buyAt: 0.24, sellAt: 0.544, splitDays: true } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
 // #10, #19, #7 and #20 chart the fund or the measure their rule reads. As bare entries they get

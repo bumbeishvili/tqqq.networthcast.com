@@ -104,9 +104,9 @@ const PICKS = [
     map: '39.2%, 51.6%', before: '29.7%, 99.8%', lump: '38.3%, 51.6%', since2010: '32.1%, 51.2%',
     rules: [/SSO, SPY, QLD and QQQ .* 210 days/, /TQQQ while SSO leads, PSQ while SPY leads, SOXX while QLD leads, SPXL while QQQ leads/, /SOXX when even the leader is down 18\.5%/] },
   { n: 110, from: 99, name: '84-25 - Bare IBS', fromName: 'Bare IBS', tips: [],
-    moved: { signal: 'spy', buyAt: 0.24, sellAt: 0.54, splitDays: true },
-    map: '38.2%, 53.0%', before: '33.3%, 95.7%', lump: '34.4%, 53.1%', since2010: '46.5%, 44.6%',
-    rules: [/Buy SOXL: SPY closes in the bottom 0\.24 of its day’s range/, /SPY closes above 0\.54 of its range, into GLD/, /SPY’s highs and lows, which start in January 1993\. Before them it holds GLD/] },
+    moved: { signal: 'spy', buyAt: 0.24, sellAt: 0.544, splitDays: true },
+    map: '39.0%, 53.0%', before: '33.3%, 95.7%', lump: '35.1%, 53.1%', since2010: '47.3%, 44.6%',
+    rules: [/Buy SOXL: SPY closes in the bottom 0\.24 of its day’s range/, /SPY closes above 0\.544 of its range, into GLD/, /SPY’s highs and lows, which start in January 1993\. Before them it holds GLD/] },
 ];
 const { dates } = data, at = d => dates.findIndex(x => x >= d);
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
@@ -136,8 +136,14 @@ for (const pick of PICKS) {
   ck(`${tag}: the ${Object.keys(pick.moved).length} the pick moved, and no other`, moved.slice().sort().join() === Object.keys(pick.moved).sort().join() && moved.every(id => JSON.stringify(d[id]) === JSON.stringify(pick.moved[id])),
     moved.map(id => `${id} ${JSON.stringify(was[id])} -> ${JSON.stringify(d[id])}`).join(', '));
   const byId = Object.fromEntries(settingsOf(mine).map(p => [p.id, p]));
-  const isOption = (id, v) => byId[id].options.some(o => String(o && typeof o === 'object' ? o.value : o) === String(v));
-  ck(`${tag}: every moved value is one of its setting's options`, Object.keys(pick.moved).every(id => isOption(id, pick.moved[id])), Object.keys(pick.moved).filter(id => !isOption(id, pick.moved[id])).join());
+  // A number between two of a setting's options counts, as in tests/library-bare-test.cjs: the map can pick one
+  // (#110's sell level 0.544), and the sidebar's dropdown shows it in its place (customParamOptionsWithCurrent).
+  const optionValue = o => (o && typeof o === 'object' ? o.value : o);
+  const isOption = (id, v) => byId[id].options.some(o => String(optionValue(o)) === String(v)) || (typeof v === 'number' && (() => {
+    const nums = byId[id].options.map(optionValue).filter(x => typeof x === 'number');
+    return nums.length > 1 && v > Math.min(...nums) && v < Math.max(...nums);
+  })());
+  ck(`${tag}: every moved value is one of its setting's options, or between two`, Object.keys(pick.moved).every(id => isOption(id, pick.moved[id])), Object.keys(pick.moved).filter(id => !isOption(id, pick.moved[id])).join());
 
   // ---- 2. The 10-25 entry with the moved ones set by hand, row for row ----
   const withMoney = { ...firstCloses(Y2010, 4000), '2020-06-15': -50000 };
