@@ -23,7 +23,7 @@ const { moneyWeightedCAGR } = require('../js/metrics.js');
 // The ones the user has fitted on the map of 2010-2025: their picks as defaults, "test" out of the name, the old name
 // kept as a former name; the map's measure ($80K and $3K a month) at the pick and at the textbook settings before.
 const FITTED = {
-  84: { name: 'Bare Return switch', was: 'Time-series momentum', defaults: { fund: 'gld', signal: 'spy', lookback: 552, level: 28, hurdle: true, park: 'soxl', splitDays: true }, map: '85.4%, 73.7%',
+  84: { name: 'Bare Return switch', was: 'Time-series momentum', defaults: { fund: 'sqqq', signal: 'brkb', lookback: 38, level: 6, hurdle: false, park: 'tqqq', splitDays: true }, map: '83.0%, 69.9%',
     textbook: { fund: 'tqqq', signal: 'qqq', lookback: 252, level: 0, hurdle: false, park: 'cash', splitDays: true }, before: '30.3%, 72.5%' },
   86: { name: 'Bare Risk-adjusted return switch', was: 'Risk-adjusted momentum', defaults: { fund: 'spxl', signal: 'soxx', window: 2, level: -2, lessCash: true, park: 'soxl' }, map: '67.8%, 54.3%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 126, level: 0.5, lessCash: false, park: 'cash' }, before: '26.5%, 70.5%' },
@@ -189,10 +189,9 @@ const switches = (n, name, readingOf, intoOk, outOk, tol, settings, fund = 'TQQQ
   ck(`#${n} ${name}: each of the ${count} switches comes where its reading allows`, count > 0 && offSwitch.length === 0, offSwitch.slice(0, 3).join(' | '));
 };
 const ONE_CLOSE = { splitDays: false };   // a park fund: the switch at one close, so the holding is read on the reading's row
-// The pick since 29 November 2026: GLD while SPY's 552-day return is above 28% plus the short rate summed over those
-// days (each day's yearly rate over 252), worked out here; the switch at one close, so the holding is read on its row.
-const tsmLevel = (i) => { let s = 0; for (let k = i - 551; k <= i; k++) s += isFinite(data.shortRate[k]) ? data.shortRate[k] / 252 : 0; return 28 + s; };
-threshold(84, 'time-series momentum (the pick: GLD while SPY\'s 552-day return is above 28% plus the short rate)', i => simpleRet(SPY, i, 552), (x, level, i) => near(level, tsmLevel(i), 1e-9) && x > tsmLevel(i), 1e-9, ONE_CLOSE, 'GLD');
+// The pick since 30 November 2026: SQQQ while BRKB's 38-day return is above 6%, the short rate not added (the level is
+// 6 on every row); the switch at one close, so the holding is read on its row.
+threshold(84, 'time-series momentum (the pick: SQQQ while BRKB\'s 38-day return is above 6%)', i => simpleRet(data.brkb, i, 38), (x, level) => near(level, 6, 1e-9) && x > 6, 1e-9, ONE_CLOSE, 'SQQQ');
 threshold(84, 'time-series momentum (the textbook rule)', i => simpleRet(Q, i, 252), (x, level) => x > level, 1e-9, FITTED[84].textbook);
 // The pick: over 2 days, the short rate's average over them taken off each day's return first.
 const rateOver = (i, W) => { let s = 0; for (let k = i - W + 1; k <= i; k++) s += isFinite(data.shortRate[k]) ? data.shortRate[k] / 100 / 252 : 0; return s / W; };

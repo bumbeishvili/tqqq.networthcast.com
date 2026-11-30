@@ -8144,7 +8144,10 @@ ${btMixLoop(`          floorValue: floorAt(), share: value > 0 ? (sh[FUND] || 0)
 // and 30.2%, 72.5%). On 1984-2025 it loses everything (a 100% drawdown, 2001 to 2008): fitted to these years.
 // The user's second pick on the map of 2010-2025 (29 November 2026, "set this as default"): 552 days (550), 28% (30%),
 // the short rate added (off), a switch over two days (one close); the map: 86.0% a year, max drawdown 73.7% (80.0%, 73.7%).
-CODE[84] = withDefaults(CODE[84], { name: "Bare Return switch", defaults: { fund: "gld", signal: "spy", lookback: 552, level: 28, hurdle: true, park: "soxl", splitDays: true } });
+// The user's third pick on that map (30 November 2026, "set this as default"), with TQQQ frozen while out: SQQQ (GLD) while
+// BRKB's (SPY's) return over 38 days (552) is above 6% (28%), the short rate off (added), TQQQ while out (SOXL), two days
+// per switch as before. With $80K and $3K a month 83.0% a year, max drawdown 69.9% (85.4%, 73.7%); the map read 83.9%.
+CODE[84] = withDefaults(CODE[84], { name: "Bare Return switch", defaults: { fund: "sqqq", signal: "brkb", lookback: 38, level: 6, hurdle: false, park: "tqqq", splitDays: true } });
 // #86 and #87 (28 November 2026, "set these two"), six moved each, one trade per day kept on:
 //   #86: SPXL held (TQQQ) while SOXX's (QQQ's) return over 2 days (126), less the short rate (off), over its volatility
 //   is above −2 (0.5), SOXL while out (cash). With $80K and $3K a month on 2010-2025 67.8% a year, max drawdown 54.3%
