@@ -326,6 +326,9 @@ function _miniWedgePath(x, y, r, a, b) {
 // on the row above its name while the latest date is on screen.
 function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
   const compact = !!(opts && opts.compact);
+  // TQQQ's price in a panel at the bottom, unless a line draws it already; opts.tqqqPanel: false on a
+  // chart that is no signal chart (the widget's portfolio: money only).
+  if (!(opts && opts.tqqqPanel === false)) lines = withTqqqPriceLine(lines, log);
   // One panel per line group (MINI_PANEL), in the order the groups first
   // appear. A panel has one unit: percent when all its lines are in percent,
   // a plain number when all are ("num", an index reading such as NFCI),
@@ -363,7 +366,7 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
     let broken = false;
     for (const r of log) {
       if (!r || r.date == null) continue;
-      const v = r[ln.key];
+      const v = ln.valueAt ? ln.valueAt(r) : r[ln.key];   // valueAt: a line the chart adds itself (withTqqqPriceLine)
       if (typeof v === 'number' && isFinite(v) && (spec.linear || v > 0)) {
         // px: the price the line's level sits at that day (the line's priceKey), for the label's bracket.
         pts.push({ t: Date.parse(r.date), v, d: String(r.date), gap: broken && pts.length > 0, px: ln.priceKey && r[ln.priceKey] > 0 ? r[ln.priceKey] : undefined });
@@ -1722,6 +1725,41 @@ const CUSTOM_MINI_COLORS = ['#4f46e5', '#a21caf', '#0d9488', '#854d0e', '#7788ff
 const LINE_COLOR_FLOORS = { normal: 15, cvd: 6 };
 // The panel a declared line draws in: its group's name, "" for the first panel.
 function customLineGroup(ln) { return (ln && ln.group) || ''; }
+// TQQQ's price on every signal chart, to read any rule against it (the user, 2026-11-30: "make sure
+// all signals have tqqq price chart, just for me to crossreference"): a full-height panel at the
+// bottom, so the panel a strategy's unmarked trades go in stays first. A chart that already draws
+// TQQQ's close in a line of its own (a bare rule on TQQQ, the 1983 fit) keeps it and gets no second
+// one. Its points are the daily data's TQQQ close on each log row's date, so no strategy logs them;
+// the rows of a date map are read at draw time, so a live quote on the latest row shows.
+const MINI_TQQQ_LINE = { key: 'tqqqPriceRef', label: 'TQQQ price', group: 'TQQQ price', tall: true };
+let _miniTqqqRows = null, _miniTqqqOf = null, _miniTqqqCount = 0;   // date → daily row, and the array and length it was built from
+function _miniTqqqClose(date) {
+  if (_miniTqqqOf !== daily || _miniTqqqCount !== daily.length) {
+    _miniTqqqRows = new Map(daily.map(d => [d.date, d]));
+    _miniTqqqOf = daily; _miniTqqqCount = daily.length;
+  }
+  const row = _miniTqqqRows.get(date);
+  return row && row.tqqq > 0 ? row.tqqq : null;
+}
+// Whether a declared line is TQQQ's close: on every one of up to 40 rows spread over the log where it
+// has a number, that number is TQQQ's close that day. Two such rows at least, so a line that has a
+// value on one day only is never taken for it.
+function _miniDrawsTqqqClose(ln, log) {
+  const step = Math.max(1, Math.floor(log.length / 40));
+  let matched = 0;
+  for (let k = 0; k < log.length; k += step) {
+    const r = log[k], v = r && r[ln.key];
+    if (typeof v !== 'number' || !isFinite(v)) continue;
+    const close = _miniTqqqClose(r.date);
+    if (close === null || Math.abs(v / close - 1) > 1e-9) return false;
+    matched++;
+  }
+  return matched >= 2;
+}
+function withTqqqPriceLine(lines, log) {
+  if (lines.some(ln => _miniDrawsTqqqClose(ln, log))) return lines;
+  return lines.concat([Object.assign({ valueAt: r => _miniTqqqClose(r.date) }, MINI_TQQQ_LINE)]);
+}
 // The fund a declared line is named after: the ticker its label starts with
 // ("TQQQ price" → tqqq), null for a level ("250-day median", "Hold SOXL under").
 function fundOfLine(ln) {

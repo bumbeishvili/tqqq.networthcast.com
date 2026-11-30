@@ -880,6 +880,8 @@ which timing fired. A rule with no line is a bug. Declare them as lines:
   Declare only levels a rule actually uses, in raw units, no rescaling.
 - The price being compared (the fund your rule reads, which may differ from the fund you trade) is
   the FIRST line, so the user can watch it cross your levels: { key: "assetPrice", label: "TQQQ price" }.
+- The chart adds TQQQ's price itself, in a panel at the bottom, whenever no line of yours draws
+  TQQQ's close: do not declare TQQQ's price only to have it there.
 - Colours are the chart's: a line whose label starts with a fund's ticker ("TQQQ price", "SPY 430-day
   return", "TQQQ ahead of QQQ") draws in that fund's colour, the same colour the fund has on every
   chart; every other line takes the chart's level palette in the order declared.

@@ -256,7 +256,7 @@
   // The charts' host hook (js/signal-chart.js): redraw one chart by id, or both.
   function redraw(id) {
     if (!id || id === PORTFOLIO.id) {
-      place($('wp-portfolio'), portfolio.lines.length ? chartHtml(PORTFOLIO, portfolio.lines, portfolio.rows, $('wp-portfolio'), chartPx($('wp-portfolio'), PORTFOLIO_PX), { compact: true, scale: 'linear' })
+      place($('wp-portfolio'), portfolio.lines.length ? chartHtml(PORTFOLIO, portfolio.lines, portfolio.rows, $('wp-portfolio'), chartPx($('wp-portfolio'), PORTFOLIO_PX), { compact: true, scale: 'linear', tqqqPanel: false })
         : '<div class="wp-note">Add your sheet to the widget’s config.json to see your portfolio here.</div>');
     }
     // The signal chart draws once its run is in; a resize can come first. It
