@@ -1259,7 +1259,8 @@ const MIX_BOOKS_SNIPPET = `    const cost = (p.tradeCost || 0) / 100;
 
 // The three settings every mixed-fund strategy ends with. Their values are
 // costs and execution, not rules, so Fit leaves them alone (fit: false).
-const mixCostParams = (cashTip) => `{ id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: true, options: [
+// `splitDays`: the switch's default, over two days unless the user set an entry's to one close (#7).
+const mixCostParams = (cashTip, splitDays = true) => `{ id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${splitDays}, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ],
       tip: "Yes: a switch sells today and buys tomorrow. No: both at one close." },
     { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
@@ -1274,20 +1275,23 @@ const mixCostParams = (cashTip) => `{ id: "splitDays", label: "One trade per day
 // 3× fund (SPXL or TQQQ), else cash. Cash stands in for T-bills, at the cash
 // interest setting, which is also the return to beat. Since 26 November 2026 the defaults are the user's pick on the
 // map of 2010 to 2025 ("set this as default"): 399 days, QLD when QQQ leads, SOXL when the better one earned less
-// than cash (were 430, TQQQ and GLD).
+// than cash (were 430, TQQQ and GLD). Since 30 November 2026 they are the user's next pick on that map ("set this as
+// default"): 437 days, GLD when SPY leads, TQQQ when QQQ leads and when out, a switch at one close. $100K once on
+// 2010-2025: 48.5% a year, max drawdown 69.9%, against 38.1% and 51.7% for their copy's settings before (399 days,
+// SPY, QLD, TQQQ when out, two days).
 CODE[7] = `{
   name: "Antonacci dual momentum — SPY vs QQQ → SPXL/TQQQ or cash",
   params: [
-    { id: "lookback", label: "Lookback (days)", text: "At each month end, compare SPY's and QQQ's returns over the last {} trading days.", default: 399, options:
+    { id: "lookback", label: "Lookback (days)", text: "At each month end, compare SPY's and QQQ's returns over the last {} trading days.", default: 437, options:
       Array.from({ length: 21 }, (_, k) => 21 + 5 * k).concat(Array.from({ length: 253 }, (_, k) => 126 + k), Array.from({ length: 101 }, (_, k) => 380 + k), Array.from({ length: 6 }, (_, k) => 484 + 4 * k)),
       tip: "252 trading days is 12 months, the length Antonacci uses." },
-    { id: "spFund", label: "When SPY leads", text: "If SPY did better, hold {}.", default: "spy", options: ${fundOptionsSrc(["spxl", "sso", "spy"], LONG_FUNDS)},
+    { id: "spFund", label: "When SPY leads", text: "If SPY did better, hold {}.", default: "gld", options: ${fundOptionsSrc(["spxl", "sso", "spy"], LONG_FUNDS)},
       tip: "The fund held while SPY has the higher return." },
-    { id: "nqFund", label: "When QQQ leads", text: "If QQQ did better, hold {}.", default: "qld", options: ${fundOptionsSrc(["tqqq", "qld", "qqq"], LONG_FUNDS)},
+    { id: "nqFund", label: "When QQQ leads", text: "If QQQ did better, hold {}.", default: "tqqq", options: ${fundOptionsSrc(["tqqq", "qld", "qqq"], LONG_FUNDS)},
       tip: "The fund held while QQQ has the higher return." },
-    { id: "park", label: "Held when out", text: "When the better one earned less than cash, hold {} instead.", default: "soxl", options: ${fundOptionsSrc(["cash", "gld"], OUT_FUNDS)},
+    { id: "park", label: "Held when out", text: "When the better one earned less than cash, hold {} instead.", default: "tqqq", options: ${fundOptionsSrc(["cash", "gld"], OUT_FUNDS)},
       tip: "Cash earns the cash interest, standing in for T-bills." },
-    ${mixCostParams("Yearly rate earned on money held in cash, like T-bills.\\nIt is also the return the better fund must beat.")}
+    ${mixCostParams("Yearly rate earned on money held in cash, like T-bills.\\nIt is also the return the better fund must beat.", false)}
   ],
   columns: [
     { key: "spyRet", label: "SPY return", tip: "SPY's return over the lookback, in %." },
@@ -5195,14 +5199,16 @@ const MONTH_OPTIONS_SRC = JSON.stringify(["January", "February", "March", "April
 // "nearly always in". Since 27 November 2026 the season is the user's pick on the
 // map of 2010-2025 rerun with the drawdown taken at every close ("add these three
 // too"): July alone, QQQ outside, a switch at one close (27.4% a year with $80K and
-// $3K a month, max drawdown 32.4%; May to November with cash made 36.0% with 59.2%).
+// $3K a month, max drawdown 32.4%; May to November with cash made 36.0% with 59.2%). Since 30 November 2026 the
+// season is the user's next pick on that map ("set this as default"): May to August, QQQ outside, a switch at one
+// close (34.1% a year with $80K and $3K a month, max drawdown 53.4%).
 CODE[55] = `{
   name: "Seasonal TQQQ",
   params: [
     { id: "pattern", label: "Pattern", tip: "The season: TQQQ from the first trading day of the start month to the last of the end month.\\nThe turn: TQQQ through the last few trading days of every month and the first few of the next.", text: "Hold TQQQ by the calendar: {}.", default: "season", options: [
       { value: "season", label: "the season, start month to end month" }, { value: "turn", label: "the turn of every month" } ] },
-    { id: "startMonth", label: "Season starts", tip: "The first month of the TQQQ season.\\nThe Halloween indicator buys at the end of October.", text: "The season runs from the first trading day of {}", default: 7, options: ${MONTH_OPTIONS_SRC} },
-    { id: "endMonth", label: "Season ends", tip: "The last month of the TQQQ season.\\nThe Halloween indicator sells at the end of April.", text: "to the last trading day of {}.", default: 7, options: ${MONTH_OPTIONS_SRC} },
+    { id: "startMonth", label: "Season starts", tip: "The first month of the TQQQ season.\\nThe Halloween indicator buys at the end of October.", text: "The season runs from the first trading day of {}", default: 5, options: ${MONTH_OPTIONS_SRC} },
+    { id: "endMonth", label: "Season ends", tip: "The last month of the TQQQ season.\\nThe Halloween indicator sells at the end of April.", text: "to the last trading day of {}.", default: 8, options: ${MONTH_OPTIONS_SRC} },
     { id: "tomBefore", label: "Turn: last days of a month", tip: "With the turn pattern: how many of a month's last trading days TQQQ is held through.", text: "With the turn pattern, hold TQQQ through the last {} trading days of a month", default: 1, options: Array.from({ length: 11 }, (_, k) => k) },
     { id: "tomAfter", label: "Turn: first days of a month", tip: "With the turn pattern: how many of the next month's first trading days TQQQ is held through.", text: "and the first {} trading days of the next.", default: 3, options: Array.from({ length: 11 }, (_, k) => k) },
     { id: "offHold", label: "Outside the window", tip: "What the money is in outside the TQQQ window.", text: "Outside the window hold {}.", default: "qqq", options: [
