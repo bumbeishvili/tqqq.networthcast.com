@@ -5884,7 +5884,10 @@ CODE[62] = bareStrategy({
 // 53.3%, 60.3% (48.5%, 82.6%); crash exit 69.4%, 62.1% (46.3%, 69.9%); sell line 72.7%, 63.6% (37.7%, 48.1%).
 CODE[59] = withDefaults(CODE[59], { name: "Bare month-end dip", defaults: { dipDay: 6, dipUnder: 5, dipUnderMax: 68, dipSellDay: 3, park: "soxx" } });
 CODE[60] = withDefaults(CODE[60], { name: "Bare big days", defaults: { bigRise: 5 } });
-CODE[61] = withDefaults(CODE[61], { name: "Bare Below-median switch", defaults: { window: 20, exitPct: -4.5, slopeGate: 76, belowGate: 1, park: "soxl" } });
+// #61 since 30 November 2026: the user's next pick on that map, with GLD frozen ("set this as default"): a 119-day
+// median, 6.4% under it, while it rises less than 99% a year, GLD while out, a switch at one close. $80K and $3K a
+// month: 49.2% a year, max drawdown 48.1% (the defaults before, with SOXL while out: 69.6%, 62.1%).
+CODE[61] = withDefaults(CODE[61], { name: "Bare Below-median switch", defaults: { window: 119, exitPct: -6.4, slopeGate: 99, belowGate: 1, park: "gld", splitDays: false } });
 CODE[62] = withDefaults(CODE[62], { name: "Bare sell line", defaults: { window: 7, exitPct: -8.5, confirmDays: 1, park: "soxl" } });
 
 // #63 Bare buy-back line: the dip-buy of #45 as a trade of its own. In #45 the line only acts
