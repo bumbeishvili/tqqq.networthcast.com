@@ -80,6 +80,8 @@ const ck = (name, ok, detail) => {
   console.log('  FAIL  ' + name + (detail ? '   ' + detail : ''));
 };
 const NEW = Object.keys(CODE).map(Number).filter(n => n >= 84 && n <= 107).sort((a, b) => a - b);
+// Off the catalog (the user, 2026-11-30): Bare Volatility ladder with its middle and high funds the same is this rule.
+const HIDDEN = new Set([90]);
 const { dates, tqqq: T, qqq: Q, spy: SPY, gld: GLD, soxx: SOXX } = data, at = d => dates.findIndex(x => x >= d);
 const A = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
 const run = (n, settings = {}) => { const st = strategyOf(n); return st.run(data, { ...defaultsOf(st), ...settings, initial: 100000, contributions: {}, startIdx: A, endIdx: END, dailyDisplay: true }).log; };
@@ -97,7 +99,7 @@ ck('24 entries, #84 to #107', NEW.length === 24 && NEW[0] === 84 && NEW[23] === 
 for (const n of NEW) {
   const st = strategyOf(n), card = page.LIBRARY.find(e => e.n === n), params = settingsOf(st), ids = params.map(p => p.id);
   const fitted = FITTED[n];
-  ck(`#${n} has a card "${fitted ? 'Bare …' : 'Bare test - …'}", tag bare, runnable`, !!card && card.name === st.name && (fitted ? card.name === fitted.name : /^Bare test - /.test(card.name)) && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
+  ck(`#${n} has a card "${fitted ? 'Bare …' : 'Bare test - …'}", tag bare, runnable, ${HIDDEN.has(n) ? 'hidden' : 'shown'}`, !!card && card.name === st.name && (fitted ? card.name === fitted.name : /^Bare test - /.test(card.name)) && card.tag === 'bare' && card.runnable === true && !!card.hidden === HIDDEN.has(n), card && card.name);
   ck(`#${n} card: the rules end with the settings sentence${fitted ? '' : ' and the switch rule'}`, !!card && (fitted ? /\n\nAs settings: [^\n]+\.$/ : /\n\nAs settings: .*A switch between two funds sells at one close and buys at the next\.$/).test(card.rules));
   ck(`#${n} card: the note gives its numbers`, !!card && /Q1 2010 to Q4 2025, \$100K once: −?[\d.]+% a year(?: \([\d.]+% before\))?, max drawdown [\d.]+%/.test(card.reported));
   if (fitted) {

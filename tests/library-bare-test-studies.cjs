@@ -30,6 +30,8 @@ const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare St
 // The one-session trades switch at one close by default; #120-#124, held for days, at two as the library's others do,
 // and #119 at its pick.
 const ONE_CLOSE = new Set([115, 116, 117, 118, 122]);   // #122 at its pick too
+// Off the catalog (the user, 2026-11-30: exact copies of another bare rule at their picks); their code still runs saved copies.
+const HIDDEN = new Set([119, 126]);
 const run = (n, settings = {}, { from = A, to = NOW, d = data } = {}) => strategyOf(n).run(d, { ...defaultsOf(strategyOf(n)), ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
 const sameRows = (a, b) => a.length === b.length && a.every((r, k) => r.value === b[k].value && r.held === b[k].held);
 const weekday = (iso) => new Date(iso + 'T12:00:00Z').getUTCDay();
@@ -50,7 +52,7 @@ for (const n of [115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126]) {
   const st = strategyOf(n), params = settingsOf(st), D = defaultsOf(st), tag = `#${n}`;
   // ---- 1. The card and the settings ----
   const card = page.LIBRARY.find(e => e.n === n);
-  ck(`${tag}: card "${NAMES[n]}", tag bare, runnable, shown`, !!card && card.name === NAMES[n] && st.name === NAMES[n] && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
+  ck(`${tag}: card "${NAMES[n]}", tag bare, runnable, ${HIDDEN.has(n) ? 'hidden' : 'shown'}`, !!card && card.name === NAMES[n] && st.name === NAMES[n] && card.tag === 'bare' && card.runnable === true && !!card.hidden === HIDDEN.has(n), card && card.name);
   if (n >= 115 && n <= 126) ck(`${tag}: the test name kept for saved copies`, (card.formerNames || []).includes(NAMES[n].replace('Bare ', 'Bare test - ')), JSON.stringify(card.formerNames));
   const optionValue = o => (o && typeof o === 'object' ? o.value : o);
   ck(`${tag}: every default is one of its options`, params.every(p => p.options.some(o => optionValue(o) === D[p.id])), params.filter(p => !p.options.some(o => optionValue(o) === D[p.id])).map(p => p.id).join());
