@@ -1057,23 +1057,42 @@ function _miniLatestAt(arr, d) {
 // money was in adds none). A chart that joins two runs (data.runs: the
 // panel's history run up to the main run's first day, then the main run)
 // chains each run's part of the range. Null when a row in the range carries
-// no value or no invested total, as a built-in panel's rows do: the readout
-// then has no such row.
+// no value, as a built-in panel's rows do: the readout then has no such row.
+// What came in at a row (_miniRunFlows): the step in the invested total where
+// the rows carry one, and the day's deposit (`contributed`) where they do not.
+// The user, 2026-11-30, of Bare Petrou weekly MACD: "why don't we have strategy
+// return in tooltip, make sure all library strategies have one".
 function _miniRunReturn(data, from, to) {
-  const hasMoney = r => typeof r.value === 'number' && typeof r.invested === 'number';
   let growth = 1, steps = 0;
   for (const run of data.runs) {
-    const rows = run.rows, end = run.until && run.until < to ? run.until : to;
+    const rows = run.rows, end = run.until && run.until < to ? run.until : to, flows = _miniRunFlows(run);
     const last = _miniLastIdxAt(rows, end);
     // From the last row at or before the range's first day, or the run's first row when it starts later.
     for (let j = Math.max(0, _miniLastIdxAt(rows, from)) + 1; j <= last; j++) {
       const before = rows[j - 1], row = rows[j];
-      if (!hasMoney(before) || !hasMoney(row)) return null;
-      if (before.value > 0) growth *= (row.value - (row.invested - before.invested)) / before.value;
+      if (typeof before.value !== 'number' || typeof row.value !== 'number') return null;
+      if (before.value > 0) growth *= (row.value - flows[j]) / before.value;
       steps++;
     }
   }
   return steps ? (growth - 1) * 100 : null;
+}
+// The money that came in at each row of a run, worked out once and kept on it.
+// Some strategies give the invested total on every row; some only on the rows
+// where money moves (the SMA and 9sig engines: a hold row has none, and the
+// total stands until the next row that gives it); some never, and give each
+// day's deposit instead (`contributed`, a withdrawal below zero). A row with
+// neither brought nothing.
+function _miniRunFlows(run) {
+  if (run.flows) return run.flows;
+  let paid = null;   // the invested total as of the row before, once known
+  run.flows = run.rows.map((row) => {
+    const deposit = typeof row.contributed === 'number' ? row.contributed : 0;
+    const flow = typeof row.invested === 'number' && paid !== null ? row.invested - paid : deposit;
+    paid = typeof row.invested === 'number' ? row.invested : paid !== null ? paid + deposit : null;
+    return flow;
+  });
+  return run.flows;
 }
 function _miniPriceAt(fund, d) {
   const i = typeof dailyDateToIdx !== 'undefined' && dailyDateToIdx ? dailyDateToIdx.get(d) : null;

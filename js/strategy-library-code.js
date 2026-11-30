@@ -8728,7 +8728,9 @@ ${NINESIG_ENGINE_SOURCE}
       const holdings = [], log = [];
       for (const date of [...rows.keys()].sort()) {
         const { l, ev } = rows.get(date), i = dailyDateToIdx.get(date);
-        const row = { date, value: l.total, holding: l.tqqqVal, target: l.target, cashValue: l.cash, fundPrice: data[fundKey][i] };
+        // Every row gives the money paid in so far: a rebalance's and a sample point's alike (the signal chart's range
+        // return takes each deposit from it).
+        const row = { date, value: l.total, holding: l.tqqqVal, target: l.target, cashValue: l.cash, fundPrice: data[fundKey][i], invested: l.invested };
         if (ev) Object.assign(row, { action: ACTION[verb(ev.action)], note: why(ev), held: FUND, price: ev.price, shares: ev.price > 0 ? ev.tqqqVal / ev.price : 0,
           cash: ev.cash, fee: ev.fee || 0, invested: ev.invested });
         else row.action = "hold";
@@ -8737,15 +8739,17 @@ ${NINESIG_ENGINE_SOURCE}
       // The drawdown the page measured: the fund's shares and the cash after each rebalance, revalued daily.
       for (const l of r.log || []) holdings.push({ date: l.date, h: { [fundKey]: l.price > 0 ? l.tqqqVal / l.price : 0 }, cash: l.cash });
       // The detail run behind the signal chart's zoom: every day, the holding at that day's close against the target.
-      if (p.dailyDisplay && holdings.length) {
-        const byDate = new Map(log.map(x => [x.date, x])), ctl = holdings;
-        let k = 0, lastTarget = log.length ? log[0].target : null;
-        for (let i = dailyDateToIdx.get(ctl[0].date); i <= p.endIdx; i++) {   // to the window's last day: after the last rebalance its holdings stand
+      // A day between two rows holds what the latest row holds, a rebalance or a sample point: a sample point is taken
+      // after the day's deposit, which the engine puts to work at once (the shares it buys are in its holding), so the
+      // holdings after the last rebalance alone would drop that deposit again the next day until the next rebalance.
+      if (p.dailyDisplay && log.length) {
+        const byDate = new Map(log.map(x => [x.date, x]));
+        let at = log[0];
+        for (let i = dailyDateToIdx.get(log[0].date); i <= p.endIdx; i++) {   // to the window's last day: after the last row its holdings stand
           const d = data.dates[i];
-          while (k + 1 < ctl.length && ctl[k + 1].date <= d) k++;
-          if (byDate.has(d)) { lastTarget = byDate.get(d).target; continue; }
-          const sh = ctl[k].h[fundKey], hv = sh * data[fundKey][i];
-          byDate.set(d, { date: d, value: hv + ctl[k].cash, action: "hold", holding: hv, target: lastTarget, cashValue: ctl[k].cash, fundPrice: data[fundKey][i] });
+          if (byDate.has(d)) { at = byDate.get(d); continue; }
+          const hv = at.fundPrice > 0 ? at.holding / at.fundPrice * data[fundKey][i] : 0;
+          byDate.set(d, { date: d, value: hv + at.cashValue, action: "hold", holding: hv, target: at.target, cashValue: at.cashValue, fundPrice: data[fundKey][i], invested: at.invested });
         }
         log.length = 0; log.push(...[...byDate.values()].sort((a, b) => a.date < b.date ? -1 : 1));
       }
