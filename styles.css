@@ -1014,8 +1014,11 @@
      this becomes too crowded, can you just align it on the right, space is there"). */
   @media (min-width: 901px) {
     body.panel-docked .header { row-gap: 10px; }   /* the money controls' line kept clear of the blend's funds */
-    body.panel-docked .header .home-mix { margin-left: auto; justify-content: flex-end; }
-    body.panel-docked .header .home-mix .sl-mix-funds { justify-content: flex-end; }
+    /* It takes the room left on the title's line whenever its funds fit there on one line (the user, the same day:
+       "also make sure this space is utilized by strategy blend"): sized from nothing up, as wide as its funds at least,
+       rather than as wide as its label and funds side by side, which put it on a line of its own. */
+    body.panel-docked .header .home-mix { flex: 1 1 0; min-width: min-content; justify-content: flex-end; }
+    body.panel-docked .header .home-mix .sl-mix-funds { justify-content: flex-end; min-width: max-content; }
   }
   /* On its own line it takes the header's whole width: the right padding keeps the title clear of the buttons at the
      top right, and this line is under them. */
