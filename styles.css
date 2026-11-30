@@ -1086,6 +1086,14 @@
     color: var(--text-muted);
     cursor: pointer;
   }
+  /* "✓ On home" before the star, on a card with a copy on the home page (js/strategy-library.js slHomeHtml). */
+  .sl-home-slot { flex: 0 0 auto; }
+  .sl-home-slot:empty { display: none; }
+  .sl-home { font-size: calc(11px * var(--ui-scale)); font-weight: 600; color: var(--accent-text); white-space: nowrap; cursor: default; }
+  @media (max-width: 780px) {
+    .sl-home { font-size: calc(14px * var(--ui-scale)); }
+    .sl-home-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* still read out */
+  }
   .sl-star:hover { color: var(--orange); }
   .sl-star.on { color: var(--orange); }
   /* How many of the runs a return sort still needs are done, while they are made. */

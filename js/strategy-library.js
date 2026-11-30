@@ -1992,6 +1992,24 @@ function slUpdateStarredToggle(body) {
   button.querySelector('.sl-starred-count').textContent = slStarredShownCount();
 }
 
+// Whether entry n is on the home page already (the user, 2026-11-30: "have an indicator whether strategies from library
+// are already tryed and is in home page"): its copies among the saved strategies, by the entry number a copy carries
+// (libraryEntryNumber, js/saved-configs.js; a copy the user edited still counts). The mark names them on hover and says
+// which are hidden on the chart; with two or more it gives the count. '' with none.
+const slHomeCopies = (n) => savedConfigs.filter(cfg => libraryEntryNumber(cfg) === n);
+function slHomeHtml(n) {
+  const copies = slHomeCopies(n);
+  if (!copies.length) return '';
+  const names = copies.map(cfg => `“${cfg.name}”${cfg.hidden ? ' (hidden on the chart)' : ''}`);
+  // Under 780px the words go and the ✓ stays (styles.css), as the Starred button's word does, so the name keeps its room.
+  return `<span class="sl-home" title="${esc(`On the home page as ${slAndList(names)}`)}"><span aria-hidden="true">✓</span><span class="sl-home-word"> On home${copies.length > 1 ? ` ×${copies.length}` : ''}</span></span>`;
+}
+// The marks again at a reopen of the library: its cards are built once and kept, and a copy may have been added (Try
+// closes the library) or deleted since.
+function slRefreshHomeMarks(body) {
+  for (const el of body.querySelectorAll('[data-sl-home]')) el.innerHTML = slHomeHtml(+el.getAttribute('data-sl-home'));
+}
+
 function buildStrategyCards(list) {
   return (list || STRATEGY_LIBRARY).map(s => {
     // Hand-picked entries have no published write-up behind them, so they carry
@@ -2015,6 +2033,7 @@ function buildStrategyCards(list) {
             : `<span class="sl-card-name" title="${esc(s.rules)}">${esc(s.name)}</span>`}
           <div class="sl-card-now" data-sl-now="${s.n}">${slNowHtml(s)}</div>
         </div>
+        <span class="sl-home-slot" data-sl-home="${s.n}">${slHomeHtml(s.n)}</span>
         ${slStarHtml(s.n)}
         ${add}
         <span class="info-icon sl-info" tabindex="0" data-tip-wide data-tip="${slInfoTip(s, m)}">\u24d8</span>
@@ -2344,6 +2363,7 @@ function openStrategyLibrary() {
   modal.removeAttribute('hidden');
   document.body.classList.add('modal-open');
   if (_strategyLibraryBuilt) {
+    slRefreshHomeMarks(document.getElementById('strategy-library-body'));
     // Built before: its cards' lines follow a live price or an extended-hours print that came since, once the library
     // is on screen.
     requestAnimationFrame(() => setTimeout(refreshLibraryNowLines, 0));
