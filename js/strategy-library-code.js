@@ -6858,6 +6858,15 @@ function btRateSums(rate, to) {
   for (let i = 0; i <= to; i++) s[i + 1] = s[i] + (rate && isFinite(rate[i]) ? rate[i] / 100 / 252 : 0);
   return s;
 }
+// The Fed rate (data.shortRate) for a rule whose setting takes it off a return or adds it to a level
+// (#84, #86, #93), so the setting is never a hidden number (the user, 2026-11-30: "what the fuck is
+// short rate taken off first, I had noticed it multople timas and never explained or never in signal
+// chart"): the words its tooltip ends with, and, as source, a panel of its own under the rule's while
+// the setting is Yes, its constant named by `on`. The panel is on an even axis: from 0.04% in 2011 to
+// 5.33% in 2023, a log one would give the near-zero years as much room as the rest.
+const BT_FED_RATE_NOTE = "The Fed rate: the US overnight rate of each day (the 3-month bill before 1954), near 0.1% in 2010–15 and up to 5.3% in 2023. It is the real rate, apart from the Cash earns setting.\nWhile Yes, the signal chart shows it in a panel of its own.";
+const btFedRateLines = (on) => `(${on} ? [{ key: "fedRate", label: "Fed rate", unit: "%", group: "Fed rate", tall: false, linear: true }] : [])`;
+const btFedRateRow = (on) => `          ...(${on} && isFinite(data.shortRate[i]) ? { fedRate: data.shortRate[i] } : {}),`;
 // The highest value over the last W rows (every row so far when W is 0) and the row it stands at,
 // for every row to `to`; values that are not positive do not count. A rising deque.
 function btRollingMax(values, W, to) {
@@ -6912,27 +6921,28 @@ ${spec.setup}
 }
 
 // #84 Time-series momentum (sheet row 28; rows 29 and 39 as settings): in while the signal's return
-// over the lookback is above the level, plus the short rate over the same days when that is on.
+// over the lookback is above the level, plus what cash earned at the Fed rate over the same days when that is on.
 CODE[84] = bareReading({
   name: BT + "Time-series momentum",
   params: [btFundParam("Hold {}"),
     btSignalParam("while {}'s return"),
     btNum("lookback", "Return over (days)", "How many trading days the return covers.\n252 is 1 year, the length the momentum papers use.", "over the last {} days", 252, BT_DAYS),
     btNum("level", "Is above (%)", "The return the signal fund must beat.\n0 is the plain rule.\nA negative number stays in through small losses.", "is above {}", 0, btSteps(-30, 30, 0.5), "%"),
-    btBool("hurdle", "Plus the short rate", "Yes: adds the short rate over the same days to the level, so the return must beat cash.\nNo: the level alone.", "plus the short rate over those days: {}.", false)],
+    btBool("hurdle", "Plus the Fed rate", "Yes: the level goes up by what cash earned at the Fed rate over the same days, so the return must beat cash too.\nNo: the level alone.\n" + BT_FED_RATE_NOTE, "plus what cash earned at the Fed rate over those days: {}.", false)],
   unit: "%", icon: "trending-up",
-  panel: '"Momentum of " + SIG_NAME', readLabel: 'SIG_NAME + " " + L + "-day return"', levelLabel: '"Level"',
-  column: ["Return", "The signal fund's return over the lookback, in percent."], levelColumn: ["Level", "The return to beat today: the level, plus the short rate over the lookback when that is on."],
+  panel: '"Momentum of " + SIG_NAME', readLabel: 'SIG_NAME + " " + L + "-day return"', levelLabel: 'WITH_RATE ? "Level + Fed rate over " + L + " days" : "Level"',
+  column: ["Return", "The signal fund's return over the lookback, in percent."], levelColumn: ["Level", "The return to beat today: the level, plus what cash earned at the Fed rate over the lookback when that is on."],
+  lines: btFedRateLines("WITH_RATE"), row: btFedRateRow("WITH_RATE"),
   setup: `${BT_RETURN_SNIPPET}
     const L = Math.max(1, Math.round(+p.lookback) || 252), LEVEL = +p.level || 0, WITH_RATE = p.hurdle === true;
-    if (WITH_RATE && !data.shortRate) throw new Error("The short-rate hurdle needs the short rate (data.shortRate)");
+    if (WITH_RATE && !data.shortRate) throw new Error("The Fed-rate hurdle needs the Fed rate (data.shortRate)");
 ${bareFn(btRateSums)}
     const rateSum = btRateSums(WITH_RATE ? data.shortRate : null, p.endIdx);
     const readingAt = (i) => retPct(S, i, L);
     const levelAt = (i) => (i - L >= 0 ? LEVEL + (rateSum[i + 1] - rateSum[i + 1 - L]) * 100 : null);
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r > levelAt(i) ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s return over the last " + L + " days is above the level" + (WITH_RATE ? " plus the short rate over those days" : "") + ".\\nOtherwise hold " + OUT_NAME + "."',
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s return over the last " + L + " days is above the level" + (WITH_RATE ? " plus what cash earned at the Fed rate over those days" : "") + ".\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"the " + L + "-day return is above the level"', outNote: '"the " + L + "-day return is at or under the level"',
 });
 
@@ -6943,21 +6953,22 @@ CODE[86] = bareReading({
   params: [btFundParam("Hold {}"),
     btSignalParam("while {}'s return divided by its volatility"),
     btNum("window", "Over (days)", "How many trading days the return and the volatility cover.", "over the last {} days", 126, BT_DAYS),
-    btNum("level", "Is above", "The yearly ratio of return to volatility to beat.\n0 is the plain momentum rule.\n1 asks for a calm rise.", "is above {}", 0.5, btSteps(-2, 4, 0.1)),
-    btBool("lessCash", "Less the short rate", "Yes: takes the short rate off the return first, a rolling Sharpe ratio.\nNo: the raw return.", "with the short rate taken off first: {}.", false)],
+    btNum("level", "Is above", "The yearly ratio of return to volatility to beat.\n0 is the plain momentum rule.\n1 asks for a calm rise.", "is above {},", 0.5, btSteps(-2, 4, 0.1)),
+    btBool("lessCash", "Less the Fed rate", "Yes: what cash earned at the Fed rate over the same days comes off the return before it is divided by the volatility, so only the gain above cash counts.\nNo: the whole return.\n" + BT_FED_RATE_NOTE, "counting only the gain above the Fed rate: {}.", false)],
   unit: "num", decimals: 2, icon: "trending-up",
-  panel: '"Return over volatility of " + SIG_NAME', readLabel: 'SIG_NAME + " " + W + "-day return / volatility"', levelLabel: '"Level"',
-  column: ["Ratio", "The signal fund's return over volatility, as a yearly ratio.\nIts average daily return over the daily deviation, times the square root of 252."],
+  panel: '"Return over volatility of " + SIG_NAME', readLabel: 'SIG_NAME + " " + W + "-day return" + (LESS_CASH ? " less Fed rate" : "") + " / volatility"', levelLabel: '"Level"',
+  column: ["Ratio", "The signal fund's return over volatility, as a yearly ratio.\nIts average daily return, less the Fed rate's daily share when that is on, over the daily deviation, times the square root of 252."],
+  lines: btFedRateLines("LESS_CASH"), row: btFedRateRow("LESS_CASH"),
   setup: `${BT_SUMS_SNIPPET}
 ${bareFn(btRateSums)}
     const W = Math.max(2, Math.round(+p.window) || 126), LEVEL = +p.level || 0, LESS_CASH = p.lessCash === true;
-    if (LESS_CASH && !data.shortRate) throw new Error("The rolling Sharpe ratio needs the short rate (data.shortRate)");
+    if (LESS_CASH && !data.shortRate) throw new Error("The ratio less the Fed rate needs the Fed rate (data.shortRate)");
     const sums = btReturnSums(S, p.endIdx), rateSum = btRateSums(LESS_CASH ? data.shortRate : null, p.endIdx);
     const readingAt = (i) => { const w = btWindow(sums, i, W); if (!w || !(w.sd > 0)) return null; const rf = (rateSum[i + 1] - rateSum[i + 1 - W]) / W; return (w.mean - rf) / w.sd * Math.sqrt(252); };
     const levelAt = (i) => LEVEL;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r > LEVEL ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s yearly ratio of return to volatility over the last " + W + " days is above " + LEVEL + ".\\nOtherwise hold " + OUT_NAME + "."',
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s yearly ratio of return to volatility over the last " + W + " days is above " + LEVEL + (LESS_CASH ? ", counting only the gain above the Fed rate" : "") + ".\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"the ratio is above " + LEVEL', outNote: '"the ratio is at or under " + LEVEL',
 });
 
@@ -7090,23 +7101,24 @@ CODE[93] = bareReading({
   params: [btFundParam("Hold {}"),
     btSignalParam("while {}'s average daily return"),
     btNum("driftDays", "Return over (days)", "How many trading days the average daily return covers.", "over the last {} days", 252, BT_DAYS),
-    btBool("lessRate", "Less the short rate", "Yes: takes the daily short rate off the return, the cost a leveraged fund pays to borrow.\nNo: the raw return.", "less the short rate: {},", false),
+    btBool("lessRate", "Less the Fed rate", "Yes: the Fed rate's daily share comes off the average daily return, the cost a leveraged fund pays to borrow.\nNo: the whole return.\n" + BT_FED_RATE_NOTE, "less the Fed rate: {},", false),
     btNum("multiple", "Is more than (× variance)", "How many times the daily variance the return must beat.\n2: where 3x beats 1x.\n1.5: where 3x beats cash.\n0: plain momentum.", "is more than {} times", 2, btSteps(0, 6, 0.1)),
     btNum("varDays", "Variance over (days)", "How many trading days the daily variance covers.", "its daily variance over the last {} days.", 63, BT_DAYS)],
   park: btParkOut("qqq"),
   unit: "num", decimals: 2, icon: "divide",
-  panel: '"Drift over variance of " + SIG_NAME', readLabel: 'SIG_NAME + " drift / variance"', levelLabel: '"Multiple"',
-  column: ["Drift / variance", "The signal fund's average daily return divided by its daily variance.\nEach is taken over its own number of days."],
+  panel: '"Drift over variance of " + SIG_NAME', readLabel: 'SIG_NAME + " drift" + (LESS_RATE ? " less Fed rate" : "") + " / variance"', levelLabel: '"Multiple"',
+  column: ["Drift / variance", "The signal fund's average daily return, less the Fed rate's daily share when that is on, divided by its daily variance.\nEach is taken over its own number of days."],
+  lines: btFedRateLines("LESS_RATE"), row: btFedRateRow("LESS_RATE"),
   setup: `${BT_SUMS_SNIPPET}
 ${bareFn(btRateSums)}
     const WD = Math.max(2, Math.round(+p.driftDays) || 252), WV = Math.max(2, Math.round(+p.varDays) || 63), K = +p.multiple || 0, LESS_RATE = p.lessRate === true;
-    if (LESS_RATE && !data.shortRate) throw new Error("The financing hurdle needs the short rate (data.shortRate)");
+    if (LESS_RATE && !data.shortRate) throw new Error("The financing hurdle needs the Fed rate (data.shortRate)");
     const sums = btReturnSums(S, p.endIdx), rateSum = btRateSums(LESS_RATE ? data.shortRate : null, p.endIdx);
     const readingAt = (i) => { const d = btWindow(sums, i, WD), v = btWindow(sums, i, WV); if (!d || !v || !(v.v > 0)) return null; const rf = (rateSum[i + 1] - rateSum[i + 1 - WD]) / WD; return (d.mean - rf) / v.v; };
     const levelAt = (i) => K;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r > K ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s average daily return over " + WD + " days" + (LESS_RATE ? ", less the short rate," : "") + " is more than " + K + " times its daily variance over " + WV + " days.\\nOtherwise hold " + OUT_NAME + "."',
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s average daily return over " + WD + " days" + (LESS_RATE ? ", less the Fed rate," : "") + " is more than " + K + " times its daily variance over " + WV + " days.\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"drift above " + K + " times the variance"', outNote: '"drift at or under " + K + " times the variance"',
 });
 

@@ -905,7 +905,9 @@ which timing fired. A rule with no line is a bug. Declare them as lines:
     { key: "leadPct", label: "TQQQ ahead of QQQ", unit: "%", group: "TQQQ vs QQQ" }, { key: "ceiling", label: "Ceiling", unit: "%", group: "TQQQ vs QQQ" }
   A later group draws at a quarter of the first panel's height with up to three lines, taller with
   more; tall: true on one of its lines draws it at full height (a second fund's price over its
-  relative pricing, say). Max 6 lines per group, 8 groups.
+  relative pricing, say). A percent group draws on a log axis unless a line in it reaches zero or
+  below; linear: true on one of its lines draws it on an even axis (an interest rate that sits near
+  zero for years). Max 6 lines per group, 8 groups.
   priceKey: "floorPx" on a line names the price its level sits at, logged under that key: the chart
   writes it in brackets after the line's name, "Floor ($50.22)", so an order can be set at it. For a
   level relative to another fund (TQQQ's lead over QQQ) log the close the two reach together, QQQ
@@ -1349,6 +1351,7 @@ function customWorkerMain() {
         if (l.unit === '%' || l.unit === 'num') line.unit = l.unit;   // a percent or plain-number line (see LINES in the prompt)
         if (l.group != null && String(l.group).trim()) line.group = String(l.group).trim().slice(0, 40);
         if (l.tall === true) line.tall = true;   // its panel at full height (see LINES in the prompt)
+        if (l.linear === true) line.linear = true;   // its panel on an even axis (see LINES in the prompt)
         if (typeof l.priceKey === 'string' && l.priceKey.trim()) line.priceKey = l.priceKey.trim().slice(0, 40);   // the log key with the level's price, shown in brackets (see LINES in the prompt)
       }
       var g = line.group || '';

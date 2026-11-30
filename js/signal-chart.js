@@ -318,7 +318,8 @@ function _miniWedgePath(x, y, r, a, b) {
 // the viewer zooms or pans, and where Reset and a double-click return.
 // Without it the chart rests at the full range. A line
 // may set its own color, a unit ('%' or 'num'), a group (the panel it draws
-// in, MINI_PANEL), tall: true (that panel at full height), and in the
+// in, MINI_PANEL), tall: true (that panel at full height), linear: true
+// (that panel on an even axis, as a rate near zero for years), and in the
 // keep: true (data that may stay flat, such as the money put in: never left
 // out of the hover readout as a fixed level), and in the
 // compact layout a badge: { text, color },
@@ -344,7 +345,8 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
     // so hiding a line never resizes the chart.
     const count = lines.filter(ln => customLineGroup(ln) === name).length;
     const tall = lines.some(ln => customLineGroup(ln) === name && ln.tall === true);   // a full-height panel whatever its count
-    return { name, unit, linear: forcedLinear || unit === 'num' || negative, count, tall };
+    const evenAxis = own.some(ln => ln.linear === true);   // a line that asks for an even axis (the Fed rate under a bare rule)
+    return { name, unit, linear: forcedLinear || unit === 'num' || negative || evenAxis, count, tall };
   });
   const all = [], colors = customLineColors(lines);
   lines.forEach((ln, i) => {
