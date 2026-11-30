@@ -1496,6 +1496,31 @@ const slFundName = (fund) => fund === 'cash' ? 'cash' : fund.toUpperCase();
 // A fund's name in its colour, the one its lines wear on the charts (js/data.js FUND_COLORS; the user: "use
 // consistent colors we have for funds"). Cash has none and stays grey.
 const slFundHtml = (fund) => `<span class="sl-fund"${FUND_COLORS[fund] ? ` style="color:${FUND_COLORS[fund]}"` : ''}>${slFundName(fund)}</span>`;
+// A fund's change as a card's day change has it ({ pct, session }, slDayChange): outside the regular session from the
+// latest close to the fund's pre-market or after-hours print (extendedMoveOf), else from the close before to the
+// latest (a live price while the market trades). The user, 2026-11-30, of the blend's funds: "can these also have
+// overnight or current increase or decrease percentage in small fonts". null for cash, or a fund without both closes.
+function slFundDayChange(fund, data) {
+  if (fund === 'cash') return null;
+  const ext = extendedMoveOf({ [fund]: 1 }, 0);
+  if (ext) return { pct: (ext.ratio - 1) * 100, session: ext.session };
+  const lastIdx = data.dates.length - 1, last = data[fund][lastIdx], before = data[fund][lastIdx - 1];
+  return last > 0 && before > 0 ? { pct: (last / before - 1) * 100 } : null;
+}
+// That change after a fund's name, small, as a card's (dayChangeHtml). '' without one.
+function slFundDayHtml(fund, data) {
+  const delta = slFundDayChange(fund, data);
+  return delta ? `<span class="sl-mix-day">${dayChangeHtml(delta)}</span>` : '';
+}
+// What those figures are, for the card's note: "The small figure after a fund is its change since the 26 Nov close."
+// A fund with no extended-hours print keeps the session's change, so when the funds' figures differ in kind, each kind
+// names its funds. '' when no fund has one.
+function slFundDayNote(funds, data) {
+  const kinds = d3.groups(funds.map(([fund]) => [fund, slFundDayChange(fund, data)]).filter(([, delta]) => delta), ([, delta]) => dayChangeTip(delta));
+  if (!kinds.length) return '';
+  const words = kinds.length === 1 ? kinds[0][0] : kinds.map(([tip, list]) => `${tip} (${list.map(([fund]) => slFundName(fund)).join(', ')})`).join('; ');
+  return ` The small figure after a fund is its ${words}.`;
+}
 const slWholePct = (part) => Math.round(part * 100) + '%';
 // One strategy's holdings in words: "TQQQ", or "84% TQQQ + 16% cash". A part under half a percent (a pile kept beside
 // the rest) is left out of the words; the mix counts it. `name` writes a fund's name, `space` goes between a share and
@@ -1526,8 +1551,8 @@ function slMixMarkup(rows, data) {
   const icon = '<span class="info-icon sl-mix-info" tabindex="0" role="button" aria-label="How the mix is made" data-ph-capture-attribute-action="home-mix-info">ⓘ</span>';
   const top = funds.slice(0, SL_MIX_SHOWN);
   const chips = top.map(([fund, part], i) =>
-    `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${i === top.length - 1 ? icon : ''}</span>`).join('');
-  return { bar: slMixBar(chips), card: slMixCardHtml(inMix, funds, unknown, rows.length, close) };
+    `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${slFundDayHtml(fund, data)}${i === top.length - 1 ? icon : ''}</span>`).join('');
+  return { bar: slMixBar(chips), card: slMixCardHtml(inMix, funds, unknown, rows.length, close, data) };
 }
 // A strategy's holdings for a narrow cell, each fund in its colour: "50% SOXS + 50% SOXL" breaks only at the plus.
 const slPartsHtml = (parts) => slPartsWords(parts, slFundHtml, '&nbsp;');
@@ -1537,8 +1562,8 @@ function slSignedPct(fraction) {
   return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
 }
 // The ⓘ's card: what the mix is, every fund in it, a row for each strategy in it (its share, what it holds, its return
-// over each window), and the strategies left out.
-function slMixCardHtml(inMix, funds, unknown, count, close) {
+// over each window), and the strategies left out. Each fund has its day change after it, as on the bar.
+function slMixCardHtml(inMix, funds, unknown, count, close, data) {
   const weeks = SL_MIX_WINDOWS.map(slWeeks);
   // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css).
   // Complexity: the catalog's, at the strategy's defaults, on its 100% scale (slComplexityPct; the user: "add one
@@ -1548,8 +1573,8 @@ function slMixCardHtml(inMix, funds, unknown, count, close) {
     // not considered").
     + `${SL_MIX_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.recent[closes])}</td>`).join('')}</tr>`).join('');
   return `<p>What the best recent strategies hold after ${close}. It ranks the ${count} strategies in the library by return over the last ${slAndList(weeks)} weeks. It takes the top ${SL_MIX_TOP} of each list.</p>`
-    + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the blend, split evenly between its ${SL_MIX_TOP}. A strategy on every list gets ${slWholePct(1 / SL_MIX_TOP)}. A faded return missed that list's top ${SL_MIX_TOP}. Complexity: 100% is the most complex strategy in the library, ${_escHtml(slComplexityScale().top.name)}. A yes/no setting in use adds a little, a setting with more choices more. Returns leave out deposits. Cash earns each strategy's own interest.</p>`
-    + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundHtml(fund)}</span>`).join('')}</div>`
+    + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the blend, split evenly between its ${SL_MIX_TOP}. A strategy on every list gets ${slWholePct(1 / SL_MIX_TOP)}. A faded return missed that list's top ${SL_MIX_TOP}. Complexity: 100% is the most complex strategy in the library, ${_escHtml(slComplexityScale().top.name)}. A yes/no setting in use adds a little, a setting with more choices more. Returns leave out deposits. Cash earns each strategy's own interest.${slFundDayNote(funds, data)}</p>`
+    + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`).join('')}</div>`
     + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${weeks.map(w => `<th class="num">${w} wk</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
     + (unknown.length ? `<p class="sl-mix-card-note">Left out, holdings unknown on some days of the last ${slWeeks(d3.max(SL_MIX_WINDOWS))} weeks: ${_escHtml(unknown.join(', '))}</p>` : '');
 }
@@ -1639,15 +1664,21 @@ function slUpdateLive() {
 }
 // The mix now, made again only when the data changed (the live dot each time): the runs it still lacks a few at a
 // time, the count after the label meanwhile; a newer data version stops an older one's runs. A page without the
-// header's mix (the desktop widget) is left alone.
-let _slMixJob = 0, _slMixVersion = null;
+// header's mix (the desktop widget) is left alone. A newer extended-hours print leaves the data as it is and moves only
+// the funds' day changes, so the last mix made (`_slMixMade`, with the data version it stands on) is drawn again with
+// them.
+let _slMixJob = 0, _slMixVersion = null, _slMixMade = null;
 async function slUpdateMix() {
   const box = document.getElementById('home-mix'), st = box && computeLibraryStats();
   if (!st) return;
   slUpdateLive();
-  if (_slMixVersion === _customDataVersion) return;
+  const body = document.getElementById('home-mix-body');
+  if (_slMixVersion === _customDataVersion) {
+    if (_slMixMade && _slMixMade.version === _customDataVersion) slShowMix(body, slMixMarkup(_slMixMade.rows, buildCustomData()));
+    return;
+  }
   _slMixVersion = _customDataVersion;
-  const job = ++_slMixJob, body = document.getElementById('home-mix-body');
+  const job = ++_slMixJob;
   const list = STRATEGY_LIBRARY.filter(s => !s.hidden && strategyHasCode(s.n));
   box.hidden = false;
   const rows = [];
@@ -1664,6 +1695,7 @@ async function slUpdateMix() {
     }
     rows.push({ s, now: slNowFor(s) });
   }
+  _slMixMade = { version: _slMixVersion, rows };
   slShowMix(body, slMixMarkup(rows, buildCustomData()));
 }
 // The bar's new markup, and its card's. A focused ⓘ (a tapped one, on a touch screen) is replaced by one that keeps
