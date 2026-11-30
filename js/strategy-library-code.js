@@ -6146,7 +6146,10 @@ CODE[69] = bareStrategy({
 // and RSI(2) dip-buy both 74.4%, 76.5% (44.1%, 81.6% and 45.9%, 69.3%). At these settings #68 and #69 are one rule:
 // TQQQ from QQQ's RSI(6) under 23 until it is over 92, SOXS the rest; they hold the same fund on every close.
 CODE[67] = withDefaults(CODE[67], { name: "Bare SOXL lead", defaults: { soxlLeadDays: 100, soxlLeadEnter: -10, soxlLeadExit: -50 } });
-CODE[68] = withDefaults(CODE[68], { name: "Bare RSI overheat", defaults: { rsiDays: 6, oh: 92, cool: 23, park: "soxs", splitDays: false } });
+// #68 since 30 November 2026: the user's next pick on that map, with GLD frozen ("set this as default"): QQQ's RSI(2), out
+// at 51, back under 29, GLD while out, one close. With $80K and $3K a month 41.0% a year, max drawdown 39.5% (the
+// defaults before, with SOXS while out: 74.6%, 76.5%). #69 keeps the 27 November settings.
+CODE[68] = withDefaults(CODE[68], { name: "Bare RSI overheat", defaults: { rsiDays: 2, oh: 51, cool: 29, park: "gld", splitDays: false } });
 CODE[69] = withDefaults(CODE[69], { name: "Bare RSI(2) dip-buy", defaults: { rsiDays: 6, buy: 23, sell: 92, park: "soxs", splitDays: false } });
 
 // #70 Bare MACD: #17's signal without its trailing stop: TQQQ while QQQ's MACD (its fast and slow
