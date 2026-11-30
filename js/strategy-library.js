@@ -1507,19 +1507,21 @@ function slFundDayChange(fund, data) {
   const lastIdx = data.dates.length - 1, last = data[fund][lastIdx], before = data[fund][lastIdx - 1];
   return last > 0 && before > 0 ? { pct: (last / before - 1) * 100 } : null;
 }
-// That change after a fund's name, small, as a card's (dayChangeHtml). '' without one.
-function slFundDayHtml(fund, data) {
-  const delta = slFundDayChange(fund, data);
-  return delta ? `<span class="sl-mix-day">${dayChangeHtml(delta)}</span>` : '';
-}
-// What those figures are, for the card's note: "The small figure after a fund is its change since the 26 Nov close."
-// A fund with no extended-hours print keeps the session's change, so when the funds' figures differ in kind, each kind
-// names its funds. '' when no fund has one.
-function slFundDayNote(funds, data) {
-  const kinds = d3.groups(funds.map(([fund]) => [fund, slFundDayChange(fund, data)]).filter(([, delta]) => delta), ([, delta]) => dayChangeTip(delta));
-  if (!kinds.length) return '';
-  const words = kinds.length === 1 ? kinds[0][0] : kinds.map(([tip, list]) => `${tip} (${list.map(([fund]) => slFundName(fund)).join(', ')})`).join('; ');
-  return ` The small figure after a fund is its ${words}.`;
+// A day change after a fund's or a strategy's name, small, as a card's (dayChangeHtml). '' without one.
+const slDayFigureHtml = (delta) => delta ? `<span class="sl-mix-day">${dayChangeHtml(delta)}</span>` : '';
+const slFundDayHtml = (fund, data) => slDayFigureHtml(slFundDayChange(fund, data));
+// What those figures are, for the card's note, from each figure's [name, delta]: "The small figures are the change
+// since the 26 Nov close, of a fund's price and of a strategy's value." Outside the session they are the change to the
+// extended-hours prints, but a fund with no print there, and a strategy holding one, keep the session's change
+// (slFundDayChange, slDayChange): those are named. '' when nothing has a figure.
+function slDayNote(figures) {
+  const shown = figures.filter(([, delta]) => delta);
+  if (!shown.length) return '';
+  const extended = shown.filter(([, delta]) => delta.session), session = shown.filter(([, delta]) => !delta.session);
+  const main = (extended.length ? extended : session)[0][1];
+  const words = ` The small figures are the ${dayChangeTip(main)}, of a fund's price and of a strategy's value.`;
+  if (!extended.length || !session.length) return words;
+  return words + ` ${_escHtml(slAndList(session.map(([name]) => name)))}: no ${EXTENDED_SESSION_NAMES[main.session]} price, so the ${dayChangeTip(session[0][1])}.`;
 }
 const slWholePct = (part) => Math.round(part * 100) + '%';
 // One strategy's holdings in words: "TQQQ", or "84% TQQQ + 16% cash". A part under half a percent (a pile kept beside
@@ -1535,7 +1537,7 @@ function slMixMarkup(rows, data) {
   const ranked = [], unknown = [], longest = d3.max(SL_MIX_WINDOWS);
   for (const { s, now } of rows) {
     const parts = now.end && now.recent ? slHoldingParts(now.end, data) : null;
-    if (parts) ranked.push({ s, parts, recent: now.recent, share: 0, topIn: new Set() });   // topIn: the windows whose top it made
+    if (parts) ranked.push({ s, parts, recent: now.recent, day: slDayChange(now), share: 0, topIn: new Set() });   // topIn: the windows whose top it made
     else unknown.push(s.name);
   }
   if (!ranked.length) return { bar: slMixBar(`<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${slWeeks(longest)} weeks</span>`), card: '' };
@@ -1562,18 +1564,19 @@ function slSignedPct(fraction) {
   return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
 }
 // The ⓘ's card: what the mix is, every fund in it, a row for each strategy in it (its share, what it holds, its return
-// over each window), and the strategies left out. Each fund has its day change after it, as on the bar.
+// over each window), and the strategies left out. Each fund and each strategy has its day change after its name, as
+// the bar's funds do.
 function slMixCardHtml(inMix, funds, unknown, count, close, data) {
   const weeks = SL_MIX_WINDOWS.map(slWeeks);
   // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css).
   // Complexity: the catalog's, at the strategy's defaults, on its 100% scale (slComplexityPct; the user: "add one
   // column, called complexity"). Like what it holds, it goes under the name on a narrow screen (styles.css).
-  const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${slPartsHtml(r.parts)} · complexity ${slComplexityPct(r.s)}</span></td><td class="sl-mix-card-holds">${slPartsHtml(r.parts)}</td><td class="num sl-mix-card-cx">${slComplexityPct(r.s)}</td>`
+  const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}${slDayFigureHtml(r.day)}<span class="sl-mix-card-sub">${slPartsHtml(r.parts)} · complexity ${slComplexityPct(r.s)}</span></td><td class="sl-mix-card-holds">${slPartsHtml(r.parts)}</td><td class="num sl-mix-card-cx">${slComplexityPct(r.s)}</td>`
     // A return outside that window's top is faded: it gave the strategy no share (the user: "dim out areas that are
     // not considered").
     + `${SL_MIX_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.recent[closes])}</td>`).join('')}</tr>`).join('');
   return `<p>What the best recent strategies hold after ${close}. It ranks the ${count} strategies in the library by return over the last ${slAndList(weeks)} weeks. It takes the top ${SL_MIX_TOP} of each list.</p>`
-    + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the blend, split evenly between its ${SL_MIX_TOP}. A strategy on every list gets ${slWholePct(1 / SL_MIX_TOP)}. A faded return missed that list's top ${SL_MIX_TOP}. Complexity: 100% is the most complex strategy in the library, ${_escHtml(slComplexityScale().top.name)}. A yes/no setting in use adds a little, a setting with more choices more. Returns leave out deposits. Cash earns each strategy's own interest.${slFundDayNote(funds, data)}</p>`
+    + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the blend, split evenly between its ${SL_MIX_TOP}. A strategy on every list gets ${slWholePct(1 / SL_MIX_TOP)}. A faded return missed that list's top ${SL_MIX_TOP}. Complexity: 100% is the most complex strategy in the library, ${_escHtml(slComplexityScale().top.name)}. A yes/no setting in use adds a little, a setting with more choices more. Returns leave out deposits. Cash earns each strategy's own interest.${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
     + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`).join('')}</div>`
     + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${weeks.map(w => `<th class="num">${w} wk</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
     + (unknown.length ? `<p class="sl-mix-card-note">Left out, holdings unknown on some days of the last ${slWeeks(d3.max(SL_MIX_WINDOWS))} weeks: ${_escHtml(unknown.join(', '))}</p>` : '');
