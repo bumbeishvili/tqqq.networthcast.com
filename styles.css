@@ -1010,15 +1010,15 @@
   /* Between the data note and the buttons at the right; on a line of its own under the title on a narrow window. */
   .header .home-mix { align-self: center; }
   /* With a strategy docked the money controls join the header (#contrib-controls below), and the blend in the middle
-     crowded them; it goes to the right end of its line, beside the buttons (the user, 2026-11-30: "when strategy opens,
-     this becomes too crowded, can you just align it on the right, space is there"). */
+     crowded them. It takes the room left on the title's line whenever its funds fit there on one line, starting right
+     after the data note (the user, 2026-11-30: "when strategy opens, this becomes too crowded", "make sure this space is
+     utilized by strategy blend", then "I said to left align and I still see space on the left"): sized from nothing
+     up, as wide as its funds at least, rather than as wide as its label and funds side by side, which put it on a line
+     of its own. */
   @media (min-width: 901px) {
     body.panel-docked .header { row-gap: 10px; }   /* the money controls' line kept clear of the blend's funds */
-    /* It takes the room left on the title's line whenever its funds fit there on one line (the user, the same day:
-       "also make sure this space is utilized by strategy blend"): sized from nothing up, as wide as its funds at least,
-       rather than as wide as its label and funds side by side, which put it on a line of its own. */
-    body.panel-docked .header .home-mix { flex: 1 1 0; min-width: min-content; justify-content: flex-end; }
-    body.panel-docked .header .home-mix .sl-mix-funds { justify-content: flex-end; min-width: max-content; }
+    body.panel-docked .header .home-mix { flex: 1 1 0; min-width: min-content; justify-content: flex-start; }
+    body.panel-docked .header .home-mix .sl-mix-funds { justify-content: flex-start; min-width: max-content; }
   }
   /* On its own line it takes the header's whole width: the right padding keeps the title clear of the buttons at the
      top right, and this line is under them. */
