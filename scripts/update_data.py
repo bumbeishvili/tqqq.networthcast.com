@@ -112,10 +112,12 @@ Usage:
     python3 scripts/update_data.py --rebuild          # full synthesis from scratch
     python3 scripts/update_data.py --gold-history     # rewrite synthetic-gld.tsv only
     python3 scripts/update_data.py --split-registry   # add every split Yahoo lists to data/splits.tsv
+    python3 scripts/update_data.py --brkb-history     # rewrite synthetic-brkb.tsv only
 """
 import bisect
 import csv
 import io
+import math
 import os
 import re
 import sys
@@ -249,6 +251,7 @@ tickers = [
     ('SOXS',   'synthetic-soxs.tsv'),
     ('PSQ',    'synthetic-psq.tsv'),
     ('QID',    'synthetic-qid.tsv'),
+    ('BRK-B',  'synthetic-brkb.tsv'),
 ]
 # Daily highs and lows of the funds the Turnaround Monday rule can read (its
 # signal: a Monday close under the prior day's low buys, a close over the
@@ -1186,6 +1189,120 @@ def write_inverse_qqq_file(ticker, real_df):
           f"{prefix[0][0].strftime('%Y-%m-%d')} to {real_df.index[-1].strftime('%Y-%m-%d')}")
 
 
+# ---- BRK.B: Berkshire Hathaway's Class B share ----
+# Real from 1996-05-09. Before that the Class A share's moves: a B share was 1/30 of an A share until the
+# 50-for-1 split of 2010-01-21 and is 1/1500 since, and Yahoo's B history is split-adjusted, so the A share's
+# daily closes from 1980-03-17 walk B back from its first close. Before 1980 no daily prices are published.
+# The shareholder letter's table "Annual Percentage Change in Per-Share Market Value of Berkshire"
+# (BERKSHIRE_MARKET_VALUE: the 2023 letter, berkshirehathaway.com/letters/2023ltr.pdf, page 16) gives one
+# price a year back to September 1964; between two of them each day moves as the S&P did that day (the
+# committed spy.tsv) plus one steady drift that lands the period on its price (bridge_to). Before September
+# 1964 the S&P's moves alone. A stand-in, as SOXL's before 1994 is: before 1980 only the yearly prices are
+# Berkshire's own (the user, 2026-11-30, chose this over the S&P alone and over a fund that starts in 1980).
+# The letter's note: "Data are for calendar years with these exceptions: 1965 and 1966, year ended 9/30;
+# 1967, 15 months ended 12/31." Each entry is a period's end and the change over the period ending there.
+# 1980 gives the price at the end of 1979: the A share's real close at the end of 1980 over that year's
+# change. 1981 to 1985 check the A share's real year ends against the letter (write_brkb_file prints them).
+BERKSHIRE_MARKET_VALUE = [
+    ('1964-09-30', None),
+    ('1965-09-30', 49.5), ('1966-09-30', -3.4), ('1967-12-31', 13.3), ('1968-12-31', 77.8), ('1969-12-31', 19.4),
+    ('1970-12-31', -4.6), ('1971-12-31', 80.5), ('1972-12-31', 8.1), ('1973-12-31', -2.5), ('1974-12-31', -48.7),
+    ('1975-12-31', 2.5), ('1976-12-31', 129.3), ('1977-12-31', 46.8), ('1978-12-31', 14.5), ('1979-12-31', 102.5),
+    ('1980-12-31', 32.8), ('1981-12-31', 31.8), ('1982-12-31', 38.4), ('1983-12-31', 69.0), ('1984-12-31', -2.7),
+    ('1985-12-31', 93.7)]
+BRKB_FIRST_A_YEAR_END = '1980-12-31'   # the letter's last period before which the A share's closes take over
+
+
+def closes_on(pairs, days):
+    """For each of the sorted trading days, the close of the last of the date-sorted (day, close) pairs on or
+    before it (None before the first pair): a series on another calendar lined up with this one."""
+    out, k = [], -1
+    for d in days:
+        while k + 1 < len(pairs) and pairs[k + 1][0] <= d:
+            k += 1
+        out.append(pairs[k][1] if k >= 0 else None)
+    return out
+
+
+def day_on_or_before(days, iso):
+    """The index of the last of the sorted trading days on or before the date `iso` ('1979-12-31')."""
+    import pandas as pd
+    i = bisect.bisect_right(days, pd.Timestamp(iso)) - 1
+    if i < 0:
+        raise ValueError(f'no trading day on or before {iso}')
+    return i
+
+
+def bridge_to(index_closes, start_price, end_price):
+    """Prices on a run of days from start_price on the first to end_price on the last: each day the index's own
+    move (index_closes, one a day, the first and last included), times the one steady factor a day that makes the
+    path end there."""
+    moves = [index_closes[k] / index_closes[k - 1] for k in range(1, len(index_closes))]
+    step = math.exp((math.log(end_price / start_price) - sum(math.log(m) for m in moves)) / len(moves))
+    prices = [start_price]
+    for move in moves:
+        prices.append(prices[-1] * move * step)
+    prices[-1] = end_price   # the rounding of the product aside
+    return prices
+
+
+def build_brkb_prefix(brkb_df, brka_df, days, spy_pairs):
+    """BRK.B's rows on `days` before its first real close: the A share's closes scaled to B's first close back to
+    1980, the letter's yearly prices with the S&P's daily moves between them back to September 1964, the S&P's
+    moves before (see BERKSHIRE_MARKET_VALUE)."""
+    first_b, b0 = normalize_ts(brkb_df.index[0]), cell(brkb_df['Close'].iloc[0])
+    a_pairs = df_to_pairs(brka_df)
+    spy, a = closes_on(spy_pairs, days), closes_on(a_pairs, days)
+    i_b = bisect.bisect_left(days, first_b)          # B's first day: the prefix ends the day before
+    i_a = bisect.bisect_left(days, a_pairs[0][0])    # the A share's first day
+    if days[i_b] != first_b or a[i_b] is None:
+        raise ValueError(f'BRK-B: its first day {first_b:%Y-%m-%d} is not a trading day of the QQQ file with an A close')
+    scale = b0 / a[i_b]
+    price = [None] * i_b
+    for i in range(i_a, i_b):
+        price[i] = a[i] * scale
+    # The yearly prices: from the A share's close at the end of 1980 back through the letter's changes.
+    ends = [(day_on_or_before(days, iso), pct) for iso, pct in BERKSHIRE_MARKET_VALUE if iso <= BRKB_FIRST_A_YEAR_END]
+    at = [None] * len(ends)
+    at[-1] = a[ends[-1][0]] * scale
+    for k in range(len(ends) - 1, 0, -1):
+        at[k - 1] = at[k] / (1 + ends[k][1] / 100)
+    # Between two yearly prices, and from the end of 1979 to the A share's first close, the S&P's moves bridged.
+    marks = [(i, p) for (i, _), p in zip(ends[:-1], at[:-1])] + [(i_a, price[i_a])]
+    for (i0, p0), (i1, p1) in zip(marks, marks[1:]):
+        price[i0:i1 + 1] = bridge_to(spy[i0:i1 + 1], p0, p1)
+    # Before the first yearly price, the S&P's moves alone, walked back from it.
+    for i in range(marks[0][0], 0, -1):
+        price[i - 1] = price[i] * spy[i - 1] / spy[i]
+    return list(zip(days[:i_b], price))
+
+
+def write_brkb_file(brkb_df, brka_df):
+    """synthetic-brkb.tsv from scratch: build_brkb_prefix on the committed QQQ file's trading days with the
+    committed SPY file's moves, then BRK.B's real closes. Prints the checks first: the A share's real year ends
+    against the letter's changes (1981-1985), and how B's first close stands against A's over 1,500."""
+    data_dir = os.path.join(basedir, DATA_DIR)
+    price_file = dict(tickers)
+    days = [d for d, _ in read_price_tsv(os.path.join(data_dir, price_file['QQQ']))]
+    spy_pairs = read_price_tsv(os.path.join(data_dir, price_file['SPY']))
+    a = closes_on(df_to_pairs(brka_df), days)
+    year_end = dict(BERKSHIRE_MARKET_VALUE)
+    for iso in ['1981-12-31', '1982-12-31', '1983-12-31', '1984-12-31', '1985-12-31']:
+        prev = f'{int(iso[:4]) - 1}-12-31'
+        real = (a[day_on_or_before(days, iso)] / a[day_on_or_before(days, prev)] - 1) * 100
+        print(f"  BRK-A {iso[:4]}: {real:+.1f}% from its closes, {year_end[iso]:+.1f}% in the letter")
+    first_b = normalize_ts(brkb_df.index[0])
+    print(f"  BRK-B's first close {first_b:%Y-%m-%d}: {cell(brkb_df['Close'].iloc[0]):.2f}, BRK-A / 1500 that day "
+          f"{a[day_on_or_before(days, f'{first_b:%Y-%m-%d}')] / 1500:.2f}")
+    prefix = build_brkb_prefix(brkb_df, brka_df, days, spy_pairs)
+    for iso in ['1953-01-02', '1964-09-30', '1969-12-31', '1974-12-31', '1979-12-31', '1980-03-17', '1996-05-08']:
+        d, c = prefix[day_on_or_before(days, iso)]
+        print(f"  {d:%Y-%m-%d}: {c:.6g}")
+    write_price_tsv(os.path.join(data_dir, price_file['BRK-B']), prefix, brkb_df)
+    print(f"  {price_file['BRK-B']}: {len(prefix)} synthesized + {len(brkb_df)} real, "
+          f"{prefix[0][0].strftime('%Y-%m-%d')} to {brkb_df.index[-1].strftime('%Y-%m-%d')}")
+
+
 def yahoo_splits(ticker):
     """Every split Yahoo lists for `ticker`, oldest first, as (day, shares
     ratio: 3.0 for a 3-for-1, 0.2 for a 1-for-5 reverse). Each one that
@@ -1306,6 +1423,12 @@ _argp.add_argument('--psq-history', action='store_true',
                         'rates. Prints the model\'s fit to the real fund. Nothing else is touched.')
 _argp.add_argument('--qid-history', action='store_true',
                    help='Rewrite synthetic-qid.tsv the same way at -2x (QID).')
+_argp.add_argument('--brkb-history', action='store_true',
+                   help='Rewrite synthetic-brkb.tsv: BRK.B\'s real closes plus its '
+                        'rows before 1996 from the Class A share back to 1980 and, '
+                        'before, the shareholder letter\'s yearly prices with the '
+                        'S&P\'s daily moves between them (see BERKSHIRE_MARKET_VALUE), '
+                        'on the committed QQQ file\'s trading days. Nothing else is touched.')
 _argp.add_argument('--gold-history', action='store_true',
                    help='Rewrite synthetic-gld.tsv: GLD\'s real closes plus its '
                         'pre-launch rows from gold prices (see gold_history), on '
@@ -1348,6 +1471,11 @@ if _args.soxs_history:
     print("Done.")
     sys.exit(0)
 
+if _args.brkb_history:
+    write_brkb_file(fetch('BRK-B'), fetch('BRK-A'))
+    print("Done.")
+    sys.exit(0)
+
 if _args.psq_history or _args.qid_history:
     for ticker in [t for t, asked in (('PSQ', _args.psq_history), ('QID', _args.qid_history)) if asked]:
         write_inverse_qqq_file(ticker, fetch(ticker))
@@ -1386,6 +1514,8 @@ soxx_df         = fetch('SOXX')                             # iShares Semiconduc
 soxs_df         = fetch('SOXS')                             # Direxion -3× semiconductors, 2010-03-11+
 psq_df          = fetch('PSQ')                              # ProShares Short QQQ (-1×), 2006-06-21+
 qid_df          = fetch('QID')                              # ProShares UltraShort QQQ (-2×), 2006-07-13+
+brkb_df         = fetch('BRK-B')                            # Berkshire Hathaway Class B, 1996-05-09+
+brka_df         = fetch('BRK-A')                            # Berkshire Hathaway Class A, 1980-03-17+ (BRK.B's moves before 1996)
 ndx_df          = fetch('^NDX')
 gspc_df         = fetch('^GSPC')
 sp500tr_df      = fetch('^SP500TR')
@@ -1590,15 +1720,19 @@ qqq_built = [(parse_tsv_date(s), c) for s, c in qqq_prefix_rows] + df_to_pairs(q
 psq_prefix_rows = [(d.strftime('%-m/%-d/%Y 16:00:00'), c) for d, c in inverse_qqq_prefix('PSQ', psq_df, qqq_built, rate_map)]
 qid_prefix_rows = [(d.strftime('%-m/%-d/%Y 16:00:00'), c) for d, c in inverse_qqq_prefix('QID', qid_df, qqq_built, rate_map)]
 
+# ---- BRK.B: real from 1996-05-09, the A share before, the letter's yearly prices before 1980 (BERKSHIRE_MARKET_VALUE) ----
+spy_built = [(parse_tsv_date(s), c) for s, c in spy_prefix_rows] + df_to_pairs(spy_df)
+brkb_prefix_rows = [(d.strftime('%-m/%-d/%Y 16:00:00'), c) for d, c in build_brkb_prefix(brkb_df, brka_df, qqq_days, spy_built)]
+
 
 prefix_by_ticker = {'QQQ': qqq_prefix_rows, 'QLD': qld_prefix_rows,
                     'TQQQ': tqqq_prefix_rows, 'SPY': spy_prefix_rows,
                     'SSO': sso_prefix_rows, 'SPXL': spxl_prefix_rows,
                     'SQQQ': sqqq_prefix_rows, 'GLD': gld_prefix_rows, 'SOXL': soxl_prefix_rows, 'SOXX': soxx_prefix_rows, 'SOXS': soxs_prefix_rows,
-                    'PSQ': psq_prefix_rows, 'QID': qid_prefix_rows}
+                    'PSQ': psq_prefix_rows, 'QID': qid_prefix_rows, 'BRK-B': brkb_prefix_rows}
 real_by_ticker   = {'QQQ': qqq_df, 'QLD': qld_df, 'TQQQ': tqqq_df, 'SPY': spy_df,
                     'SSO': sso_df, 'SPXL': spxl_df, 'SQQQ': sqqq_df, 'GLD': gld_df, 'SOXL': soxl_df, 'SOXX': soxx_df, 'SOXS': soxs_df,
-                    'PSQ': psq_df, 'QID': qid_df}
+                    'PSQ': psq_df, 'QID': qid_df, 'BRK-B': brkb_df}
 
 data_dir = os.path.join(basedir, DATA_DIR)
 os.makedirs(data_dir, exist_ok=True)

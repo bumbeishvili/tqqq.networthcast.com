@@ -44,9 +44,12 @@ import traceback
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-# The site's funds: the same thirteen as the quotes worker's SYMBOLS
+# The site's funds: the same fourteen as the quotes worker's SYMBOLS
 # (cloudflare/quotes/src/worker.mjs) and the intraday page's TICKERS.
-TICKERS = ['TQQQ', 'QQQ', 'SPY', 'QLD', 'SSO', 'SPXL', 'SQQQ', 'GLD', 'SOXL', 'SOXX', 'SOXS', 'PSQ', 'QID']
+TICKERS = ['TQQQ', 'QQQ', 'SPY', 'QLD', 'SSO', 'SPXL', 'SQQQ', 'GLD', 'SOXL', 'SOXX', 'SOXS', 'PSQ', 'QID', 'BRKB']
+# Where Alpaca's symbol is not the site's name: Berkshire's Class B share is BRK.B there, BRKB here (a key
+# with no dot, so its file is brkb-5m.tsv).
+ALPACA_SYMBOLS = {'BRKB': 'BRK.B'}
 BAR_MINUTES = 5
 MARKET_TZ = ZoneInfo('America/New_York')
 SESSION_OPEN = (9, 30)
@@ -128,8 +131,9 @@ def fetch_alpaca(ticker, start):
     early_closes = sum(1 for close in close_by_date.values() if close != (16, 0))
     print(f"Fetching {ticker} {BAR_MINUTES}m bars from Alpaca since {start:%Y-%m-%d} "
           f"({len(close_by_date)} trading days, {early_closes} early closes)...")
+    symbol = ALPACA_SYMBOLS.get(ticker, ticker)
     params = {
-        'symbols': ticker, 'timeframe': f'{BAR_MINUTES}Min',
+        'symbols': symbol, 'timeframe': f'{BAR_MINUTES}Min',
         'start': start.strftime('%Y-%m-%dT%H:%M:%SZ'),
         # Split-adjusted, so a day's open compares with the previous close
         # across a split (TQQQ split 2-for-1 on 2025-11-20). A split after
@@ -145,7 +149,7 @@ def fetch_alpaca(ticker, start):
             raise RuntimeError(f"Alpaca HTTP {r.status_code}: {r.text[:300]}")
         body = r.json()
         page += 1
-        for bar in body.get('bars', {}).get(ticker, []):
+        for bar in body.get('bars', {}).get(symbol, []):
             ts = datetime.fromisoformat(bar['t'].replace('Z', '+00:00')).astimezone(MARKET_TZ)
             if in_regular_session(ts) and before_close(ts, close_by_date):
                 bars[ts] = {'Open': bar['o'], 'High': bar['h'], 'Low': bar['l'],

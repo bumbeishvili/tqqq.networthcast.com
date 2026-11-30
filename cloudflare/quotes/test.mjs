@@ -34,6 +34,7 @@ if (OFFLINE) {
   };
   globalThis.fetch = async (url) => {
     const u = new URL(url);
+    globalThis.__asked = (globalThis.__asked || []).concat(u.hostname + ' ' + decodeURIComponent(u.pathname.split('/').pop()) + ' ' + (u.searchParams.get('symbols') || ''));
     if (u.hostname === 'data.alpaca.markets') {
       if (globalThis.__alpacaDown) return new Response('forbidden', { status: 403 });
       if (/\/bars$/.test(u.pathname)) {
@@ -88,7 +89,12 @@ const site = 'https://tqqq.networthcast.com', local = 'http://127.0.0.1:5500';
 
 let r = await call('/quotes', { origin: site }); let b = await r.json();
 const n = Object.keys(b.quotes || {}).length, prices = Object.values(b.quotes || {}).map(q => q.price);
-check('site origin: /quotes answers 200 with thirteen quotes', r.status === 200 && n === 13 && prices.every(p => p > 0), r.status + ' ' + n + ' quotes, TQQQ ' + JSON.stringify(b.quotes && b.quotes.TQQQ));
+check('site origin: /quotes answers 200 with fourteen quotes', r.status === 200 && n === 14 && prices.every(p => p > 0), r.status + ' ' + n + ' quotes, TQQQ ' + JSON.stringify(b.quotes && b.quotes.TQQQ));
+if (OFFLINE) {
+  // Berkshire's Class B share: asked for as BRK-B at Yahoo, answered as the site's BRKB.
+  const yahooAsked = (globalThis.__asked || []).filter(a => a.startsWith('query1.finance.yahoo.com '));
+  check('BRKB: Yahoo asked for BRK-B, never BRKB; the answer keyed BRKB', yahooAsked.some(a => / BRK-B /.test(a)) && !yahooAsked.some(a => / BRKB /.test(a)) && b.quotes.BRKB && b.quotes.BRKB.price > 0 && !b.quotes['BRK-B'], yahooAsked.filter(a => /BRK/.test(a)).join(' | '));
+}
 check('site origin: CORS header names the origin', r.headers.get('Access-Control-Allow-Origin') === site && r.headers.get('Vary') === 'Origin');
 check('first call was a cache miss', r.headers.get('X-Cache') === 'MISS');
 

@@ -26,7 +26,13 @@
 // QUOTE_TTL / BARS_TTL seconds; the browser may reuse a response for BROWSER_TTL.
 
 const ORIGINS = [/^https:\/\/tqqq\.networthcast\.com$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
-const SYMBOLS = ['TQQQ', 'QQQ', 'SPY', 'QLD', 'SSO', 'SPXL', 'SQQQ', 'GLD', 'SOXL', 'SOXX', 'SOXS', 'PSQ', 'QID'];
+const SYMBOLS = ['TQQQ', 'QQQ', 'SPY', 'QLD', 'SSO', 'SPXL', 'SQQQ', 'GLD', 'SOXL', 'SOXX', 'SOXS', 'PSQ', 'QID', 'BRKB'];
+// Where a feed's symbol is not the site's name: Berkshire's Class B share is BRKB here (the site's key, with no
+// dot), BRK-B at Yahoo, BRK.B at Alpaca and at Nasdaq, where it is a stock (assetclass=stocks; the funds are etf).
+// The answer keeps the site's name.
+const FEED_SYMBOLS = { BRKB: { yahoo: 'BRK-B', alpaca: 'BRK.B', nasdaq: 'BRK.B', nasdaqClass: 'stocks' } };
+const feedSymbol = (symbol, feed) => (FEED_SYMBOLS[symbol] && FEED_SYMBOLS[symbol][feed]) || symbol;
+const nasdaqClass = (symbol) => (FEED_SYMBOLS[symbol] && FEED_SYMBOLS[symbol].nasdaqClass) || 'etf';
 const BAR_RANGES = { '1d': ['1m', '5m'], '5d': ['5m'] };
 const QUOTE_TTL = 60, BARS_TTL = 60, BROWSER_TTL = 20;
 const UPSTREAM = 'https://query1.finance.yahoo.com/v8/finance/chart/';
@@ -169,7 +175,7 @@ function newYork(epochSeconds) {
 // One chart call to Yahoo. The chart endpoint needs no cookie or crumb (the quote endpoint does).
 // prePost: the pre-market and after-hours bars too (the regular session only otherwise).
 async function chart(symbol, range, interval, prePost = false) {
-  const res = await fetch(UPSTREAM + encodeURIComponent(symbol) + '?range=' + range + '&interval=' + interval + '&includePrePost=' + prePost + '&events=splits',
+  const res = await fetch(UPSTREAM + encodeURIComponent(feedSymbol(symbol, 'yahoo')) + '?range=' + range + '&interval=' + interval + '&includePrePost=' + prePost + '&events=splits',
     { headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' } });
   if (!res.ok) throw new Error('upstream HTTP ' + res.status);
   const data = await res.json();
@@ -323,11 +329,12 @@ async function alpacaTrades(symbols, env) {
   if (!key || !secret) return {};
   try {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ALPACA_TIMEOUT_MS);
-    const res = await fetch(ALPACA + '?feed=iex&symbols=' + encodeURIComponent(symbols.join(',')), { headers: { 'APCA-API-KEY-ID': key, 'APCA-API-SECRET-KEY': secret, 'Accept': 'application/json' }, signal: ctl.signal });
+    const siteName = Object.fromEntries(symbols.map(symbol => [feedSymbol(symbol, 'alpaca'), symbol]));
+    const res = await fetch(ALPACA + '?feed=iex&symbols=' + encodeURIComponent(Object.keys(siteName).join(',')), { headers: { 'APCA-API-KEY-ID': key, 'APCA-API-SECRET-KEY': secret, 'Accept': 'application/json' }, signal: ctl.signal });
     clearTimeout(timer);
     if (!res.ok) return {};
     const trades = ((await res.json()) || {}).trades || {}, out = {};
-    for (const [symbol, t] of Object.entries(trades)) if (t && t.p > 0 && t.t) out[symbol] = { price: t.p, time: new Date(t.t).toISOString() };
+    for (const [symbol, t] of Object.entries(trades)) if (t && t.p > 0 && t.t) out[siteName[symbol] || symbol] = { price: t.p, time: new Date(t.t).toISOString() };
     return out;
   } catch (e) { return {}; }
 }
@@ -341,7 +348,7 @@ async function alpacaBars(symbol, range, interval, env) {
   try {
     const start = new Date(Date.now() - ALPACA_LOOKBACK_DAYS[range] * 86400000).toISOString();
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ALPACA_TIMEOUT_MS);
-    const res = await fetch(ALPACA_BARS + encodeURIComponent(symbol) + '/bars?timeframe=' + ALPACA_TIMEFRAME[interval] + '&start=' + encodeURIComponent(start) + '&limit=10000&feed=iex&adjustment=raw&sort=asc',
+    const res = await fetch(ALPACA_BARS + encodeURIComponent(feedSymbol(symbol, 'alpaca')) + '/bars?timeframe=' + ALPACA_TIMEFRAME[interval] + '&start=' + encodeURIComponent(start) + '&limit=10000&feed=iex&adjustment=raw&sort=asc',
       { headers: { 'APCA-API-KEY-ID': key, 'APCA-API-SECRET-KEY': secret, 'Accept': 'application/json' }, signal: ctl.signal });
     clearTimeout(timer);
     if (!res.ok) return null;
@@ -367,7 +374,7 @@ async function freshen(symbol, q) {
   const stale = { ...q, stale: true, source: 'yahoo' };
   try {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), NASDAQ_TIMEOUT_MS);
-    const res = await fetch(NASDAQ + encodeURIComponent(symbol) + '/info?assetclass=etf', { headers: { 'User-Agent': NASDAQ_UA, 'Accept': 'application/json' }, signal: ctl.signal });
+    const res = await fetch(NASDAQ + encodeURIComponent(feedSymbol(symbol, 'nasdaq')) + '/info?assetclass=' + nasdaqClass(symbol), { headers: { 'User-Agent': NASDAQ_UA, 'Accept': 'application/json' }, signal: ctl.signal });
     clearTimeout(timer);
     if (!res.ok) return stale;
     const data = ((await res.json()) || {}).data || {}, pd = data.primaryData || {};

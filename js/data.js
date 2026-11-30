@@ -60,7 +60,7 @@ function minutesBeforeClose(lastDate, fetchedAt) {
 // adjustment bases (a split, as SOXX on 2026-11-05) and the fund keeps the file's
 // price. The intraday page keeps its own copy of the URL (experiments/tqqq-intraday.html).
 const QUOTES_PROXY = 'https://tqqq-quotes.infoicy.workers.dev';
-const LIVE_FUNDS = ['tqqq', 'qqq', 'spy', 'qld', 'sso', 'spxl', 'sqqq', 'gld', 'soxl', 'soxx', 'soxs', 'psq', 'qid'];
+const LIVE_FUNDS = ['tqqq', 'qqq', 'spy', 'qld', 'sso', 'spxl', 'sqqq', 'gld', 'soxl', 'soxx', 'soxs', 'psq', 'qid', 'brkb'];
 const LIVE_PREV_CLOSE_TOLERANCE = 0.03;
 // Outside the regular session a quote carries `extended`: the fund's latest
 // pre-market, after-hours or overnight print, its time and its change against
@@ -164,7 +164,7 @@ function applyLiveQuotes(dailyArr, highLowRows, live) {
 // 15 and 6, the dataviz validator's floors), as do the funds that share a
 // panel in the library (SPY and QQQ). TQQQ beside SPY or GLD is a red/green
 // pair, told apart by the end labels.
-const FUND_COLORS = { tqqq: '#ff2d2e', qqq: '#0b6399', spy: '#00b929', qld: '#7c3aed', sso: '#c026d3', spxl: '#be185d', sqqq: '#7f1d1d', gld: '#a16207', soxl: '#e8890b', soxx: '#0ea5e9', soxs: '#1f2937', psq: '#0000a0', qid: '#5c0074' };
+const FUND_COLORS = { tqqq: '#ff2d2e', qqq: '#0b6399', spy: '#00b929', qld: '#7c3aed', sso: '#c026d3', spxl: '#be185d', sqqq: '#7f1d1d', gld: '#a16207', soxl: '#e8890b', soxx: '#0ea5e9', soxs: '#1f2937', psq: '#0000a0', qid: '#5c0074', brkb: '#0c6442' };
 
 // Daily highs and lows (data/<fund>-hl.tsv, written by scripts/update_data.py) of the
 // funds the Turnaround Monday rule can read. A row also carries its bar's own
@@ -208,13 +208,14 @@ async function loadSOXXDaily() { return loadSeries('synthetic-soxx.tsv'); }
 async function loadSOXSDaily() { return loadSeries('synthetic-soxs.tsv'); }
 async function loadPSQDaily()  { return loadSeries('synthetic-psq.tsv'); }
 async function loadQIDDaily()  { return loadSeries('synthetic-qid.tsv'); }
+async function loadBRKBDaily() { return loadSeries('synthetic-brkb.tsv'); }
 
 // Merge daily TSVs by date. The synthetic TSVs already contain synthesized
 // pre-inception rows (baked by scripts/update_data.py), so this is a straight join —
 // no synthesis here. monthlyData column layout:
-//   [date, tqqq, qqq, spy, qld, sso, spxl, sqqq, gld, soxl, soxx, soxs, psq, qid]
-//   (cols 0..13, the order of js/simulate.js COL_TO_DAILY_KEY).
-function buildDaily(qqqDaily, tqqqDaily, spyDaily, qldDaily, ssoDaily, spxlDaily, sqqqDaily, gldDaily, soxlDaily, soxxDaily, soxsDaily, psqDaily, qidDaily) {
+//   [date, tqqq, qqq, spy, qld, sso, spxl, sqqq, gld, soxl, soxx, soxs, psq, qid, brkb]
+//   (cols 0..14, the order of js/simulate.js COL_TO_DAILY_KEY).
+function buildDaily(qqqDaily, tqqqDaily, spyDaily, qldDaily, ssoDaily, spxlDaily, sqqqDaily, gldDaily, soxlDaily, soxxDaily, soxsDaily, psqDaily, qidDaily, brkbDaily) {
   const tqqqMap = new Map(tqqqDaily.map(d => [d[0], d[1]]));
   const spyMap  = new Map(spyDaily.map(d => [d[0], d[1]]));
   const qldMap  = qldDaily  ? new Map(qldDaily.map(d  => [d[0], d[1]])) : null;
@@ -227,6 +228,7 @@ function buildDaily(qqqDaily, tqqqDaily, spyDaily, qldDaily, ssoDaily, spxlDaily
   const soxsMap = soxsDaily ? new Map(soxsDaily.map(d => [d[0], d[1]])) : null;
   const psqMap  = psqDaily  ? new Map(psqDaily.map(d  => [d[0], d[1]])) : null;
   const qidMap  = qidDaily  ? new Map(qidDaily.map(d  => [d[0], d[1]])) : null;
+  const brkbMap = brkbDaily ? new Map(brkbDaily.map(d => [d[0], d[1]])) : null;
   const result = [];
   for (const [date, qqqPrice] of qqqDaily) {
     const tqqqPrice = tqqqMap.get(date);
@@ -246,6 +248,7 @@ function buildDaily(qqqDaily, tqqqDaily, spyDaily, qldDaily, ssoDaily, spxlDaily
         soxs: soxsMap ? (soxsMap.get(date) || 0) : 0,
         psq:  psqMap  ? (psqMap.get(date)  || 0) : 0,
         qid:  qidMap  ? (qidMap.get(date)  || 0) : 0,
+        brkb: brkbMap ? (brkbMap.get(date) || 0) : 0,
       });
     }
   }
@@ -256,7 +259,7 @@ function buildDaily(qqqDaily, tqqqDaily, spyDaily, qldDaily, ssoDaily, spxlDaily
   // synthetic-soxl.tsv and synthetic-soxx.tsv reached 1953 on 2026-11-10;
   // data/README.md). So a 0 reaches an engine only for a fund with no data at
   // all, and a price before a fund's first row is flat, never 0.
-  for (const key of ['spy', 'qld', 'sso', 'spxl', 'sqqq', 'gld', 'soxl', 'soxx', 'soxs', 'psq', 'qid']) {
+  for (const key of ['spy', 'qld', 'sso', 'spxl', 'sqqq', 'gld', 'soxl', 'soxx', 'soxs', 'psq', 'qid', 'brkb']) {
     let last = 0;
     for (const row of result) { if (row[key] > 0) last = row[key]; else if (last > 0) row[key] = last; }
     const first = result.find(row => row[key] > 0);
@@ -326,11 +329,11 @@ function getMonth(dateStr) {
 }
 
 // Each quarter's or month's last daily row as [date, tqqq, qqq, spy, qld, sso,
-// spxl, sqqq, gld, soxl, soxx, soxs, psq, qid]: the page's quarterlyData and monthlyData (js/init.js), and the
+// spxl, sqqq, gld, soxl, soxx, soxs, psq, qid, brkb]: the page's quarterlyData and monthlyData (js/init.js), and the
 // same rows the code version of the SMA strategy rebuilds in its sandbox
 // (js/strategy-library-code.js smaStrategyCode).
 function periodRows(daily, periodFn) {
-  return lastOfPeriod(daily, periodFn).map(d => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid]);
+  return lastOfPeriod(daily, periodFn).map(d => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid, d.brkb]);
 }
 
 function getYear(dateStr) {
@@ -390,7 +393,7 @@ let monthlyByQuarter = null;
 // for the named period. Mirrors the existing monthlyData / quarterlyData
 // shape — same columns, same date format. Called once after `daily` loads.
 function buildPeriodData(periodFn) {
-  return lastOfPeriod(daily, periodFn).map(d => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid]);
+  return lastOfPeriod(daily, periodFn).map(d => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid, d.brkb]);
 }
 
 // Build the months-in-period index for the given periodData. monthsInPeriod[i]
@@ -470,7 +473,7 @@ function buildEnvelopeQData(period, dayOffset, entryDate, exitDate) {
   if (entryDailyIdx == null) return [];
   const periodDays = PERIOD_DAYS[period] || 63;
   const entryD = daily[entryDailyIdx];
-  const rowFor = (d) => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid];
+  const rowFor = (d) => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid, d.brkb];
   const result = [rowFor(entryD)];
   let dailyIdx = entryDailyIdx + Math.max(1, dayOffset);
   while (dailyIdx < daily.length) {
@@ -495,7 +498,7 @@ function buildExactRangeQData(period, entryDate, exitDate) {
   const xIdx = dailyDateToIdx.get(exitDate);
   if (eIdx == null || xIdx == null || eIdx >= xIdx) return [];
   const src = (periodDataByName && periodDataByName[period]) || quarterlyData;
-  const rowFor = (d) => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid];
+  const rowFor = (d) => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid, d.brkb];
   const result = [rowFor(daily[eIdx])];
   for (const p of src) { if (p[0] > entryDate && p[0] < exitDate) result.push(p); }
   result.push(rowFor(daily[xIdx]));
@@ -642,6 +645,7 @@ function precomputeSMASeries() {
     soxl: daily.map(d => d.soxl), soxx: daily.map(d => d.soxx),
     soxs: daily.map(d => d.soxs),
     psq:  daily.map(d => d.psq),  qid:  daily.map(d => d.qid),
+    brkb: daily.map(d => d.brkb),
   };
 
   const sma = makeLazyIndicator(seriesByAsset, toMonthly, rollingSMA);
@@ -649,5 +653,5 @@ function precomputeSMASeries() {
   const rsi = makeLazyIndicator(seriesByAsset, toMonthly, rollingRSI);
   rsiAtDailyByKey = rsi.daily; rsiAtMonthlyByKey = rsi.monthly;
 
-  dailyRows = daily.map(d => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid]);
+  dailyRows = daily.map(d => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid, d.brkb]);
 }
