@@ -772,29 +772,40 @@ def read_price_tsv(path):
 NOISE_REL = 5e-6
 
 
-def write_price_tsv(path, prefix_pairs, real_df):
-    """Write Date\\tClose with synthesized prefix rows first, then real
-    yfinance bars. Shared by both rebuild and incremental modes."""
+def prior_cells(path, width):
+    """The rows of the TSV a writer is about to replace, by date: {date_str: [cell, ...]} for every row with
+    `width` cells after its date. Empty for a file not written yet."""
     prior = {}
     if os.path.exists(path):
         with open(path) as f:
             next(f, None)  # header
             for line in f:
                 parts = line.rstrip('\n').split('\t')
-                if len(parts) == 2:
-                    prior[parts[0]] = parts[1]
+                if len(parts) == width + 1:
+                    prior[parts[0]] = parts[1:]
+    return prior
+
+
+def kept_cell(old, value):
+    """`old` verbatim when it is the same price as `value` within noise (NOISE_REL), else `value` formatted."""
+    if old is not None:
+        try:
+            old_val = float(old)
+        except ValueError:
+            return fmt_close(value)
+        if old_val == value or abs(value - old_val) <= NOISE_REL * abs(old_val):
+            return old
+    return fmt_close(value)
+
+
+def write_price_tsv(path, prefix_pairs, real_df):
+    """Write Date\\tClose with synthesized prefix rows first, then real
+    yfinance bars. Shared by both rebuild and incremental modes."""
+    prior = prior_cells(path, 1)
 
     def render(date_str, value):
         """The previous line verbatim when the price is unchanged within noise."""
-        old = prior.get(date_str)
-        if old is not None:
-            try:
-                old_val = float(old)
-            except ValueError:
-                return fmt_close(value)
-            if old_val == value or abs(value - old_val) <= NOISE_REL * abs(old_val):
-                return old
-        return fmt_close(value)
+        return kept_cell(prior.get(date_str, [None])[0], value)
 
     with open(path, 'w') as f:
         f.write('Date\tClose\n')
@@ -838,11 +849,20 @@ def write_high_low_tsv(path, prefix_rows, real_df):
     bar's own close rides along so js/data.js places the high and low against
     the price file's close as ratios, and a difference in dividend adjustment
     between the two files cannot shift them (the first copies, from Yahoo's
-    chart API, sat up to 0.7% off the price files)."""
+    chart API, sat up to 0.7% off the price files).
+
+    A value unchanged within noise keeps its line's text (kept_cell), as the
+    price files do. Without that, every hourly run rewrote thousands of past
+    rows with Yahoo's float noise (up to 1.4e-6 of the price on 2026-11-30),
+    and a rule on a knife edge of a day's high or low flipped a trade: Bare
+    IBS's 1984-2025 return moved from 39.0% to 39.1%."""
+    prior = prior_cells(path, 3)
     with open(path, 'w') as f:
         f.write('Date\tHigh\tLow\tClose\n')
         for d, high, low, close in prefix_rows + real_high_low_rows(real_df):
-            f.write(f'{d.month}/{d.day}/{d.year} 16:00:00\t{fmt_close(high)}\t{fmt_close(low)}\t{fmt_close(close)}\n')
+            date_str = f'{d.month}/{d.day}/{d.year} 16:00:00'
+            old = prior.get(date_str, [None, None, None])
+            f.write(f'{date_str}\t' + '\t'.join(kept_cell(o, v) for o, v in zip(old, (high, low, close))) + '\n')
 
 
 def index_high_low_prefix(index_df, first_real):

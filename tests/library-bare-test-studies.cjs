@@ -21,6 +21,9 @@ let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
 const { dates } = data, at = d => dates.findIndex(x => x >= d), T = dates.length;
 const A = at('2010-01-04') - 1, Z = at('2026-01-01') - 1, NOW = T - 1;
+// The index of the last close on or before a day (YYYY-MM-DD); the latest close for a day past the data.
+const lastCloseOn = (iso) => { const k = dates.findIndex(x => x > iso); return k < 0 ? NOW : k - 1; };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // #115 and #116 at the user's map picks since 29 November 2026 ("also set these two as default, remove test from them").
 // #117-#119 at the user's map picks since later that evening ("set these defaults"); #122-#124 the web finds the user chose
 // (the same evening: "let's include these three, don't forget to add bare-test to them").
@@ -62,9 +65,14 @@ for (const n of [115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126]) {
   let peak = 0, fall = 0; log.forEach(r => { peak = Math.max(peak, r.value); fall = Math.max(fall, 1 - r.value / peak); });
   const yrs = (Date.parse(log.at(-1).date) - Date.parse(log[0].date)) / (365.25 * 864e5);
   const cagr = ((Math.pow(log.at(-1).value / log[0].value, 1 / yrs) - 1) * 100).toFixed(1), trades = log.filter(r => ['buy', 'sell', 'switch'].includes(r.action)).length;
-  const y = run(n, {}, { from: Z }).log, y26 = (y.at(-1).value / y[0].value - 1) * 100;
-  const shown = `${cagr}% a year, max drawdown ${(fall * 100).toFixed(1)}%`, says = card.reported;
-  ck(`${tag}: the card's numbers, ${shown}, ${trades} trades, 2026 ${y26.toFixed(1)}%`, says.includes(shown) && says.includes(`${trades.toLocaleString('en-US')} trades`) && says.includes(`2026: ${y26 >= 0 ? '+' : '−'}${Math.abs(y26).toFixed(1)}%`), says.slice(0, 260));
+  // The card names the close its 2026 figure runs to ("January to 27 November 2026: +77.8%"), and the run goes to that
+  // close: a day of data added since does not make the card wrong (it did on 30 November 2026, the first trading day
+  // after the cards were written).
+  const says = card.reported, to2026 = /January to (\d{1,2}) (\w+) 2026: /.exec(says);
+  const yEnd = to2026 ? lastCloseOn(`2026-${String(MONTHS.indexOf(to2026[2]) + 1).padStart(2, '0')}-${to2026[1].padStart(2, '0')}`) : NOW;
+  const y = run(n, {}, { from: Z, to: yEnd }).log, y26 = (y.at(-1).value / y[0].value - 1) * 100;
+  const shown = `${cagr}% a year, max drawdown ${(fall * 100).toFixed(1)}%`;
+  ck(`${tag}: the card's numbers, ${shown}, ${trades} trades, 2026 to ${dates[yEnd]} ${y26.toFixed(1)}%`, !!to2026 && says.includes(shown) && says.includes(`${trades.toLocaleString('en-US')} trades`) && says.includes(`2026: ${y26 >= 0 ? '+' : '−'}${Math.abs(y26).toFixed(1)}%`), to2026 ? says.slice(0, 260) : 'the card names no close for its 2026 figure');
   ck(`${tag}: a row for every day of 2010-2025, and trades`, log.length === Z - A + 1 && trades > 50, `${log.length} rows, ${trades} trades`);
   // ---- 3. Every setting moves the run ----
   const base = run(n, {}, { to: Z }).log, dead = [];
@@ -107,9 +115,12 @@ const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, p
 { const avg = (i) => { let s = 0; for (let k = 0; k < 50; k++) s += P[i - k]; return s / 50; }, Qd = data.qid;
   checkSessions('#118 textbook: cash for exactly the Thursday and Friday sessions after a close under the 50-day average', 118, TEXTBOOK_118, 'CASH', i => [4, 5].includes(weekday(dates[i + 1])) && P[i] < avg(i));
   checkSessions('#118 at the pick: SOXS for exactly the Wednesday to Friday sessions after a QID close under its 2-day average', 118, {}, 'SOXS', i => [3, 4, 5].includes(weekday(dates[i + 1])) && Qd[i] < (Qd[i] + Qd[i - 1]) / 2); }
-{ const first = (s) => s > 0 && dates[s - 1].slice(0, 7) !== dates[s].slice(0, 7), last = (s) => s + 1 < T && dates[s + 1].slice(0, 7) !== dates[s].slice(0, 7);
-  // A session's place from its month's end; past the data's last row the month's remaining weekdays count as sessions.
+{ // A session's place from its month's end; past the data's last row the month's remaining weekdays count as sessions,
+  // as the strategy reads them (so the data's last row is a month's last session when no weekday of its month is left:
+  // 30 November 2026, the day after the cards were written).
   const weekdaysLeft = (iso) => { const d = new Date(iso + 'T12:00:00Z'), m = d.getUTCMonth(); let k = 0; for (;;) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCMonth() !== m) return k; if (d.getUTCDay() % 6) k++; } };
+  const first = (s) => s > 0 && dates[s - 1].slice(0, 7) !== dates[s].slice(0, 7);
+  const last = (s) => (s + 1 < T ? dates[s + 1].slice(0, 7) !== dates[s].slice(0, 7) : weekdaysLeft(dates[s]) === 0);
   const fromEnd = (s) => { let k = 0; while (s + k + 1 < T && dates[s + k + 1].slice(0, 7) === dates[s].slice(0, 7)) k++; return -(k + 1) - (s + k + 1 >= T ? weekdaysLeft(dates[T - 1]) : 0); };
   checkSessions('#119 textbook: TQQQ for exactly the first session of each month', 119, TEXTBOOK_119, 'TQQQ', i => first(i + 1));
   checkSessions('#119, from the last day for 4 sessions: the turn of the month', 119, { ...TEXTBOOK_119, start: -1, len: 4 }, 'TQQQ', i => [0, 1, 2, 3].some(k => last(i + 1 - k)));
