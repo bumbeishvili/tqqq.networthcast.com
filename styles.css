@@ -3979,13 +3979,13 @@
     z-index: 1000;
     cursor: ew-resize;
   }
-  /* The contribution controls in the header while docked: one row in the
-     free space between the subtitle and the actions. */
+  /* The contribution controls in the header while docked: one row, from the
+     left of its line (the user, 2026-11-30: "I want sliders to be left
+     aligned"), after the blend when the title's line has room for both. */
   body.panel-docked .header #contrib-controls {
     display: flex;
     align-items: center;
     gap: 24px;
-    margin-left: auto;
     margin-right: 16px;
     align-self: center;
   }
