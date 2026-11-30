@@ -1564,14 +1564,17 @@ function slSignedPct(fraction) {
   return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
 }
 // The ⓘ's card: what the mix is, every fund in it, a row for each strategy in it (its share, what it holds, its return
-// over each window), and the strategies left out. Each fund and each strategy has its day change after its name, as
-// the bar's funds do.
+// over each window), and the strategies left out. Each fund has its day change after its name, as on the bar, and each
+// strategy after what it holds.
 function slMixCardHtml(inMix, funds, unknown, count, close, data) {
   const weeks = SL_MIX_WINDOWS.map(slWeeks);
-  // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css).
+  // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css), a
+  // line of its own, so its day change never leaves a "·" at a line's end.
   // Complexity: the catalog's, at the strategy's defaults, on its 100% scale (slComplexityPct; the user: "add one
   // column, called complexity"). Like what it holds, it goes under the name on a narrow screen (styles.css).
-  const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}${slDayFigureHtml(r.day)}<span class="sl-mix-card-sub">${slPartsHtml(r.parts)} · complexity ${slComplexityPct(r.s)}</span></td><td class="sl-mix-card-holds">${slPartsHtml(r.parts)}</td><td class="num sl-mix-card-cx">${slComplexityPct(r.s)}</td>`
+  // A strategy's day change goes right after what it holds (the user, 2026-11-30: "put it on the side of holds ticker").
+  const holds = (r) => slPartsHtml(r.parts) + slDayFigureHtml(r.day);
+  const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${holds(r)}</span><span class="sl-mix-card-sub">complexity ${slComplexityPct(r.s)}</span></td><td class="sl-mix-card-holds">${holds(r)}</td><td class="num sl-mix-card-cx">${slComplexityPct(r.s)}</td>`
     // A return outside that window's top is faded: it gave the strategy no share (the user: "dim out areas that are
     // not considered").
     + `${SL_MIX_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.recent[closes])}</td>`).join('')}</tr>`).join('');
