@@ -48,8 +48,8 @@ const STRATEGY_LIBRARY = [
     rules: 'Signal: SPY vs its 166-day average with a ±3.2% band. Enter: SPY closes 3.2% above → TQQQ. Exit: SPY closes 3.2% below → cash. Freq: daily.',
     here: '—', reported: 'Origin of the whipsaw-buffer idea (DJIA 1886–2006) · defaults from your pick on the map of 2010–2025 (27 November 2026): a 3.2% band around the 166-day average (the rounded fit before, 3.5% and 145 days: 38.8% a year, max drawdown 57%, at the cost and interest below; published settings: 27.8%, 66%) · one step either way: a 3.1% band 36.2% (62%), 3.3% 38.1% (47%), 167 days 38.3% (47%)', src: 'F' },
   { n: 10, name: 'Bare trend line', formerNames: ['QQQ 200-day → TQQQ', 'QQQ 200-day → TQQQ (matched index, cash park)'], tag: 'app', runnable: true,
-    rules: 'Holds TQQQ while SOXX is above its 276-day average, and cash below it.\nBuy: SOXX closes above its 276-day average.\nSell: SOXX closes below it.\nChecked: daily.',
-    here: '32.8% / −55.9%', reported: "The app's canonical SMA config · defaults from your picks on the map of 2010–2025 (27 November 2026): SOXX against its 276-day average, from the map with the drawdown taken at every close (with $80K and $3K a month 46.5% a year, max drawdown 56.9%; your first pick, 280 days, 46.4% and 59.5%; the rounded fit before, QQQ against its 160-day median: 37.5% a year, max drawdown 55%, at the cost and interest below; published settings: 30.2%, 56%) · 275 days 43.4% (57%), 277 days 43.5% (60%), 280 days 43.8% (60%), the median in place of the average 37.7% (78%), QQQ in SOXX's place 26.6% (63%)", src: 'F·BH' },
+    rules: 'Holds TQQQ while QQQ is above its 160-day median, and cash below it.\nBuy: QQQ closes above its 160-day median.\nSell: QQQ closes below it.\nChecked: daily.',
+    here: '32.8% / −55.9%', reported: "The app's canonical SMA config · defaults from your pick on the map of 2010–2025 (30 November 2026), with QQQ frozen: QQQ against its 160-day median, as before 27 November. With $80K and $3K a month 39.7% a year, max drawdown 54.8% (your copy before, QQQ against its 276-day average: 28.6%, 62.4%; the defaults before, SOXX against its 276-day average: 46.7%, 56.9%; published settings: 30.2%, 56%) · $100K once: 2010–17 32.9% a year, 2018–25 42.2%, 2026 to 27 November −13% · 155 days 38.5% (55%), 159 days 39.3%, 161 days 39.6%, 165 days 37.7%, the average in place of the median 38.2% (55%), SOXX in QQQ's place 30.1% (68%) · 111 trades in 16 years", src: 'F·BH' },
   { n: 12, name: 'SSO/SHY 200-day rotation', formerNames: ['SSO/SHY 200-day own-price rotation (2×)'], tag: 'app', runnable: true,
     hidden: true,   // the user, 2026-11-27: "also remove this"; off the catalog, kept in the list so saved copies and share links still resolve
     rules: 'Signal: SSO\'s own price vs its 30-day median. Enter: above → SSO. Exit: below → cash. Freq: daily.',
@@ -917,7 +917,7 @@ STRATEGY_LIBRARY.splice(0, STRATEGY_LIBRARY.length, ...keepNameRunsTogether(STRA
 // js/strategy-library-code.js; the user: "make sure all strategies have switching cost and cash percentage"). Their
 // notes were measured without them; each says what its defaults make with them, Q1 2010 to Q4 2025, $100K lump sum:
 // [CAGR %, max drawdown %] (tests/library-cost-cash.cjs's run).
-const COST_CASH_RESULTS = { 1: [42.5, 70], 2: [20.1, 44], 3: [16.6, 37], 8: [39.0, 44], 10: [44.0, 57], 12: [14.3, 25], 13: [42.4, 54], 15: [42.6, 54],
+const COST_CASH_RESULTS = { 1: [42.5, 70], 2: [20.1, 44], 3: [16.6, 37], 8: [39.0, 44], 10: [37.5, 55], 12: [14.3, 25], 13: [42.4, 54], 15: [42.6, 54],
   17: [21.0, 38], 18: [36.7, 62], 19: [44.8, 70], 20: [40.0, 58], 22: [35.5, 56], 23: [37.8, 55], 24: [45.1, 44], 25: [50.7, 61], 55: [29.8, 54], 56: [34.9, 36] };
 for (const [n, [cagr, dd]] of Object.entries(COST_CASH_RESULTS)) {
   const entry = STRATEGY_LIBRARY.find(e => e.n === +n), said = `Now with 4% a year on cash and 0.02% per trade: ${cagr.toFixed(1)}% a year, max drawdown ${dd}% (2010–2025).`;
