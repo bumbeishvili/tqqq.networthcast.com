@@ -55,20 +55,19 @@
   // (data/last-updated.txt, written by .github/workflows/update-data.yml in the
   // same commit as the data it describes). The file is UTC ISO-8601; `new
   // Date()` parses it and reads back in the viewer's local time zone.
-  const showDataTime = (d, isLive, extended) => {
+  const showDataTime = (d, isLive) => {
     window._dataFetchedAt = d;
     window._dataLive = isLive;   // with the time and window._liveExtended, what priceState reads (the library's live dot)
     const wrap = document.getElementById('data-through');
     const el = document.getElementById('data-fetched-at');
     if (!wrap || !el) return;
     const pad2 = (n) => n < 10 ? '0' + n : '' + n;
-    // The note after the time: live (or stalled) while New York trades; outside
-    // the session the latest print's session, else the close the time is, by its
-    // New York weekday. The time reads in the viewer's zone, so Friday's 16:00
-    // close is "7 Nov, 01:00" in Tbilisi; "(live)" after it read as stale data
-    // on a Sunday (the user, 2026-11-08: "it's not certainly live").
-    const words = priceState(d, isLive, extended).words, note = words ? ' (' + words + ')' : '';
-    el.textContent = d.getDate() + ' ' + _LOG_MONTHS[d.getMonth()] + ', ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + note;
+    // The time alone, in the viewer's zone: "Data 30 Nov, 17:31". The words
+    // "last fetched" and the session after it ("(pre-market)", "(live)") went at
+    // the user's word (2026-11-30, "remove these two"); the header's live dot
+    // beside the strategy blend names the session (js/strategy-library.js
+    // slUpdateLive).
+    el.textContent = d.getDate() + ' ' + _LOG_MONTHS[d.getMonth()] + ', ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     wrap.removeAttribute('hidden');
   };
   // The live state the header and the signal chart's price lines read: the
@@ -76,7 +75,7 @@
   // the proxy carries it, and the funds' extended prints (window._liveExtended).
   const showLive = (state) => {
     window._liveExtended = state.extended;
-    showDataTime(state.extended ? new Date(state.extended.time) : state.asOf, true, state.extended);
+    showDataTime(state.extended ? new Date(state.extended.time) : state.asOf, true);
   };
   if (live) showLive(live);
   loadDataFetchedAt().then(d => {

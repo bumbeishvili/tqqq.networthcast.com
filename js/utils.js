@@ -56,8 +56,8 @@ function wrapCanvasText(cx, text, maxWidth) {
   return wrapWords(words, maxWidth, widthOf).map(([first, last]) => words.slice(first, last + 1).join(' '));
 }
 
-// A JS Date → "HH:MM", local time. Same zero-padding as the header's "Data
-// last fetched" stamp (js/init.js) — pulled out so any other "as of" label
+// A JS Date → "HH:MM", local time. Same zero-padding as the header's data
+// stamp (js/init.js) — pulled out so any other "as of" label
 // (e.g. a custom strategy's signal-metrics panel) can show the identical
 // fetch time without duplicating the pad logic.
 function fmtTimeHHMM(d) {

@@ -4874,7 +4874,7 @@ function buildCustomSignalMetricsHtml(signals, asOfDate) {
   const cards = (signals.cards || []).filter(c => c && c.label);
   if (cards.length && typeof statCard === 'function') {
     const asOf = signals.asOf || asOfDate;
-    // Same fetch timestamp the header's "Data last fetched" stamp uses (see
+    // Same fetch timestamp the header's data stamp uses (see
     // js/init.js), just the HH:MM part — the trading-day date already comes
     // from the strategy's own log, so only the time is worth adding here.
     const timeStr = (window._dataFetchedAt && typeof fmtTimeHHMM === 'function')
