@@ -1105,6 +1105,22 @@ function slComplexity(s) {
   }
   return _slComplexity[s.n];
 }
+// The scale the catalog shows complexity on (the user, 2026-11-30: "normalize complexity under 100% so it is
+// consistent"): the most complex strategy the catalog shows is 100%, every other one its share of that one's points.
+// `top`: that strategy. Made once per build of the catalog, as the complexities are.
+let _slComplexityTop = null;
+function slComplexityScale() {
+  if (!_slComplexityTop) {
+    const scored = STRATEGY_LIBRARY.filter(s => !s.hidden && slComplexity(s));
+    _slComplexityTop = d3.greatest(scored, s => slComplexity(s).points);
+  }
+  return { top: _slComplexityTop, points: slComplexity(_slComplexityTop).points };
+}
+// An entry's complexity on that scale, a whole percent ("12%"); "—" for an entry with no code.
+function slComplexityPct(s) {
+  const c = slComplexity(s);
+  return c ? `${Math.round(c.points / slComplexityScale().points * 100)}%` : '—';
+}
 
 // Evaluate a library strategy's code and run it over [si, ei] at its defaults: its log.
 const slRunCode = (code, data, si, ei) => slRunCodeFull(code, data, si, ei).log;
@@ -1525,16 +1541,14 @@ function slSignedPct(fraction) {
 function slMixCardHtml(inMix, funds, unknown, count, close) {
   const weeks = SL_MIX_WINDOWS.map(slWeeks);
   // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css).
-  // Complexity: the catalog's points at the strategy's defaults (slComplexity; the user: "add one column, called
-  // complexity").
-  const points = (s) => { const c = slComplexity(s); return c ? String(Math.round(c.points)) : '—'; };
-  // Like what it holds, it goes under the name on a narrow screen (styles.css).
-  const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${slPartsHtml(r.parts)} · complexity ${points(r.s)}</span></td><td class="sl-mix-card-holds">${slPartsHtml(r.parts)}</td><td class="num sl-mix-card-cx">${points(r.s)}</td>`
+  // Complexity: the catalog's, at the strategy's defaults, on its 100% scale (slComplexityPct; the user: "add one
+  // column, called complexity"). Like what it holds, it goes under the name on a narrow screen (styles.css).
+  const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${slPartsHtml(r.parts)} · complexity ${slComplexityPct(r.s)}</span></td><td class="sl-mix-card-holds">${slPartsHtml(r.parts)}</td><td class="num sl-mix-card-cx">${slComplexityPct(r.s)}</td>`
     // A return outside that window's top is faded: it gave the strategy no share (the user: "dim out areas that are
     // not considered").
     + `${SL_MIX_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.recent[closes])}</td>`).join('')}</tr>`).join('');
   return `<p>What the best recent strategies hold after ${close}. It ranks the ${count} strategies in the library by return over the last ${slAndList(weeks)} weeks. It takes the top ${SL_MIX_TOP} of each list.</p>`
-    + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the blend, split evenly between its ${SL_MIX_TOP}. A strategy on every list gets ${slWholePct(1 / SL_MIX_TOP)}. A faded return missed that list's top ${SL_MIX_TOP}. Complexity: 1 point for each yes/no setting in use, more for settings with more choices. Returns leave out deposits. Cash earns each strategy's own interest.</p>`
+    + `<p class="sl-mix-card-note">Each list is 1/${SL_MIX_WINDOWS.length} of the blend, split evenly between its ${SL_MIX_TOP}. A strategy on every list gets ${slWholePct(1 / SL_MIX_TOP)}. A faded return missed that list's top ${SL_MIX_TOP}. Complexity: 100% is the most complex strategy in the library, ${_escHtml(slComplexityScale().top.name)}. A yes/no setting in use adds a little, a setting with more choices more. Returns leave out deposits. Cash earns each strategy's own interest.</p>`
     + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundHtml(fund)}</span>`).join('')}</div>`
     + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${weeks.map(w => `<th class="num">${w} wk</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
     + (unknown.length ? `<p class="sl-mix-card-note">Left out, holdings unknown on some days of the last ${slWeeks(d3.max(SL_MIX_WINDOWS))} weeks: ${_escHtml(unknown.join(', '))}</p>` : '');
@@ -1698,7 +1712,7 @@ function slStatsFor(n) {
 }
 
 // Drop the cache so the next open recomputes (data refresh, edited code).
-function slInvalidateStats() { SL_STATS = null; _slComplexity = {}; _strategyLibraryBuilt = false; _slPage = 1; }
+function slInvalidateStats() { SL_STATS = null; _slComplexity = {}; _slComplexityTop = null; _strategyLibraryBuilt = false; _slPage = 1; }
 
 
 // Four contiguous windows, cut at the two turning points that matter for a
@@ -1746,7 +1760,7 @@ function slFactLines(s, m) {
     if (!cell) return w.label + ': —';
     return w.label + ': ' + fmtPct(cell.cagr) + w.unit + (w.trades && cell.trades !== null ? ', ' + cell.trades.toLocaleString('en-US') + ' trades' : '');
   });
-  return [`Complexity: ${Math.round(c.points)} points from ${c.settings} ${c.settings === 1 ? 'setting' : 'settings'} in use`].concat(returns);
+  return [`Complexity: ${slComplexityPct(s)}, from ${c.settings} ${c.settings === 1 ? 'setting' : 'settings'} in use (100% = ${slComplexityScale().top.name})`].concat(returns);
 }
 
 // One row per measure, one column per window, with a labelled first column.
