@@ -1158,8 +1158,9 @@ let _customDataCache = null;
 function buildCustomData() {
   if (_customDataCache) return _customDataCache;
   if (typeof daily === 'undefined' || !daily) return { dates: [], tqqq: [], qqq: [], spy: [], qld: [], sso: [], spxl: [], sqqq: [], gld: [], soxl: [], soxx: [], soxs: [], psq: [], qid: [], brkb: [] };
+  const dates = daily.map(d => d.date);
   _customDataCache = {
-    dates: daily.map(d => d.date),
+    dates,
     tqqq:  daily.map(d => d.tqqq),
     qqq:   daily.map(d => d.qqq),
     spy:   daily.map(d => d.spy),
@@ -1188,6 +1189,9 @@ function buildCustomData() {
     // fund's first real bar. A page that did not load them leaves the keys out,
     // and code that needs them (Turnaround Monday) stops with an error.
     ...((typeof highLowDaily !== 'undefined' && highLowDaily) ? highLowDaily : {}),
+    // The Strategy blend's history (js/strategy-blend.js blendDataFor): built on this page from one run of each library
+    // strategy, null until then or when built for other dates. Only the library's Strategy blend reads it.
+    blend: blendDataFor(dates),
   };
   return _customDataCache;
 }
@@ -1195,7 +1199,13 @@ function buildCustomData() {
 // custom run rebuilds the data and the worker receives it again, and the runs
 // that read the latest row run again (customDataStamp in their signature).
 let _customDataVersion = 0;
-function invalidateCustomData() { _customDataCache = null; _customDataSent = false; _customDataVersion++; }
+function invalidateCustomData() { rebuildCustomData(); _customDataVersion++; }
+// The data object made again and sent to the worker again, its prices as they were: a newly built Strategy blend
+// history (js/strategy-library.js buildBlendSeries). The runs that read it run again by customBlendStamp.
+function rebuildCustomData() { _customDataCache = null; _customDataSent = false; }
+// What a run's signature takes from the Strategy blend's history: when it was built, for code that reads it
+// (data.blend), so such a run is made again once it is built again; nothing for other code.
+const customBlendStamp = (code) => codeReadsBlend(code) ? 'blend' + (_blendBuilt ? _blendBuilt.series.builtAt : '') : '';
 // The data a run's result stands on, for its signature (customSig): the
 // data's version while the run's window reaches the latest row, which a live
 // price moves between the files' refreshes, so the result follows the price
@@ -1589,7 +1599,7 @@ function customSig(cfg, ctx) {
   const ownMoney = ((window._customResults || {})[cfg.id] || {}).money === 'own';
   const money = ownMoney ? [] : [ctx.initial, ctx.monthly, ctx.annualRaise];
   return [cfg.code || '', JSON.stringify(cfg.params || {}), ...money,
-    ctx.simEntryIdx, ctx.exitIdx, ctx.entryDateOverride || '', ctx.exitDateOverride || '', ownMoney ? '' : schedKey, ctx.displayGrain || '', customDataStamp(ctx)].join('|');
+    ctx.simEntryIdx, ctx.exitIdx, ctx.entryDateOverride || '', ctx.exitDateOverride || '', ownMoney ? '' : schedKey, ctx.displayGrain || '', customBlendStamp(cfg.code), customDataStamp(ctx)].join('|');
 }
 // --- strategies that bring their own money --------------------------------
 // A custom strategy whose code declares money: "own" decides its own deposits
@@ -3663,7 +3673,7 @@ function computeCustomParamBars(cfg, sp, opts, popup) {
     // startIdx/endIdx/initial/monthly/annualRaise left old bars on screen.
     const contribKey = globals.contributions ? JSON.stringify(globals.contributions) : '';
     const key = [cfg.code, JSON.stringify(merged), globals.startIdx, globals.endIdx, globals.initial, globals.monthly, globals.annualRaise,
-      globals.entryDate || '', globals.exitDate || '', contribKey, globals.displayGrain || '', globals.exactWindow ? 1 : 0, globals.depositsFromHistory ? 1 : 0, customDataStamp(ctx)].join('|');
+      globals.entryDate || '', globals.exitDate || '', contribKey, globals.displayGrain || '', globals.exactWindow ? 1 : 0, globals.depositsFromHistory ? 1 : 0, customBlendStamp(cfg.code), customDataStamp(ctx)].join('|');
     const cached = window._customPreviewCache[key];
     if (cached != null) { finals[i] = cached; draw(); return; }
     runCustomPreview(cfg, overrides, globals, (msg) => {

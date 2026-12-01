@@ -44,6 +44,8 @@ const data = {
   ...buildHighLowDaily(daily, Object.fromEntries(HIGH_LOW_FUNDS.map(f => [f, parseHighLowFile(fs.readFileSync(path.join(ROOT, 'data', f + '-hl.tsv'), 'utf8'))]))),
   ...Object.fromEntries(TICKERS.map(t => [t, daily.map(d => d[t] || 0)])),
 };
+// The Strategy blend's history, which the page builds and hands to code as data.blend (tests/blend-fixture.cjs).
+data.blend = require('./blend-fixture.cjs').blendFixture(data);
 
 // A fixed stretch of settled history, so the daily data refresh cannot move the results.
 const START = data.dates.findIndex(d => d >= '2015-01-02');
@@ -165,8 +167,9 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
   // it, and their books (MIX_BOOKS_SNIPPET) pay withdrawals in cover(), which
   // sections 1-3 check like everyone else's.
   // #85, #92, #95 and #100 (the Bare test entries on the mixed-fund books, 2026-11-28) the same, and #109, #111
-  // (#95 and #85 at other defaults, 2026-11-29), and #112 and #113 (#85 again).
-  const ADDED_AFTER_RULE = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113];
+  // (#95 and #85 at other defaults, 2026-11-29), and #112 and #113 (#85 again). #132, the Strategy blend (2026-12-01),
+  // keeps the same books.
+  const ADDED_AFTER_RULE = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132];
   strategyIds.filter(n => !ADDED_AFTER_RULE.includes(n)).forEach(n => {
     const lib = COST_CASH_BASE[n] || CODE[n];
     const preRule = lib.replace(WITHDRAWAL_BLOCK, '');

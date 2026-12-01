@@ -1261,11 +1261,12 @@ const MIX_BOOKS_SNIPPET = `    const cost = (p.tradeCost || 0) / 100;
 
 // The three settings every mixed-fund strategy ends with. Their values are
 // costs and execution, not rules, so Fit leaves them alone (fit: false).
-// `splitDays`: the switch's default, over two days unless the user set an entry's to one close (#7).
-const mixCostParams = (cashTip, splitDays = true) => `{ id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${splitDays}, options: [
+// `splitDays`: the switch's default, over two days unless the user set an entry's to one close (#7); null leaves the
+// setting out, for a strategy that always trades at one close (the Strategy blend follows its strategies at theirs).
+const mixCostParams = (cashTip, splitDays = true) => `${splitDays === null ? '' : `{ id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${splitDays}, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ],
       tip: "Yes: a switch sells today and buys tomorrow. No: both at one close." },
-    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+    `}{ id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8],
       tip: "${cashTip}" },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
@@ -8892,6 +8893,77 @@ function withCostAndCash(code, name) {
   if (free) throw new Error(name + ": withCostAndCash left a trade without the cost: " + free[0]);
   return t;
 }
+// #132 Strategy blend: the header's blend rule (js/strategy-blend.js) at every close, as a strategy to try (the user,
+// 2026-12-01: "is it possible to add that one blend strategy in strategy library as others? But of course it will be
+// a bit different and I am ok to have a button to click to reprocess"). The blend at each close comes from every other
+// shown library strategy, which this code cannot run: the page builds that history from one run of each over the
+// whole data (js/strategy-library.js buildBlendSeries) and hands it over as data.blend ({ length, funds, parts[fund][i],
+// known[i], picks[i]: [[n, share]], names[n] }). Without it, or for other dates, the run stops and says how to build it.
+// At each close the books move to the blend's parts after that close, sells and buys at that close, as tested
+// (scratchpad blend84/, 2026-12-01); a band that waited for a 1-10 point drift changed nothing, as the funds held change
+// on about 200 closes a year. A move that keeps the same funds is a "rebalance".
+const BLEND_LIBRARY_NUMBER = 132;
+CODE[BLEND_LIBRARY_NUMBER] = `{
+  name: "Strategy blend",
+  params: [
+    ${mixCostParams("Yearly rate earned on the part of the money the blend keeps in cash.", null)}
+  ],
+  run(data, p) {
+    const B = data.blend;
+    if (!B) throw new Error("Strategy blend: the history of the strategies it follows is not built yet. The page builds it by itself, in about 5 seconds, while a copy of it is on the page or the strategy library is open. Reprocess on its library card builds it again.");
+    if (B.length !== data.dates.length) throw new Error("Strategy blend: its history has " + B.length + " closes and the data " + data.dates.length + ". Press Reprocess on the Strategy blend card in the strategy library.");
+    const log = [];
+${MIX_BOOKS_SNIPPET}
+    const pct = (x) => (x * 100).toFixed(1) + "%";
+    // The blend after close i as a target { fund: part }: what the parts leave is cash. Before the blend has two years
+    // of its strategies' history it does not exist, and the target is all cash.
+    const targetAt = (i) => {
+      const t = {};
+      if (B.known[i]) for (const f of B.funds) if (B.parts[f][i] > 1e-9) t[f] = B.parts[f][i];
+      return t;
+    };
+    const picksText = (i) => B.known[i] ? B.picks[i].map(([n, share]) => B.names[n] + " " + Math.round(share * 100) + "%").join(", ") : "";
+    const used = {};   // each fund's largest part over the run, for the lines
+    let lastFunds = null, lastPicks = null;
+    for (let i = p.startIdx; i <= p.endIdx; i++) {
+      const month = data.dates[i].slice(0, 7);
+      let contributed = 0, action = "hold", note = "", fee = 0;
+      cash *= 1 + dayRate;
+      if (p.contributions && p.contributions[data.dates[i]]) {
+        const amt = p.contributions[data.dates[i]];
+        cash += amt; contributed = amt; invested += amt; action = "contribution";
+        if (cash < 0) { const was = heldText(); fee += cover(i); note = "withdrawal — sold " + was; }
+      }
+      const target = targetAt(i), funds = Object.keys(target).sort().join("+"), picks = picksText(i);
+      for (const f of Object.keys(target)) used[f] = Math.max(used[f] || 0, target[f]);
+      const mv = moveTo(target, i, false, false);
+      fee += mv.fee;
+      const why = picks !== lastPicks ? (picks ? "the blend now follows " + picks : "no blend yet: it needs two years of its strategies' history") : "";
+      if (mv.sold.length || mv.bought.length) {
+        action = i === p.startIdx ? "start" : funds === lastFunds ? "rebalance" : verbOf(mv);
+        const moved = (mv.sold.length ? "Sold " + names(mv.sold) : "") + (mv.sold.length && mv.bought.length ? ", bought " : mv.bought.length ? "Bought " : "") + (mv.bought.length ? names(mv.bought) : "");
+        note = (note ? note + "; " : "") + moved + (why ? ": " + why : "");
+      } else if (why) note = (note ? note + "; " : "") + why.charAt(0).toUpperCase() + why.slice(1);
+      if (i === p.startIdx && action === "hold") action = "start";
+      lastFunds = funds; lastPicks = picks;
+      holdings.push({ date: data.dates[i], h: Object.assign({}, sh), cash: cash });
+${WEEKLY_MONTH_END_SNIPPET}
+${END_ROW_ACTION}
+      if (contributed !== 0 || logDay || action !== "hold" || note) {
+        const value = worth(i), main = mainFund(i);
+        log.push({ date: data.dates[i], value: value, action: action, note: note, held: heldText(),
+          price: main ? priceOf(main, i) : 0, holdingsValue: value - cash, cash: cash, contributed: contributed,
+          invested: invested, fee: fee, feesPaid: feesPaid,
+          ...Object.fromEntries(B.funds.map(f => [f + "Part", (target[f] || 0) * 100])) });
+      }
+    }
+    // A line for each fund that made at least 1% of the blend over the run, in one panel on an even axis.
+    const lines = B.funds.filter(f => used[f] >= 0.01).sort((a, b) => used[b] - used[a])
+      .map(f => ({ key: f + "Part", label: f.toUpperCase() + " share of the blend", unit: "%", group: "Blend holdings", linear: true }));
+    return { log, holdings, lines };
+  }
+}`;
+
 // Each entry's text before it, for the tests: a saved copy older than the cost has this text, and at a cost of 0
 // and no interest the entry must trade as it does.
 const COST_CASH_BASE = {};
@@ -8923,4 +8995,5 @@ if (typeof module !== 'undefined' && module.exports) {
   Object.defineProperty(module.exports, 'codeFingerprint', { value: codeFingerprint });
   Object.defineProperty(module.exports, 'SMA_LIBRARY_NUMBERS', { value: SMA_LIBRARY_NUMBERS });
   Object.defineProperty(module.exports, 'NINESIG_LIBRARY_NUMBERS', { value: NINESIG_LIBRARY_NUMBERS });
+  Object.defineProperty(module.exports, 'BLEND_LIBRARY_NUMBER', { value: BLEND_LIBRARY_NUMBER });
 }

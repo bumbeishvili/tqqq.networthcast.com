@@ -1393,6 +1393,12 @@
   .sl-add:hover { background: rgba(0, 185, 41, 0.22); border-color: var(--green-text); }
   .sl-add:active { transform: translateY(1px); }
   .sl-add-na { flex: 0 0 auto; font-size: calc(10px * var(--ui-scale)); color: var(--text-muted); opacity: 0.7; white-space: nowrap; }
+  /* The Strategy blend card: its Reprocess button (an .sl-add in a neutral colour) and the line on its history. */
+  .sl-reprocess { background: transparent; border-color: var(--border, rgba(127, 127, 127, 0.35)); color: var(--text-muted); }
+  .sl-reprocess:hover { background: rgba(127, 127, 127, 0.12); border-color: var(--text-muted); }
+  .sl-reprocess:disabled { opacity: 0.5; cursor: progress; }
+  .sl-blend-row { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+  .sl-blend-status { flex: 1 1 auto; min-width: 0; font-size: calc(10px * var(--ui-scale)); color: var(--text-muted); line-height: 1.35; }
   body.modal-open { overflow: hidden; }
   .modal-icon-btn:active {
     transform: scale(0.96);

@@ -27,6 +27,9 @@ const data = {
   ...buildHighLowDaily(daily, Object.fromEntries(HIGH_LOW_FUNDS.map(f => [f, parseHighLowFile(fs.readFileSync(path.join(ROOT, 'data', f + '-hl.tsv'), 'utf8'))]))),
   ...Object.fromEntries(TICKERS.map(t => [t, daily.map(d => d[t] || 0)])),
 };
+// The Strategy blend's history (data.blend, tests/blend-fixture.cjs), made on first use: only the blend reads it.
+let blendHistory = null;
+Object.defineProperty(data, 'blend', { enumerable: true, get: () => blendHistory || (blendHistory = require('./blend-fixture.cjs').blendFixture(data)) });
 
 // Library entry n as a strategy object, its settings (the entries of params with an id), and their defaults by id.
 const strategyOf = n => new Function('"use strict"; return (' + CODE[n] + '\n);')();
