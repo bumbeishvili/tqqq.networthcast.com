@@ -55,8 +55,8 @@ const FITTED = {
     textbook: { level: 4, park: 'qld', splitDays: true }, before: '36.0%, 80.6%' },
   99: { name: 'Bare IBS', defaults: { fund: 'soxl', buyAt: 0.208, park: 'gld', splitDays: false }, map: '87.8%, 61.7%',
     textbook: { fund: 'tqqq', buyAt: 0.2, park: 'cash', splitDays: true }, before: '51.3%, 42.2%' },
-  100: { name: 'Bare CPPI', defaults: { multiplier: 5.75, floor: 64, park: 'sqqq', splitDays: false }, map: '55.2%, 45.4%',
-    textbook: { multiplier: 3, floor: 80, park: 'cash', splitDays: true }, before: '14.7%, 20.5%' },
+  100: { name: 'Bare CPPI', defaults: { fund: 'gld', multiplier: 7, floor: 87, when: 'day', park: 'soxl', splitDays: false }, map: '50.0%, 51.1%',
+    textbook: { fund: 'tqqq', multiplier: 3, floor: 80, when: 'week', park: 'cash', splitDays: true }, before: '14.7%, 20.5%' },
   101: { name: 'Bare ADX', defaults: { fund: 'qld', signal: 'tqqq', days: 5, level: 37, direction: false, park: 'soxl' }, map: '63.4%, 57.9%',
     textbook: { fund: 'tqqq', signal: 'qqq', days: 14, level: 20, direction: true, park: 'cash' }, before: '9.3%, 52.2%' },
   102: { name: 'Bare Efficiency ratio', defaults: { signal: 'soxl', window: 17, level: 0.1, needRise: false, park: 'soxl' }, map: '71.9%, 66.0%',
@@ -335,10 +335,10 @@ rotationCheck('the pick: SOXX/SSO/GLD/QQQ over 480 days at every close, up 17% o
   [[SOXX, 'SOXX', 'TQQQ'], [data.sso, 'SSO', 'PSQ'], [GLD, 'GLD', 'SOXL'], [Q, 'QQQ', 'SQQQ']], 480, 0.17, 'SOXL', () => true);
 rotationCheck('the textbook rule', FITTED[95].textbook,
   [[Q, 'QQQ', 'TQQQ'], [SPY, 'SPY', 'SPXL'], [SOXX, 'SOXX', 'SOXL'], [GLD, 'GLD', 'GLD']], 126, 0, 'CASH', monthEnd);
-// CPPI: after a week's last close the TQQQ share is the multiplier times the cushion over the value, the floor its
-// share of the peak. The account's value is read before the day's trade, so the peak is the logged value plus that
+// CPPI: after each reset (a week's last close, or every close) the fund's share is the multiplier times the money
+// above the floor over the value, the floor its share of the peak. The account's value is read before the day's trade, so the peak is the logged value plus that
 // day's fee.
-const cppiCheck = (name, settings, multiplier, floorShare) => {
+const cppiCheck = (name, settings, multiplier, floorShare, everyClose = false) => {
   if (!logs[100]) return;
   const off = [];
   let peak = 0;
@@ -346,20 +346,27 @@ const cppiCheck = (name, settings, multiplier, floorShare) => {
     peak = Math.max(peak, r.value + (r.fee || 0));
     const floor = floorShare * peak, e = r.value > 0 ? Math.max(0, Math.min(1, multiplier * (r.value - floor) / r.value)) * 100 : 0;
     if (!near(r.floorValue, floor, 1e-6 * Math.max(1, floor))) off.push(`${r.date}: floor ${r.floorValue} (${floor})`);
-    else if (weekOf(dates[i + 1]) !== weekOf(dates[i]) && !near(r.share, e, 0.5)) off.push(`${r.date}: share ${r.share.toFixed(2)} (${e.toFixed(2)})`);
+    else if ((everyClose || weekOf(dates[i + 1]) !== weekOf(dates[i])) && !near(r.share, e, 0.5)) off.push(`${r.date}: share ${r.share.toFixed(2)} (${e.toFixed(2)})`);
   }
-  ck(`#100 CPPI (${name}): the floor and the share after each week's last close are the independent ones`, off.length === 0, off.slice(0, 3).join(' | '));
+  ck(`#100 CPPI (${name}): the floor and the share after each ${everyClose ? 'close' : 'week\'s last close'} are the independent ones`, off.length === 0, off.slice(0, 3).join(' | '));
 };
-cppiCheck('the pick: 5.75 times the cushion over a floor at 64% of the peak, the rest in SQQQ', undefined, 5.75, 0.64);
+cppiCheck('the pick: GLD at 7 × (account − floor), the floor 87% of the peak, every close, the rest in SOXL', undefined, 7, 0.87, true);
+// The pick before it (29 November 2026), set by hand.
+const PICK_29_NOVEMBER = { fund: 'tqqq', multiplier: 5.75, floor: 64, when: 'week', park: 'sqqq', splitDays: false };
+cppiCheck('the 29 November pick: 5.75 × (account − floor), the floor 64% of the peak, the rest in SQQQ', PICK_29_NOVEMBER, 5.75, 0.64);
 cppiCheck('the textbook rule', FITTED[100].textbook, 3, 0.8);
-// The pick's trap, as its card says: with $100K once it falls under its floor for good on 13 September 2010 and holds
-// only SQQQ from the 17th, the week's reset, to the end.
+// The 29 November pick's trap, as the card says: with $100K once it falls under its floor for good on 13 September 2010
+// and holds only SQQQ from the 17th, the week's reset, to the end.
 if (logs[100]) {
-  const log = logs[100], lastAbove = log.map(r => r.value >= r.floorValue).lastIndexOf(true);
+  const log = run(100, PICK_29_NOVEMBER), lastAbove = log.map(r => r.value >= r.floorValue).lastIndexOf(true);
   const sqqqFrom = log.findIndex((r, k) => k > lastAbove && r.held === 'SQQQ');
-  ck('#100 CPPI (the pick): $100K once falls under its floor for good on 13 September 2010 and holds only SQQQ from the 17th',
+  ck('#100 CPPI (the 29 November pick): $100K once falls under its floor for good on 13 September 2010 and holds only SQQQ from the 17th',
     lastAbove >= 0 && log[lastAbove + 1].date === '2010-09-13' && sqqqFrom >= 0 && log[sqqqFrom].date === '2010-09-17' && log.slice(sqqqFrom).every(r => r.held === 'SQQQ'),
     `under from ${log[lastAbove + 1] && log[lastAbove + 1].date}, SQQQ only from ${sqqqFrom >= 0 && log[sqqqFrom].date}`);
+  // The pick, as its card says: GLD is at most 91% (7 × 13% at a new high), and at or under the floor it is all SOXL.
+  const pick = logs[100], top = Math.max(...pick.map(r => r.share)), under = pick.filter(r => r.value + (r.fee || 0) <= r.floorValue);
+  ck('#100 CPPI (the pick): GLD at most 91% of the account, all SOXL on each of the closes at or under the floor (the value before the day\'s fee), 370 of them',
+    near(top, 91, 0.05) && under.length === 370 && pick.filter(r => r.share === 0).length === 370 && under.every(r => r.share === 0 && r.held === 'SOXL'), `top ${top}, ${under.length} under, ${under.filter(r => r.share !== 0 || r.held !== 'SOXL').length} not all SOXL`);
 }
 
 // ---- 6. The fitted ones against the map's measure: $80K and $3K a month, Q1 2010 to Q4 2025, at the pick and before ----

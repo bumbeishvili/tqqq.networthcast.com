@@ -8138,8 +8138,8 @@ CODE[100] = `{
   name: "${BT}CPPI",
   params: [
 ${btChoice("fund", "Fund held", "", "In {}:", "tqqq", BT_FUND_OPTIONS)}
-${btNum("multiplier", "Multiplier", "Example: high $100K, so the floor is $64K.\nAt $70K: 5.75 × ($70K − $64K) = $34.5K in the fund, $35.5K in the rest.\nAt $100K: 5.75 × $36K = $207K, more than the account, so all $100K.", "{} × (account − floor).", 3, btSteps(1, 8, 0.25))}
-${btNum("floor", "Floor (%)", "At or under the floor, nothing is in the fund.\nExample: 64% of a $100K high is a $64K floor.", "Floor: {}", 80, btSteps(50, 98, 1), "%")}
+${btNum("multiplier", "Multiplier", "Example: high $100K, so the floor is $87K.\nAt $95K: 7 × ($95K − $87K) = $56K in the fund, $39K in the rest.\nAt $100K: 7 × $13K = $91K in the fund, $9K in the rest.\nIf it comes to more than the account, all of it is in the fund.", "{} × (account − floor).", 3, btSteps(1, 8, 0.25))}
+${btNum("floor", "Floor (%)", "At or under the floor, nothing is in the fund.\nExample: 87% of a $100K high is an $87K floor.", "Floor: {}", 80, btSteps(50, 98, 1), "%")}
 ${btChoice("floorOf", "Of", "Highest value: the floor rises with each new high and never falls.\nStart: the value at the Entry, grown at the cash rate, plus that share of each deposit.", "of {}.", "peak", [{ value: "peak", label: "the account's highest value so far" }, { value: "start", label: "its start value, grown at the cash rate" }])}
 ${btWhenParam("Reset the split at {}.", "week")}
 ${btChoice("park", "The rest in", "Where the rest of the money goes.\nAt or under the floor, all of it.", "The rest in {}.", "cash", BT_OUT_OPTIONS)}
@@ -8310,7 +8310,11 @@ CODE[99] = withDefaults(CODE[99], { name: "Bare IBS", defaults: { fund: "soxl", 
 //   SOXL otherwise (cash). 63.4%, 57.9% (9.3%, 52.2%; the map: 63.9%, 57.9% and 9.2%, 52.1%).
 //   #102, five moved: SOXL's (QQQ's) efficiency ratio over 17 days (20) above 0.1 (0.3), either way (up only), SOXL
 //   otherwise (cash). 71.9%, 66.0% (15.2%, 25.3%; the map: 72.5%, 66.0% and 15.3%, 25.3%).
-CODE[100] = withDefaults(CODE[100], { name: "Bare CPPI", defaults: { multiplier: 5.75, floor: 64, park: "sqqq", splitDays: false } });
+// Since 1 December 2026 the user's next pick on the map ("set this as default"): GLD (TQQQ), 7 × (account − floor)
+// (5.75), the floor at 87% of the high (64%), reset at every close (each week's last), the rest in SOXL (SQQQ). $100K
+// once on 2010-2025: 49.2% a year, max drawdown 51.1%, as the map says (−51.5%, 100% before). Under the floor it is all
+// SOXL: 22 September to 20 November 2026 it fell 76.5%.
+CODE[100] = withDefaults(CODE[100], { name: "Bare CPPI", defaults: { fund: "gld", multiplier: 7, floor: 87, when: "day", park: "soxl", splitDays: false } });
 CODE[101] = withDefaults(CODE[101], { name: "Bare ADX", defaults: { fund: "qld", signal: "tqqq", days: 5, level: 37, direction: false, park: "soxl" } });
 CODE[102] = withDefaults(CODE[102], { name: "Bare Efficiency ratio", defaults: { signal: "soxl", window: 17, level: 0.1, needRise: false, park: "soxl" } });
 // #103, #104 and #105 (29 November 2026, "set these defaults"):
