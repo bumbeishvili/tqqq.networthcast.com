@@ -8137,8 +8137,8 @@ ${btMixLoop(`          leader: pick ? pick.leader : null, leadRet: pick ? pick.r
 CODE[100] = `{
   name: "${BT}CPPI",
   params: [
-${btChoice("fund", "Fund held", "The fund it buys.", "Hold {} worth", "tqqq", BT_FUND_OPTIONS)}
-${btNum("multiplier", "Multiplier", "The fund gets this many times the money above the floor. More than the account: all of it.\nExample, floor $64K: at $70K that is $6K above, 5.75 × $6K = $34.5K in the fund, $35.5K in the rest. At $100K, 5.75 × $36K = $207K, so all $100K.", "{} times the money above a floor.", 3, btSteps(1, 8, 0.25))}
+${btChoice("fund", "Fund held", "", "In {}:", "tqqq", BT_FUND_OPTIONS)}
+${btNum("multiplier", "Multiplier", "Example: high $100K, so the floor is $64K.\nAt $70K: 5.75 × ($70K − $64K) = $34.5K in the fund, $35.5K in the rest.\nAt $100K: 5.75 × $36K = $207K, more than the account, so all $100K.", "{} × (account − floor).", 3, btSteps(1, 8, 0.25))}
 ${btNum("floor", "Floor (%)", "At or under the floor, nothing is in the fund.\nExample: 64% of a $100K high is a $64K floor.", "Floor: {}", 80, btSteps(50, 98, 1), "%")}
 ${btChoice("floorOf", "Of", "Highest value: the floor rises with each new high and never falls.\nStart: the value at the Entry, grown at the cash rate, plus that share of each deposit.", "of {}.", "peak", [{ value: "peak", label: "the account's highest value so far" }, { value: "start", label: "its start value, grown at the cash rate" }])}
 ${btWhenParam("Reset the split at {}.", "week")}
