@@ -1397,6 +1397,13 @@
   .sl-reprocess { background: transparent; border-color: var(--border, rgba(127, 127, 127, 0.35)); color: var(--text-muted); }
   .sl-reprocess:hover { background: rgba(127, 127, 127, 0.12); border-color: var(--text-muted); }
   .sl-reprocess:disabled { opacity: 0.5; cursor: progress; }
+  .sl-card-blend {
+    border: 1.5px solid var(--accent);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.11), rgba(var(--accent-rgb), 0.03) 55%), var(--surface2);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+  }
+  .sl-card-blend:hover { border-color: var(--accent2); }
+  .sl-blend-kicker { font-size: calc(9.5px * var(--ui-scale)); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
   .sl-blend-row { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
   .sl-blend-status { flex: 1 1 auto; min-width: 0; font-size: calc(10px * var(--ui-scale)); color: var(--text-muted); line-height: 1.35; }
   body.modal-open { overflow: hidden; }

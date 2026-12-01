@@ -2108,9 +2108,12 @@ function buildStrategyCards(list) {
     const eras = eraTableHtml(m);
     // data-sl-search: everything the search box matches against.
     const hay = esc([s.name, s.tag, s.needs, s.rules].filter(Boolean).join(' ').toLowerCase());
-    return `<div class="sl-card${has ? '' : ' sl-card-off'}" data-sl-search="${hay}">
+    // The Strategy blend's card stands apart (the user, 2026-12-01: "make sure it's easily distinguishable from
+    // others"): its own frame and tint (.sl-card-blend) and a label over its name.
+    return `<div class="sl-card${has ? '' : ' sl-card-off'}${s.blend ? ' sl-card-blend' : ''}" data-sl-search="${hay}">
       <div class="sl-card-head">
         <div class="sl-card-title">
+          ${s.blend ? '<span class="sl-blend-kicker">Blend of all strategies</span>' : ''}
           ${link
             ? `<a class="sl-card-name" href="${link}" target="_blank" rel="noopener" title="${esc(s.rules)}">${esc(s.name)}</a>`
             : `<span class="sl-card-name" title="${esc(s.rules)}">${esc(s.name)}</span>`}
@@ -2230,17 +2233,20 @@ function slSortValue(st, s, sort) {
 }
 // The list in the picked order. Entries the sort has nothing for come last in either direction;
 // equal ones keep the library's order.
+// The Strategy blend comes first in every order and direction (the user, 2026-12-01: "make sure blend always appears
+// first"), while a search or the starred view keeps it in the list.
 function slSorted(list) {
   const st = computeLibraryStats(), sign = _slSortDir === 'asc' ? 1 : -1;
-  const rows = list.map(s => ({ s, value: slSortValue(st, s, _slSort) }));
+  const rows = list.filter(s => !s.blend).map(s => ({ s, value: slSortValue(st, s, _slSort) }));
   const ordered = d3.sort(rows.filter(r => r.value !== null), (a, b) => sign * d3.ascending(a.value, b.value));
-  return ordered.concat(rows.filter(r => r.value === null)).map(r => r.s);
+  return list.filter(s => s.blend).concat(ordered.concat(rows.filter(r => r.value === null)).map(r => r.s));
 }
-// The entries of a list whose window the picked sort still has to run.
+// The entries of a list whose window the picked sort still has to run: the Strategy blend's never, as it comes first
+// in every order (slSorted).
 function slSortRunsMissing(list) {
   const st = computeLibraryStats();
   if (!_slSort.window || !st) return [];
-  return list.filter(s => strategyRunnable(s) && !(st.windows[s.n] && _slSort.window in st.windows[s.n]));
+  return list.filter(s => !s.blend && strategyRunnable(s) && !(st.windows[s.n] && _slSort.window in st.windows[s.n]));
 }
 // Makes those runs, pausing every SL_YIELD_MS with the count beside the sort. Resolves to false when
 // another sort was picked meanwhile.
