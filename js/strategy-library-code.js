@@ -6756,6 +6756,15 @@ CODE[77] = withDefaults(CODE[49], { name: BUY_BACK_TURN_84_25, defaults: {
   window: 243, overPct: 54.5, park: "psq", exitPct: 10, confirmDays: 3, dipReentry: 10, bbPct: -27.5, sliceStop: 11.5, sliceCap: 57, bigRise: 9.5, bigDrop: 23.5 } });
 CODE[78] = withDefaults(CODE[72], { name: MIN_LATE_WEEK_84_25, defaults: {
   trendFund: "qld", trendUnder: -3, trendDays: 27, fund: "qld", rsiDays: 6, rsiLevel: 38, lagFund: "gld", lagBy: 3.5, lagHold: "weekend" } });
+// #134: the user's copy of #78 at their pick on the map of Q1 2010 to Q4 2025 (1 December 2026: "set this as new
+// strategy, call it min-late week soxs"). Fourteen moved from #78: SOXL held, the down trend and the RSI read on it
+// (QLD, QLD, QQQ), SOXS in the days out (SQQQ), the lag compared with TQQQ (QLD); the map's nine: the down trend 8% or
+// more under (−3) the 34-day (27) average (median), no weekend check (yes), the RSI over 15 days (6) at 44 (38), the lag
+// read on SOXL (GLD) over 7 days (2) by more than 1.5% (3.5%). With $80K and $3K a month 133.8% a year, max drawdown
+// 69.7% (the map: 134.7%, 69.7%; before the nine 61.8%, 73.7%, the map 61.7%, 73.7%). Its tips are #78's.
+CODE[134] = withDefaults(CODE[78], { name: "Min - late-week SOXS", defaults: {
+  trendFund: "soxl", trendUnder: 8, trendDays: 34, trendLine: "average", fund: "soxl", park: "soxs", weekendCheck: false,
+  rsiFund: "soxl", rsiDays: 15, rsiLevel: 44, lagFund: "soxl", lagDays: 7, lagVs: "tqqq", lagBy: 1.5 } });
 // #79: #41 at the user's pick on the map of Q1 1984 to Q4 2025 (28 November 2026, on their copy of #41: "let's set this
 // as default in new strategy and start it with 84-25"). Ten moved: the median over 238 closes (250), out over 54.5%
 // (55%) into PSQ (SQQQ); the crash exit read on a 90-day moving average (the main median) at 7% under it (28%), into
