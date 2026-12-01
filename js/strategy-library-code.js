@@ -8137,12 +8137,12 @@ ${btMixLoop(`          leader: pick ? pick.leader : null, leadRet: pick ? pick.r
 CODE[100] = `{
   name: "${BT}CPPI",
   params: [
-${btChoice("fund", "Fund held", "The fund the cushion is invested in.", "Hold {} worth", "tqqq", BT_FUND_OPTIONS)}
-${btNum("multiplier", "Multiplier", "How many times the cushion goes into the fund.\nIf that is more than the account is worth, it is all in.", "{} times the cushion, the account's value above a floor", 3, btSteps(1, 8, 0.25))}
-${btNum("floor", "Floor (%)", "The floor, as a share of the account's highest value or its start value.\nThe next setting picks which.", "at {}", 80, btSteps(50, 98, 1), "%")}
-${btChoice("floorOf", "Of", "What the floor is a share of.\nHighest value so far: the floor only moves up.\nStart: the value at the Entry, grown at the cash rate, plus the same share of each deposit.", "of {}.", "peak", [{ value: "peak", label: "its highest value so far" }, { value: "start", label: "its start, grown at the cash rate" }])}
-${btWhenParam("The amount is reset at {}.", "week")}
-${btChoice("park", "The rest in", "What the rest of the money is in.", "The rest is held in {}.", "cash", BT_OUT_OPTIONS)}
+${btChoice("fund", "Fund held", "The fund it buys.", "Hold {} worth", "tqqq", BT_FUND_OPTIONS)}
+${btNum("multiplier", "Multiplier", "The fund gets this many times the money above the floor. More than the account: all of it.\nExample, floor $64K: at $70K that is $6K above, 5.75 × $6K = $34.5K in the fund, $35.5K in the rest. At $100K, 5.75 × $36K = $207K, so all $100K.", "{} times the money above a floor.", 3, btSteps(1, 8, 0.25))}
+${btNum("floor", "Floor (%)", "At or under the floor, nothing is in the fund.\nExample: 64% of a $100K high is a $64K floor.", "Floor: {}", 80, btSteps(50, 98, 1), "%")}
+${btChoice("floorOf", "Of", "Highest value: the floor rises with each new high and never falls.\nStart: the value at the Entry, grown at the cash rate, plus that share of each deposit.", "of {}.", "peak", [{ value: "peak", label: "the account's highest value so far" }, { value: "start", label: "its start value, grown at the cash rate" }])}
+${btWhenParam("Reset the split at {}.", "week")}
+${btChoice("park", "The rest in", "Where the rest of the money goes.\nAt or under the floor, all of it.", "The rest in {}.", "cash", BT_OUT_OPTIONS)}
     ${mixCostParams("Yearly rate earned on money held in cash, and the floor's growth in the start mode.")}
   ],
   columns: [
@@ -8169,7 +8169,7 @@ ${BT_MIX_DAY_HEAD}
       if (exposure === null || isCheck(i)) {
         const e = exposureAt(value);
         rebalance = exposure !== null;
-        why = "cushion " + Math.round(Math.max(0, value - floorAt())) + " above the floor " + Math.round(floorAt()) + ", " + M + " times it is " + Math.round(e * 100) + "% of the account" + (exposure === null ? "" : ", reset at " + WHEN_SAID);
+        why = "$" + Math.round(Math.max(0, value - floorAt())).toLocaleString("en-US") + " above the $" + Math.round(floorAt()).toLocaleString("en-US") + " floor, " + M + " times that is " + Math.round(e * 100) + "% of the account" + (exposure === null ? "" : ", reset at " + WHEN_SAID);
         exposure = e;
       }
       const target = targetOf(exposure);
