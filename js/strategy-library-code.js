@@ -6055,7 +6055,10 @@ CODE[65] = withDefaults(CODE[65], { name: "Bare floor", defaults: { lookbackDays
 // With $80K and $3K a month, before in brackets: buy-back line 48.2% a year, max drawdown 40.1% (18.8%, 61.8%); ceiling
 // 103.2%, 69.9% (68.2%, 69.9%); deep buy 83.7%, 69.9% (27.5%, 38.6%).
 CODE[63] = withDefaults(CODE[63], { name: "Bare buy-back line", defaults: { window: 120, bbPct: -13, exitPct: -48, park: "qld" } });
-CODE[64] = withDefaults(CODE[64], { name: "Bare ceiling", defaults: { lookbackDays: 500, startAvgDays: 68, topLead: 133, backLead: 12, park: "soxs", splitDays: false } });
+// #64 since 1 December 2026, the user's next pick on that map ("set this as default"), four moved: the lead over 582
+// days (500) ±97 (±68), aside at 89% (133%), back at 87% (12%). $80K and $3K a month: 114.6% a year, max drawdown
+// 71.7% (103.5%, 69.9% before).
+CODE[64] = withDefaults(CODE[64], { name: "Bare ceiling", defaults: { lookbackDays: 582, startAvgDays: 97, topLead: 89, backLead: 87, park: "soxs", splitDays: false } });
 // #66 since 30 November 2026: the user's next pick on that map, with GLD frozen ("set this default"): the lead over 280
 // days ±193, armed under −22%, in at −24.5%, out at 80%, GLD between trades, one close. With $80K and $3K a month
 // 66.3% a year, max drawdown 58.2% (the defaults before, with SOXS between trades: 83.9%, 69.9%).
