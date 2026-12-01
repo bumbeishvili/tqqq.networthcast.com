@@ -25,7 +25,7 @@ const { moneyWeightedCAGR } = require('../js/metrics.js');
 const FITTED = {
   84: { name: 'Bare Return switch', was: 'Time-series momentum', defaults: { fund: 'sqqq', signal: 'brkb', lookback: 38, level: 6, hurdle: false, park: 'tqqq', splitDays: true }, map: '83.0%, 69.9%',
     textbook: { fund: 'tqqq', signal: 'qqq', lookback: 252, level: 0, hurdle: false, park: 'cash', splitDays: true }, before: '30.3%, 72.5%' },
-  86: { name: 'Bare Risk-adjusted return switch', was: 'Risk-adjusted momentum', defaults: { fund: 'spxl', signal: 'soxx', window: 2, level: -2, lessCash: true, park: 'soxl' }, map: '67.8%, 54.3%',
+  86: { name: 'Bare Risk-adjusted return switch', was: 'Risk-adjusted momentum', defaults: { fund: 'tqqq', signal: 'soxx', window: 28, level: -0.9, lessCash: false, park: 'brkb' }, map: '46.9%, 42.7%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 126, level: 0.5, lessCash: false, park: 'cash' }, before: '26.5%, 70.5%' },
   87: { name: 'Bare Steady-climb switch', was: 'Smooth momentum', defaults: { fund: 'gld', signal: 'spxl', window: 280, level: 16.5, upShare: 54, park: 'soxl' }, map: '81.7%, 73.4%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 252, level: 0, upShare: 52, park: 'cash' }, before: '25.1%, 72.5%' },
@@ -201,7 +201,9 @@ const rateOver = (i, W) => { let s = 0; for (let k = i - W + 1; k <= i; k++) s +
 // in size must match to 1e-6 of it, a larger one in sign. The holding check is exact on every row either way.
 const sameNearLevels = (mine, theirs) => (mine === null || theirs === null) ? mine === theirs
   : Math.abs(mine) < 100 ? Math.abs(mine - theirs) <= 1e-6 * Math.max(1, Math.abs(mine)) : Math.sign(mine) === Math.sign(theirs);
-threshold(86, 'risk-adjusted momentum (the pick: SPXL while SOXX\'s 2-day ratio less the short rate is above −2)', i => { const s = stats(SOXX, i, 2); return s.sd > 0 ? (s.m - rateOver(i, 2)) / s.sd * Math.sqrt(252) : null; }, (x, level) => x !== null && x > level, 1e-6, ONE_CLOSE, 'SPXL', sameNearLevels);
+threshold(86, 'risk-adjusted momentum (the pick: TQQQ while SOXX\'s 28-day steadiness is above −0.9)', i => { const s = stats(SOXX, i, 28); return s.sd > 0 ? s.m / s.sd * Math.sqrt(252) : null; }, (x, level) => x !== null && x > level, 1e-6, ONE_CLOSE, 'TQQQ', sameNearLevels);
+// The pick before it (28 November 2026), set by hand: SPXL while SOXX's 2-day ratio less the short rate is above −2.
+threshold(86, 'risk-adjusted momentum (the 28 November pick)', i => { const s = stats(SOXX, i, 2); return s.sd > 0 ? (s.m - rateOver(i, 2)) / s.sd * Math.sqrt(252) : null; }, (x, level) => x !== null && x > level, 1e-6, { ...ONE_CLOSE, fund: 'spxl', window: 2, level: -2, lessCash: true, park: 'soxl' }, 'SPXL', sameNearLevels);
 threshold(86, 'risk-adjusted momentum (the textbook rule)', i => { const s = stats(Q, i, 126); return s.m / s.sd * Math.sqrt(252); }, (x, level) => x > level, 1e-9, FITTED[86].textbook);
 const upShareOf = (px, i, W) => { let up = 0; for (let k = i - W + 1; k <= i; k++) if (px[k] > px[k - 1]) up++; return up / W * 100; };
 threshold(87, 'smooth momentum (the pick: GLD while SPXL\'s 280-day return is above 16.5% with more than 54% up days)', i => upShareOf(data.spxl, i, 280), (x, level, i) => x > level && simpleRet(data.spxl, i, 280) > 16.5, 1e-9, ONE_CLOSE, 'GLD');

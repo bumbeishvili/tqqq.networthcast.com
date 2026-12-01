@@ -8188,7 +8188,9 @@ CODE[84] = withDefaults(CODE[84], { name: "Bare Return switch", defaults: { fund
 //   (26.5%, 70.5% before; the map: 68.3%, 54.3% and 26.7%, 70.5%).
 //   #87: GLD held (TQQQ) while SPXL's (QQQ's) return over 280 days (252) is above 16.5% (0%) and more than 54% (52%) of
 //   those days were up days, SOXL while out (cash). 81.7%, 73.4% (25.1%, 72.5%; the map: 82.2%, 73.4% and 25.0%, 72.4%).
-CODE[86] = withDefaults(CODE[86], { name: "Bare Risk-adjusted return switch", defaults: { fund: "spxl", signal: "soxx", window: 2, level: -2, lessCash: true, park: "soxl" } });
+// Since 1 December 2026 the user's next pick on the map ("set this as default"): TQQQ while SOXX's steadiness over 28
+// days is above −0.9, the Fed rate not taken off, BRKB while out (were SPXL, 2 days, −2, taken off, SOXL).
+CODE[86] = withDefaults(CODE[86], { name: "Bare Risk-adjusted return switch", defaults: { fund: "tqqq", signal: "soxx", window: 28, level: -0.9, lessCash: false, park: "brkb" } });
 CODE[87] = withDefaults(CODE[87], { name: "Bare Steady-climb switch", defaults: { fund: "gld", signal: "spxl", window: 280, level: 16.5, upShare: 54, park: "soxl" } });
 // #88 and #89 (28 November 2026, "set these two"), five moved each, one trade per day kept on:
 //   #88: the high read on TQQQ (QQQ) over 2 days (252), out more than 2.5% under it (10%), back within 0% (7%), SOXL
