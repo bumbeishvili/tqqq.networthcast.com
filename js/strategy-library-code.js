@@ -6844,8 +6844,9 @@ const btParam = (id, label, tip, text, def, options, extra = {}) => {
 const btNum = (id, label, tip, text, def, options, unit) => btParam(id, label, tip, text, def, options, unit ? { unit } : {});
 const btChoice = (id, label, tip, text, def, choices) => btParam(id, label, tip, text, def, choices);
 const btBool = (id, label, tip, text, def) => btParam(id, label, tip, text, def, [{ value: true, label: "Yes" }, { value: false, label: "No" }], { type: "bool" });
-const btFundParam = (text) => btChoice("fund", "Fund held", "The fund held while the rule is in.\nThe rule reads the signal fund either way.", text, "tqqq", BT_FUND_OPTIONS);
-const btSignalParam = (text, def = "qqq", options = BT_SIGNAL_OPTIONS) => btChoice("signal", "Signal fund", "The fund the rule reads.\nThe fund held is a separate setting.", text, def, options);
+const btFundParam = (text) => btChoice("fund", "Fund held", "The fund held while the rule is in.", text, "tqqq", BT_FUND_OPTIONS);
+// `tip`: what the words right after the fund mean, where a rule's reading needs saying (#86's steadiness).
+const btSignalParam = (text, def = "qqq", options = BT_SIGNAL_OPTIONS, tip = "The fund the rule watches.") => btChoice("signal", "Signal fund", tip, text, def, options);
 const btWhenParam = (text = "Checked at {}.", def = "month") => btChoice("when", "Checked", "How often the rule checks and moves the money.\nEvery close, or only the last close of each week or month.", text, def, BT_WHEN);
 const btParkOut = (def = "cash") => ({ label: "Held while out", tip: "What the money is in while the rule is out.", text: "While out hold {}.", default: def });
 
@@ -6884,7 +6885,7 @@ function btRateSums(rate, to) {
 // chart"): the words its tooltip ends with, and, as source, a panel of its own under the rule's while
 // the setting is Yes, its constant named by `on`. The panel is on an even axis: from 0.04% in 2011 to
 // 5.33% in 2023, a log one would give the near-zero years as much room as the rest.
-const BT_FED_RATE_NOTE = "The Fed rate: the US overnight rate of each day (the 3-month bill before 1954), near 0.1% in 2010–15 and up to 5.3% in 2023. It is the real rate, apart from the Cash earns setting.\nWhile Yes, the signal chart shows it in a panel of its own.";
+const BT_FED_RATE_NOTE = "Fed rate: the US overnight rate, 0.1% in 2010–15, 5.3% in 2023. Apart from Cash earns.\nWhile Yes, the signal chart shows it.";
 const btFedRateLines = (on) => `(${on} ? [{ key: "fedRate", label: "Fed rate", unit: "%", group: "Fed rate", tall: false, linear: true }] : [])`;
 const btFedRateRow = (on) => `          ...(${on} && isFinite(data.shortRate[i]) ? { fedRate: data.shortRate[i] } : {}),`;
 // The highest value over the last W rows (every row so far when W is 0) and the row it stands at,
@@ -6967,17 +6968,18 @@ ${bareFn(btRateSums)}
 });
 
 // #86 Risk-adjusted momentum (row 31; row 95 as a setting): in while the signal's return divided
-// by its volatility over the window, as a yearly ratio, is above the level.
+// by its volatility over the window, as a yearly ratio, is above the level. Called "steadiness" in its texts (the user,
+// 2026-12-01: "what the fuck is volatility ... least words most impact, as plain as possible").
 CODE[86] = bareReading({
   name: BT + "Risk-adjusted momentum",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {}'s return divided by its volatility"),
-    btNum("window", "Over (days)", "How many trading days the return and the volatility cover.", "over the last {} days", 126, BT_DAYS),
-    btNum("level", "Is above", "The yearly ratio of return to volatility to beat.\n0 is the plain momentum rule.\n1 asks for a calm rise.", "is above {},", 0.5, btSteps(-2, 4, 0.1)),
-    btBool("lessCash", "Less the Fed rate", "Yes: what cash earned at the Fed rate over the same days comes off the return before it is divided by the volatility, so only the gain above cash counts.\nNo: the whole return.\n" + BT_FED_RATE_NOTE, "counting only the gain above the Fed rate: {}.", false)],
+    btSignalParam("while {}'s steadiness", "qqq", BT_SIGNAL_OPTIONS, "Steadiness: its average daily gain divided by how much it swings day to day.\nSteady gains score high, jumpy or falling ones low."),
+    btNum("window", "Over (days)", "How many days back it looks.", "over the last {} days", 126, BT_DAYS),
+    btNum("level", "Is above", "Hold the fund while steadiness is above this.\n1: a calm rise. 0: any gain. Below 0: even a small fall.", "is above {},", 0.5, btSteps(-2, 4, 0.1)),
+    btBool("lessCash", "Less the Fed rate", "Yes: the Fed rate's interest comes off the gain first, so only gain above cash counts.\nNo: the whole gain.\n" + BT_FED_RATE_NOTE, "counting only the gain above the Fed rate: {}.", false)],
   unit: "num", decimals: 2, icon: "trending-up",
-  panel: '"Return over volatility of " + SIG_NAME', readLabel: 'SIG_NAME + " " + W + "-day return" + (LESS_CASH ? " less Fed rate" : "") + " / volatility"', levelLabel: '"Level"',
-  column: ["Ratio", "The signal fund's return over volatility, as a yearly ratio.\nIts average daily return, less the Fed rate's daily share when that is on, over the daily deviation, times the square root of 252."],
+  panel: '"Steadiness of " + SIG_NAME', readLabel: 'SIG_NAME + " steadiness, " + W + " days" + (LESS_CASH ? ", above the Fed rate" : "")', levelLabel: '"Level"',
+  column: ["Steadiness", "Average daily gain divided by daily swing, on a yearly scale."],
   lines: btFedRateLines("LESS_CASH"), row: btFedRateRow("LESS_CASH"),
   setup: `${BT_SUMS_SNIPPET}
 ${bareFn(btRateSums)}
@@ -6988,8 +6990,8 @@ ${bareFn(btRateSums)}
     const levelAt = (i) => LEVEL;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r > LEVEL ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s yearly ratio of return to volatility over the last " + W + " days is above " + LEVEL + (LESS_CASH ? ", counting only the gain above the Fed rate" : "") + ".\\nOtherwise hold " + OUT_NAME + "."',
-  inNote: '"the ratio is above " + LEVEL', outNote: '"the ratio is at or under " + LEVEL',
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s steadiness over the last " + W + " days is above " + LEVEL + (LESS_CASH ? ", counting only the gain above the Fed rate" : "") + ".\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"steadiness is above " + LEVEL', outNote: '"steadiness is at or under " + LEVEL',
 });
 
 // #87 Smooth momentum, the frog in the pan (row 33; row 34 as a setting): in while the signal's
