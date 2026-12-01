@@ -932,6 +932,7 @@
   .sl-mix-card[hidden] { display: none; }
   .sl-mix-card p { margin: 0 0 6px; max-width: 62ch; }
   .sl-mix-card-note { color: var(--text-muted); }
+  .sl-mix-card-rule { padding-left: 8px; border-left: 2px solid var(--accent); }   /* the ranking rule, the card's one line to read */
   .sl-mix-card-funds { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 10px; font-size: calc(12.5px * var(--ui-scale)); }
   .sl-mix-card-funds b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
   .sl-mix-card-table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }

@@ -1520,7 +1520,7 @@ function slDayNote(figures) {
   if (!shown.length) return '';
   const extended = shown.filter(([, delta]) => delta.session), session = shown.filter(([, delta]) => !delta.session);
   const main = (extended.length ? extended : session)[0][1];
-  const words = ` The small figures are the ${dayChangeTip(main)}, of a fund's price and of a strategy's value.`;
+  const words = ` Small figures: the ${dayChangeTip(main)}.`;
   if (!extended.length || !session.length) return words;
   return words + ` ${_escHtml(slAndList(session.map(([name]) => name)))}: no ${EXTENDED_SESSION_NAMES[main.session]} price, so the ${dayChangeTip(session[0][1])}.`;
 }
@@ -1536,11 +1536,12 @@ function slPartsWords(parts, name = slFundName, space = ' ') {
 // there is nothing to explain). The shares are js/strategy-blend.js blendShares': a list's ties keep the library's
 // order.
 function slMixMarkup(rows, data) {
-  const ranked = [], unknown = [];
+  // A strategy whose holdings cannot be valued at some close of the longest window is not ranked (the card no longer
+  // names it: the user, 2026-12-01, "this does not help").
+  const ranked = [];
   for (const { s, now } of rows) {
     const parts = now.end && now.recent ? blendHoldingParts(now.end, data) : null;
     if (parts) ranked.push({ s, parts, recent: now.recent, day: slDayChange(now) });
-    else unknown.push(s.name);
   }
   if (!ranked.length) return { bar: slMixBar(`<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${slYears(d3.max(BLEND_WINDOWS))} years</span>`), card: '' };
   // share, and topIn: the windows whose top it made.
@@ -1554,7 +1555,7 @@ function slMixMarkup(rows, data) {
   const top = funds.slice(0, SL_MIX_SHOWN);
   const chips = top.map(([fund, part], i) =>
     `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${slFundDayHtml(fund, data)}${i === top.length - 1 ? icon : ''}</span>`).join('');
-  return { bar: slMixBar(chips), card: slMixCardHtml(inMix, funds, unknown, rows.length, close, data) };
+  return { bar: slMixBar(chips), card: slMixCardHtml(inMix, funds, rows.length, close, data) };
 }
 // A strategy's holdings for a narrow cell, each fund in its colour: "50% SOXS + 50% SOXL" breaks only at the plus.
 const slPartsHtml = (parts) => slPartsWords(parts, slFundHtml, '&nbsp;');
@@ -1566,7 +1567,7 @@ function slSignedPct(fraction) {
 // The ⓘ's card: what the mix is, every fund in it, a row for each strategy in it (its share, what it holds, its return
 // over each window), and the strategies left out. Each fund has its day change after its name, as on the bar, and each
 // strategy after what it holds.
-function slMixCardHtml(inMix, funds, unknown, count, close, data) {
+function slMixCardHtml(inMix, funds, count, close, data) {
   const years = BLEND_WINDOWS.map(slYears);
   // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css), a
   // line of its own, so its day change never leaves a "·" at a line's end.
@@ -1578,11 +1579,14 @@ function slMixCardHtml(inMix, funds, unknown, count, close, data) {
     // A return outside that window's top is faded: it gave the strategy no share (the user: "dim out areas that are
     // not considered").
     + `${BLEND_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.recent[closes].ret)}</td>`).join('')}</tr>`).join('');
-  return `<p>What the best strategies hold after ${close}. It ranks the ${count} strategies in the library over the last ${slAndList(years)} years by their return above their cash interest, divided by how much they swing day to day. It takes the top ${BLEND_TOP} of each list.</p>`
-    + `<p class="sl-mix-card-note">Each list is 1/${BLEND_WINDOWS.length} of the blend, split evenly between its ${BLEND_TOP}. A strategy on every list gets ${slWholePct(1 / BLEND_TOP)}. The columns are each strategy's return over the window; a steady strategy can rank above a bigger return. A faded return missed that list's top ${BLEND_TOP}. Complexity: 100% is the most complex strategy in the library, ${_escHtml(slComplexityScale().top.name)}. A yes/no setting in use adds a little, a setting with more choices more. Returns leave out deposits. Cash earns each strategy's own interest.${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
+  // Short, the rule first (the user, 2026-12-01: "that note was buried into text slop, make sure very short brief,
+  // but still impactful text is written"; the left-out line went the same day: "this does not help").
+  return `<p>What the best of the library's ${count} strategies hold after ${close}.</p>`
+    + `<p class="sl-mix-card-rule"><b>Ranked by steady gains:</b> the most return for the least daily swing, over the last ${slAndList(years)} years. A steady +90% can beat a bumpy +150%.</p>`
+    + `<p class="sl-mix-card-note">Top ${BLEND_TOP} of each list. Each list is 1/${BLEND_WINDOWS.length} of the blend, so ${slWholePct(1 / BLEND_TOP)} for a strategy on all three. Faded: missed that list's top ${BLEND_TOP}.</p>`
+    + `<p class="sl-mix-card-note">Complexity: 100% = ${_escHtml(slComplexityScale().top.name)}. Returns leave out deposits. Cash earns each strategy's own interest.${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
     + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`).join('')}</div>`
-    + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${years.map(y => `<th class="num">${y} yr</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
-    + (unknown.length ? `<p class="sl-mix-card-note">Left out, holdings unknown on some days of the last ${slYears(d3.max(BLEND_WINDOWS))} years: ${_escHtml(unknown.join(', '))}</p>` : '');
+    + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${years.map(y => `<th class="num">${y} yr</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 // The card, one for the page, made on first use and placed under the ⓘ (above it when there is more room there),
 // inside the window; taller than the room there, it scrolls. It shows while the ⓘ is hovered or focused (a tap

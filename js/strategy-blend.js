@@ -18,10 +18,12 @@ const BLEND_MIN_VARIANCE = 1e-12;
 
 // Holdings { h, cash } as parts of their value at close `idx` of `data` (the latest by default): [[fund, part]], cash
 // as 'cash'. null when a held fund has no close there or the cash is under zero: parts that would not add up to the
-// value.
+// value. Cash within half a cent of zero is none: float residue (Bare volatility targeting carried -$0.0000000009 for
+// 21 closes of September 2025, which left it out of the blend for two years, found 2026-12-01).
+const BLEND_CASH_RESIDUE = 0.005;
 function blendHoldingParts(end, data, idx = data.dates.length - 1) {
   const values = Object.entries(end.h).filter(([, shares]) => shares > 0).map(([fund, shares]) => [fund, shares * (data[fund] ? data[fund][idx] : NaN)]);
-  if (end.cash !== 0) values.push(['cash', end.cash]);
+  if (Math.abs(end.cash) >= BLEND_CASH_RESIDUE) values.push(['cash', end.cash]);
   if (!values.every(([, value]) => value >= 0)) return null;
   const total = values.reduce((sum, [, value]) => sum + value, 0);
   return total > 0 ? values.map(([fund, value]) => [fund, value / total]) : null;

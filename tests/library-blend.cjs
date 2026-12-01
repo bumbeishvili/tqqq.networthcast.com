@@ -33,6 +33,10 @@ const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs
   ck('cash all window: it scores 0', Math.abs(wc.score) < 1e-6, String(wc.score));
   ck('a window longer than the history is unknown', B.blendWindowAt(held, 100, 252) === null);
   const late = B.blendTrack([{ date: dates[300], h: { fund: 1 }, cash: 0 }], 4, d);
+  // Float residue: cash a billionth of a dollar under zero is no cash (Bare volatility targeting, September 2025).
+  const residue = B.blendTrack([{ date: dates[0], h: { fund: 1 }, cash: -9.3e-10 }], 4, d);
+  ck('cash within half a cent of zero is none: the window is known', B.blendWindowAt(residue, t, L) !== null && near(B.blendWindowAt(residue, t, L).ret, w.ret));
+  ck('real negative cash still leaves the parts unknown', B.blendHoldingParts({ h: { fund: 1 }, cash: -1 }, d, t) === null);
   ck('a window reaching before the first holdings is unknown', B.blendWindowAt(late, 400, 252) === null && B.blendWindowAt(late, 560, 252) !== null);
 
   // Lists: scores per window; the top BLEND_TOP of each; ties in the items' order; unknown items get nothing.
