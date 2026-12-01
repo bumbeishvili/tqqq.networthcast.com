@@ -6973,13 +6973,13 @@ ${bareFn(btRateSums)}
 CODE[86] = bareReading({
   name: BT + "Risk-adjusted momentum",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {}'s steadiness", "qqq", BT_SIGNAL_OPTIONS, "Steadiness: its average daily gain divided by how much it swings day to day.\nSteady gains score high, jumpy or falling ones low."),
+    btSignalParam("while {}'s steadiness", "qqq", BT_SIGNAL_OPTIONS, "Steadiness: its daily gain divided by its daily swing.\nSwing: how far it moves on a typical day, up or down.\nExample: +1%, +0.8%, +1.2% is steady: it scores 98. +4%, −3%, +2% ends about the same but swings: it scores 5."),
     btNum("window", "Over (days)", "How many days back it looks.", "over the last {} days", 126, BT_DAYS),
     btNum("level", "Is above", "Hold the fund while steadiness is above this.\n1: a calm rise. 0: any gain. Below 0: even a small fall.", "is above {},", 0.5, btSteps(-2, 4, 0.1)),
     btBool("lessCash", "Less the Fed rate", "Yes: the Fed rate's interest comes off the gain first, so only gain above cash counts.\nNo: the whole gain.\n" + BT_FED_RATE_NOTE, "counting only the gain above the Fed rate: {}.", false)],
   unit: "num", decimals: 2, icon: "trending-up",
   panel: '"Steadiness of " + SIG_NAME', readLabel: 'SIG_NAME + " steadiness, " + W + " days" + (LESS_CASH ? ", above the Fed rate" : "")', levelLabel: '"Level"',
-  column: ["Steadiness", "Average daily gain divided by daily swing, on a yearly scale."],
+  column: ["Steadiness", "Daily gain divided by daily swing, on a yearly scale.\nExample: +1%, +0.8%, +1.2% scores high; +4%, −3%, +2% scores low."],
   lines: btFedRateLines("LESS_CASH"), row: btFedRateRow("LESS_CASH"),
   setup: `${BT_SUMS_SNIPPET}
 ${bareFn(btRateSums)}
