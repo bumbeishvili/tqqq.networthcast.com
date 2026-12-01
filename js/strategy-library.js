@@ -410,6 +410,18 @@ STRATEGY_LIBRARY.push({
 
 });
 
+// #133: #74 at the user's pick on the map of 1968 to 2025 (the user, 2026-12-01: "create new strategy, call it 68-25
+// soxl, tqqq, qqq with these parameters"; FIT_1968_2025_DEFAULTS in js/strategy-library-code.js). Numbers: this app's
+// backtest, with the map's money and $100K once, Q1 1968 to Q4 2025, its fit years.
+const FIT_1968_2025_CARD = { lookback: 460, window: 15, ceiling: 124, ceilingDays: 6, back: 50, bearUnder: 7.5, bearSlope: 23, bearCloses: 11, over: 55, medianDays: 252, sqqqMax: 2, nfci: 0.17, bigRise: 9.5, bigFall: 22.5,
+  dip: { under: 0, underMax: 90.5, day: '3rd to last', sellDay: '3rd' }, late: { rsiSkip: true, rsiDays: 54, rsiLevel: 34.5, lagDays: 2, lagBy: 0.5, trendDays: 0, fund: 'SOXS', outDay: 'Thursday', backDay: 'Monday' }, soxlDays: 420, soxlEnter: -65, soxlTrail: 130, soxlTrailFrom: 90, soxlConfirm: 10, soxlExit: 150, pile: false, twoDays: true,
+  runUp: { fund: 'SPY', level: 32.5, near: 440, far: 700 } };
+STRATEGY_LIBRARY.push({
+  n: 133, name: '68-25 - SOXL, TQQQ, QQQ', tag: 'picked', runnable: true,
+  rules: fitRules(FIT_1968_2025_CARD),
+  here: '\u2014',
+  reported: 'The defaults are your pick on the map of 1968–2025, on 1 December 2026: 31 settings moved from 10-25 - SOXL, TQQQ, QQQ’s (its values in brackets): the lookback 460 days (500) with the start averaged over ±15 (67); the ceiling at 124% (133%), SQQQ there for at most 6 days (18), back at 50% (13%); the bear exit 7.5% under the median (28%), only while it rises less than 23% a year (0%), after 11 closes (40); overextended at 55% (55.5%) over a 252-day median (253); SQQQ 2 days at most (30); the credit veto over 0.17 (0.98); SOXL from a lead under −65% (−55%) until it turns down 130 points (70) once its high is over 90% (100%), and only at closes with SOXL over its 10-day average (at once); Big days 9.5% up (8.6%), 22.5% down (16.5%); the Month-end dip at any depth (51.5%) under 90.5% (81.5%), sold on the next month’s 3rd day (4th); the late-week SOXS bought at Thursday’s close (Wednesday’s), its RSI over 54 days (43) at 34.5 (42.5), the lagging week over 2 days (7) by more than 0.5% (1%); each switch over two days (one close); SOXL after no run-up read on SPY (GLD) at 32.5% (29.5%) over its closes 440 and 700 trading days back (325 and 550). The map’s note: CAGR 59.2% → 108.7%, max drawdown 99.3% → 64.2%; a setting 10% off: at worst 89.3% and 83.6%. Here, with the map’s money ($80K and $3K a month, Q1 1968 to Q4 2025): 108.8% a year, max drawdown 64.2% (10-25 - SOXL, TQQQ, QQQ: 59.2%, 99.3%); $100K once: 115.2%, 72.6%. These are its fit years, so they are no test of it.' });
+
 // #54: #52 with each start price spread over a triangle of days instead of one
 // block or one close, the lead settings refit to 2010-2025 (the user,
 // 2026-11-09: "i want strategy, where rate will be considered, but should not
@@ -907,7 +919,7 @@ STRATEGY_LIBRARY.push({ n: 112, name: 'Bare SOXL for a day after SPY run-ups', t
 // of its members stood, its members in that order of prefixes and otherwise as they were: the Bare entries; then
 // the Min entries, the 10-25 ones (its Min entries first, next to them) and the 84-25 ones. Every other entry keeps
 // its place. An entry named later with one of these prefixes joins its block by itself.
-const LIBRARY_NAME_RUNS = [['Bare '], ['Min - ', '10-25 - Min - ', '10-25 - ', '84-25 - ']];
+const LIBRARY_NAME_RUNS = [['Bare '], ['Min - ', '10-25 - Min - ', '10-25 - ', '84-25 - ', '68-25 - ']];
 function keepNameRunsTogether(list, runs) {
   return runs.reduce((order, prefixes) => {
     const rank = e => prefixes.findIndex(p => e.name.startsWith(p));

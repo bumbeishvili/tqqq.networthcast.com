@@ -5170,6 +5170,25 @@ const FIT_1984_2025_DEFAULTS = {
 const FIT_1984_2025_LATE_WEEK = { section: "Late-week SQQQ", trendTip: "On here, at 38 days.",
   tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, it buys a fund at one weekday's close and sells it at another's." };
 CODE[76] = fitWithDefaults(76, FIT_1984_2025, FIT_1984_2025_DEFAULTS, FIT_1984_2025_LATE_WEEK);
+// ===== #133: "68-25 - SOXL, TQQQ, QQQ" (the user, 2026-12-01: "create new strategy, call it 68-25 soxl, tqqq, qqq with
+// these parameters", pasting the panel of their copy of #74 with the note of a pick on the map of 1968 to 2025: "From the
+// map: 31 settings changed. CAGR 59.2% → 108.7%, max drawdown 99.3% → 64.2%. A setting 10% off: at worst CAGR 89.3%,
+// max drawdown 83.6%.") =====
+// #74's settings with those 31 moved: the lookback 460 days with the start averaged over ±15; the ceiling at 124%, SQQQ
+// there for at most 6 days, back at 50%; the bear exit 7.5% under the median, only while it rises less than 23% a year,
+// after 11 closes; overextended at 55% over a 252-day median; SQQQ 2 days at most; the credit veto over 0.17; SOXL from a
+// lead under -65% until it turns down 130 points once its high is over 90%, and only at closes with SOXL over its 10-day
+// average; Big days 9.5% up, 22.5% down; the Month-end dip at any depth under 90.5%, sold on the next month's 3rd day;
+// the late-week SOXS bought at Thursday's close, its RSI over 54 days at 34.5, its lagging week over 2 days by more than
+// 0.5%; each switch over two days; SOXL after no run-up read on SPY at 32.5% over its closes 440 and 700 trading days
+// back. It is fitted on 1968 to 2025, so those years are no test of it.
+const FIT_1968_2025 = "68-25 - SOXL, TQQQ, QQQ";
+const FIT_1968_2025_DEFAULTS = Object.assign({}, FIT_2010_2025_DEFAULTS, {
+  lookbackDays: 460, startAvgDays: 15, topLead: 124, topDays: 6, backLead: 50, bearUnder: 7.5, bearSlope: 23, bearCloses: 11, overPct: 55, overWindow: 252, sqqqMaxDays: 2, nfciVeto: 0.17,
+  soxlLeadEnter: -65, soxlTrail: 130, soxlTrailFrom: 90, soxlConfirm: 10, bigRise: 9.5, bigDrop: 22.5, dipUnder: 0, dipUnderMax: 90.5, dipSellDay: 3,
+  lateOutDay: 4, lateRsiDays: 54, lateRsiLevel: 34.5, lateLagDays: 2, lateLagBy: 0.5, splitDays: true, runUpSignal: "spy", runUpLevel: 32.5, runUpNear: 440, runUpFar: 700 });
+// The late-week texts are #74's: the same SOXS trade with the down trend off.
+CODE[133] = fitWithDefaults(133, FIT_1968_2025, FIT_1968_2025_DEFAULTS, FIT_2010_2025_LATE_WEEK);
 // Steady fit with it, Q1 2010 to Q4 2025: 155.6% a year to 175.5% with the same 39.3% drawdown
 // (2010-17 91.1% to 94.7%, 2018-25 241.6% to 289.7%), 2026 the same. It is less steady with it:
 // the worst 12 months go from -4.0% to -35.1% (May 2014 to May 2015), and 2015 and 2021 make 8%
