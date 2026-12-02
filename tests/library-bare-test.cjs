@@ -47,7 +47,7 @@ const FITTED = {
     textbook: { signal: 'qqq', window: 126, level: 0, park: 'qqq' }, before: '20.9%, 70.9%' },
   96: { name: 'Bare Credit change', defaults: { fund: 'qld', weeks: 3, rise: 0.06, park: 'soxl' }, map: '52.0%, 54.4%',
     textbook: { fund: 'tqqq', weeks: 8, rise: 0.3, park: 'cash' }, before: '32.7%, 81.5%' },
-  97: { name: 'Bare Credit spread', defaults: { fund: 'gld', level: 2.1, park: 'soxl' }, map: '52.5%, 72.5%',
+  97: { name: 'Bare Credit spread', defaults: { fund: 'gld', level: 2.14, park: 'tqqq' }, map: '47.3%, 60.1%',
     textbook: { fund: 'tqqq', level: 3, park: 'cash' }, before: '30.4%, 81.5%' },
   95: { name: 'Bare Four-way rotation', defaults: { lookback: 480, sig1: 'soxx', sig2: 'sso', hold2: 'psq', sig3: 'gld', sig4: 'qqq', hold4: 'sqqq', level: 17, park: 'soxl', when: 'day', splitDays: false }, map: '101.9%, 54.3%',
     textbook: { lookback: 126, sig1: 'qqq', sig2: 'spy', hold2: 'spxl', sig3: 'soxx', sig4: 'gld', hold4: 'gld', level: 0, park: 'cash', when: 'month', splitDays: true }, before: '22.4%, 88.8%' },
@@ -226,7 +226,7 @@ threshold(94, 'autocorrelation regime (the pick: TQQQ while QLD\'s 16-day autoco
 threshold(94, 'autocorrelation regime (the textbook rule)', i => { const s = stats(Q, i, 126); return (s.rr - s.m * s.m) / s.v; }, (x, level) => x >= level, 1e-9, { ...FITTED[94].textbook, ...ONE_CLOSE });
 threshold(96, 'credit change (the pick: QLD unless the NFCI rose more than 0.06 over 3 weeks)', i => data.nfci[i] - data.nfci[i - 15], (x, level) => !(x > level), 1e-9, ONE_CLOSE, 'QLD');
 threshold(96, 'credit change (the textbook rule)', i => data.nfci[i] - data.nfci[i - 40], (x, level) => !(x > level), 1e-9, FITTED[96].textbook);
-threshold(97, 'credit spread (the pick: GLD unless the Baa spread is above 2.1)', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9, ONE_CLOSE, 'GLD');
+threshold(97, 'credit spread (the pick: GLD unless the Baa spread is above 2.14)', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9, ONE_CLOSE, 'GLD');
 threshold(97, 'credit spread (the textbook rule)', i => data.baaSpread[i], (x, level) => !(x > level), 1e-9, FITTED[97].textbook);
 threshold(98, 'short rate (the pick: TQQQ while the rate is under 0.2%)', i => data.shortRate[i], (x, level) => x < level, 1e-9);
 threshold(98, 'short rate (the textbook rule)', i => data.shortRate[i], (x, level) => x < level, 1e-9, { ...FITTED[98].textbook, ...ONE_CLOSE });

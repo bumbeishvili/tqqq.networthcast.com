@@ -8341,7 +8341,9 @@ CODE[94] = withDefaults(CODE[94], { name: "Bare Autocorrelation regime", default
 //   #97, three moved: GLD held (TQQQ) unless the Baa spread is above 2.1 points (3), SOXL then (cash). 52.5%, 72.5%
 //   (30.4%, 81.5%; the map: 53.2%, 72.5% and 30.7%, 81.5%).
 CODE[96] = withDefaults(CODE[96], { name: "Bare Credit change", defaults: { fund: "qld", weeks: 3, rise: 0.06, park: "soxl" } });
-CODE[97] = withDefaults(CODE[97], { name: "Bare Credit spread", defaults: { fund: "gld", level: 2.1, park: "soxl" } });
+// #97 since 2 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this as default"): above 2.14 (2.1), TQQQ then (SOXL).
+CODE[97] = withDefaults(CODE[97], { name: "Bare Credit spread", defaults: { fund: "gld", level: 2.14, park: "tqqq" } });
 // #95, #98 and #99 (28 November 2026, "set these three as default"):
 //   #95, eleven moved: returns over 480 days (126); slots SOXX → TQQQ (QQQ → TQQQ), SSO → PSQ (SPY → SPXL), GLD → SOXL
 //   (SOXX → SOXL), QQQ → SQQQ (GLD → GLD); the leader up more than 17% (0%), else SOXL (cash); every close (month end);
