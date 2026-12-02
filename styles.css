@@ -1313,6 +1313,14 @@
   }
   .sl-dot-strat { background: var(--accent2); }
   .sl-dot-spy { background: var(--text-muted); }
+  /* A card whose figures are still being made: the sparkline's own size, so the card does not jump when they come. */
+  .sl-spark-pending {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(10px * var(--ui-scale));
+    color: var(--text-muted);
+  }
   .sl-spark-empty {
     height: 56px;
     display: flex;
@@ -1378,6 +1386,7 @@
   .sl-era-cagr.neg { color: var(--red-text); }
   .sl-era-dd { font-size: calc(9.5px * var(--ui-scale)); color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .sl-era-na { font-size: calc(14px * var(--ui-scale)); color: var(--text-muted); }
+  .sl-era-cagr.sl-era-wait { color: var(--text-muted); font-weight: 400; }
   .sl-add-ico { font-size: calc(11px * var(--ui-scale)); line-height: 1; }
   .sl-add {
     flex: 0 0 auto;

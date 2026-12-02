@@ -52,23 +52,30 @@ const NEXT_DATE_SNIPPET = `    const nextDate = (i) => {
 // copy — each strategy embeds its SOURCE via CENTER_LINE_SNIPPET below, since
 // the sandbox evals every strategy in isolation and the executed text must be
 // self-contained.
+// The median is every close's at once, the first time a run asks for that
+// series and window (rollingMedian: a sorted window, one close in and one out a
+// close), then read off: the same values as sorting each close's window, which
+// made a 335-day median over the 1953-2026 data take 0.7 s a run, and froze the
+// strategy library while its cards ran (the user, 2026-12-02: "when going in
+// strategy library and start searching it freezes for a moment"). Each run
+// declares this function anew, so what it keeps is that run's own.
 function centerLine(arr, Wn, at, useMed) {
   if (!useMed) {
     let sum = 0, n = 0;
     for (let k = Math.max(0, at - Wn + 1); k <= at; k++) { if (arr[k] > 0) { sum += arr[k]; n++; } }
     return n ? sum / n : 0;
   }
-  const w = [];
-  for (let k = Math.max(0, at - Wn + 1); k <= at; k++) if (arr[k] > 0) w.push(arr[k]);
-  const n = w.length;
-  if (!n) return 0;
-  w.sort((a, b) => a - b);
-  return n % 2 ? w[(n - 1) >> 1] : (w[n / 2 - 1] + w[n / 2]) / 2;
+  const kept = centerLine.medians || (centerLine.medians = new Map());
+  const byWindow = kept.get(arr) || kept.set(arr, new Map()).get(arr);
+  const medians = byWindow.get(Wn) || byWindow.set(Wn, rollingMedian(arr, Wn, 0, arr.length - 1)).get(Wn);
+  return medians[at] > 0 ? medians[at] : 0;   // NaN where the window holds no close over 0
 }
 // Interpolated into each strategy's run(): the param flag + the function's
-// own source text (kept in sync automatically — it IS the function above).
+// own source text (kept in sync automatically — it IS the function above),
+// with the rolling median it reads.
 const CENTER_LINE_SNIPPET = `    const useMed = p.stat === "median";
-    ${centerLine.toString().replace(/\n/g, '\n    ')}`;
+    ${centerLine.toString().replace(/\n/g, '\n    ')}
+    ${rollingMedian.toString().replace(/\n/g, '\n    ')}`;
 
 // The close that would put Wilder's RSI at x today, from yesterday's close and
 // the average gain and loss over n days, smoothed as the RSI strategies below

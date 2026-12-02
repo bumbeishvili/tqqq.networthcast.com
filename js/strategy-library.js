@@ -1445,7 +1445,7 @@ async function slRefreshNowLines(body) {
     const s = STRATEGY_LIBRARY.find(e => e.n === +el.getAttribute('data-sl-now'));
     const html = slNowHtml(s);
     if (el.innerHTML !== html) el.innerHTML = html;
-    const st = slStatsFor(s.n);
+    const st = slStatsReady(s.n) ? slStatsFor(s.n) : null;   // a pending card gets its tip when its figures are made
     el.closest('.sl-card').querySelector('.sl-info').setAttribute('data-tip', slInfoTipText(s, st && st.metrics));
   }
 }
@@ -1864,7 +1864,10 @@ function slBlendBuilt() {
     for (const kept of [SL_STATS.byN, SL_STATS.windows, SL_STATS.now]) delete kept[BLEND_ENTRY_N];
   }
   const card = document.querySelector(`#strategy-library-body [data-sl-now="${BLEND_ENTRY_N}"]`);
-  if (card) card.closest('.sl-card').outerHTML = buildStrategyCards(STRATEGY_LIBRARY.filter(s => s.n === BLEND_ENTRY_N));
+  if (card) {
+    card.closest('.sl-card').outerHTML = buildStrategyCards(STRATEGY_LIBRARY.filter(s => s.n === BLEND_ENTRY_N));
+    slFillPendingCards(document.getElementById('strategy-library-body'));   // its figures, from the new history
+  }
   slShowBlendStatus();
   if (typeof render === 'function') render();
 }
@@ -1903,25 +1906,62 @@ const slBlendRowHtml = (s) => s.blend
 
 // Simulate ONE strategy and memoize it. Called per rendered card, so a page of
 // 8 costs 8 strategies instead of all 39 — the sims are the expensive part.
-function slStatsFor(n) {
+// A card's figures, made in steps, one run each: a window of the card's eras or of its ⓘ, then its sparkline. Kept in
+// st.byN. slStatsFor makes them at once; the cards on screen get theirs a step at a time (slFillPendingCards), so a
+// search or a new page shows its cards at once and the page keeps answering while their figures fill in (the user,
+// 2026-12-02: "when going in strategy library and start searching it freezes for a moment, fix it please": typing
+// "ba" ran the eight new cards' runs at once, 1.8 s with the page frozen).
+function* slStatsSteps(n) {
   const st = computeLibraryStats();
-  if (!st) return null;
-  if (n in st.byN) return st.byN[n];
+  if (!st || n in st.byN) return;
   const s = STRATEGY_LIBRARY.find(x => x.n === n);
-  if (!s) return null;
+  if (!s) return;
   const run = slRunner(st, s);
-  if (!run) return (st.byN[n] = null);
+  if (!run) { st.byN[n] = null; return; }
   try {
     // The card's eras, and the two windows its ⓘ gives.
     const windows = STRATEGY_ERAS.filter(era => SL_ERA_BOUNDS[era.key]).concat(SL_FACT_WINDOWS);
-    const metrics = Object.fromEntries(windows.map(w => [w.key, slWindowMetric(st, s, w.key)]).filter(([, m]) => m));
+    const metrics = {};
+    for (const w of windows) {
+      const m = slWindowMetric(st, s, w.key);
+      if (m) metrics[w.key] = m;
+      yield;
+    }
     const sp = run(SL_SPARK_START, null);
     st.byN[n] = { metrics, curve: slCurveFromLog((Array.isArray(sp) ? sp : (sp && sp.points)) || [], st.quarters) };
   } catch (e) {
     console.warn('Strategy library: #' + n + ' failed to run —', (e && e.message) || e);
     st.byN[n] = { metrics: {}, curve: null };
   }
-  return st.byN[n];
+}
+function slStatsFor(n) {
+  const st = computeLibraryStats();
+  if (!st) return null;
+  const steps = slStatsSteps(n);
+  while (!steps.next().done) { /* one run a step */ }
+  return n in st.byN ? st.byN[n] : null;
+}
+// Whether a card's figures are made, so it can be drawn without a run.
+const slStatsReady = (n) => { const st = computeLibraryStats(); return !!st && n in st.byN; };
+// The cards drawn before their figures (data-sl-pending), in the order shown: each one's steps, a pause every
+// SL_YIELD_MS, then the card made again with them. A newer call (a new search, page or order) takes over: the
+// cards it finds pending are the ones left.
+let _slFillJob = 0;
+async function slFillPendingCards(body) {
+  const job = ++_slFillJob;
+  let slice = performance.now();
+  const pause = async () => {
+    if (performance.now() - slice < SL_YIELD_MS) return true;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    slice = performance.now();
+    return job === _slFillJob;
+  };
+  for (const card of [...body.querySelectorAll('.sl-cards [data-sl-pending]')]) {
+    const n = +card.getAttribute('data-sl-pending');
+    if (!(await pause())) return;
+    for (const step of slStatsSteps(n)) if (!(await pause())) return;   // each step one run
+    if (card.isConnected) card.outerHTML = buildStrategyCards(STRATEGY_LIBRARY.filter(s => s.n === n));
+  }
 }
 
 // Drop the cache so the next open recomputes (data refresh, edited code).
@@ -1977,7 +2017,8 @@ function slFactLines(s, m) {
 }
 
 // One row per measure, one column per window, with a labelled first column.
-function eraTableHtml(m) {
+// pending: the figures are still being made, so a missing one reads "…".
+function eraTableHtml(m, pending = false) {
   const tipFor = (era, cell) => {
     if (!cell) return era.label + (era.sub ? ' · ' + era.sub : '');
     const kind = 'CAGR, money-weighted';
@@ -1987,7 +2028,7 @@ function eraTableHtml(m) {
     `<td title="${esc(tipFor(era, m && m[era.key]))}">${era.label}</td>`).join('');
   const cagrCells = STRATEGY_ERAS.map(era => {
     const c = m && m[era.key];
-    if (!c) return '<td class="sl-era-na">—</td>';
+    if (!c) return pending ? '<td class="sl-era-cagr sl-era-wait">…</td>' : '<td class="sl-era-na">—</td>';   // pending: a figure's own size, so the row keeps its height
     return `<td class="sl-era-cagr ${c.cagr >= 0 ? 'pos' : 'neg'}">${fmtPct(c.cagr)}</td>`;
   }).join('');
   const ddCells = STRATEGY_ERAS.map(era => {
@@ -1997,7 +2038,7 @@ function eraTableHtml(m) {
     // "−100%", so keep three decimals up there and whole percent below.
     return c
       ? `<td class="sl-era-dd">−${c.dd > 90 ? c.dd.toFixed(3) : Math.round(c.dd)}%</td>`
-      : '<td class="sl-era-dd">—</td>';
+      : `<td class="sl-era-dd">${pending ? '…' : '—'}</td>`;
   }).join('');
   return `<div class="sl-era-table-wrap"><table class="sl-era-table">
     <tr class="sl-row-date"><th scope="row">date</th>${dateCells}</tr>
@@ -2191,19 +2232,20 @@ function buildStrategyCards(list) {
     // Hand-picked entries have no published write-up behind them, so they carry
     // no `src` — render the title as plain text rather than a link to nowhere.
     const link = STRATEGY_SRC_LINKS[s.src];
-    const st = slStatsFor(s.n);
-    const m = st && st.metrics;
     const has = strategyRunnable(s);
+    const pending = has && !slStatsReady(s.n);   // its figures come a step at a time (slFillPendingCards)
+    const st = pending ? null : slStatsFor(s.n);
+    const m = st && st.metrics;
     let add = '';
     if (has && SL_ADD_ENABLED) add = `<button type="button" class="sl-add" data-sl-add="${s.n}"><span class="sl-add-ico" aria-hidden="true">▸</span> Try</button>`;
     else if (!has && s.needs) add = `<span class="sl-add-na" title="Needs data this app does not have">needs ${esc(s.needs)}</span>`;
     else if (!has) add = `<span class="sl-add-na">soon</span>`;
-    const eras = eraTableHtml(m);
+    const eras = eraTableHtml(m, pending);
     // data-sl-search: everything the search box matches against.
     const hay = esc([s.name, s.tag, s.needs, s.rules].filter(Boolean).join(' ').toLowerCase());
     // The Strategy blend's card stands apart (the user, 2026-12-01: "make sure it's easily distinguishable from
     // others"): its own frame and tint (.sl-card-blend) and a label over its name.
-    return `<div class="sl-card${has ? '' : ' sl-card-off'}${s.blend ? ' sl-card-blend' : ''}" data-sl-search="${hay}">
+    return `<div class="sl-card${has ? '' : ' sl-card-off'}${s.blend ? ' sl-card-blend' : ''}" data-sl-search="${hay}"${pending ? ` data-sl-pending="${s.n}"` : ''}>
       <div class="sl-card-head">
         <div class="sl-card-title">
           ${s.blend ? '<span class="sl-blend-kicker">Blend of all strategies</span>' : ''}
@@ -2218,7 +2260,7 @@ function buildStrategyCards(list) {
         <span class="info-icon sl-info" tabindex="0" data-tip-wide data-tip="${slInfoTip(s, m)}">\u24d8</span>
       </div>
       ${slBlendRowHtml(s)}
-      ${has ? sparklineHtml(s.n) : '<div class="sl-spark sl-spark-empty">no data series</div>'}
+      ${pending ? '<div class="sl-spark sl-spark-pending">Running…</div>' : has ? sparklineHtml(s.n) : '<div class="sl-spark sl-spark-empty">no data series</div>'}
       ${eras}
     </div>`;
   }).join('');
@@ -2445,7 +2487,7 @@ function slShowPage(body, list) {
   const cards = body.querySelector('.sl-cards');
   const empty = body.querySelector('.sl-noresults');
   const pager = document.getElementById('sl-pager');
-  if (cards) cards.innerHTML = buildStrategyCards(slice);
+  if (cards) { cards.innerHTML = buildStrategyCards(slice); slFillPendingCards(body); }
   if (empty) {
     empty.hidden = list.length > 0;
     empty.textContent = _slStarredOnly && !slStarredShownCount() ? 'No starred strategies yet. Tap ☆ on a card to star it.' : 'No strategy matches that.';
