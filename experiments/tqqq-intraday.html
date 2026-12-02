@@ -107,6 +107,13 @@
   /* The ticker choice, first in the toolbar. */
   .ticker-pick select{font:600 12.5px var(--mono);color:var(--text);background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:3px 6px;cursor:pointer}
   .ticker-pick select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* The weekdays to keep: a button each, any number pressed, as tall as the month's dropdown beside them. */
+  .day-pick{display:inline-flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden}
+  .day-pick button{font:600 12.5px var(--mono);color:var(--muted);background:var(--panel);border:0;border-left:1px solid var(--border2);padding:3px 7px;cursor:pointer}
+  .day-pick button:first-child{border-left:0}
+  .day-pick button:hover{color:var(--accent)}
+  .day-pick button[aria-pressed="true"]{color:var(--panel);background:var(--accent)}
+  .day-pick button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   /* A ticker whose history is not in the data: the note in the chart's place,
      the chart, the bars and the filters of the ticker before it out of sight. */
   .no-data{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 24px;text-align:center;font-size:13px;color:var(--muted)}
@@ -279,9 +286,7 @@
         <label class="ticker-pick" title="Keep the days of one month, in every year. &quot;Month&quot; keeps them all.">
           <select id="select-month" aria-label="Month"></select>
         </label>
-        <label class="ticker-pick" title="Keep the days of one weekday. &quot;Day&quot; keeps them all.">
-          <select id="select-weekday" aria-label="Weekday"></select>
-        </label>
+        <div class="day-pick" id="pick-weekdays" role="group" aria-label="Weekdays" title="Keep only the weekdays pressed. None pressed: every day."></div>
         <label class="switch" id="similar-switch">
           <input type="checkbox" id="toggle-similar">
           <span class="track"></span>
@@ -2171,53 +2176,75 @@ function setupMetricFilters(fund, allDays, latestId, onChange) {
 
 // Calendar filter (the user, 2026-11-25: "an option to filter out data, like
 // specific months, or specific days (like november fridays for example) so two
-// dropdowns"): a month of the year and a weekday, each a dropdown whose first
-// choice, its own name, keeps them all. Both together keep, say, the Fridays of every
-// November. It runs first, on the period's days, and unlike the histograms it
-// can leave the latest day out: a Wednesday is no Friday. Each pick is saved.
-// The desktop widget shows the chart alone, with no dropdowns: nothing is
-// filtered there. The day stamps are the file's calendar dates at local
-// midnight, so getMonth() and getDay() are New York's.
-// The names are short ("Month", "Nov"; "Day", "Fri"): the two dropdowns share
-// a row with the ticker and the switches, and wider ones pushed the period
+// dropdowns"): a month of the year, a dropdown whose first choice, its own
+// name, keeps them all, and the weekdays. Weekdays, several at once (the user,
+// 2026-12-02: "In intraday for filters I want to be able to choose multiple
+// days like thu and fri"): a button per weekday, each pressed one kept; none
+// pressed keeps every day, and so do all five. Together they keep, say, the
+// Thursdays and Fridays of every November. It runs first, on the period's
+// days, and unlike the histograms it can leave the latest day out: a Wednesday
+// is no Friday. Each pick is saved. The desktop widget shows the chart alone,
+// with no filters: nothing is filtered there. The day stamps are the file's
+// calendar dates at local midnight, so getMonth() and getDay() are New York's.
+// The names are short ("Month", "Nov"; "Fri"): wider ones pushed the period
 // slider onto a row of its own, which the chart paid for in height.
 const CALENDAR_PICKS = [
-  { select: '#select-month', all: 'Month', storageKey: 'tqqq-intraday-month',
+  { control: 'dropdown', element: '#select-month', all: 'Month', storageKey: 'tqqq-intraday-month',
     names: d3.range(12).map(month => d3.timeFormat('%b')(new Date(2000, month, 1))), of: day => day.date.getMonth() },
-  { select: '#select-weekday', all: 'Day', storageKey: 'tqqq-intraday-weekday',
+  { control: 'buttons', element: '#pick-weekdays', storageKey: 'tqqq-intraday-weekday',
     names: WEEKDAYS, of: day => day.date.getDay() - 1 },   // getDay(): 1 is Monday
 ];
-// A pick as it is kept: '' for all, else the choice's place in its names.
+// A pick's control, drawn from its names, calling choose(places) with the
+// places in its names it keeps ([] for all); it returns a function that shows
+// the places kept.
+const CALENDAR_CONTROLS = {
+  dropdown(pick, choose) {
+    const select = d3.select(pick.element).on('change', function () { choose(this.value === '' ? [] : [+this.value]); });
+    select.selectAll('option').data([{ value: '', text: pick.all }].concat(pick.names.map((text, k) => ({ value: String(k), text }))))
+      .join('option').attr('value', d => d.value).text(d => d.text);
+    return places => select.property('value', places.length ? String(places[0]) : '');
+  },
+  buttons(pick, choose) {
+    let kept = [];
+    const buttons = d3.select(pick.element).selectAll('button').data(pick.names.map((text, place) => ({ text, place }))).join('button')
+      .attr('type', 'button').text(d => d.text)
+      .on('click', (event, d) => choose(kept.includes(d.place) ? kept.filter(place => place !== d.place) : kept.concat(d.place).sort(d3.ascending)));
+    return (places) => { kept = places; buttons.attr('aria-pressed', d => String(places.includes(d.place))); };
+  },
+};
+// A pick as it is kept: its places in its names, comma-joined, '' for all.
+// The weekday dropdown before 2 December 2026 saved one place the same way, so its saved pick still holds.
 function readSavedPick(pick) {
-  if (EMBED) return '';
-  try {
-    const saved = localStorage.getItem(pick.storageKey);
-    return saved !== null && pick.names[+saved] !== undefined && saved !== '' ? saved : '';
-  } catch { return ''; }
+  if (EMBED) return [];
+  let saved;
+  try { saved = localStorage.getItem(pick.storageKey); } catch { return []; }
+  if (!/^\d+(,\d+)*$/.test(saved || '')) return [];
+  const places = saved.split(',').map(Number);
+  return places.every(place => pick.names[place] !== undefined) ? [...new Set(places)].sort(d3.ascending) : [];
 }
-function writeSavedPick(pick, value) {
-  try { localStorage.setItem(pick.storageKey, value); } catch { /* storage unavailable */ }
+function writeSavedPick(pick, places) {
+  try { localStorage.setItem(pick.storageKey, places.join(',')); } catch { /* storage unavailable */ }
 }
+// A pick narrows the days when it keeps some of its names but not all.
+const pickNarrows = state => state.places.length > 0 && state.places.length < state.pick.names.length;
 function setupCalendarFilter(onChange) {
   const picked = CALENDAR_PICKS.map((pick) => {
-    const state = { pick, value: readSavedPick(pick) };
-    d3.select(pick.select).on('change', function () {
-      state.value = this.value;
-      writeSavedPick(pick, state.value);
-      onChange();
-    }).selectAll('option').data([{ value: '', text: pick.all }].concat(pick.names.map((text, k) => ({ value: String(k), text }))))
-      .join('option').attr('value', d => d.value).text(d => d.text);
-    d3.select(pick.select).property('value', state.value);
+    const state = { pick, places: readSavedPick(pick) };
+    const keep = (places) => {
+      state.places = places;
+      writeSavedPick(pick, places);
+      show(places);
+    };
+    const show = CALENDAR_CONTROLS[pick.control](pick, (places) => { keep(places); onChange(); });
+    show(state.places);
+    state.reset = () => keep([]);
     return state;
   });
-  const reset = () => {
-    for (const state of picked) {
-      state.value = '';
-      writeSavedPick(state.pick, '');
-      d3.select(state.pick.select).property('value', '');
-    }
+  return {
+    filter: days => days.filter(day => picked.every(state => !pickNarrows(state) || state.places.includes(state.pick.of(day)))),
+    active: () => picked.filter(pickNarrows).length,
+    reset: () => { for (const state of picked) state.reset(); },
   };
-  return { filter: days => days.filter(day => picked.every(state => state.value === '' || state.pick.of(day) === +state.value)), active: () => picked.filter(state => state.value !== '').length, reset };
 }
 
 // The filters' panel: shut until its button is pressed, and as it was left on
