@@ -127,17 +127,29 @@
   .embed .no-data{position:static;height:100vh}
   .match-window{fill:var(--violet);fill-opacity:.05;pointer-events:none}
   #chart{position:relative}   /* its height is set to fit the window (fitChartsToWindow) */
-  /* Under the chart, side by side: the weekday bars, a small block of five
-     bars, one per weekday, over the same days the chart draws; and the daily
-     bars, one a day of the period, in the room that is left. With less room
-     than both want the weekday bars give way first, down to their least
-     width; in a window narrower still the daily bars go under them. Both may
-     shrink under the width of the svg they hold, which is then redrawn to fit. */
-  .under-chart{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 28px}
-  .weekday,.daily{display:flex;flex-direction:column;gap:2px;min-width:0;margin:8px 0 6px;font-family:var(--mono);font-size:11.5px}
-  .weekday{flex:1000 1 300px;max-width:460px}   /* takes the spare room first, up to its full width */
-  .daily{flex:1 1 320px;margin-top:calc(8px - var(--daily-lift,0px))}   /* --daily-lift: set by fitChartsToWindow beside the weekday bars */
-  .weekday-head,.daily-head{display:flex;align-items:center;justify-content:space-between;gap:12px;height:20px}
+  /* The three charts (views): the big one on top, the full width, and the
+     other two side by side under it (placeViews). Under it, with less room
+     than both want, the weekday bars give way first, down to their least
+     width, as they take only five bars; in a window narrower still the second
+     goes under the first. Each may shrink under the width of the svg it holds,
+     which is then redrawn to fit. */
+  .views{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 28px}
+  .view{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .view.main{flex:1 1 100%}
+  .view.side{flex:1 1 320px;margin:8px 0 6px;margin-top:calc(8px - var(--view-lift,0px))}   /* --view-lift: set by fitChartsToWindow under the overlay */
+  .view.side.weekday{flex:1000 1 300px;max-width:460px}   /* takes the spare room first, up to its full width */
+  .weekday,.daily{font-family:var(--mono);font-size:11.5px}
+  /* Over the overlay's svg, whose box is positioned: the second chart under it rises into that svg's bottom row. */
+  .view-head{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;height:20px}
+  .view-title{display:flex;align-items:center;gap:4px;min-width:0}
+  /* The handle: dragged onto another chart it swaps the two; clicked on one under the top, that one goes on top. */
+  .view-grip{flex:none;width:18px;height:18px;padding:0;border:0;border-radius:4px;background:none;color:var(--faint);font:14px/18px var(--sans);cursor:grab;touch-action:none;user-select:none}
+  .view-grip:hover{color:var(--accent);background:rgba(134,118,255,.1)}
+  .view-grip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .view.dragging{opacity:.45}
+  .view.drop-target{outline:2px dashed var(--accent);outline-offset:3px;border-radius:6px}
+  .view-ghost{position:fixed;z-index:20;pointer-events:none;padding:3px 8px;border-radius:6px;background:var(--accent);color:var(--panel);font:600 11.5px var(--sans);white-space:nowrap;box-shadow:var(--shadow)}
+  body.view-dragging,body.view-dragging *{cursor:grabbing !important}
   /* A choice of one among a few, in the look of the chart's log pill. */
   .segmented{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
   .segmented button{padding:2px 8px;font:600 10px var(--sans);text-transform:uppercase;letter-spacing:.5px;color:var(--muted);background:rgba(219,223,241,.45);border:0;border-left:1px solid var(--border);cursor:pointer;user-select:none}
@@ -185,7 +197,7 @@
   /* Laid out off screen rather than display:none, so the hidden histograms
      still measure their real size when they draw. */
   .embed .toolbar,.embed .filters{position:absolute;left:-10000px;top:0;width:900px;visibility:hidden}
-  .embed .scale-toggle,.embed .weekday,.embed .daily{display:none}
+  .embed .scale-toggle,.embed .weekday,.embed .daily,.embed .view-head{display:none}
   /* The widget's other two charts label at 8-9px; the embedded chart matches. */
   .embed .axis text,.embed .now-label,.embed .annotation text{font-size:9px}
   .embed .line-label,.embed .today-label,.embed .extended-label{font-size:9.5px}
@@ -329,21 +341,24 @@
         </div>
       </div>
     </div>
-    <div id="chart">
-      <div class="no-data" id="no-data" hidden></div>
-      <button type="button" class="scale-toggle" id="scale-toggle" aria-pressed="true" title="Switch the vertical axis between a symmetric log scale and a linear one">log</button>
-    </div>
-    <div class="under-chart">
-      <div class="weekday" title="Each weekday over the days the chart shows: the average or the median of the days' values, or how many were up and down.">
-        <div class="weekday-head">
-          <span class="metric-name" id="weekday-name"></span>
+    <div class="views" id="views">
+      <div class="view overlay" data-view="overlay">
+        <div class="view-head"><span class="view-title"><button type="button" class="view-grip" aria-label="Move this chart">⠿</button><span class="metric-name">Change vs prev close by minute</span></span></div>
+        <div id="chart">
+          <div class="no-data" id="no-data" hidden></div>
+          <button type="button" class="scale-toggle" id="scale-toggle" aria-pressed="true" title="Switch the vertical axis between a symmetric log scale and a linear one">log</button>
+        </div>
+      </div>
+      <div class="view weekday" data-view="weekday" title="Each weekday over the days the chart shows: the average or the median of the days' values, or how many were up and down.">
+        <div class="view-head">
+          <span class="view-title"><button type="button" class="view-grip" aria-label="Move this chart">⠿</button><span class="metric-name" id="weekday-name"></span></span>
           <div class="segmented" id="weekday-stat" role="group" aria-label="What the weekday bars show"></div>
         </div>
         <div id="weekday-chart"></div>
       </div>
-      <div class="daily">
-        <div class="daily-head">
-          <span class="metric-name" id="daily-name" title="One bar a day, from the period's first day to its last. ⌘/Ctrl + scroll zooms this chart, ⌘/Ctrl + drag slides it; the period and the filters stay as they are. Every other week is shaded. Days the other filters leave out of the chart are pale. A hollow bar is not final yet: today so far, or the latest pre-market or after-hours price."></span>
+      <div class="view daily" data-view="daily">
+        <div class="view-head">
+          <span class="view-title"><button type="button" class="view-grip" aria-label="Move this chart">⠿</button><span class="metric-name" id="daily-name" title="One bar a day, from the period's first day to its last. ⌘/Ctrl + scroll zooms this chart, ⌘/Ctrl + drag slides it; the period and the filters stay as they are. Every other week is shaded. Days the other filters leave out of the chart are pale. A hollow bar is not final yet: today so far, or the latest pre-market or after-hours price."></span></span>
         </div>
         <div id="daily-chart"></div>
       </div>
@@ -1477,7 +1492,7 @@ const WEEKDAY_VALUE_CAP = 7;             // px the value's digits stand over the
 const WEEKDAY_VALUE_ROOM = WEEKDAY_VALUE_GAP + WEEKDAY_VALUE_CAP + 4;   // px kept at the top and the bottom of the plot for the values past the bars' ends
 const UNDER_CHART_HEIGHT = 126;          // px the weekday bars and the daily bars stand at the least, side by side
 const UNDER_CHART_FULL_HEIGHT = 300;     // and at the most, in a window with the room (fitChartsToWindow)
-const DAILY_LIFT = 26;                   // px the daily bars rise over the weekday bars beside them: the row of the chart's scale button, empty right of the button
+const VIEW_LIFT = 26;                    // px the second chart under the overlay rises over the first: the row of the overlay's scale button, empty right of the button
 const WEEKDAY_NAME_ROW = 16;             // px from the plot's bottom to the weekday names' baseline
 const WEEKDAY_COUNT_ROW = 30;            // and to the day counts' baseline
 class WeekdayBarChart extends ChartBase {
@@ -2585,43 +2600,130 @@ if (EMBED) {
 // paddings. In a window too short for the least heights the page scrolls the
 // rest. The bars grow only side by side: one over the other, in a narrow
 // window, they keep their least height and the chart takes what is left, as
-// it does when they are hidden. Side by side the daily bars also rise by
-// DAILY_LIFT into the row under the chart's time axis, which holds only the
+// it does when they are hidden. Side by side under the overlay the second also rises by
+// VIEW_LIFT into the row under the overlay's time axis, which holds only the
 // scale button at its left end (the user, same day, an arrow at that row:
 // "there is still a space, I want this space utilized"); their foot stays
 // level with the weekday bars'. On a phone or a tablet (a touch-first screen)
 // the chart keeps its full height, the bars their least, and the page
 // scrolls, as it always did: a short chart that narrow crowds its notes. The
 // window's size is the layout viewport's, which a pinch zoom leaves alone.
+// The three charts' places (the user, 2026-12-02: "can we make it possible to
+// drag around the views of these three chart, so we can make one chart main
+// view enlarged when we need to put some operations over it, like zoomin, zoom
+// out etc"): one on top, the full width, and two side by side under it. Each
+// has a handle (⠿) in its head: dragged onto another chart it swaps the two;
+// clicked, or Enter or Space, on one of the two under the top, that one swaps
+// with the top. The place sets the size: the top one gets the chart's height,
+// the two under it the bars' (fitChartsToWindow). The order is kept; the
+// desktop widget shows the overlay alone, as before.
+const VIEW_IDS = ['overlay', 'weekday', 'daily'];   // top first; as they always were
+const VIEW_ORDER_STORAGE_KEY = 'tqqq-intraday-views';
+const VIEW_DRAG_START = 4;               // px a handle moves before a press is a drag
+function readSavedViewOrder() {
+  if (EMBED) return VIEW_IDS;
+  try {
+    const saved = JSON.parse(localStorage.getItem(VIEW_ORDER_STORAGE_KEY));
+    return Array.isArray(saved) && saved.length === VIEW_IDS.length && VIEW_IDS.every(id => saved.includes(id)) ? saved : VIEW_IDS;
+  } catch { return VIEW_IDS; }
+}
+let viewOrder = readSavedViewOrder();
+// Each chart in its place: in that order in the row, so the tab order follows, and the top one marked.
+function placeViews() {
+  const focused = document.activeElement;
+  document.getElementById('views').append(...viewOrder.map(viewBlock));
+  if (focused && focused !== document.activeElement && document.contains(focused)) focused.focus({ preventScroll: true });   // a move takes the focus off
+  viewOrder.map((id, place) => d3.select(viewBlock(id)).classed('main', place === 0).classed('side', place > 0)
+    .select('.view-grip').attr('title', place === 0 ? 'Drag onto another chart to swap the two.' : 'Drag onto another chart to swap the two, or click to put this one on top.'));
+}
+function swapViews(a, b, redraw) {
+  viewOrder = viewOrder.map(id => (id === a ? b : id === b ? a : id));
+  try { localStorage.setItem(VIEW_ORDER_STORAGE_KEY, JSON.stringify(viewOrder)); } catch { /* storage unavailable */ }
+  placeViews();
+  redraw();
+}
+// The handles. A press that moves VIEW_DRAG_START px is a drag: the chart dims, its name follows the pointer, the
+// chart under the pointer is outlined, and the release there swaps the two. Escape, or a release on no other
+// chart, leaves them. A press that does not move is a click, as Enter and Space are.
+function setupViewHandles(redraw) {
+  let dragged = false;   // the click that follows a drag's release is no click
+  d3.selectAll('.view-grip').on('click', function () {
+    if (dragged) { dragged = false; return; }
+    const id = this.closest('.view').dataset.view;
+    if (viewOrder.indexOf(id) > 0) swapViews(id, viewOrder[0], redraw);
+  }).on('pointerdown', function (event) {
+    if (event.button !== 0) return;
+    const grip = this, from = grip.closest('.view').dataset.view, x0 = event.clientX, y0 = event.clientY;
+    let ghost = null, target = null;
+    dragged = false;
+    grip.setPointerCapture(event.pointerId);
+    const targetAt = (x, y) => { const view = document.elementFromPoint(x, y)?.closest('.view'); return view && view.dataset.view !== from ? view.dataset.view : null; };
+    const showTarget = () => d3.selectAll('.view').classed('drop-target', function () { return this.dataset.view === target; });
+    const move = (e) => {
+      if (!ghost && Math.hypot(e.clientX - x0, e.clientY - y0) < VIEW_DRAG_START) return;
+      if (!ghost) {
+        ghost = d3.select('body').classed('view-dragging', true).append('div').attr('class', 'view-ghost').text(viewBlock(from).querySelector('.metric-name').textContent);
+        d3.select(viewBlock(from)).classed('dragging', true);
+      }
+      ghost.style('left', `${e.clientX + 12}px`).style('top', `${e.clientY + 12}px`);
+      target = targetAt(e.clientX, e.clientY);
+      showTarget();
+    };
+    const end = (swap) => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', release);
+      grip.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('keydown', escape);
+      if (!ghost) return;
+      dragged = true;
+      ghost.remove();
+      d3.select('body').classed('view-dragging', false);
+      d3.select(viewBlock(from)).classed('dragging', false);
+      const to = target;
+      target = null;
+      showTarget();
+      if (swap && to) swapViews(from, to, redraw);
+    };
+    const release = () => end(true), cancel = () => end(false);
+    const escape = (e) => { if (e.key === 'Escape') end(false); };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', release);
+    grip.addEventListener('pointercancel', cancel);
+    window.addEventListener('keydown', escape);
+  });
+}
 const CHART_FULL_HEIGHT = chart.svgHeight();
 const CHART_MIN_HEIGHT = 360;
 const TOUCH_FIRST = window.matchMedia('(pointer: coarse)').matches;
+const VIEW_CHARTS = { overlay: chart, weekday: weekdayChart, daily: dailyChart };
 const UNDER_CHARTS = [weekdayChart, dailyChart];
+const viewBlock = id => document.querySelector(`.view[data-view="${id}"]`);
+const viewBox = id => document.querySelector(VIEW_CHARTS[id].container());
+// The heights by place (viewOrder): the top one the chart's, the two under it the bars'.
 function fitChartsToWindow() {
-  const chartBox = document.getElementById('chart');
   const heightOf = element => element.getBoundingClientRect().height;
-  const [weekdayBox, dailyBox] = UNDER_CHARTS.map(bars => document.querySelector(bars.container()));
-  const weekdayBlock = weekdayBox.parentNode.getBoundingClientRect(), dailyBlock = dailyBox.parentNode.getBoundingClientRect();
-  // The rows the bars take: none while hidden (no history yet), one side by side, two one over the other.
-  // Told by the blocks' sides: the daily bars' rise moves their top, never their left.
-  const rows = dailyBlock.height === 0 ? 0 : dailyBlock.left >= weekdayBlock.right ? 1 : 2;
+  const [top, ...under] = viewOrder;
+  // The rows the two under the top take: none while hidden (the bars, with no history yet), one side by side, two
+  // one over the other. Told by the blocks' sides: the second one's rise moves its top, never its left.
+  const shown = under.filter(id => heightOf(viewBlock(id)) > 0), blocks = shown.map(id => viewBlock(id).getBoundingClientRect());
+  const rows = blocks.length === 0 ? 0 : blocks.length === 1 || blocks[1].left >= blocks[0].right ? 1 : 2;
   const grow = rows === 1 && !TOUCH_FIRST;
-  const lift = rows === 1 ? DAILY_LIFT : 0;
-  const rest = heightOf(document.querySelector('.wrap')) - heightOf(chartBox) - rows * heightOf(weekdayBox);
+  const lift = rows === 1 && blocks.length === 2 && top === 'overlay' ? VIEW_LIFT : 0;
+  const rest = heightOf(document.querySelector('.wrap')) - heightOf(viewBox(top)) - (rows ? rows * heightOf(viewBox(shown[0])) : 0);
   const spare = document.documentElement.clientHeight - rest - CHART_MIN_HEIGHT - rows * UNDER_CHART_HEIGHT;
   const chartRange = CHART_FULL_HEIGHT - CHART_MIN_HEIGHT, underRange = grow ? UNDER_CHART_FULL_HEIGHT - UNDER_CHART_HEIGHT : 0;
   const part = Math.max(0, Math.min(1, spare / (chartRange + underRange)));   // of the way from the least heights to the full ones
   const chartHeight = TOUCH_FIRST ? CHART_FULL_HEIGHT : Math.floor(CHART_MIN_HEIGHT + part * chartRange);
   const underHeight = Math.floor(UNDER_CHART_HEIGHT + part * underRange);
   // The heights are held on the boxes too, before the first draw, so the page does not jump when the charts arrive.
-  chartBox.style.minHeight = `${chartHeight}px`;
-  chart.svgHeight(chartHeight);
-  d3.select(dailyBox.parentNode).style('--daily-lift', `${lift}px`);
-  [[weekdayBox, weekdayChart, underHeight], [dailyBox, dailyChart, underHeight + lift]].map(([box, bars, height]) => {
-    d3.select(box).style('min-height', `${height}px`);
-    return bars.svgHeight(height);
+  viewOrder.map((id, place) => {
+    const lifted = place === 2 ? lift : 0, height = place === 0 ? chartHeight : underHeight + lifted;
+    d3.select(viewBlock(id)).style('--view-lift', `${lifted}px`);
+    d3.select(viewBox(id)).style('min-height', `${height}px`);
+    return VIEW_CHARTS[id].svgHeight(height);
   });
 }
+placeViews();   // embedded too: the overlay, alone there, takes the full width as the top one
 if (!EMBED) {
   fitChartsToWindow();
   // Refit when the window changes, and when the toolbar or the filters' panel
@@ -2631,6 +2733,9 @@ if (!EMBED) {
     fitChartsToWindow();
     [chart, ...UNDER_CHARTS].filter(drawn => drawn.data()).map(drawn => drawn.render());
   };
+  // Two charts swapped: each box still has the height of its old place until it is drawn again, which the room
+  // left over is read from, so a second fit after the first draw reads it right.
+  setupViewHandles(() => { refit(); refit(); });
   window.addEventListener('resize', refit);
   // The toolbar's row and the filters' panel: either changing height changes what is left for the charts.
   const rows = new ResizeObserver(refit);
