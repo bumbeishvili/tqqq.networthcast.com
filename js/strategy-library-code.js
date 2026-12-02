@@ -5632,8 +5632,10 @@ ${TM_CHART_ROW}`,
 // and high, cash). With $80K and $3K a month 43.8% a year, max drawdown 45.9% (before: 29.8%, 31.4%). Since 30 November
 // 2026 the user's next pick on that map, with TQQQ's closes frozen ("set this as default"): TQQQ's closes, SOXX between
 // trades. 36.7% a year, max drawdown 29.5%. Told that QQQ's closes with SOXX made 38.5% with the same drawdown, the user
-// kept TQQQ's.
-CODE[57] = withDefaults(CODE[57], { name: "Bare Turnaround day", defaults: { tmDay: 5, tmLevels: "close", tmSignal: "tqqq", park: "soxx" } });
+// kept TQQQ's. Since 2 December 2026 the user's pick on that map fitted at a 0.1% trading cost and shipped at 0.02% ("set
+// this as default"): QQQ's prior-day low and high, QLD between trades (Friday, two days a switch, as before); 36.5% a
+// year, max drawdown 48.7% on that map ($100K once; TQQQ's closes with SOXX 26.5%, 37.7%).
+CODE[57] = withDefaults(CODE[57], { name: "Bare Turnaround day", defaults: { tmDay: 5, tmLevels: "hl", tmSignal: "qqq", park: "qld" } });
 
 // #58 Bare credit veto: the NFCI rule of #44, #47 and their children as the whole strategy: TQQQ,
 // and another fund while the index reads above the level. No price rule lifts it early (#44's "crash
