@@ -104,7 +104,9 @@ const PICKS = [
       /after 9 closes in a row above a line 51% of the way from the median down/, /Buy-back line: 33% below the median\./,
       /That buy is sold back to GLD if the price falls 7% under its buy price, and it can happen twice per sold-out stretch\./,
       /a close back under it sells everything to GLD/, /Every number above is a setting\.$/] },
+  // #88 moved on 2 December 2026 (QLD, 3.5%, 0.1%); #108 was made from it at TQQQ, 2.5% and 0% (`fromAt`).
   { n: 108, from: 88, name: '84-25 - Bare Distance from the high', fromName: 'Bare Distance from the high', tips: [],
+    fromAt: { signal: 'tqqq', outPct: 2.5, backPct: 0 },
     moved: { signal: 'soxl', outPct: 39, window: 90, backPct: 19, park: 'gld' },
     map: '32.8%, 54.4%', before: '25.9%, 99.5%', lump: '31.3%, 58.1%', since2010: '33.8%, 43.8%',
     rules: [/Holds TQQQ while SOXL is within 39% of its highest close of the last 90 days\./, /GLD/, /19%/] },
@@ -116,7 +118,9 @@ const PICKS = [
     moved: { signal: 'spy', buyAt: 0.24, sellAt: 0.544, splitDays: true },
     map: '39.0%, 53.0%', before: '33.3%, 95.7%', lump: '35.1%, 53.1%', since2010: '47.3%, 44.6%',
     rules: [/Buy SOXL: SPY closes in the bottom 0\.24 of its day’s range/, /SPY closes above 0\.544 of its range, into GLD/, /SPY’s highs and lows, which start in January 1993\. Before them it holds GLD/] },
+  // #85's level moved to 21.2 on 2 December 2026; #113 was made from it at 21.5 (`fromAt`).
   { n: 113, from: 85, name: '84-25 - Bare Run-up switch', fromName: 'Bare Run-up switch', tips: [],
+    fromAt: { level: 21.5 },
     moved: { signal: 'sso', count: 4, shortest: 140, longest: 252, level: 27.5, fund: 'qid', park: 'gld', mixed: 'tqqq' },
     map: '41.0%, 51.6%', before: '27.1%, 99.0%', lump: '38.2%, 54.2%', since2010: '31.2%, 51.6%',
     rules: [/SSO .* 140, 177, 215 and 252 trading days back/, /27\.5% above all 4: QID/, /Above some: TQQQ/, /Above none: GLD/] },

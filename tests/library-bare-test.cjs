@@ -23,17 +23,17 @@ const { moneyWeightedCAGR } = require('../js/metrics.js');
 // The ones the user has fitted on the map of 2010-2025: their picks as defaults, "test" out of the name, the old name
 // kept as a former name; the map's measure ($80K and $3K a month) at the pick and at the textbook settings before.
 const FITTED = {
-  84: { name: 'Bare Return switch', was: 'Time-series momentum', defaults: { fund: 'sqqq', signal: 'brkb', lookback: 38, level: 6, hurdle: false, park: 'tqqq', splitDays: true }, map: '83.0%, 69.9%',
+  84: { name: 'Bare Return switch', was: 'Time-series momentum', defaults: { fund: 'sqqq', signal: 'brkb', lookback: 38, level: 5.9, hurdle: false, park: 'tqqq', splitDays: true }, map: '85.2%, 69.9%',
     textbook: { fund: 'tqqq', signal: 'qqq', lookback: 252, level: 0, hurdle: false, park: 'cash', splitDays: true }, before: '30.3%, 72.5%' },
-  86: { name: 'Bare Risk-adjusted return switch', was: 'Risk-adjusted momentum', defaults: { fund: 'tqqq', signal: 'soxx', window: 28, level: -0.9, lessCash: false, park: 'brkb' }, map: '46.9%, 42.7%',
+  86: { name: 'Bare Risk-adjusted return switch', was: 'Risk-adjusted momentum', defaults: { fund: 'soxs', signal: 'brkb', window: 50, level: 3.2, lessCash: false, park: 'soxl', splitDays: false }, map: '109.1%, 80.4%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 126, level: 0.5, lessCash: false, park: 'cash' }, before: '26.5%, 70.5%' },
-  87: { name: 'Bare Steady-climb switch', was: 'Smooth momentum', defaults: { fund: 'gld', signal: 'spxl', window: 280, level: 16.5, upShare: 54, park: 'soxl' }, map: '81.7%, 73.4%',
+  87: { name: 'Bare Steady-climb switch', was: 'Smooth momentum', defaults: { fund: 'soxs', signal: 'brkb', window: 46, level: 8.5, upShare: 38, park: 'soxl', splitDays: false }, map: '108.5%, 80.4%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 252, level: 0, upShare: 52, park: 'cash' }, before: '25.1%, 72.5%' },
-  88: { name: 'Bare Distance from the high', defaults: { signal: 'tqqq', outPct: 2.5, window: 2, backPct: 0, park: 'soxl' }, map: '77.4%, 59.5%',
+  88: { name: 'Bare Distance from the high', defaults: { signal: 'qld', outPct: 3.5, window: 2, backPct: 0.1, park: 'soxl' }, map: '75.2%, 56.4%',
     textbook: { signal: 'qqq', outPct: 10, window: 252, backPct: 7, park: 'cash' }, before: '23.8%, 56.8%' },
-  89: { name: 'Bare Short-term reversal', defaults: { fund: 'soxl', signal: 'tqqq', days: 4, level: -8, park: 'spxl' }, map: '63.9%, 45.7%',
+  89: { name: 'Bare Short-term reversal', defaults: { fund: 'soxl', signal: 'tqqq', days: 4, level: -7.6, park: 'tqqq' }, map: '74.4%, 64.5%',
     textbook: { fund: 'tqqq', signal: 'qqq', days: 5, level: -3, park: 'qqq' }, before: '29.7%, 37.2%' },
-  85: { name: 'Bare Run-up switch', was: 'Momentum vote', defaults: { fund: 'tqqq', signal: 'soxx', shortest: 294, longest: 440, count: 2, level: 21.5, when: 'day', park: 'soxl', mixed: 'sqqq', splitDays: false }, map: '92.4%, 64.0%',
+  85: { name: 'Bare Run-up switch', was: 'Momentum vote', defaults: { fund: 'tqqq', signal: 'soxx', shortest: 294, longest: 440, count: 2, level: 21.2, when: 'day', park: 'soxl', mixed: 'sqqq', splitDays: false }, map: '97.3%, 64.0%',
     textbook: { fund: 'tqqq', signal: 'qqq', shortest: 63, longest: 252, count: 4, level: 0, when: 'month', park: 'cash', mixed: 'split', splitDays: true }, before: '32.4%, 69.9%' },
   90: { name: 'Bare Volatility switch', defaults: { fund: 'gld', signal: 'gld', window: 320, level: 15.5, park: 'soxl' }, map: '74.5%, 54.3%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 20, level: 25, park: 'qqq' }, before: '39.5%, 65.9%' },
@@ -189,9 +189,9 @@ const switches = (n, name, readingOf, intoOk, outOk, tol, settings, fund = 'TQQQ
   ck(`#${n} ${name}: each of the ${count} switches comes where its reading allows`, count > 0 && offSwitch.length === 0, offSwitch.slice(0, 3).join(' | '));
 };
 const ONE_CLOSE = { splitDays: false };   // a park fund: the switch at one close, so the holding is read on the reading's row
-// The pick since 30 November 2026: SQQQ while BRKB's 38-day return is above 6%, the short rate not added (the level is
-// 6 on every row); the switch at one close, so the holding is read on its row.
-threshold(84, 'time-series momentum (the pick: SQQQ while BRKB\'s 38-day return is above 6%)', i => simpleRet(data.brkb, i, 38), (x, level) => near(level, 6, 1e-9) && x > 6, 1e-9, ONE_CLOSE, 'SQQQ');
+// The pick since 2 December 2026: SQQQ while BRKB's 38-day return is above 5.9%, the short rate not added (the level is
+// 5.9 on every row); the switch at one close, so the holding is read on its row.
+threshold(84, 'time-series momentum (the pick: SQQQ while BRKB\'s 38-day return is above 5.9%)', i => simpleRet(data.brkb, i, 38), (x, level) => near(level, 5.9, 1e-9) && x > 5.9, 1e-9, ONE_CLOSE, 'SQQQ');
 threshold(84, 'time-series momentum (the textbook rule)', i => simpleRet(Q, i, 252), (x, level) => x > level, 1e-9, FITTED[84].textbook);
 // The pick: over 2 days, the short rate's average over them taken off each day's return first.
 const rateOver = (i, W) => { let s = 0; for (let k = i - W + 1; k <= i; k++) s += isFinite(data.shortRate[k]) ? data.shortRate[k] / 100 / 252 : 0; return s / W; };
@@ -201,16 +201,19 @@ const rateOver = (i, W) => { let s = 0; for (let k = i - W + 1; k <= i; k++) s +
 // in size must match to 1e-6 of it, a larger one in sign. The holding check is exact on every row either way.
 const sameNearLevels = (mine, theirs) => (mine === null || theirs === null) ? mine === theirs
   : Math.abs(mine) < 100 ? Math.abs(mine - theirs) <= 1e-6 * Math.max(1, Math.abs(mine)) : Math.sign(mine) === Math.sign(theirs);
-threshold(86, 'risk-adjusted momentum (the pick: TQQQ while SOXX\'s 28-day steadiness is above −0.9)', i => { const s = stats(SOXX, i, 28); return s.sd > 0 ? s.m / s.sd * Math.sqrt(252) : null; }, (x, level) => x !== null && x > level, 1e-6, ONE_CLOSE, 'TQQQ', sameNearLevels);
+// The pick since 2 December 2026: SOXS while BRKB's 50-day steadiness is above 3.2, SOXL otherwise, at one close.
+threshold(86, 'risk-adjusted momentum (the pick: SOXS while BRKB\'s 50-day steadiness is above 3.2)', i => { const s = stats(data.brkb, i, 50); return s.sd > 0 ? s.m / s.sd * Math.sqrt(252) : null; }, (x, level) => x !== null && x > level, 1e-6, ONE_CLOSE, 'SOXS', sameNearLevels);
+// The pick of 1 December 2026, set by hand: TQQQ while SOXX's 28-day steadiness is above −0.9, BRKB otherwise.
+threshold(86, 'risk-adjusted momentum (the 1 December pick)', i => { const s = stats(SOXX, i, 28); return s.sd > 0 ? s.m / s.sd * Math.sqrt(252) : null; }, (x, level) => x !== null && x > level, 1e-6, { ...ONE_CLOSE, fund: 'tqqq', signal: 'soxx', window: 28, level: -0.9, park: 'brkb' }, 'TQQQ', sameNearLevels);
 // The pick before it (28 November 2026), set by hand: SPXL while SOXX's 2-day ratio less the short rate is above −2.
-threshold(86, 'risk-adjusted momentum (the 28 November pick)', i => { const s = stats(SOXX, i, 2); return s.sd > 0 ? (s.m - rateOver(i, 2)) / s.sd * Math.sqrt(252) : null; }, (x, level) => x !== null && x > level, 1e-6, { ...ONE_CLOSE, fund: 'spxl', window: 2, level: -2, lessCash: true, park: 'soxl' }, 'SPXL', sameNearLevels);
+threshold(86, 'risk-adjusted momentum (the 28 November pick)', i => { const s = stats(SOXX, i, 2); return s.sd > 0 ? (s.m - rateOver(i, 2)) / s.sd * Math.sqrt(252) : null; }, (x, level) => x !== null && x > level, 1e-6, { ...ONE_CLOSE, fund: 'spxl', signal: 'soxx', window: 2, level: -2, lessCash: true, park: 'soxl' }, 'SPXL', sameNearLevels);
 threshold(86, 'risk-adjusted momentum (the textbook rule)', i => { const s = stats(Q, i, 126); return s.m / s.sd * Math.sqrt(252); }, (x, level) => x > level, 1e-9, FITTED[86].textbook);
 const upShareOf = (px, i, W) => { let up = 0; for (let k = i - W + 1; k <= i; k++) if (px[k] > px[k - 1]) up++; return up / W * 100; };
-threshold(87, 'smooth momentum (the pick: GLD while SPXL\'s 280-day return is above 16.5% with more than 54% up days)', i => upShareOf(data.spxl, i, 280), (x, level, i) => x > level && simpleRet(data.spxl, i, 280) > 16.5, 1e-9, ONE_CLOSE, 'GLD');
+threshold(87, 'smooth momentum (the pick: SOXS while BRKB\'s 46-day return is above 8.5% with more than 38% up days)', i => upShareOf(data.brkb, i, 46), (x, level, i) => x > level && simpleRet(data.brkb, i, 46) > 8.5, 1e-9, ONE_CLOSE, 'SOXS');
 threshold(87, 'smooth momentum (the textbook rule)', i => upShareOf(Q, i, 252), (x, level, i) => x > level && simpleRet(Q, i, 252) > 0, 1e-9, FITTED[87].textbook);
-switches(88, 'distance from the high (the pick: out after a close 2.5% under the one before, back at or over it)', i => (1 - T[i] / Math.max(T[i - 1], T[i])) * 100, x => x <= 0, x => x > 2.5, 1e-9, ONE_CLOSE);
+switches(88, 'distance from the high (the pick: out after a QLD close 3.5% under the one before, back within 0.1% of its 2-day high)', i => (1 - data.qld[i] / Math.max(data.qld[i - 1], data.qld[i])) * 100, x => x <= 0.1, x => x > 3.5, 1e-9, ONE_CLOSE);
 switches(88, 'distance from the high (the textbook rule)', i => { let m = 0; for (let k = i - 251; k <= i; k++) m = Math.max(m, Q[k]); return (1 - Q[i] / m) * 100; }, x => x <= 7, x => x > 10, 1e-9, FITTED[88].textbook);
-threshold(89, 'short-term reversal (the pick: SOXL while TQQQ\'s 4-day return is under −8%)', i => simpleRet(T, i, 4), (x, level) => x < level, 1e-9, ONE_CLOSE, 'SOXL');
+threshold(89, 'short-term reversal (the pick: SOXL while TQQQ\'s 4-day return is under −7.6%)', i => simpleRet(T, i, 4), (x, level) => x < level, 1e-9, ONE_CLOSE, 'SOXL');
 threshold(89, 'short-term reversal (the textbook rule)', i => simpleRet(Q, i, 5), (x, level) => x < level, 1e-9, { ...FITTED[89].textbook, ...ONE_CLOSE });
 threshold(90, 'volatility switch (the pick: GLD while GLD\'s 320-day volatility is under 15.5%)', i => stats(GLD, i, 320).sd * Math.sqrt(252) * 100, (x, level) => x < level, 1e-9, ONE_CLOSE, 'GLD');
 threshold(90, 'volatility switch (the textbook rule)', i => stats(Q, i, 20).sd * Math.sqrt(252) * 100, (x, level) => x < level, 1e-9, { ...FITTED[90].textbook, ...ONE_CLOSE });
@@ -303,7 +306,7 @@ const voteCheck = (name, settings, px, lookbacks, level, isCheck, mixed = 'split
   }
   ck(`#85 momentum vote (${name}): at each check the votes are the independent count and the share is the votes over the count`, off.length === 0, off.slice(0, 3).join(' | '));
 };
-voteCheck('the pick: TQQQ by SOXX up more than 21.5% over 294 and 440 days, SQQQ when only one, every close', undefined, data.soxx, [294, 440], 0.215, () => true, 'sqqq');
+voteCheck('the pick: TQQQ by SOXX up more than 21.2% over 294 and 440 days, SQQQ when only one, every close', undefined, data.soxx, [294, 440], 0.212, () => true, 'sqqq');
 voteCheck('the textbook rule', FITTED[85].textbook, Q, [63, 126, 189, 252], 0, monthEnd);
 // The ladder, at one close: the fund of the rung the volatility sat in at the last check at or before the row.
 const ladderCheck = (name, settings, px, W, L1, L2, funds, isCheck) => {

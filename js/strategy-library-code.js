@@ -8227,7 +8227,9 @@ ${btMixLoop(`          floorValue: floorAt(), share: value > 0 ? (sh[FUND] || 0)
 // The user's third pick on that map (30 November 2026, "set this as default"), with TQQQ frozen while out: SQQQ (GLD) while
 // BRKB's (SPY's) return over 38 days (552) is above 6% (28%), the short rate off (added), TQQQ while out (SOXL), two days
 // per switch as before. With $80K and $3K a month 83.0% a year, max drawdown 69.9% (85.4%, 73.7%); the map read 83.9%.
-CODE[84] = withDefaults(CODE[84], { name: "Bare Return switch", defaults: { fund: "sqqq", signal: "brkb", lookback: 38, level: 6, hurdle: false, park: "tqqq", splitDays: true } });
+// #84 above 5.9% (6%): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these three as default").
+CODE[84] = withDefaults(CODE[84], { name: "Bare Return switch", defaults: { fund: "sqqq", signal: "brkb", lookback: 38, level: 5.9, hurdle: false, park: "tqqq", splitDays: true } });
 // #86 and #87 (28 November 2026, "set these two"), six moved each, one trade per day kept on:
 //   #86: SPXL held (TQQQ) while SOXX's (QQQ's) return over 2 days (126), less the short rate (off), over its volatility
 //   is above −2 (0.5), SOXL while out (cash). With $80K and $3K a month on 2010-2025 67.8% a year, max drawdown 54.3%
@@ -8236,8 +8238,12 @@ CODE[84] = withDefaults(CODE[84], { name: "Bare Return switch", defaults: { fund
 //   those days were up days, SOXL while out (cash). 81.7%, 73.4% (25.1%, 72.5%; the map: 82.2%, 73.4% and 25.0%, 72.4%).
 // Since 1 December 2026 the user's next pick on the map ("set this as default"): TQQQ while SOXX's steadiness over 28
 // days is above −0.9, the Fed rate not taken off, BRKB while out (were SPXL, 2 days, −2, taken off, SOXL).
-CODE[86] = withDefaults(CODE[86], { name: "Bare Risk-adjusted return switch", defaults: { fund: "tqqq", signal: "soxx", window: 28, level: -0.9, lessCash: false, park: "brkb" } });
-CODE[87] = withDefaults(CODE[87], { name: "Bare Steady-climb switch", defaults: { fund: "gld", signal: "spxl", window: 280, level: 16.5, upShare: 54, park: "soxl" } });
+// #86 SOXS (TQQQ) while BRKB’s (SOXX’s) 50-day (28) steadiness is above 3.2 (−0.9), SOXL while out (BRKB), one close (two): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these three as default").
+CODE[86] = withDefaults(CODE[86], { name: "Bare Risk-adjusted return switch", defaults: { fund: "soxs", signal: "brkb", window: 50, level: 3.2, lessCash: false, park: "soxl", splitDays: false } });
+// #87 SOXS (GLD) while BRKB’s (SPXL’s) 46-day (280) return is above 8.5% (16.5%) with more than 38% (54%) up days, one close (two): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set this three as default").
+CODE[87] = withDefaults(CODE[87], { name: "Bare Steady-climb switch", defaults: { fund: "soxs", signal: "brkb", window: 46, level: 8.5, upShare: 38, park: "soxl", splitDays: false } });
 // #88 and #89 (28 November 2026, "set these two"), five moved each, one trade per day kept on:
 //   #88: the high read on TQQQ (QQQ) over 2 days (252), out more than 2.5% under it (10%), back within 0% (7%), SOXL
 //   while out (cash): out after a close 2.5% under the one before, back after a close at or over it. With $80K and $3K
@@ -8245,8 +8251,12 @@ CODE[87] = withDefaults(CODE[87], { name: "Bare Steady-climb switch", defaults: 
 //   55.8%: neither the start day nor the deposit day gives the map's 55.8).
 //   #89: SOXL held (TQQQ) while TQQQ's (QQQ's) 4-day (5) return is under −8% (−3%), SPXL otherwise (QQQ). 63.9%, 45.7%
 //   (29.7%, 37.2%; the map: 64.2%, 45.7% and 29.7%, 37.2%).
-CODE[88] = withDefaults(CODE[88], { name: "Bare Distance from the high", defaults: { signal: "tqqq", outPct: 2.5, window: 2, backPct: 0, park: "soxl" } });
-CODE[89] = withDefaults(CODE[89], { name: "Bare Short-term reversal", defaults: { fund: "soxl", signal: "tqqq", days: 4, level: -8, park: "spxl" } });
+// #88 read on QLD (TQQQ), out over 3.5% (2.5%) under its 2-day high, back within 0.1% (0%); #108 names all three: since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set this three as default").
+CODE[88] = withDefaults(CODE[88], { name: "Bare Distance from the high", defaults: { signal: "qld", outPct: 3.5, window: 2, backPct: 0.1, park: "soxl" } });
+// #89 under −7.6% (−8%), TQQQ otherwise (SPXL): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set this three as default").
+CODE[89] = withDefaults(CODE[89], { name: "Bare Short-term reversal", defaults: { fund: "soxl", signal: "tqqq", days: 4, level: -7.6, park: "tqqq" } });
 // #85, #90 and #91 (28 November 2026, "set these three as default"):
 //   #85, nine moved: a share in SOXS (TQQQ) equal to the share of SPY's (QQQ's) 2 lookbacks (4), 200 (63) to 550 (252)
 //   days, up more than 30% (0%), counted at every close (each month's last), the rest in SOXL (cash), a switch at one
@@ -8261,7 +8271,9 @@ CODE[89] = withDefaults(CODE[89], { name: "Bare Short-term reversal", defaults: 
 // The user's pick on the map of 2010-2025, 29 November 2026 ("set these two for 84-25 and bare versions"): SOXX's close
 // (SPY's) against 294 (200) and 440 (550) trading days back, 21.5% (30%); TQQQ when above both (SOXS), SQQQ when above
 // one (cash), SOXL when above neither. The map: 93.0% a year, max drawdown 64.0% (87.3%, 73.7%).
-CODE[85] = withDefaults(CODE[85], { name: "Bare Run-up switch", defaults: { fund: "tqqq", signal: "soxx", shortest: 294, longest: 440, count: 2, level: 21.5, when: "day", park: "soxl", mixed: "sqqq", splitDays: false } });
+// #85 more than 21.2% (21.5%); #111-#113 name their own level, and withRunUpSoxl keeps its 21.5: since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these three as default").
+CODE[85] = withDefaults(CODE[85], { name: "Bare Run-up switch", defaults: { fund: "tqqq", signal: "soxx", shortest: 294, longest: 440, count: 2, level: 21.2, when: "day", park: "soxl", mixed: "sqqq", splitDays: false } });
 // #111: the same rule with only SOXL and cash (the user, 29 November 2026, on their copy of #85: "this one has an
 // interesting edge ... I want just cash and soxl buy and out from the next day, no waiting ... create and I'll test"):
 // SOXL while SPY beats neither past close, cash when it beats one or both, every switch at one close.
