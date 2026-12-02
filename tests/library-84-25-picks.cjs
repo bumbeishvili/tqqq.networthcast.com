@@ -110,7 +110,9 @@ const PICKS = [
     moved: { signal: 'soxl', outPct: 39, window: 90, backPct: 19, park: 'gld' },
     map: '32.8%, 54.4%', before: '25.9%, 99.5%', lump: '31.3%, 58.1%', since2010: '33.8%, 43.8%',
     rules: [/Holds TQQQ while SOXL is within 39% of its highest close of the last 90 days\./, /GLD/, /19%/] },
+  // #95 moved on 2 December 2026 (cash, TQQQ, 17.2%); #109 was made from it at PSQ, SOXL and 17% (`fromAt`).
   { n: 109, from: 95, name: '84-25 - Bare Four-way rotation', fromName: 'Bare Four-way rotation', tips: [],
+    fromAt: { hold2: 'psq', hold3: 'soxl', level: 17 },
     moved: { lookback: 210, sig1: 'sso', sig2: 'spy', sig3: 'qld', hold3: 'soxx', hold4: 'spxl', level: -18.5, park: 'soxx', when: 'week', splitDays: true },
     map: '39.2%, 51.6%', before: '29.7%, 99.8%', lump: '38.3%, 51.6%', since2010: '32.1%, 51.2%',
     rules: [/SSO, SPY, QLD and QQQ .* 210 days/, /TQQQ while SSO leads, PSQ while SPY leads, SOXX while QLD leads, SPXL while QQQ leads/, /SOXX when even the leader is down 18\.5%/] },

@@ -8355,7 +8355,9 @@ CODE[97] = withDefaults(CODE[97], { name: "Bare Credit spread", defaults: { fund
 //   #99, four moved: SOXL bought (TQQQ) under an IBS of 0.208 (0.2; between the dropdown's steps, as the map picks, and
 //   the sidebar shows it in its place: customParamOptionsWithCurrent), GLD between trades (cash), a switch at one close.
 //   87.8%, 61.7% (51.3%, 42.2%; the map: 87.9%, 61.7% and 51.4%, 42.2%).
-CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: { lookback: 480, sig1: "soxx", sig2: "sso", hold2: "psq", sig3: "gld", sig4: "qqq", hold4: "sqqq", level: 17, park: "soxl", when: "day", splitDays: false } });
+// #95 since 2 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set these two as default"): cash while SSO leads (PSQ), TQQQ while GLD leads (SOXL), up more than 17.2% (17%).
+CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: { lookback: 480, sig1: "soxx", sig2: "sso", hold2: "cash", sig3: "gld", hold3: "tqqq", sig4: "qqq", hold4: "sqqq", level: 17.2, park: "soxl", when: "day", splitDays: false } });
 CODE[98] = withDefaults(CODE[98], { name: "Bare Short rate", defaults: { level: 0.2, park: "gld", splitDays: false } });
 CODE[99] = withDefaults(CODE[99], { name: "Bare IBS", defaults: { fund: "soxl", buyAt: 0.208, park: "gld", splitDays: false } });
 // #100, #101 and #102 (29 November 2026, "set these three as default"):
@@ -8406,7 +8408,7 @@ CODE[107] = withDefaults(CODE[107], { name: "Bare CUSUM", defaults: { signal: "q
 CODE[108] = withDefaults(CODE[88], { name: "84-25 - Bare Distance from the high", defaults: {
   signal: "soxl", outPct: 39, window: 90, backPct: 19, park: "gld" } });
 CODE[109] = withDefaults(CODE[95], { name: "84-25 - Bare Four-way rotation", defaults: {
-  lookback: 210, sig1: "sso", sig2: "spy", sig3: "qld", hold3: "soxx", hold4: "spxl", level: -18.5, park: "soxx", when: "week", splitDays: true } });
+  lookback: 210, sig1: "sso", sig2: "spy", hold2: "psq", sig3: "qld", hold3: "soxx", hold4: "spxl", level: -18.5, park: "soxx", when: "week", splitDays: true } });   // hold2 named since #95 moved it (2 December 2026)
 // #110: Bare IBS at the user's pick on the same map (the same day: "include this for 84-25"): SPY's day range (QQQ's),
 // buy under 0.24 (0.208), sell over 0.54 (0.8), a switch over two days (one close). The screenshot did not show the
 // map's numbers. SPY's highs and lows start on 29 January 1993 (QQQ's in October 1985).

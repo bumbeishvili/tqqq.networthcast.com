@@ -49,8 +49,8 @@ const FITTED = {
     textbook: { fund: 'tqqq', weeks: 8, rise: 0.3, park: 'cash' }, before: '32.7%, 81.5%' },
   97: { name: 'Bare Credit spread', defaults: { fund: 'gld', level: 2.14, park: 'tqqq' }, map: '47.3%, 60.1%',
     textbook: { fund: 'tqqq', level: 3, park: 'cash' }, before: '30.4%, 81.5%' },
-  95: { name: 'Bare Four-way rotation', defaults: { lookback: 480, sig1: 'soxx', sig2: 'sso', hold2: 'psq', sig3: 'gld', sig4: 'qqq', hold4: 'sqqq', level: 17, park: 'soxl', when: 'day', splitDays: false }, map: '101.9%, 54.3%',
-    textbook: { lookback: 126, sig1: 'qqq', sig2: 'spy', hold2: 'spxl', sig3: 'soxx', sig4: 'gld', hold4: 'gld', level: 0, park: 'cash', when: 'month', splitDays: true }, before: '22.4%, 88.8%' },
+  95: { name: 'Bare Four-way rotation', defaults: { lookback: 480, sig1: 'soxx', sig2: 'sso', hold2: 'cash', sig3: 'gld', hold3: 'tqqq', sig4: 'qqq', hold4: 'sqqq', level: 17.2, park: 'soxl', when: 'day', splitDays: false }, map: '94.7%, 46.8%',
+    textbook: { lookback: 126, sig1: 'qqq', sig2: 'spy', hold2: 'spxl', sig3: 'soxx', hold3: 'soxl', sig4: 'gld', hold4: 'gld', level: 0, park: 'cash', when: 'month', splitDays: true }, before: '22.4%, 88.8%' },   // hold3 named since the defaults moved it (2 December 2026)
   98: { name: 'Bare Short rate', defaults: { level: 0.2, park: 'gld', splitDays: false }, map: '39.7%, 55.0%',
     textbook: { level: 4, park: 'qld', splitDays: true }, before: '36.0%, 80.6%' },
   99: { name: 'Bare IBS', defaults: { fund: 'soxl', buyAt: 0.208, park: 'gld', splitDays: false }, map: '87.8%, 61.7%',
@@ -334,8 +334,8 @@ const rotationCheck = (name, settings, slots, L, level, park, isCheck) => {
   }
   ck(`#95 four-way rotation (${name}): the leader and the fund held are the independent ones on every row`, off.length === 0, off.slice(0, 3).join(' | '));
 };
-rotationCheck('the pick: SOXX/SSO/GLD/QQQ over 480 days at every close, up 17% or SOXL', undefined,
-  [[SOXX, 'SOXX', 'TQQQ'], [data.sso, 'SSO', 'PSQ'], [GLD, 'GLD', 'SOXL'], [Q, 'QQQ', 'SQQQ']], 480, 0.17, 'SOXL', () => true);
+rotationCheck('the pick: SOXX/SSO/GLD/QQQ over 480 days at every close, up 17.2% or SOXL', undefined,
+  [[SOXX, 'SOXX', 'TQQQ'], [data.sso, 'SSO', 'CASH'], [GLD, 'GLD', 'TQQQ'], [Q, 'QQQ', 'SQQQ']], 480, 0.172, 'SOXL', () => true);
 rotationCheck('the textbook rule', FITTED[95].textbook,
   [[Q, 'QQQ', 'TQQQ'], [SPY, 'SPY', 'SPXL'], [SOXX, 'SOXX', 'SOXL'], [GLD, 'GLD', 'GLD']], 126, 0, 'CASH', monthEnd);
 // CPPI: after each reset (a week's last close, or every close) the fund's share is the multiplier times the money
