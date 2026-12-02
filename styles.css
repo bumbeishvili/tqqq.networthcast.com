@@ -1373,7 +1373,7 @@
        a shade darker than the white table beside it. */
     background: transparent;
   }
-  .sl-era-table .sl-row-date td { font-size: calc(9px * var(--ui-scale)); color: var(--text-muted); }
+  .sl-era-table .sl-row-date td { font-size: calc(9px * var(--ui-scale)); color: var(--text-muted); white-space: normal; line-height: 1.3; }   /* a date wraps after its dash (eraTableHtml) */
   /* The global `table td` rule adds a border-bottom that the row-label <th>
      never gets, leaving separators short. Drop it and draw our own across both. */
   .sl-era-table td { border-bottom: 0; }

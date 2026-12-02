@@ -37,11 +37,11 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', shortest: 63, longest: 252, count: 4, level: 0, when: 'month', park: 'cash', mixed: 'split', splitDays: true }, before: '32.4%, 69.9%' },
   90: { name: 'Bare Volatility switch', defaults: { fund: 'gld', signal: 'gld', window: 320, level: 15.5, park: 'soxl' }, map: '74.5%, 54.3%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 20, level: 25, park: 'qqq' }, before: '39.5%, 65.9%' },
-  91: { name: 'Bare Volatility trend', defaults: { fund: 'soxl', signal: 'sso', shortDays: 13, longDays: 260, level: 1.02, park: 'gld', splitDays: false }, map: '79.6%, 52.9%',
+  91: { name: 'Bare Volatility trend', defaults: { fund: 'soxl', signal: 'brkb', shortDays: 550, longDays: 440, level: 1, park: 'gld', splitDays: true }, map: '89.7%, 63.7%',
     textbook: { fund: 'tqqq', signal: 'qqq', shortDays: 10, longDays: 60, level: 1, park: 'cash', splitDays: true }, before: '31.0%, 71.7%' },
-  92: { name: 'Bare Volatility ladder', was: 'Leverage ladder', defaults: { signal: 'soxx', window: 27, level1: 37.5, fundMid: 'soxs', level2: 41, fundHigh: 'soxx', when: 'week' }, map: '81.9%, 51.4%',
+  92: { name: 'Bare Volatility ladder', was: 'Leverage ladder', defaults: { signal: 'soxx', window: 27, level1: 37.8, fundMid: 'soxs', level2: 41, fundHigh: 'soxx', when: 'week' }, map: '86.9%, 51.4%',
     textbook: { signal: 'qqq', window: 20, level1: 20, fundMid: 'qld', level2: 35, fundHigh: 'qqq', when: 'day' }, before: '46.8%, 57.2%' },
-  93: { name: 'Bare Drift against drag', defaults: { fund: 'soxl', signal: 'soxx', driftDays: 220, lessRate: true, multiple: 3.2, varDays: 3, park: 'gld', splitDays: false }, map: '67.0%, 44.8%',
+  93: { name: 'Bare Drift against drag', defaults: { fund: 'gld', signal: 'qqq', driftDays: 550, lessRate: true, multiple: 3.9, varDays: 460, park: 'soxl', splitDays: false }, map: '92.5%, 72.5%',
     textbook: { fund: 'tqqq', signal: 'qqq', driftDays: 252, lessRate: false, multiple: 2, varDays: 63, park: 'qqq', splitDays: true }, before: '30.3%, 57.0%' },
   94: { name: 'Bare Autocorrelation regime', defaults: { signal: 'qld', window: 16, level: -0.08, park: 'gld' }, map: '67.9%, 48.5%',
     textbook: { signal: 'qqq', window: 126, level: 0, park: 'qqq' }, before: '20.9%, 70.9%' },
@@ -217,10 +217,10 @@ threshold(89, 'short-term reversal (the pick: SOXL while TQQQ\'s 4-day return is
 threshold(89, 'short-term reversal (the textbook rule)', i => simpleRet(Q, i, 5), (x, level) => x < level, 1e-9, { ...FITTED[89].textbook, ...ONE_CLOSE });
 threshold(90, 'volatility switch (the pick: GLD while GLD\'s 320-day volatility is under 15.5%)', i => stats(GLD, i, 320).sd * Math.sqrt(252) * 100, (x, level) => x < level, 1e-9, ONE_CLOSE, 'GLD');
 threshold(90, 'volatility switch (the textbook rule)', i => stats(Q, i, 20).sd * Math.sqrt(252) * 100, (x, level) => x < level, 1e-9, { ...FITTED[90].textbook, ...ONE_CLOSE });
-threshold(91, 'volatility trend (the pick: SOXL while SSO\'s 13-day volatility is under 1.02 times its 260-day)', i => stats(data.sso, i, 13).sd / stats(data.sso, i, 260).sd, (x, level) => x < level, 1e-9, undefined, 'SOXL');
+threshold(91, 'volatility trend (the pick: SOXL while BRKB\'s 550-day volatility is under its 440-day, at one close)', i => stats(data.brkb, i, 550).sd / stats(data.brkb, i, 440).sd, (x, level) => x < level, 1e-9, ONE_CLOSE, 'SOXL');
 threshold(91, 'volatility trend (the textbook rule)', i => stats(Q, i, 10).sd / stats(Q, i, 60).sd, (x, level) => x < level, 1e-9, FITTED[91].textbook);
-// The pick: the variance over 3 days, as small as the risk-adjusted pick's two-day deviation, so the same comparison.
-threshold(93, 'drift against drag (the pick: SOXL while SOXX\'s 220-day drift less the short rate is over 3.2 times its 3-day variance)', i => { const v = stats(SOXX, i, 3).v; return v > 0 ? (stats(SOXX, i, 220).m - rateOver(i, 220)) / v : null; }, (x, level) => x !== null && x > level, 1e-6, undefined, 'SOXL', sameNearLevels);
+// The pick since 2 December 2026: GLD while QQQ's 550-day drift less the short rate is over 3.9 times its 460-day variance.
+threshold(93, 'drift against drag (the pick: GLD while QQQ\'s 550-day drift less the short rate is over 3.9 times its 460-day variance)', i => { const v = stats(Q, i, 460).v; return v > 0 ? (stats(Q, i, 550).m - rateOver(i, 550)) / v : null; }, (x, level) => x !== null && x > level, 1e-6, undefined, 'GLD', sameNearLevels);
 threshold(93, 'drift against drag (the textbook rule)', i => stats(Q, i, 252).m / stats(Q, i, 63).v, (x, level) => x > level, 1e-6, { ...FITTED[93].textbook, ...ONE_CLOSE });
 threshold(94, 'autocorrelation regime (the pick: TQQQ while QLD\'s 16-day autocorrelation is at or above −0.08)', i => { const s = stats(data.qld, i, 16); return (s.rr - s.m * s.m) / s.v; }, (x, level) => x >= level, 1e-6, ONE_CLOSE);
 threshold(94, 'autocorrelation regime (the textbook rule)', i => { const s = stats(Q, i, 126); return (s.rr - s.m * s.m) / s.v; }, (x, level) => x >= level, 1e-9, { ...FITTED[94].textbook, ...ONE_CLOSE });
@@ -319,7 +319,7 @@ const ladderCheck = (name, settings, px, W, L1, L2, funds, isCheck) => {
   ck(`#92 leverage ladder (${name}): the fund held is the rung's of the last check on every row`, off.length === 0, off.slice(0, 3).map(({ r }) => r.date + ' ' + r.held).join(' | '));
 };
 const weekOf = d => Math.floor((Date.parse(d) / 86400000 + 3) / 7);
-ladderCheck('the pick: SOXX\'s 27-day volatility each week, TQQQ / SOXS / SOXX at 37.5% and 41%', undefined, SOXX, 27, 37.5, 41, ['TQQQ', 'SOXS', 'SOXX'], i => weekOf(dates[i + 1]) !== weekOf(dates[i]));
+ladderCheck('the pick: SOXX\'s 27-day volatility each week, TQQQ / SOXS / SOXX at 37.8% and 41%', undefined, SOXX, 27, 37.8, 41, ['TQQQ', 'SOXS', 'SOXX'], i => weekOf(dates[i + 1]) !== weekOf(dates[i]));
 ladderCheck('the textbook rule', FITTED[92].textbook, Q, 20, 20, 35, ['TQQQ', 'QLD', 'QQQ'], () => true);
 // The rotation, at one close: on every row the fund of the leader at the last check at or before it (the slot's
 // fund when the leader is up more than the level, the park otherwise), and on a check's own row its leader.

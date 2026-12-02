@@ -713,22 +713,22 @@ STRATEGY_LIBRARY.push(...[
     rules: 'Hold TQQQ while QQQ’s 10-day volatility is under 1.0 times its 60-day volatility; cash otherwise.',
     settings: 'the fund held, the signal fund, the short and the long window, the ratio (0.4 to 2.5), the fund held while out, one trade per day, cash interest and trading cost.',
     source: 'Rows 66 and 67: whether volatility is rising or falling, with no level in it.',
-    pick: { rules: 'Holds SOXL while SSO’s recent swings are no bigger than usual, and GLD otherwise.\nHold SOXL: SSO’s volatility over the last 13 days is under 1.02 times its volatility over the last 260 days.\nChecked: daily.\nSwitch: sell and buy at the same close.',
-      reported: 'The defaults are your pick on the map of 2010–2025 (28 November 2026), seven settings moved (the textbook ones in brackets): SOXL held (TQQQ) while SSO’s (QQQ’s) 13-day (10) volatility is under 1.02 (1.0) times its 260-day (60) one, GLD otherwise (cash), a switch at one close (two days). Your map’s numbers, with $80K and $3K a month: 80.2% a year, max drawdown 52.8% (before: 30.9%, 71.7%); here 79.6% and 52.9% (31.0%, 71.7%). With one setting 10% off, at worst 52.1% and 72.4% on your map. Q1 2010 to Q4 2025, $100K once: 75.4% a year (31.7% before), max drawdown 53.7%, 1 June to 1 October 2015 (71.8%), worst 12 months −39%; 2010–17 43.0% (29.9%), 2018–25 115.1% (33.4%); 150 trades (336), in SOXL on 2,885 of 4,025 closes and GLD on 1,140. January to 27 November 2026: down 25.2% against up 28.4% before and −6.8% for TQQQ. These are the years it was fitted on: on 1984–2025 (prices before 2010 reconstructed, SOXL before 1994 from a stand-in) $100K once makes 13.6% a year with a 100% drawdown from August 1995 to January 2009.' } },
+    pick: { rules: 'Holds SOXL while BRKB’s long-run swings are easing, and GLD otherwise.\nHold SOXL: BRKB’s volatility over the last 550 days is under its volatility over the last 440 days.\nChecked: daily.\nSwitch: sell at one close, buy at the next.',
+      reported: 'Since 2 December 2026 the defaults are your pick on the map of 2010–2025 fitted at a 0.1% trading cost and kept at 0.02% here, five settings moved (in brackets): read on BRKB (SSO), its volatility over 550 days (13) against 440 (260), under 1 times (1.02), a switch over two days (one close); SOXL held and GLD while out stay. Your map at 0.1%: 81.6% a year, max drawdown 63.9% (72.8%, 54.5%); with one setting 10% off, at worst 8.5% and 80.4%. $100K once, Q1 2010 to Q4 2025: 82.0% a year (75.4%), max drawdown 63.9%, 6 June to 24 December 2018 (53.7%); 2010–17 43.7% (43.0%), 2018–25 130.5% (115.1%); 50 trades (148); SOXL on 2,438 of 4,025 closes, GLD on 1,562, cash on 25. January to 1 December 2026: −24.6% (−26.1%). On the reconstructed prices 1983–2009 −6.9% a year (−11.4%). Before that the defaults were your pick on the map of 2010–2025 (28 November 2026), seven settings moved (the textbook ones in brackets): SOXL held (TQQQ) while SSO’s (QQQ’s) 13-day (10) volatility is under 1.02 (1.0) times its 260-day (60) one, GLD otherwise (cash), a switch at one close (two days). Your map’s numbers, with $80K and $3K a month: 80.2% a year, max drawdown 52.8% (before: 30.9%, 71.7%); here 79.6% and 52.9% (31.0%, 71.7%). With one setting 10% off, at worst 52.1% and 72.4% on your map. Q1 2010 to Q4 2025, $100K once: 75.4% a year (31.7% before), max drawdown 53.7%, 1 June to 1 October 2015 (71.8%), worst 12 months −39%; 2010–17 43.0% (29.9%), 2018–25 115.1% (33.4%); 150 trades (336), in SOXL on 2,885 of 4,025 closes and GLD on 1,140. January to 27 November 2026: down 25.2% against up 28.4% before and −6.8% for TQQQ. These are the years it was fitted on: on 1984–2025 (prices before 2010 reconstructed, SOXL before 1994 from a stand-in) $100K once makes 13.6% a year with a 100% drawdown from August 1995 to January 2009.' } },
   // Renamed on 29 November 2026: its old name no longer said what it does at its defaults (the user: "check other
   // strategies where name does not make sense and rename accordingly"); the old one is kept for saved copies.
   { n: 92, name: 'Volatility ladder', was: 'Leverage ladder', row: 74, evidence: 'moderate', numbers: [46.6, 57.3, 226, 'TQQQ on 70% of closes, QLD on 23%, QQQ on 4%', '+3.7%'],
     rules: 'Hold TQQQ while QQQ’s 20-day volatility is under 20% a year, QLD between 20% and 35%, QQQ above 35%. Checked at every close.',
     settings: 'the signal fund, the window, the two levels, the three funds (cash allowed on any rung), when it is checked, one trade per day, cash interest and trading cost.',
     source: 'A step between 3x, 2x and 1x by realised volatility; the hidden VIX ladder needed VIX data and never ran.',
-    pick: { rules: 'Picks TQQQ, SOXS or SOXX each week by how much SOXX has been swinging.\nReading: SOXX’s volatility over the last 27 days, at each week’s last close.\nTQQQ: while it is under 37.5% a year.\nSOXS: between 37.5% and 41%.\nSOXX: above 41%.\nSwitch: sell at one close, buy at the next.',
-      reported: 'The defaults are your pick on the map of 2010–2025 (28 November 2026), seven settings moved (the textbook ones in brackets): the volatility of SOXX (QQQ) over 27 days (20); TQQQ under 37.5% (20%), SOXS between that and 41% (QLD between 20% and 35%), SOXX above it (QQQ); checked at each week’s last close (every close); one trade per day as it was. Your map’s numbers, with $80K and $3K a month: 82.1% a year, max drawdown 51.4% (before: 46.9%, 57.2%); here 81.9% and 51.4% (46.8%, 57.2%). With one setting 10% off, at worst 38.7% and 80.6% on your map. Q1 2010 to Q4 2025, $100K once: 80.8% a year (46.6% before), max drawdown 51.4%, 19 November 2021 to 29 August 2022 (57.3%), worst 12 months −39%; 2010–17 66.5% (52.9%), 2018–25 96.3% (40.5%); 104 trades (228), in TQQQ on 3,490 of 4,025 closes, SOXX on 346, SOXS on 138. January to 27 November 2026: down 41.7% against up 3.7% before and −6.8% for TQQQ. These are the years it was fitted on: on 1984–2025 (prices before 2010 reconstructed, SOXX and SOXS before 1994 from a stand-in) $100K once makes 27.7% a year with a 96.8% drawdown from December 1998 to November 2008.' } },
+    pick: { rules: 'Picks TQQQ, SOXS or SOXX each week by how much SOXX has been swinging.\nReading: SOXX’s volatility over the last 27 days, at each week’s last close.\nTQQQ: while it is under 37.8% a year.\nSOXS: between 37.8% and 41%.\nSOXX: above 41%.\nSwitch: sell at one close, buy at the next.',
+      reported: 'Since 2 December 2026 the first level is 37.8% (37.5%), your pick on the map of 2010–2025 fitted at a 0.1% trading cost and kept at 0.02% here. Your map at 0.1%: 84.7% a year, max drawdown 52.0% (79.9%, 52.0%); with one setting 10% off, at worst 37.7% and 81.0%. $100K once, Q1 2010 to Q4 2025: 85.6% a year (80.8%), max drawdown 51.4%, 19 November 2021 to 29 August 2022; 2010–17 66.0% (66.5%), 2018–25 107.4% (96.3%); 94 trades (102); TQQQ on 3,505 of 4,025 closes, SOXX on 346, SOXS on 127, cash on 47. January to 1 December 2026: −37.0% either way. Before that the defaults were your pick on the map of 2010–2025 (28 November 2026), seven settings moved (the textbook ones in brackets): the volatility of SOXX (QQQ) over 27 days (20); TQQQ under 37.5% (20%), SOXS between that and 41% (QLD between 20% and 35%), SOXX above it (QQQ); checked at each week’s last close (every close); one trade per day as it was. Your map’s numbers, with $80K and $3K a month: 82.1% a year, max drawdown 51.4% (before: 46.9%, 57.2%); here 81.9% and 51.4% (46.8%, 57.2%). With one setting 10% off, at worst 38.7% and 80.6% on your map. Q1 2010 to Q4 2025, $100K once: 80.8% a year (46.6% before), max drawdown 51.4%, 19 November 2021 to 29 August 2022 (57.3%), worst 12 months −39%; 2010–17 66.5% (52.9%), 2018–25 96.3% (40.5%); 104 trades (228), in TQQQ on 3,490 of 4,025 closes, SOXX on 346, SOXS on 138. January to 27 November 2026: down 41.7% against up 3.7% before and −6.8% for TQQQ. These are the years it was fitted on: on 1984–2025 (prices before 2010 reconstructed, SOXX and SOXS before 1994 from a stand-in) $100K once makes 27.7% a year with a 96.8% drawdown from December 1998 to November 2008.' } },
   { n: 93, name: 'Drift against drag', row: 76, evidence: 'moderate', numbers: [28.3, 57.3, 104, 'in TQQQ on 76% of closes, QQQ on 23%', '−3.8%'],
     rules: 'Hold TQQQ while QQQ’s average daily return over the last 252 days is more than 2 times its daily variance over the last 63 days, the point where a 3x fund’s growth beats the 1x’s; QQQ otherwise.',
     settings: 'the fund held, the signal fund, the drift window, the variance window, the multiple (0 to 6; 1.5 is where 3x beats cash), the Fed rate taken off the return or not (row 78’s financing hurdle), the fund held otherwise, one trade per day, cash interest and trading cost.',
     source: 'The leverage arithmetic: a fund at L times grows at L·μ − L²σ²/2 a day. Row 77’s growth-optimal leverage is this reading with more rungs.',
-    pick: { rules: 'Holds SOXL while SOXX’s trend outweighs its recent swings, and GLD otherwise.\nHold SOXL: SOXX’s average daily return over the last 220 days, less the Fed rate, is more than 3.2 times its daily variance over the last 3 days.\nIn practice: with the variance over only 3 days, it mostly asks whether SOXX’s last few days were calm against its 220-day trend.\nThe Fed rate: taking it off changes what is held on 67 of 4,025 closes in 2010–2025, 44 of them in 2023–25.\nChecked: daily.\nSwitch: sell and buy at the same close.',
-      reported: 'The defaults are your pick on the map of 2010–2025 (28 November 2026), eight settings moved (the textbook ones in brackets): SOXL held (TQQQ) while SOXX’s (QQQ’s) average daily return over 220 days (252), less the Fed rate (not taken off), is more than 3.2 (2) times its daily variance over 3 days (63), GLD otherwise (QQQ), a switch at one close (two days). Your map’s numbers, with $80K and $3K a month: 67.7% a year, max drawdown 44.8% (before: 30.5%, 56.9%); here 67.0% and 44.8% (30.3%, 57.0%). With one setting 10% off, at worst 37.7% and 62.1% on your map. Q1 2010 to Q4 2025, $100K once: 61.2% a year (28.3% before), max drawdown 54.3%, 4 March 2011 to 20 February 2013 (57.3%), worst 12 months −38%; 2010–17 37.2% (28.9%), 2018–25 89.4% (27.8%); 434 trades (106), in SOXL on 2,359 of 4,025 closes and GLD on 1,666. January to 27 November 2026: down 75.0% against −3.8% before and −6.8% for TQQQ. These are the years it was fitted on: on 1984–2025 (prices before 2010 reconstructed, SOXX and SOXL before 1994 from a stand-in) $100K once makes 20.5% a year with a 93.6% drawdown from April 1986 to October 1991.' } },
+    pick: { rules: 'Holds GLD while QQQ’s trend outweighs its swings, and SOXL otherwise.\nHold GLD: QQQ’s average daily return over the last 550 days, less the Fed rate, is more than 3.9 times its daily variance over the last 460 days.\nChecked: daily.\nSwitch: sell and buy at the same close.',
+      reported: 'Since 2 December 2026 the defaults are your pick on the map of 2010–2025 fitted at a 0.1% trading cost and kept at 0.02% here, six settings moved (in brackets): GLD held (SOXL) while QQQ’s (SOXX’s) average daily return over 550 days (220), less the Fed rate, is more than 3.9 (3.2) times its daily variance over 460 days (3), SOXL while out (GLD). So it holds GLD in QQQ’s steady stretches and SOXL in the rest. Your map at 0.1%: 85.0% a year, max drawdown 72.5% (54.4%, 58.1%); with one setting 10% off, at worst 58.2% and 77.3%. $100K once, Q1 2010 to Q4 2025: 87.6% a year (61.2%), max drawdown 72.5%, 4 to 20 March 2020 (54.3%); 2010–17 51.4% (37.2%), 2018–25 132.3% (89.4%); 135 trades (432); SOXL on 1,993 of 4,025 closes, GLD on 2,032. January to 1 December 2026: +96.4% (−75.3%). On the reconstructed prices 1983–2009 −9.5% a year (3.0%). Before that the defaults were your pick on the map of 2010–2025 (28 November 2026), eight settings moved (the textbook ones in brackets): SOXL held (TQQQ) while SOXX’s (QQQ’s) average daily return over 220 days (252), less the Fed rate (not taken off), is more than 3.2 (2) times its daily variance over 3 days (63), GLD otherwise (QQQ), a switch at one close (two days). Your map’s numbers, with $80K and $3K a month: 67.7% a year, max drawdown 44.8% (before: 30.5%, 56.9%); here 67.0% and 44.8% (30.3%, 57.0%). With one setting 10% off, at worst 37.7% and 62.1% on your map. Q1 2010 to Q4 2025, $100K once: 61.2% a year (28.3% before), max drawdown 54.3%, 4 March 2011 to 20 February 2013 (57.3%), worst 12 months −38%; 2010–17 37.2% (28.9%), 2018–25 89.4% (27.8%); 434 trades (106), in SOXL on 2,359 of 4,025 closes and GLD on 1,666. January to 27 November 2026: down 75.0% against −3.8% before and −6.8% for TQQQ. These are the years it was fitted on: on 1984–2025 (prices before 2010 reconstructed, SOXX and SOXL before 1994 from a stand-in) $100K once makes 20.5% a year with a 93.6% drawdown from April 1986 to October 1991.' } },
   { n: 94, name: 'Autocorrelation regime', row: 82, evidence: 'moderate', numbers: [20.1, 71.8, 278, 'in TQQQ on 35% of closes, QQQ on 61%', '+34.6%'],
     rules: 'Hold TQQQ while the day-to-day autocorrelation of QQQ’s returns over the last 126 days is at or above 0; QQQ otherwise.',
     settings: 'the fund held, the signal fund, the window, the level (−0.5 to 0.5), the fund held while mean-reverting, one trade per day, cash interest and trading cost.',
@@ -995,11 +995,17 @@ const SL_SPARK_START = '1995-01-01';  // left edge of every sparkline
 const SL_START_CAPITAL = 10000;       // opening lump sum
 const SL_MONTHLY = 1000;              // added at the start of each new month
 
-// Bounds for the card's era windows and the catalog's "2010–today". `null` end → last available bar.
+// The Nasdaq-100's closing high of the dot-com bubble, 27 March 2000: QQQ's highest close in data/synthetic-qqq.tsv.
+// The first two eras meet at that close (the user, 2026-12-02: "1980-2000 peak 2000 peak - 2009 q1 ... So nasdaq peak
+// is used as a starting point in both places"); they met at the quarter's end, four closes later.
+const SL_NASDAQ_PEAK = '2000-03-27';
+// Bounds for the card's era windows and the catalog's "2010–today": [from, to, exactFrom, exactTo]. `null` end → last
+// available bar. A bound marked exact is that close itself; the others snap to the quarter grid as the app's Entry and
+// Exit do (slWindowBounds).
 const SL_ERA_BOUNDS = {
   '1953': ['1953-01-01', null],   // whole span — overlaps the four below by design
-  '1980': ['1980-01-01', '2000-03-31'],
-  '2000': ['2000-03-31', '2009-03-31'],
+  '1980': ['1980-01-01', SL_NASDAQ_PEAK, false, true],
+  '2000': [SL_NASDAQ_PEAK, '2009-03-31', true, false],
   '2009': ['2009-03-31', '2025-12-31'],
   // Its first date is in 2026, as '1980' and '2010' start on the first day of their year: an era's first date names
   // the quarter it enters at (Entry Q1 2026, bought at the last close of 2025). It was '2025-12-31', which named
@@ -1019,13 +1025,15 @@ const SL_FACT_WINDOWS = [
   { key: '2010', label: '2010–today', unit: ' a year', trades: true },
   { key: SL_LAST_YEAR, label: 'Last 12 months', unit: '' },
 ];
-// A window's bounds: [from, to, exact]. The eras and 2010–today enter a quarter early, as the app's
-// Entry does (slRunner); the last twelve months and the year to date start at their exact close.
+// A window's bounds: [from, to, exactFrom, exactTo]. The eras and 2010–today enter a quarter early and end at a
+// quarter's close, as the app's Entry and Exit do (slRunner), but for the Nasdaq peak between the first two eras; the
+// last twelve months and the year to date start at their exact close.
 function slWindowBounds(key, dates) {
   const last = dates[dates.length - 1], lastYear = +last.slice(0, 4) - 1;
-  if (key === SL_LAST_YEAR) return [lastYear + last.slice(4), null, true];
-  if (key === SL_YEAR_TO_DATE) return [lastYear + '-12-31', null, true];
-  return SL_ERA_BOUNDS[key].concat(false);
+  if (key === SL_LAST_YEAR) return [lastYear + last.slice(4), null, true, false];
+  if (key === SL_YEAR_TO_DATE) return [lastYear + '-12-31', null, true, false];
+  const [from, to, exactFrom = false, exactTo = false] = SL_ERA_BOUNDS[key];
+  return [from, to, exactFrom, exactTo];
 }
 
 let SL_STATS = null;  // { quarters, spy, byN } — built by computeLibraryStats()
@@ -1327,10 +1335,10 @@ function computeLibraryStats() {
 const slEntryQIdx = (d) => { const qi = slQIdx(d, false); return qi > 0 ? qi - 1 : qi; };
 const slQDateAt = (qi, fallback) =>
   (qi >= 0 && typeof quarterlyData !== 'undefined' && quarterlyData[qi]) ? quarterlyData[qi][0] : fallback;
-// A code entry's window (from, to, exact) as the daily indices [si, ei] it runs over in `dates`.
-const slCodeSpan = (dates, from, to, exact) => [
+// A code entry's window (from, to, exact, exactTo) as the daily indices [si, ei] it runs over in `dates`.
+const slCodeSpan = (dates, from, to, exact, exactTo) => [
   slIdxOnOrBefore(dates, exact ? from : slQDateAt(slEntryQIdx(from), from)),
-  to === null ? dates.length - 1 : slIdxOnOrBefore(dates, slQDateAt(slQIdx(to, true), to)),
+  to === null ? dates.length - 1 : slIdxOnOrBefore(dates, exactTo ? to : slQDateAt(slQIdx(to, true), to)),
 ];
 
 // How an entry runs over a window (from, to, exact): its result as slCagrDD and the sparkline read
@@ -1339,9 +1347,9 @@ function slRunner(st, s) {
   const code = strategyHasCode(s.n);
   if (!code && !s.preset) return null;
   const { data, dates } = st;
-  if (code) return (from, to, exact) => slRunCode(code, data, ...slCodeSpan(dates, from, to, exact));
-  return (from, to, exact) => {
-    if (exact) throw new Error('a preset runs on the quarter grid and has no window from an exact date');
+  if (code) return (from, to, exact, exactTo) => slRunCode(code, data, ...slCodeSpan(dates, from, to, exact, exactTo));
+  return (from, to, exact, exactTo) => {
+    if (exact || exactTo) throw new Error('a preset runs on the quarter grid and has no window at an exact date');
     return slRunPreset(s.preset, slEntryQIdx(from), slQIdx(to, true));
   };
 }
@@ -2022,7 +2030,7 @@ function slInvalidateStats() { SL_STATS = null; _slComplexity = {}; _slComplexit
 
 
 // Four contiguous windows, cut at the two turning points that matter for a
-// leveraged fund: the dot-com peak (2000 Q1) and the GFC bottom (2009 Q1). So
+// leveraged fund: the dot-com peak (the Nasdaq-100's close of 27 March 2000) and the GFC bottom (2009 Q1). So
 // era 2 is peak-to-trough and era 3 is trough-to-now — the best and worst cases
 // a 3× product can hand you, rather than an average that hides both.
 //
@@ -2034,8 +2042,8 @@ const STRATEGY_ERAS = [
   // Whole-span column first, then the breakdown. The four windows below start
   // at 1980, so without this the 1953-1980 stretch never showed up anywhere.
   { key: '1953', label: '1953–today', sub: 'full history' },
-  { key: '1980', label: '1980–2000 Q1', sub: 'pre-bubble run-up' },
-  { key: '2000', label: '2000 Q1–2009 Q1', sub: 'dot-com peak → GFC bottom' },
+  { key: '1980', label: '1980–2000 peak', sub: 'run-up to the Nasdaq peak' },
+  { key: '2000', label: '2000 peak–2009 Q1', sub: 'Nasdaq peak → GFC bottom' },
   { key: '2009', label: '2009 Q1–2025 Q4', sub: 'post-GFC bull' },
   { key: '2026', label: '2026–today', sub: 'year to date' },
 ];
@@ -2077,8 +2085,10 @@ function eraTableHtml(m, pending = false) {
     const kind = 'CAGR, money-weighted';
     return `${era.label}${era.sub ? ' · ' + era.sub : ''}\n${fmtPct(cell.cagr)} ${kind}\n−${Math.round(cell.dd)}% max drawdown in this period`;
   };
+  // A date breaks only after its dash on a narrow card: "2000 peak–" over "2009 Q1", never "2009" over "Q1".
+  const dateHtml = (label) => esc(label).replace(/ /g, '&nbsp;').replace(/–/g, '–<wbr>');
   const dateCells = STRATEGY_ERAS.map(era =>
-    `<td title="${esc(tipFor(era, m && m[era.key]))}">${era.label}</td>`).join('');
+    `<td title="${esc(tipFor(era, m && m[era.key]))}">${dateHtml(era.label)}</td>`).join('');
   const cagrCells = STRATEGY_ERAS.map(era => {
     const c = m && m[era.key];
     if (!c) return pending ? '<td class="sl-era-cagr sl-era-wait">…</td>' : '<td class="sl-era-na">—</td>';   // pending: a figure's own size, so the row keeps its height

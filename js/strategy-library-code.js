@@ -8315,7 +8315,9 @@ CODE[114] = withDefaults([
   ['            sub: stretched ? "exceeded — out of " + A :', '            sub: stretched ? (held !== p.park ? "exceeded — " + K + " at the next " + DAY_NAME + "\'s close" : "exceeded — out of " + A) :', 'the sell trigger card'],
 ].reduce((text, [find, repl, what]) => replacedOnce(text, find, repl, `#114: #26's ${what}`), CODE[26]), { name: "Bare overextension, weekday switch", defaults: { park: "sqqq", entryDay: "2" } });
 CODE[90] = withDefaults(CODE[90], { name: "Bare Volatility switch", defaults: { fund: "gld", signal: "gld", window: 320, level: 15.5, park: "soxl" } });
-CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { fund: "soxl", signal: "sso", shortDays: 13, longDays: 260, level: 1.02, park: "gld", splitDays: false } });
+// #91 read on BRKB (SSO) over 550 (13) and 440 (260) days, under 1 (1.02), two days a switch (one close): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these three as defaults").
+CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { fund: "soxl", signal: "brkb", shortDays: 550, longDays: 440, level: 1, park: "gld", splitDays: true } });
 // #92, #93 and #94 (28 November 2026, "set these defaults"):
 //   #92, seven moved: SOXX's (QQQ's) 27-day (20) volatility, TQQQ under 37.5% (20%), SOXS (QLD) up to 41% (35%), SOXX
 //   above (QQQ), checked at each week's last close (every close). With $80K and $3K a month on 2010-2025 81.9% a year,
@@ -8325,8 +8327,12 @@ CODE[91] = withDefaults(CODE[91], { name: "Bare Volatility trend", defaults: { f
 //   67.0%, 44.8% (30.3%, 57.0%; the map: 67.7%, 44.8% and 30.5%, 56.9%).
 //   #94, four moved: the autocorrelation of QLD's (QQQ's) returns over 16 days (126) at or above −0.08 (0), GLD
 //   otherwise (QQQ). 67.9%, 48.5% (20.9%, 70.9%; the map: 68.3%, 48.5% and 21.0%, 70.8%).
-CODE[92] = withDefaults(CODE[92], { name: "Bare Volatility ladder", defaults: { signal: "soxx", window: 27, level1: 37.5, fundMid: "soxs", level2: 41, fundHigh: "soxx", when: "week" } });
-CODE[93] = withDefaults(CODE[93], { name: "Bare Drift against drag", defaults: { fund: "soxl", signal: "soxx", driftDays: 220, lessRate: true, multiple: 3.2, varDays: 3, park: "gld", splitDays: false } });
+// #92 first level 37.8% (37.5%): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these three as defaults").
+CODE[92] = withDefaults(CODE[92], { name: "Bare Volatility ladder", defaults: { signal: "soxx", window: 27, level1: 37.8, fundMid: "soxs", level2: 41, fundHigh: "soxx", when: "week" } });
+// #93 GLD (SOXL) while QQQ’s (SOXX’s) 550-day (220) drift less the Fed rate is over 3.9 (3.2) times its 460-day (3) variance, SOXL while out (GLD): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these three as defaults").
+CODE[93] = withDefaults(CODE[93], { name: "Bare Drift against drag", defaults: { fund: "gld", signal: "qqq", driftDays: 550, lessRate: true, multiple: 3.9, varDays: 460, park: "soxl", splitDays: false } });
 CODE[94] = withDefaults(CODE[94], { name: "Bare Autocorrelation regime", defaults: { signal: "qld", window: 16, level: -0.08, park: "gld" } });
 // #96 and #97 (28 November 2026, "set these two"):
 //   #96, four moved: QLD held (TQQQ) unless the NFCI rose more than 0.06 (0.3) over 3 weeks (8), SOXL then (cash). With
