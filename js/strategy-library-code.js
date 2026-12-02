@@ -5928,7 +5928,10 @@ CODE[60] = withDefaults(CODE[60], { name: "Bare big days", defaults: { bigRise: 
 // Since 1 December 2026 the user's next pick ("set this as default"), five moved: a 140-day median (119), 7.5% under
 // it (6.4%), while it rises less than 89% a year (99%), BRKB while out (GLD; BRKB was already on the user's copy), a
 // switch over two days (one close). $80K and $3K a month: 46.3% a year, max drawdown 51.9% (49.2%, 48.1% before).
-CODE[61] = withDefaults(CODE[61], { name: "Bare Below-median switch", defaults: { window: 140, exitPct: -7.5, slopeGate: 89, belowGate: 1, park: "brkb", splitDays: true } });
+// Since 2 December 2026 the user's pick on that map fitted at a 0.1% trading cost and shipped at 0.02% ("set this as
+// default"): a 7-day median (140), 8.2% under it (7.5%), the rise limit off (89%), SOXL while out (BRKB); 68.6% a year,
+// max drawdown 61.7% on that map (43.7%, 52.0%). At these settings it is #62 at 8.2% in place of 8.5%.
+CODE[61] = withDefaults(CODE[61], { name: "Bare Below-median switch", defaults: { window: 7, exitPct: -8.2, slopeGate: 999, belowGate: 1, park: "soxl", splitDays: true } });
 CODE[62] = withDefaults(CODE[62], { name: "Bare sell line", defaults: { window: 7, exitPct: -8.5, confirmDays: 1, park: "soxl" } });
 
 // #63 Bare buy-back line: the dip-buy of #45 as a trade of its own. In #45 the line only acts
