@@ -8177,7 +8177,7 @@ CODE[100] = `{
 ${btChoice("fund", "Fund held", "", "In {}:", "tqqq", BT_FUND_OPTIONS)}
 ${btNum("multiplier", "Multiplier", "Example: high $100K, so the floor is $87K.\nAt $95K: 7 × ($95K − $87K) = $56K in the fund, $39K in the rest.\nAt $100K: 7 × $13K = $91K in the fund, $9K in the rest.\nIf it comes to more than the account, all of it is in the fund.", "{} × (account − floor).", 3, btSteps(1, 8, 0.25))}
 ${btNum("floor", "Floor (%)", "At or under the floor, nothing is in the fund.\nExample: 87% of a $100K high is an $87K floor.", "Floor: {}", 80, btSteps(50, 98, 1), "%")}
-${btChoice("floorOf", "Of", "Highest value: the floor rises with each new high and never falls.\nStart: the value at the Entry, grown at the cash rate, plus that share of each deposit.", "of {}.", "peak", [{ value: "peak", label: "the account's highest value so far" }, { value: "start", label: "its start value, grown at the cash rate" }])}
+${btChoice("floorOf", "Of", "Highest value: the floor rises with each new high, and falls only with a withdrawal, by the share of the account taken out.\nStart: the value at the Entry, grown at the cash rate, plus that share of each deposit.", "of {}.", "peak", [{ value: "peak", label: "the account's highest value so far" }, { value: "start", label: "its start value, grown at the cash rate" }])}
 ${btWhenParam("Reset the split at {}.", "week")}
 ${btChoice("park", "The rest in", "Where the rest of the money goes.\nAt or under the floor, all of it.", "The rest in {}.", "cash", BT_OUT_OPTIONS)}
     ${mixCostParams("Yearly rate earned on money held in cash, and the floor's growth in the start mode.")}
@@ -8201,6 +8201,10 @@ ${BT_MIX_HEAD}
 ${BT_MIX_DAY_HEAD}
       if (!PEAK) { if (i > p.startIdx) floorStart *= 1 + dayRate; floorStart += FLOOR * contributed; }
       const value = worth(i);
+      // A withdrawal is no loss: the high comes down by the share of the account taken out, so the floor keeps its place
+      // against the account and only the money withdrawn leaves. It used to stay, and $20K out of $60K put the account
+      // under its floor, selling everything into the park fund (tests/library-withdrawals.cjs, 3 December 2026).
+      if (PEAK && contributed < 0 && value - contributed > 0) peak *= value / (value - contributed);
       if (value > peak) peak = value;
       let rebalance = false;
       if (exposure === null || isCheck(i)) {
@@ -8375,7 +8379,9 @@ CODE[99] = withDefaults(CODE[99], { name: "Bare IBS", defaults: { fund: "soxl", 
 // (5.75), the floor at 87% of the high (64%), reset at every close (each week's last), the rest in SOXL (SQQQ). $100K
 // once on 2010-2025: 49.2% a year, max drawdown 51.1%, as the map says (−51.5%, 100% before). Under the floor it is all
 // SOXL: 22 September to 20 November 2026 it fell 76.5%.
-CODE[100] = withDefaults(CODE[100], { name: "Bare CPPI", defaults: { fund: "gld", multiplier: 7, floor: 87, when: "day", park: "soxl", splitDays: false } });
+// #100 QQQ (GLD) at 8 (7) × (account − floor), the floor 86% (87%) of the peak, two days a switch (one close): since 3 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these defaults").
+CODE[100] = withDefaults(CODE[100], { name: "Bare CPPI", defaults: { fund: "qqq", multiplier: 8, floor: 86, when: "day", park: "soxl", splitDays: true } });
 CODE[101] = withDefaults(CODE[101], { name: "Bare ADX", defaults: { fund: "qld", signal: "tqqq", days: 5, level: 37, direction: false, park: "soxl" } });
 // #102 SOXS (TQQQ) while BRKB’s (SOXL’s) 45-day (17) ratio is above 0.22 (0.1) and up (either way), TQQQ while out (SOXL): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
 // 0.02% ("set these two as default").
@@ -8402,8 +8408,12 @@ CODE[105] = withDefaults(CODE[105], { name: "Bare Worst day", defaults: { fund: 
 //   a year, max drawdown 63.6% (5.2%, 74.8% before; the map: 81.6%, 63.6% and 4.9%, 74.7%).
 //   #107, four moved: QLD's (QQQ's) daily returns, drift 0.59% (0.1%), alarm at 0.5% (5%), SOXL while out (cash).
 //   104.3%, 57.6% (18.3%, 81.4%; the map: 104.9%, 57.6% and 18.6%, 81.4%).
-CODE[106] = withDefaults(CODE[106], { name: "Bare Two-fund ratio switch", defaults: { signal: "qld", riskFund: "tqqq", window: 2, park: "soxl" } });
-CODE[107] = withDefaults(CODE[107], { name: "Bare CUSUM", defaults: { signal: "qld", drift: 0.59, threshold: 0.5, park: "soxl" } });
+// #106 TQQQ unless BRKB’s (QLD’s) own 46-day (2) return is above 8.5% (its ratio to TQQQ above its average by 5%), SQQQ then (SOXL), one close (two days): since 3 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these defaults").
+CODE[106] = withDefaults(CODE[106], { name: "Bare Two-fund ratio switch", defaults: { signal: "brkb", mode: "return", riskFund: "tqqq", window: 46, level: 8.5, park: "sqqq", splitDays: false } });
+// #107 read on TQQQ (QLD), drift 0.592% (0.59%), alarm 2% (0.5%): since 3 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these defaults").
+CODE[107] = withDefaults(CODE[107], { name: "Bare CUSUM", defaults: { signal: "tqqq", drift: 0.592, threshold: 2, park: "soxl" } });
 // #108 and #109: Bare Distance from the high and Bare Four-way rotation at the user's picks on the map of Q1 1984 to Q4
 // 2025, each a strategy of its own (29 November 2026: "Put this as a new strategy and call it 84-25 bare distance from
 // high", then "also do the same with this, new strategy, 84-25 same name"). Built on the Bare picks above.

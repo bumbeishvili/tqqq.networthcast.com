@@ -55,7 +55,7 @@ const FITTED = {
     textbook: { level: 4, park: 'qld', splitDays: true }, before: '36.0%, 80.6%' },
   99: { name: 'Bare IBS', defaults: { fund: 'soxl', buyAt: 0.208, sellAt: 0.78, park: 'cash', splitDays: false }, map: '87.2%, 61.1%',
     textbook: { fund: 'tqqq', buyAt: 0.2, sellAt: 0.8, park: 'cash', splitDays: true }, before: '51.3%, 42.2%' },   // sellAt named since the defaults moved it (2 December 2026)
-  100: { name: 'Bare CPPI', defaults: { fund: 'gld', multiplier: 7, floor: 87, when: 'day', park: 'soxl', splitDays: false }, map: '50.0%, 51.1%',
+  100: { name: 'Bare CPPI', defaults: { fund: 'qqq', multiplier: 8, floor: 86, when: 'day', park: 'soxl', splitDays: true }, map: '40.7%, 36.8%',
     textbook: { fund: 'tqqq', multiplier: 3, floor: 80, when: 'week', park: 'cash', splitDays: true }, before: '14.7%, 20.5%' },
   101: { name: 'Bare ADX', defaults: { fund: 'qld', signal: 'tqqq', days: 5, level: 37, direction: false, park: 'soxl' }, map: '63.4%, 57.9%',
     textbook: { fund: 'tqqq', signal: 'qqq', days: 14, level: 20, direction: true, park: 'cash' }, before: '9.3%, 52.2%' },
@@ -67,9 +67,9 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', window: 252, age: 60, park: 'cash' }, before: '29.3%, 69.9%' },
   105: { name: 'Bare Worst day', defaults: { fund: 'tqqq', signal: 'soxl', window: 18, fall: -13, park: 'gld', splitDays: false }, map: '51.3%, 37.1%',
     textbook: { fund: 'tqqq', signal: 'tqqq', window: 20, fall: -10, park: 'cash', splitDays: true }, before: '37.7%, 71.2%' },   // splitDays named since the defaults moved it (3 December 2026)
-  106: { name: 'Bare Two-fund ratio switch', was: 'Gold against stocks', defaults: { signal: 'qld', riskFund: 'tqqq', window: 2, park: 'soxl' }, map: '80.7%, 63.6%',
-    textbook: { signal: 'gld', riskFund: 'spy', window: 200, park: 'cash' }, before: '5.2%, 74.8%' },
-  107: { name: 'Bare CUSUM', defaults: { signal: 'qld', drift: 0.59, threshold: 0.5, park: 'soxl' }, map: '104.3%, 57.6%',
+  106: { name: 'Bare Two-fund ratio switch', was: 'Gold against stocks', defaults: { signal: 'brkb', mode: 'return', riskFund: 'tqqq', window: 46, level: 8.5, park: 'sqqq', splitDays: false }, map: '91.5%, 69.9%',
+    textbook: { signal: 'gld', mode: 'ratio', riskFund: 'spy', window: 200, level: 5, park: 'cash', splitDays: true }, before: '5.2%, 74.8%' },   // mode, level and splitDays named since the defaults moved them (3 December 2026)
+  107: { name: 'Bare CUSUM', defaults: { signal: 'tqqq', drift: 0.592, threshold: 2, park: 'soxl' }, map: '99.0%, 60.1%',
     textbook: { signal: 'qqq', drift: 0.1, threshold: 5, park: 'cash' }, before: '18.3%, 81.4%' },
 };
 
@@ -278,7 +278,7 @@ const worstDayOf = (px, W) => i => { let w = Infinity; for (let k = i - W + 1; k
 threshold(105, 'worst day (the pick: TQQQ unless SOXL fell more than 13% in the last 18 days)', worstDayOf(data.soxl, 18), (x, level) => !(x < level), 1e-9, ONE_CLOSE, 'TQQQ');
 threshold(105, 'worst day (the textbook rule)', worstDayOf(T, 20), (x, level) => !(x < level), 1e-9, FITTED[105].textbook);
 const ratioOverAverage = (safe, risk, W) => i => { let s = 0; for (let k = i - W + 1; k <= i; k++) s += safe[k] / risk[k]; return ((safe[i] / risk[i]) / (s / W) - 1) * 100; };
-threshold(106, 'gold against stocks (the pick: TQQQ unless QLD/TQQQ is above its 2-day average)', ratioOverAverage(data.qld, T, 2), (x, level) => !(x > level), 1e-9, ONE_CLOSE);
+threshold(106, 'two-fund switch (the pick: TQQQ unless BRKB\'s 46-day return is above 8.5%)', i => simpleRet(data.brkb, i, 46), (x, level) => !(x > level), 1e-9, ONE_CLOSE);
 threshold(106, 'gold against stocks (the textbook rule)', ratioOverAverage(GLD, SPY, 200), (x, level) => !(x > level), 1e-9, FITTED[106].textbook);
 // CUSUM, run again here from the first row of the data, on a fund's daily returns with a drift and an alarm level
 // (a switch at one close, so the holding is read on the walk's row).
@@ -289,7 +289,7 @@ const cusumCheck = (name, settings, px, K, H) => {
   const off = rowsOf(107, { ...settings, ...ONE_CLOSE }).filter(({ r, i }) => (r.held === 'TQQQ') !== state.get(i).isIn || !near(state.get(i).sum, r.reading, 1e-9));
   ck(`#107 CUSUM (${name}): the sums and the holding match the same walk written again here`, off.length === 0, off.slice(0, 3).map(({ r }) => r.date + ' ' + r.held + ' ' + r.reading).join(' | '));
 };
-cusumCheck('the pick: QLD, drift 0.59%, alarm 0.5%', undefined, data.qld, 0.59, 0.5);
+cusumCheck('the pick: TQQQ, drift 0.592%, alarm 2%', undefined, T, 0.592, 2);
 cusumCheck('the textbook rule', FITTED[107].textbook, Q, 0.1, 5);
 
 // ---- 5. The mixed-fund entries ----
@@ -355,7 +355,7 @@ const cppiCheck = (name, settings, multiplier, floorShare, everyClose = false) =
   }
   ck(`#100 CPPI (${name}): the floor and the share after each ${everyClose ? 'close' : 'week\'s last close'} are the independent ones`, off.length === 0, off.slice(0, 3).join(' | '));
 };
-cppiCheck('the pick: GLD at 7 × (account − floor), the floor 87% of the peak, every close, the rest in SOXL', undefined, 7, 0.87, true);
+cppiCheck('the pick: QQQ at 8 × (account − floor), the floor 86% of the peak, every close, the rest in SOXL (at one close)', ONE_CLOSE, 8, 0.86, true);
 // The pick before it (29 November 2026), set by hand.
 const PICK_29_NOVEMBER = { fund: 'tqqq', multiplier: 5.75, floor: 64, when: 'week', park: 'sqqq', splitDays: false };
 cppiCheck('the 29 November pick: 5.75 × (account − floor), the floor 64% of the peak, the rest in SQQQ', PICK_29_NOVEMBER, 5.75, 0.64);
@@ -368,10 +368,11 @@ if (logs[100]) {
   ck('#100 CPPI (the 29 November pick): $100K once falls under its floor for good on 13 September 2010 and holds only SQQQ from the 17th',
     lastAbove >= 0 && log[lastAbove + 1].date === '2010-09-13' && sqqqFrom >= 0 && log[sqqqFrom].date === '2010-09-17' && log.slice(sqqqFrom).every(r => r.held === 'SQQQ'),
     `under from ${log[lastAbove + 1] && log[lastAbove + 1].date}, SQQQ only from ${sqqqFrom >= 0 && log[sqqqFrom].date}`);
-  // The pick, as its card says: GLD is at most 91% (7 × 13% at a new high), and at or under the floor it is all SOXL.
+  // The pick, as its card says: QQQ is at most all of it (8 × 14% at a new high is over 100%), and at or under the floor
+  // it is all SOXL.
   const pick = logs[100], top = Math.max(...pick.map(r => r.share)), under = pick.filter(r => r.value + (r.fee || 0) <= r.floorValue);
-  ck('#100 CPPI (the pick): GLD at most 91% of the account, all SOXL on each of the closes at or under the floor (the value before the day\'s fee), 370 of them',
-    near(top, 91, 0.05) && under.length === 370 && pick.filter(r => r.share === 0).length === 370 && under.every(r => r.share === 0 && r.held === 'SOXL'), `top ${top}, ${under.length} under, ${under.filter(r => r.share !== 0 || r.held !== 'SOXL').length} not all SOXL`);
+  ck('#100 CPPI (the pick): QQQ at most 100% of the account, all SOXL on each of the closes at or under the floor (the value before the day\'s fee), 93 of them',
+    near(top, 100, 0.05) && under.length === 93 && under.every(r => r.share === 0 && r.held === 'SOXL'), `top ${top}, ${under.length} under, ${under.filter(r => r.share !== 0 || r.held !== 'SOXL').length} not all SOXL`);
 }
 
 // ---- 6. The fitted ones against the map's measure: $80K and $3K a month, Q1 2010 to Q4 2025, at the pick and before ----
