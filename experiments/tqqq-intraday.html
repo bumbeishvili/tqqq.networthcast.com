@@ -195,6 +195,7 @@
   .daily-bar.unclosed{fill-opacity:.25;stroke:var(--faint);stroke-width:1}
   .daily-bar.up.unclosed{stroke:var(--green)} .daily-bar.down.unclosed{stroke:var(--red)}
   .daily-bar.out{fill-opacity:.16}   /* a day of the period the other filters leave out of the chart */
+  .daily-match{fill:var(--accent)}   /* along the plot's top: a day the filters keep */
   .daily-hover{pointer-events:none}
   .daily-hover-band{fill:var(--accent);fill-opacity:.16}
   .daily-hover-label{font-family:var(--mono);font-size:10.5px;font-weight:600;text-anchor:middle;fill:var(--text)}
@@ -375,7 +376,7 @@ From the 25th to the 5th keeps the turn of each month.">ⓘ</span>
       </div>
       <div class="view daily" data-view="daily">
         <div class="view-head">
-          <span class="view-title"><button type="button" class="view-grip" aria-label="Move this chart">⠿</button><span class="metric-name" id="daily-name" title="One bar a day, from the period's first day to its last. ⌘/Ctrl + scroll zooms this chart, ⌘/Ctrl + drag slides it; the period and the filters stay as they are. Every other week is shaded. Days the other filters leave out of the chart are pale. A hollow bar is not final yet: today so far, or the latest pre-market or after-hours price."></span></span>
+          <span class="view-title"><button type="button" class="view-grip" aria-label="Move this chart">⠿</button><span class="metric-name" id="daily-name" title="One bar a day, from the period's first day to its last. ⌘/Ctrl + scroll zooms this chart, ⌘/Ctrl + drag slides it; the period and the filters stay as they are. Every other week is shaded. Days the other filters leave out of the chart are pale, and a mark along the top shows each day they keep. A hollow bar is not final yet: today so far, or the latest pre-market or after-hours price."></span></span>
         </div>
         <div id="daily-chart"></div>
       </div>
@@ -1653,6 +1654,8 @@ const DAILY_DATE_GAP = 8;                // px two dates keep between them
 const DAILY_DATE_ROW = 13;               // px from the plot's bottom to the dates' baseline
 const DAILY_LABEL_ROW = 5;               // px from the plot's top up to the hovered day's label
 const DAILY_HOVER_BAND_MIN = 3;          // px the hovered day's band is wide at least
+const DAILY_MATCH_HEIGHT = 6;            // px a kept day's mark stands down from the plot's top
+const DAILY_MATCH_WIDTH_MIN = 2;         // px a kept day's mark is wide at least: its bar is under a pixel in a long period
 const DAILY_WEEK_ZERO = new Date(2000, 0, 3);   // a Monday: weeks are numbered from it, so a week keeps its shade whatever the period
 const weekOf = date => d3.timeMonday.count(DAILY_WEEK_ZERO, date);
 // The zoom's feel, the main chart's (CHART_ZOOM in js/chart.js): a wheel step
@@ -1706,6 +1709,7 @@ class DailyChangeChart extends ChartBase {
     this.drawPrice();
     this.drawAxes();
     this.drawBars();
+    this.drawMatches();
     this.drawHover();
   }
 
@@ -1718,13 +1722,21 @@ class DailyChangeChart extends ChartBase {
     const left = at => (at - view.first) * slot;            // the left edge of a day's slot, in days of equal width
     const mid = at => left(at) + slot / 2;                  // and its middle
     const span = at => [left(at), left(at) + slot];         // the slot's two edges
+    // A bar in the middle of its slot. The gap between neighbours grows with
+    // the slot, with no step in it: a zoom changes the slot a little at a
+    // time and the bars must follow evenly.
+    const barWidth = at => { const [from, to] = span(at), room = to - from; return Math.min(DAILY_BAR_MAX, Math.max(1, room - Math.min(DAILY_BAR_GAP_MAX, room / 4))); };
+    // The filters leave some day of the period out: only then are the kept
+    // days set apart, as there is no part to tell from the rest otherwise. A
+    // pre-market or after-hours print is no day of the filters'.
+    const narrowed = data.some(bar => bar.id !== 'extended' && !bar.shown);
     // What a window's edge cuts: the bands to the plot's box, the bars to its
     // width alone, with the room over and under it a bar past the scale may take.
     const clip = `${id}-plot`, barsClip = `${id}-bars`;
     chart._add('clipPath.daily-clip').attr('id', clip)._add('rect.daily-clip-box').attr('width', chartWidth).attr('height', chartHeight);
     chart._add('clipPath.daily-bars-clip').attr('id', barsClip)._add('rect.daily-bars-clip-box')
       .attr('width', chartWidth).attr('y', -marginTop - DAILY_HEAD_ROOM).attr('height', DAILY_HEAD_ROOM + marginTop + chartHeight + marginBottom);
-    this.setState({ y, price, slot, left, mid, span, center: mid, clip: `url(#${clip})`, barsClip: `url(#${barsClip})` });
+    this.setState({ y, price, slot, left, mid, span, barWidth, narrowed, center: mid, clip: `url(#${clip})`, barsClip: `url(#${barsClip})` });
   }
 
   // Every other calendar week stands on a grey band, from its first day's
@@ -1757,12 +1769,11 @@ class DailyChangeChart extends ChartBase {
   // tell from the rest. A pre-market or after-hours print is no day of the
   // filters' and stays thin.
   drawPrice() {
-    const { chart, data, center, price, clip } = this.getState();
+    const { chart, data, center, price, clip, narrowed } = this.getState();
     const line = d3.line().x(d => center(d.at)).y(d => price(d.price));
     const layer = chart._add('g.daily-prices').attr('clip-path', clip);
     layer._add('path.daily-price').attr('d', line(data));
-    const days = data.filter(bar => bar.id !== 'extended'), partly = days.some(bar => !bar.shown);
-    const kept = partly ? d3.pairs(data).filter(([, bar]) => bar.shown && bar.id !== 'extended') : [];
+    const kept = narrowed ? d3.pairs(data).filter(([, bar]) => bar.shown && bar.id !== 'extended') : [];
     layer._add('path.daily-price-kept').attr('d', kept.map(pair => line(pair)).join(''));
   }
 
@@ -1811,17 +1822,27 @@ class DailyChangeChart extends ChartBase {
       .text(tick => tick.text);
   }
 
-  // The gap between neighbours grows with the slot, with no step in it: a
-  // zoom changes the slot a little at a time and the bars must follow evenly.
   drawBars() {
-    const { chart, data, y, span, center, barsClip } = this.getState();
-    // Each bar in the middle of its day's slot.
-    const widths = data.map((d) => { const [from, to] = span(d.at), room = to - from; return Math.min(DAILY_BAR_MAX, Math.max(1, room - Math.min(DAILY_BAR_GAP_MAX, room / 4))); });
+    const { chart, data, y, center, barWidth, barsClip } = this.getState();
+    const widths = data.map(d => barWidth(d.at));
     chart._add('g.daily-bars').attr('clip-path', barsClip)._add('rect.daily-bar', data)
       .attr('x', (d, i) => center(d.at) - widths[i] / 2).attr('width', (d, i) => widths[i])
       .attr('y', d => Math.min(y(0), y(d.value))).attr('height', d => Math.abs(y(d.value) - y(0)))
       .attr('rx', (d, i) => Math.min(2, widths[i] / 3))
       .classed('up', d => d.tone === 'up').classed('down', d => d.tone === 'down').classed('out', d => !d.shown).classed('unclosed', d => d.unclosed);
+  }
+
+  // Along the plot's top, a mark over each day the filters keep (the user,
+  // 2026-12-02: "highlight at the top where the matches happened"): in a
+  // long period a kept day's bar is under a pixel wide and hard to find. As
+  // with the bold price, nothing is marked while every day is kept.
+  drawMatches() {
+    const { chart, data, center, barWidth, narrowed, clip } = this.getState();
+    const kept = narrowed ? data.filter(bar => bar.shown && bar.id !== 'extended') : [];
+    const width = bar => Math.max(DAILY_MATCH_WIDTH_MIN, barWidth(bar.at));
+    chart._add('g.daily-matches').attr('clip-path', clip)._add('rect.daily-match', kept)
+      .attr('x', bar => center(bar.at) - width(bar) / 2).attr('width', width)
+      .attr('y', 0).attr('height', DAILY_MATCH_HEIGHT);
   }
 
   // The day under the pointer: a band down its slot as drawn, and its date and
