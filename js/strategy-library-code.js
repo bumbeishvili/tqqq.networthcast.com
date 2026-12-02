@@ -8390,8 +8390,12 @@ CODE[102] = withDefaults(CODE[102], { name: "Bare Efficiency ratio", defaults: {
 //   #105, five moved: SOXL held (TQQQ) unless QID's (TQQQ's) worst day over 2 days (20) is below −1% (−10%), TQQQ then
 //   (cash). 74.8%, 65.6% (37.7%, 71.2%; the map: 74.6%, 65.6% and 37.9%, 71.2%).
 CODE[103] = withDefaults(CODE[103], { name: "Bare Parabolic SAR", defaults: { signal: "spy", step: 0.1, cap: 0.46, park: "soxl" } });
-CODE[104] = withDefaults(CODE[104], { name: "Bare Days since the high", defaults: { fund: "qqq", signal: "soxl", window: 600, age: 195, park: "soxl" } });
-CODE[105] = withDefaults(CODE[105], { name: "Bare Worst day", defaults: { fund: "soxl", signal: "qid", window: 2, fall: -1, park: "tqqq" } });
+// #104 GLD (QQQ) while SPXL’s (SOXL’s) highest close of all days so far (600) is at most 85 (195) days old, TQQQ while out (SOXL): since 3 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these two as defaults").
+CODE[104] = withDefaults(CODE[104], { name: "Bare Days since the high", defaults: { fund: "gld", signal: "spxl", window: 0, age: 85, park: "tqqq" } });
+// #105 TQQQ (SOXL) unless SOXL’s (QID’s) worst day over 18 days (2) is below −13% (−1%), GLD while out (TQQQ), one close (two days): since 3 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these two as defaults").
+CODE[105] = withDefaults(CODE[105], { name: "Bare Worst day", defaults: { fund: "tqqq", signal: "soxl", window: 18, fall: -13, park: "gld", splitDays: false } });
 // #106 and #107 (29 November 2026, "set these two new"):
 //   #106, four moved: QLD (GLD) against TQQQ (SPY), the ratio against its 2-day (200) average, SOXL while out (cash):
 //   TQQQ unless QLD/TQQQ rose at the close, that is unless the Nasdaq fell. With $80K and $3K a month on 2010-2025 80.7%

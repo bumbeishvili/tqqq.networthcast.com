@@ -63,10 +63,10 @@ const FITTED = {
     textbook: { fund: 'tqqq', signal: 'qqq', window: 20, level: 0.3, needRise: true, park: 'cash' }, before: '15.2%, 25.3%' },   // fund named since the defaults moved it (2 December 2026)
   103: { name: 'Bare Parabolic SAR', defaults: { signal: 'spy', step: 0.1, cap: 0.46, park: 'soxl' }, map: '75.7%, 65.8%',
     textbook: { signal: 'qqq', step: 0.02, cap: 0.2, park: 'cash' }, before: '25.3%, 60.1%' },
-  104: { name: 'Bare Days since the high', defaults: { fund: 'qqq', signal: 'soxl', window: 600, age: 195, park: 'soxl' }, map: '57.6%, 54.3%',
+  104: { name: 'Bare Days since the high', defaults: { fund: 'gld', signal: 'spxl', window: 0, age: 85, park: 'tqqq' }, map: '56.5%, 58.2%',
     textbook: { fund: 'tqqq', signal: 'qqq', window: 252, age: 60, park: 'cash' }, before: '29.3%, 69.9%' },
-  105: { name: 'Bare Worst day', defaults: { fund: 'soxl', signal: 'qid', window: 2, fall: -1, park: 'tqqq' }, map: '74.8%, 65.6%',
-    textbook: { fund: 'tqqq', signal: 'tqqq', window: 20, fall: -10, park: 'cash' }, before: '37.7%, 71.2%' },
+  105: { name: 'Bare Worst day', defaults: { fund: 'tqqq', signal: 'soxl', window: 18, fall: -13, park: 'gld', splitDays: false }, map: '51.3%, 37.1%',
+    textbook: { fund: 'tqqq', signal: 'tqqq', window: 20, fall: -10, park: 'cash', splitDays: true }, before: '37.7%, 71.2%' },   // splitDays named since the defaults moved it (3 December 2026)
   106: { name: 'Bare Two-fund ratio switch', was: 'Gold against stocks', defaults: { signal: 'qld', riskFund: 'tqqq', window: 2, park: 'soxl' }, map: '80.7%, 63.6%',
     textbook: { signal: 'gld', riskFund: 'spy', window: 200, park: 'cash' }, before: '5.2%, 74.8%' },
   107: { name: 'Bare CUSUM', defaults: { signal: 'qld', drift: 0.59, threshold: 0.5, park: 'soxl' }, map: '104.3%, 57.6%',
@@ -270,10 +270,12 @@ sarCheck('the pick: SPY, step 0.1, cap 0.46', undefined);
 sarCheck('the textbook rule', FITTED[103].textbook);
 // Two equal closes (QQQ on 4 and 5 January 2010): the later one is the high, so the count starts again there.
 const daysSinceHigh = (px, W) => i => { let m = 0, atK = i; for (let k = i - W + 1; k <= i; k++) if (px[k] >= m) { m = px[k]; atK = k; } return i - atK; };
-switches(104, 'days since the high (the pick: QQQ while SOXL\'s 600-day high is at most 195 days old)', daysSinceHigh(data.soxl, 600), x => x === 0, x => x > 195, 0, ONE_CLOSE, 'QQQ');
+// Window 0, all the closes so far: the days since the latest close at the running high from the data's first close.
+const daysSinceAllTimeHigh = (px) => { const at = new Int32Array(px.length); let m = 0, k = -1; for (let i = 0; i < px.length; i++) { if (px[i] > 0 && px[i] >= m) { m = px[i]; k = i; } at[i] = k; } return i => i - at[i]; };
+switches(104, 'days since the high (the pick: GLD while SPXL\'s all-time high is at most 85 days old)', daysSinceAllTimeHigh(data.spxl), x => x === 0, x => x > 85, 0, ONE_CLOSE, 'GLD');
 switches(104, 'days since the high (the textbook rule)', daysSinceHigh(Q, 252), x => x === 0, x => x > 60, 0, FITTED[104].textbook);
 const worstDayOf = (px, W) => i => { let w = Infinity; for (let k = i - W + 1; k <= i; k++) w = Math.min(w, (px[k] / px[k - 1] - 1) * 100); return w; };
-threshold(105, 'worst day (the pick: SOXL unless QID fell more than 1% in the last 2 days)', worstDayOf(data.qid, 2), (x, level) => !(x < level), 1e-9, ONE_CLOSE, 'SOXL');
+threshold(105, 'worst day (the pick: TQQQ unless SOXL fell more than 13% in the last 18 days)', worstDayOf(data.soxl, 18), (x, level) => !(x < level), 1e-9, ONE_CLOSE, 'TQQQ');
 threshold(105, 'worst day (the textbook rule)', worstDayOf(T, 20), (x, level) => !(x < level), 1e-9, FITTED[105].textbook);
 const ratioOverAverage = (safe, risk, W) => i => { let s = 0; for (let k = i - W + 1; k <= i; k++) s += safe[k] / risk[k]; return ((safe[i] / risk[i]) / (s / W) - 1) * 100; };
 threshold(106, 'gold against stocks (the pick: TQQQ unless QLD/TQQQ is above its 2-day average)', ratioOverAverage(data.qld, T, 2), (x, level) => !(x > level), 1e-9, ONE_CLOSE);
