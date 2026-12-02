@@ -442,14 +442,17 @@ ${WEEKLY_MONTH_END_SNIPPET}
 // $80K and $3K a month, max drawdown 56.9% (280 days: 46.4%, 59.5%). The map tries values between a dropdown's
 // steps, so 276 joins the tens. Since 30 November 2026 they are the user's pick on that map with QQQ frozen ("set this
 // as default"), back to QQQ against its 160-day median: 39.7% a year with $80K and $3K a month, max drawdown 54.8%.
-// Told that SOXX against its 276-day average made 46.7% and 56.9%, the user chose this one.
+// Told that SOXX against its 276-day average made 46.7% and 56.9%, the user chose this one. Since 2 December 2026 they
+// are SOXX against its 276-day average again, the user's pick on the map fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set this as default"): 43.3% a year, max drawdown 57.1% on that map ($100K once; QQQ's 160-day median 36.7%,
+// 54.9%).
 CODE[10] = `{
   name: "QQQ 200-day SMA → TQQQ else cash",
-  params: [{ id: "signal", label: "Signal asset", text: "Watch {} against its line.", options: ${fundOptionsSrc(["qqq", "spy"], LONG_FUNDS)}, default: "qqq" },
+  params: [{ id: "signal", label: "Signal asset", text: "Watch {} against its line.", options: ${fundOptionsSrc(["qqq", "spy"], LONG_FUNDS)}, default: "soxx" },
            { id: "lev", label: "Fund held", text: "Hold {} while it is above the line, and cash while it is below.", options: ${fundOptionsSrc(["tqqq", "qld", "sso", "spxl"], LONG_FUNDS)}, default: "tqqq" },
            { id: "window", label: "Window (days)", text: "The line covers the last {} days.", options:
-      [5].concat(Array.from({ length: 11 }, (_, k) => 10 + 10 * k), Array.from({ length: 108 }, (_, k) => 113 + k), Array.from({ length: 31 }, (_, k) => 226 + k), Array.from({ length: 25 }, (_, k) => 260 + 10 * k), [276]).sort((a, b) => a - b), default: 160 },
-           ${STAT_PARAM_MEDIAN_SNIPPET}],
+      [5].concat(Array.from({ length: 11 }, (_, k) => 10 + 10 * k), Array.from({ length: 108 }, (_, k) => 113 + k), Array.from({ length: 31 }, (_, k) => 226 + k), Array.from({ length: 25 }, (_, k) => 260 + 10 * k), [276]).sort((a, b) => a - b), default: 276 },
+           ${STAT_PARAM_SNIPPET}],
   columns: [{ key: "assetPrice", label: "Signal", tip: "Close of the fund you watch: the price the rule compares with the center line." },
              { key: "center", label: "Center", tip: "The watched fund's moving average or median over the number of days you set.\\nThe Center line setting picks which." }],
   run(data, p) {
@@ -1288,18 +1291,20 @@ const mixCostParams = (cashTip, splitDays = true) => `${splitDays === null ? '' 
 // than cash (were 430, TQQQ and GLD). Since 30 November 2026 they are the user's next pick on that map ("set this as
 // default"): 437 days, GLD when SPY leads, TQQQ when QQQ leads and when out, a switch at one close. $100K once on
 // 2010-2025: 48.5% a year, max drawdown 69.9%, against 38.1% and 51.7% for their copy's settings before (399 days,
-// SPY, QLD, TQQQ when out, two days).
+// SPY, QLD, TQQQ when out, two days). Since 2 December 2026 they are the user's pick on that map fitted at a 0.1% trading
+// cost and shipped at 0.02% ("set this as default"): 250 days, BRKB when SPY leads, SOXL when out (TQQQ when QQQ leads,
+// one close, as before); $100K once 57.3% a year, max drawdown 75.2%.
 CODE[7] = `{
   name: "Antonacci dual momentum — SPY vs QQQ → SPXL/TQQQ or cash",
   params: [
-    { id: "lookback", label: "Lookback (days)", text: "At each month end, compare SPY's and QQQ's returns over the last {} trading days.", default: 437, options:
+    { id: "lookback", label: "Lookback (days)", text: "At each month end, compare SPY's and QQQ's returns over the last {} trading days.", default: 250, options:
       Array.from({ length: 21 }, (_, k) => 21 + 5 * k).concat(Array.from({ length: 253 }, (_, k) => 126 + k), Array.from({ length: 101 }, (_, k) => 380 + k), Array.from({ length: 6 }, (_, k) => 484 + 4 * k)),
       tip: "252 trading days is 12 months, the length Antonacci uses." },
-    { id: "spFund", label: "When SPY leads", text: "If SPY did better, hold {}.", default: "gld", options: ${fundOptionsSrc(["spxl", "sso", "spy"], LONG_FUNDS)},
+    { id: "spFund", label: "When SPY leads", text: "If SPY did better, hold {}.", default: "brkb", options: ${fundOptionsSrc(["spxl", "sso", "spy"], LONG_FUNDS)},
       tip: "The fund held while SPY has the higher return." },
     { id: "nqFund", label: "When QQQ leads", text: "If QQQ did better, hold {}.", default: "tqqq", options: ${fundOptionsSrc(["tqqq", "qld", "qqq"], LONG_FUNDS)},
       tip: "The fund held while QQQ has the higher return." },
-    { id: "park", label: "Held when out", text: "When the better one earned less than cash, hold {} instead.", default: "tqqq", options: ${fundOptionsSrc(["cash", "gld"], OUT_FUNDS)},
+    { id: "park", label: "Held when out", text: "When the better one earned less than cash, hold {} instead.", default: "soxl", options: ${fundOptionsSrc(["cash", "gld"], OUT_FUNDS)},
       tip: "Cash earns the cash interest, standing in for T-bills." },
     ${mixCostParams("Yearly rate earned on money held in cash, like T-bills.\\nIt is also the return the better fund must beat.", false)}
   ],
@@ -5230,14 +5235,16 @@ const MONTH_OPTIONS_SRC = JSON.stringify(["January", "February", "March", "April
 // too"): July alone, QQQ outside, a switch at one close (27.4% a year with $80K and
 // $3K a month, max drawdown 32.4%; May to November with cash made 36.0% with 59.2%). Since 30 November 2026 the
 // season is the user's next pick on that map ("set this as default"): May to August, QQQ outside, a switch at one
-// close (34.1% a year with $80K and $3K a month, max drawdown 53.4%).
+// close (34.1% a year with $80K and $3K a month, max drawdown 53.4%). Since 2 December 2026 the season is July alone
+// again, the user's pick on the map of 2010-2025 fitted at a 0.1% trading cost and shipped at 0.02% ("set this as
+// default"): 26.7% a year, max drawdown 32.7% on that map ($100K once; May to August 29.4%, 53.6%).
 CODE[55] = `{
   name: "Seasonal TQQQ",
   params: [
     { id: "pattern", label: "Pattern", tip: "The season: TQQQ from the first trading day of the start month to the last of the end month.\\nThe turn: TQQQ through the last few trading days of every month and the first few of the next.", text: "Hold TQQQ by the calendar: {}.", default: "season", options: [
       { value: "season", label: "the season, start month to end month" }, { value: "turn", label: "the turn of every month" } ] },
-    { id: "startMonth", label: "Season starts", tip: "The first month of the TQQQ season.\\nThe Halloween indicator buys at the end of October.", text: "The season runs from the first trading day of {}", default: 5, options: ${MONTH_OPTIONS_SRC} },
-    { id: "endMonth", label: "Season ends", tip: "The last month of the TQQQ season.\\nThe Halloween indicator sells at the end of April.", text: "to the last trading day of {}.", default: 8, options: ${MONTH_OPTIONS_SRC} },
+    { id: "startMonth", label: "Season starts", tip: "The first month of the TQQQ season.\\nThe Halloween indicator buys at the end of October.", text: "The season runs from the first trading day of {}", default: 7, options: ${MONTH_OPTIONS_SRC} },
+    { id: "endMonth", label: "Season ends", tip: "The last month of the TQQQ season.\\nThe Halloween indicator sells at the end of April.", text: "to the last trading day of {}.", default: 7, options: ${MONTH_OPTIONS_SRC} },
     { id: "tomBefore", label: "Turn: last days of a month", tip: "With the turn pattern: how many of a month's last trading days TQQQ is held through.", text: "With the turn pattern, hold TQQQ through the last {} trading days of a month", default: 1, options: Array.from({ length: 11 }, (_, k) => k) },
     { id: "tomAfter", label: "Turn: first days of a month", tip: "With the turn pattern: how many of the next month's first trading days TQQQ is held through.", text: "and the first {} trading days of the next.", default: 3, options: Array.from({ length: 11 }, (_, k) => k) },
     { id: "offHold", label: "Outside the window", tip: "What the money is in outside the TQQQ window.", text: "Outside the window hold {}.", default: "qqq", options: [
@@ -5314,7 +5321,9 @@ ${WEEKLY_MONTH_END_SNIPPET}
 // 2-move stop 9.2%. Since 27 November 2026 the stop is 4.6 moves, the user's pick on the
 // map rerun with the drawdown taken at every close ("add these three too"; 37.0% a year
 // with $80K and $3K a month, max drawdown 32.3%; 4.5 made 36.3% with 32.4%). The map
-// tries values between a dropdown's steps, so 4.6 joins the half steps.
+// tries values between a dropdown's steps, so 4.6 joins the half steps. Since 2 December 2026 the stop is 4, the user's
+// pick on the map of 2010-2025 fitted at a 0.1% trading cost and shipped at 0.02% ("set this as default"): 33.4% a year,
+// max drawdown 34.1% on that map ($100K once; 4.6 made 33.9%, 35.9%). 4.6 stays among the options for saved copies.
 CODE[56] = `{
   name: "Donchian breakout + ATR stop",
   params: [
@@ -5322,7 +5331,7 @@ CODE[56] = `{
       [5, 10, 15, 19, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 180, 200, 220, 250, 300] },
     { id: "exitDays", label: "Sell under the low of (days)", tip: "TQQQ is sold at a close under its lowest close of this many prior days.\\nThe Turtles used 10 and 20.", text: "Sell when it closes under its lowest close of the last {} days,", default: 40, options:
       [3, 5, 7, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 120, 150] },
-    { id: "atrMult", label: "Stop: average moves below the peak", tip: "The stop trails this many average daily moves under the highest close since the buy.\\nThe Turtles used 2 true ranges.\\nOff: no stop.", text: "or under a stop {} average daily moves below its highest close since the buy.", default: 4.6, options:
+    { id: "atrMult", label: "Stop: average moves below the peak", tip: "The stop trails this many average daily moves under the highest close since the buy.\\nThe Turtles used 2 true ranges.\\nOff: no stop.", text: "or under a stop {} average daily moves below its highest close since the buy.", default: 4, options:
       Array.from({ length: 19 }, (_, k) => +(1 + 0.5 * k).toFixed(1)).concat(4.6).sort((a, b) => a - b).concat([{ value: 0, label: "Off" }]) },
     { id: "atrDays", label: "Average move over (days)", tip: "The stop's unit: TQQQ's average daily move, up or down, over this many days.", text: "The average move covers the last {} days.", default: 5, options:
       [5, 7, 10, 14, 20, 25, 30, 40, 50, 60, 80, 100] }
@@ -7911,7 +7920,11 @@ CODE[116] = withDefaults(CODE[116], { name: "Bare Strong Friday", defaults: { fu
 // 60.5%). #119: TQQQ for 7 sessions (1) from the 5th to last trading day (1st), SOXX between trades (cash), a switch over
 // two days (one close); 35.1%, 46.9% (7.6%, 20.2%).
 CODE[117] = withDefaults(CODE[117], { name: "Bare Steady climb", defaults: { fund: "soxs", hold: 8, signal: "soxl", days: 8, riseMin: 13.5, riseMax: 16, rsiDays: 5, rsiMin: 55, rsiMax: 72, park: "soxl" } });
-CODE[118] = withDefaults(CODE[118], { name: "Bare Down-trend late week", defaults: { fund: "soxl", sessions: "345", signal: "qid", days: 2, park: "soxs" } });
+// #118 again at the user's pick on the map of 2010-2025 (2 December 2026, "set this as default"), fitted at a 0.1% trading
+// cost and shipped at the library's 0.02% (the user: "make sure strategy still sets 0.02% as a transaction cost"): TQQQ
+// (SOXL), Thursday and Friday (Wednesday to Friday), read on SPY (QID) against its 85-day (2) median (average), QID while
+// out (SOXS), a switch over two days (one close); the map 55.9%, 47.4% at 0.1%.
+CODE[118] = withDefaults(CODE[118], { name: "Bare Down-trend late week", defaults: { fund: "tqqq", sessions: "45", signal: "spy", days: 85, stat: "median", park: "qid", splitDays: true } });
 CODE[119] = withDefaults(CODE[119], { name: "Bare First trading day", defaults: { len: 7, start: -5, park: "soxx", splitDays: true } });
 // #120 and #121 at the user's picks on the same map, the same night ("set these as defaults"). #120: SOXL (TQQQ) from a
 // close of SOXX (QQQ) more than 0.5 deviations (2) under its 3-day (10) average, TQQQ between trades (cash); the map 82.0%,
@@ -8375,7 +8388,9 @@ CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signa
 // year, max drawdown 39.3% (35.8%, 99.5%). SPY's highs and lows start in January 1993: it holds GLD until then. #128: QLD
 // (SOXL), QID while out (SOXS), Friday and Monday (Wednesday to Friday), read on SOXL (QID); 48.7%, 81.7% (29.0%, 99.7%).
 CODE[127] = withDefaults(CODE[123], { name: "84-25 - Bare Williams %R dip", defaults: { signal: "spy", days: 10, buyUnder: -93, sellOver: -80, park: "gld", splitDays: false } });
-CODE[128] = withDefaults(CODE[118], { name: "84-25 - Bare Down-trend late week", defaults: { fund: "qld", sessions: "51", signal: "soxl", park: "qid" } });
+// It names every setting #118's picks have moved, so a new pick of #118 leaves it as it is (#118's of 2 December 2026
+// moved the line, its kind and one trade per day).
+CODE[128] = withDefaults(CODE[118], { name: "84-25 - Bare Down-trend late week", defaults: { fund: "qld", sessions: "51", signal: "soxl", days: 2, stat: "mean", park: "qid", splitDays: false } });
 // #129, #130 and #131: #65, #117 and #125 at the user's picks on the same map, strategies of their own (29 November 2026:
 // "set new 84-25 strategy with this", then "also set these two for 84-25 version"). #129: the start price averaged over
 // ±127 days (51), the floor at -30% (5%), back within 20 days after 2 closes (4) 1 point over (2), re-entry after 12

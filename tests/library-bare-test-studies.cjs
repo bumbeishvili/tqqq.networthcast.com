@@ -32,7 +32,7 @@ const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare St
   125: 'Bare Pullback in an up trend', 126: 'Bare Down days in a row' };   // #125 and #126 at the user's picks since   // #126 at the user's pick since ("set this as bare version")   // #125, #126: "let's add these two, add as test"
 // The one-session trades switch at one close by default; #120-#124, held for days, at two as the library's others do,
 // and #119 at its pick.
-const ONE_CLOSE = new Set([115, 116, 117, 118, 122]);   // #122 at its pick too
+const ONE_CLOSE = new Set([115, 116, 117, 122]);   // #122 at its pick too; #118 at two since its pick of 2 December 2026
 // Off the catalog (the user, 2026-11-30: exact copies of another bare rule at their picks); their code still runs saved copies.
 const HIDDEN = new Set([119, 126]);
 const run = (n, settings = {}, { from = A, to = NOW, d = data } = {}) => strategyOf(n).run(d, { ...defaultsOf(strategyOf(n)), ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
@@ -107,14 +107,18 @@ checkSessions('#116 textbook: TQQQ after exactly the Friday closes above Thursda
 checkSessions('#116 at the pick: GLD for exactly the 8 sessions after each Tuesday close of SPY above Monday\'s high', 116, {}, 'GLD',
   i => [0, 1, 2, 3, 4, 5, 6, 7].some(k => i - k >= 1 && weekday(dates[i - k]) === 2 && data.spyHigh[i - k - 1] > 0 && data.spy[i - k] > data.spyHigh[i - k - 1]));
 const TEXTBOOK_117 = { fund: 'tqqq', hold: 1, signal: 'tqqq', days: 5, riseMin: 3, riseMax: 8, rsiDays: 2, rsiMin: 85, rsiMax: 95, park: 'cash' };
-const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, park: 'cash' }, TEXTBOOK_119 = { len: 1, start: 1, park: 'cash', splitDays: false };
+const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, stat: 'mean', park: 'cash', splitDays: false }, TEXTBOOK_119 = { len: 1, start: 1, park: 'cash', splitDays: false };
 { const r2 = rsiOf(P, 2), SX = data.soxl, r5 = rsiOf(SX, 5);
   checkSessions('#117 textbook: TQQQ after exactly the closes with a 5-day rise of 3% to 8% and RSI(2) of 85 to 95', 117, TEXTBOOK_117, 'TQQQ', i => { const g = (P[i] / P[i - 5] - 1) * 100; return g >= 3 && g <= 8 && r2[i] >= 85 && r2[i] <= 95; });
   const climb = (i) => { const g = (SX[i] / SX[i - 8] - 1) * 100; return g >= 13.5 && g <= 16 && r5[i] >= 55 && r5[i] <= 72; };
   checkSessions('#117 at the pick: SOXS for exactly the 8 sessions after each close with SOXL up 13.5% to 16% over 8 days and RSI(5) of 55 to 72', 117, {}, 'SOXS', i => [0, 1, 2, 3, 4, 5, 6, 7].some(k => i - k >= 8 && climb(i - k))); }
 { const avg = (i) => { let s = 0; for (let k = 0; k < 50; k++) s += P[i - k]; return s / 50; }, Qd = data.qid;
   checkSessions('#118 textbook: cash for exactly the Thursday and Friday sessions after a close under the 50-day average', 118, TEXTBOOK_118, 'CASH', i => [4, 5].includes(weekday(dates[i + 1])) && P[i] < avg(i));
-  checkSessions('#118 at the pick: SOXS for exactly the Wednesday to Friday sessions after a QID close under its 2-day average', 118, {}, 'SOXS', i => [3, 4, 5].includes(weekday(dates[i + 1])) && Qd[i] < (Qd[i] + Qd[i - 1]) / 2); }
+  // The pick of 2 December 2026 at one close, so the holding follows the rule's closes: QID for the Thursday and Friday
+  // sessions after a SPY close under the median of its last 85 closes.
+  const SP = data.spy, median85 = (i) => { const w = SP.slice(i - 84, i + 1).sort((a, b) => a - b); return (w[42]); };
+  checkSessions('#118 at the pick, at one close: QID for exactly the Thursday and Friday sessions after a SPY close under its 85-day median', 118, { splitDays: false }, 'QID', i => i >= 84 && [4, 5].includes(weekday(dates[i + 1])) && SP[i] < median85(i));
+  checkSessions('#118 at the 29 November pick: SOXS for exactly the Wednesday to Friday sessions after a QID close under its 2-day average', 118, { fund: 'soxl', sessions: '345', signal: 'qid', days: 2, stat: 'mean', park: 'soxs', splitDays: false }, 'SOXS', i => [3, 4, 5].includes(weekday(dates[i + 1])) && Qd[i] < (Qd[i] + Qd[i - 1]) / 2); }
 { // A session's place from its month's end; past the data's last row the month's remaining weekdays count as sessions,
   // as the strategy reads them (so the data's last row is a month's last session when no weekday of its month is left:
   // 30 November 2026, the day after the cards were written).

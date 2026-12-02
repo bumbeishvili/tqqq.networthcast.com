@@ -126,7 +126,9 @@ const PICKS = [
     moved: { signal: 'spy', days: 10, buyUnder: -93, sellOver: -80, park: 'gld', splitDays: false },
     map: '42.9%, 39.3%', before: '35.6%, 99.5%', lump: '38.9%, 39.3%', since2010: '32.6%, 37.0%',
     rules: [/Holds GLD, and SOXL from a close with SPY’s 10-day Williams %R under −93/, /a %R over −80 or a close over the day before’s high/] },
+  // #118 has moved since (its pick of 2 December 2026): #128 is #118 as it stood on 29 November (`fromAt`) with these four.
   { n: 128, from: 118, name: '84-25 - Bare Down-trend late week', fromName: 'Bare Down-trend late week', tips: [],
+    fromAt: { fund: 'soxl', sessions: '345', signal: 'qid', days: 2, stat: 'mean', park: 'soxs', splitDays: false },
     moved: { fund: 'qld', sessions: '51', signal: 'soxl', park: 'qid' },
     map: '48.8%, 81.7%', before: '28.7%, 99.7%', lump: '49.1%, 81.7%', since2010: '26.3%, 63.8%',
     rules: [/Holds QLD, and QID for Friday and Monday sessions after SOXL closed under its 2-day average/] },
@@ -169,7 +171,7 @@ for (const pick of PICKS) {
   ck(`${tag}: its name, and its 10-25 entry's`, mine.name === pick.name && theirs.name === pick.fromName, `${mine.name} / ${theirs.name}`);
   const ids = settingsOf(mine).map(p => p.id);
   ck(`${tag}: the settings are #${pick.from}'s, in the same order`, ids.join() === settingsOf(theirs).map(p => p.id).join(), ids.join());
-  const d = defaultsOf(mine), was = defaultsOf(theirs);
+  const at = pick.fromAt || {}, d = defaultsOf(mine), was = { ...defaultsOf(theirs), ...at };
   const moved = ids.filter(id => JSON.stringify(d[id]) !== JSON.stringify(was[id]));
   ck(`${tag}: the ${Object.keys(pick.moved).length} the pick moved, and no other`, moved.slice().sort().join() === Object.keys(pick.moved).sort().join() && moved.every(id => JSON.stringify(d[id]) === JSON.stringify(pick.moved[id])),
     moved.map(id => `${id} ${JSON.stringify(was[id])} -> ${JSON.stringify(d[id])}`).join(', '));
@@ -185,9 +187,9 @@ for (const pick of PICKS) {
 
   // ---- 2. The 10-25 entry with the moved ones set by hand, row for row ----
   const withMoney = { ...firstCloses(Y2010, 4000), '2020-06-15': -50000 };
-  ck(`${tag}, a lump sum from 1984: #${pick.from} at the pick, row for row`, sameRows(run(mine), run(theirs, pick.moved)));
-  ck(`${tag}, contributions and a withdrawal: row for row`, sameRows(run(mine, {}, { contributions: withMoney, from: Y2010 }), run(theirs, pick.moved, { contributions: withMoney, from: Y2010 })));
-  ck(`${tag}, a switch over two days: row for row`, sameRows(run(mine, { splitDays: true }), run(theirs, { ...pick.moved, splitDays: true })));
+  ck(`${tag}, a lump sum from 1984: #${pick.from} at the pick, row for row`, sameRows(run(mine), run(theirs, { ...at, ...pick.moved })));
+  ck(`${tag}, contributions and a withdrawal: row for row`, sameRows(run(mine, {}, { contributions: withMoney, from: Y2010 }), run(theirs, { ...at, ...pick.moved }, { contributions: withMoney, from: Y2010 })));
+  ck(`${tag}, a switch over two days: row for row`, sameRows(run(mine, { splitDays: true }), run(theirs, { ...at, ...pick.moved, splitDays: true })));
 
   // ---- 3. The code ----
   const swapped = ids.filter(id => byId[id].tip !== settingsOf(theirs).find(p => p.id === id).tip);
@@ -202,13 +204,13 @@ for (const pick of PICKS) {
   // $3K at the month's first close, the rate counts it at the month's last. On 1984-2025 the map's own rate read 0.4 to
   // 0.5 points higher, at the pick and before alike; its drawdowns are these.
   const contributions = firstCloses(Y84, 3000);
-  const mapRate = (strategy) => {
-    const log = run(strategy, {}, { contributions, initial: 80000 }), final = log[log.length - 1].value;
+  const mapRate = (strategy, settings = {}) => {
+    const log = run(strategy, settings, { contributions, initial: 80000 }), final = log[log.length - 1].value;
     const rate = moneyWeightedCAGR(80000, 3000, 0, dates[Y84], dates[END], years(dates[Y84], dates[END]), final, monthEnds, 80000 + 3000 * Object.keys(contributions).length);
     return `${rate.toFixed(1)}%, ${(fallOf(log) * 100).toFixed(1)}%`;
   };
   ck(`${tag}: $80K and $3K a month on 1984-2025 at the pick: ${pick.map}`, mapRate(mine) === pick.map, mapRate(mine));
-  ck(`${tag}: and before, at #${pick.from}'s: ${pick.before}`, mapRate(theirs) === pick.before, mapRate(theirs));
+  ck(`${tag}: and before, at #${pick.from}'s: ${pick.before}`, mapRate(theirs, at) === pick.before, mapRate(theirs, at));
   ck(`${tag}: $100K once on 1984-2025: ${pick.lump}`, lumpText(run(mine)) === pick.lump, lumpText(run(mine)));
   ck(`${tag}: $100K once on 2010-2025: ${pick.since2010}`, lumpText(run(mine, {}, { from: Y2010 })) === pick.since2010, lumpText(run(mine, {}, { from: Y2010 })));
 
