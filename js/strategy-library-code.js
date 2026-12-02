@@ -6059,10 +6059,10 @@ CODE[63] = withDefaults(CODE[63], { name: "Bare buy-back line", defaults: { wind
 // days (500) ±97 (±68), aside at 89% (133%), back at 87% (12%). $80K and $3K a month: 114.6% a year, max drawdown
 // 71.7% (103.5%, 69.9% before).
 CODE[64] = withDefaults(CODE[64], { name: "Bare ceiling", defaults: { lookbackDays: 582, startAvgDays: 97, topLead: 89, backLead: 87, park: "soxs", splitDays: false } });
-// #66 since 30 November 2026: the user's next pick on that map, with GLD frozen ("set this default"): the lead over 280
-// days ±193, armed under −22%, in at −24.5%, out at 80%, GLD between trades, one close. With $80K and $3K a month
-// 66.3% a year, max drawdown 58.2% (the defaults before, with SOXS between trades: 83.9%, 69.9%).
-CODE[66] = withDefaults(CODE[66], { name: "Bare deep buy", defaults: { lookbackDays: 280, startAvgDays: 193, floorLead: -22, deepLead: -24.5, reentryLead: 80, park: "gld", splitDays: false } });
+// #66 since 2 December 2026: the user's next pick on that map ("set this as default"), five moved: the lead over 260
+// days (280) ±198 (±193), in at −26.5% (−24.5%), out at 76% (80%), SQQQ between trades (GLD; SQQQ was on the user's
+// copy). $80K and $3K a month: 79.2% a year, max drawdown 69.9% (66.3%, 58.2% before).
+CODE[66] = withDefaults(CODE[66], { name: "Bare deep buy", defaults: { lookbackDays: 260, startAvgDays: 198, floorLead: -22, deepLead: -26.5, reentryLead: 76, park: "sqqq", splitDays: false } });
 
 // #67 Bare SOXL lead: "SOXL instead of TQQQ" of #52 and #53 as the whole strategy: TQQQ, and SOXL
 // from the first close with SOXL's lead over SOXX under the entry level until the first close with
