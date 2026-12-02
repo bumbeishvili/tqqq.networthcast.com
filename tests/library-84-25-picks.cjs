@@ -116,7 +116,9 @@ const PICKS = [
     moved: { lookback: 210, sig1: 'sso', sig2: 'spy', sig3: 'qld', hold3: 'soxx', hold4: 'spxl', level: -18.5, park: 'soxx', when: 'week', splitDays: true },
     map: '39.2%, 51.6%', before: '29.7%, 99.8%', lump: '38.3%, 51.6%', since2010: '32.1%, 51.2%',
     rules: [/SSO, SPY, QLD and QQQ .* 210 days/, /TQQQ while SSO leads, PSQ while SPY leads, SOXX while QLD leads, SPXL while QQQ leads/, /SOXX when even the leader is down 18\.5%/] },
+  // #99 moved on 2 December 2026 (sell over 0.78, cash); #110 was made from it at 0.8 and GLD (`fromAt`).
   { n: 110, from: 99, name: '84-25 - Bare IBS', fromName: 'Bare IBS', tips: [],
+    fromAt: { sellAt: 0.8, park: 'gld' },
     moved: { signal: 'spy', buyAt: 0.24, sellAt: 0.544, splitDays: true },
     map: '39.0%, 53.0%', before: '33.3%, 95.7%', lump: '35.1%, 53.1%', since2010: '47.3%, 44.6%',
     rules: [/Buy SOXL: SPY closes in the bottom 0\.24 of its day’s range/, /SPY closes above 0\.544 of its range, into GLD/, /SPY’s highs and lows, which start in January 1993\. Before them it holds GLD/] },

@@ -53,14 +53,14 @@ const FITTED = {
     textbook: { lookback: 126, sig1: 'qqq', sig2: 'spy', hold2: 'spxl', sig3: 'soxx', hold3: 'soxl', sig4: 'gld', hold4: 'gld', level: 0, park: 'cash', when: 'month', splitDays: true }, before: '22.4%, 88.8%' },   // hold3 named since the defaults moved it (2 December 2026)
   98: { name: 'Bare Short rate', defaults: { level: 0.2, park: 'gld', splitDays: false }, map: '39.7%, 55.0%',
     textbook: { level: 4, park: 'qld', splitDays: true }, before: '36.0%, 80.6%' },
-  99: { name: 'Bare IBS', defaults: { fund: 'soxl', buyAt: 0.208, park: 'gld', splitDays: false }, map: '87.8%, 61.7%',
-    textbook: { fund: 'tqqq', buyAt: 0.2, park: 'cash', splitDays: true }, before: '51.3%, 42.2%' },
+  99: { name: 'Bare IBS', defaults: { fund: 'soxl', buyAt: 0.208, sellAt: 0.78, park: 'cash', splitDays: false }, map: '87.2%, 61.1%',
+    textbook: { fund: 'tqqq', buyAt: 0.2, sellAt: 0.8, park: 'cash', splitDays: true }, before: '51.3%, 42.2%' },   // sellAt named since the defaults moved it (2 December 2026)
   100: { name: 'Bare CPPI', defaults: { fund: 'gld', multiplier: 7, floor: 87, when: 'day', park: 'soxl', splitDays: false }, map: '50.0%, 51.1%',
     textbook: { fund: 'tqqq', multiplier: 3, floor: 80, when: 'week', park: 'cash', splitDays: true }, before: '14.7%, 20.5%' },
   101: { name: 'Bare ADX', defaults: { fund: 'qld', signal: 'tqqq', days: 5, level: 37, direction: false, park: 'soxl' }, map: '63.4%, 57.9%',
     textbook: { fund: 'tqqq', signal: 'qqq', days: 14, level: 20, direction: true, park: 'cash' }, before: '9.3%, 52.2%' },
-  102: { name: 'Bare Efficiency ratio', defaults: { signal: 'soxl', window: 17, level: 0.1, needRise: false, park: 'soxl' }, map: '71.9%, 66.0%',
-    textbook: { signal: 'qqq', window: 20, level: 0.3, needRise: true, park: 'cash' }, before: '15.2%, 25.3%' },
+  102: { name: 'Bare Efficiency ratio', defaults: { fund: 'soxs', signal: 'brkb', window: 45, level: 0.22, needRise: true, park: 'tqqq' }, map: '96.7%, 73.2%',
+    textbook: { fund: 'tqqq', signal: 'qqq', window: 20, level: 0.3, needRise: true, park: 'cash' }, before: '15.2%, 25.3%' },   // fund named since the defaults moved it (2 December 2026)
   103: { name: 'Bare Parabolic SAR', defaults: { signal: 'spy', step: 0.1, cap: 0.46, park: 'soxl' }, map: '75.7%, 65.8%',
     textbook: { signal: 'qqq', step: 0.02, cap: 0.2, park: 'cash' }, before: '25.3%, 60.1%' },
   104: { name: 'Bare Days since the high', defaults: { fund: 'qqq', signal: 'soxl', window: 600, age: 195, park: 'soxl' }, map: '57.6%, 54.3%',
@@ -231,7 +231,7 @@ threshold(97, 'credit spread (the textbook rule)', i => data.baaSpread[i], (x, l
 threshold(98, 'short rate (the pick: TQQQ while the rate is under 0.2%)', i => data.shortRate[i], (x, level) => x < level, 1e-9);
 threshold(98, 'short rate (the textbook rule)', i => data.shortRate[i], (x, level) => x < level, 1e-9, { ...FITTED[98].textbook, ...ONE_CLOSE });
 const ibsOf = i => (Q[i] - data.qqqLow[i]) / (data.qqqHigh[i] - data.qqqLow[i]);
-switches(99, 'IBS (the pick: SOXL under 0.208, GLD over 0.8)', ibsOf, x => x < 0.208, x => x > 0.8, 1e-9, undefined, 'SOXL');
+switches(99, 'IBS (the pick: SOXL under 0.208, cash over 0.78)', ibsOf, x => x < 0.208, x => x > 0.78, 1e-9, undefined, 'SOXL');
 switches(99, 'IBS (the textbook rule)', ibsOf, x => x < 0.2, x => x > 0.8, 1e-9, FITTED[99].textbook);
 // ADX, Wilder's, written again here on a fund's closes, highs and lows over N days. One recomputation a row from
 // 3,000 bars back is slow for 4,025 rows: a stride of 40 rows and the rows around the switches.
@@ -256,7 +256,7 @@ const adxCheck = (name, settings, C, H, L, N, level, direction, fund) => {
 adxCheck('the pick: QLD while TQQQ\'s ADX(5) is above 37, either way', ONE_CLOSE, T, data.tqqqHigh, data.tqqqLow, 5, 37, false, 'QLD');
 adxCheck('the textbook rule', FITTED[101].textbook, Q, data.qqqHigh, data.qqqLow, 14, 20, true, 'TQQQ');
 const efficiencyOf = (px, W) => i => { let path = 0; for (let k = i - W + 1; k <= i; k++) path += Math.abs(px[k] - px[k - 1]); return Math.abs(px[i] - px[i - W]) / path; };
-threshold(102, 'efficiency ratio (the pick: TQQQ while SOXL\'s 17-day ratio is above 0.1, either way)', efficiencyOf(data.soxl, 17), (x, level) => x > level, 1e-9, ONE_CLOSE);
+threshold(102, 'efficiency ratio (the pick: SOXS while BRKB\'s 45-day ratio is above 0.22 and it is up)', efficiencyOf(data.brkb, 45), (x, level, i) => x > level && data.brkb[i] > data.brkb[i - 45], 1e-9, ONE_CLOSE, 'SOXS');
 threshold(102, 'efficiency ratio (the textbook rule)', efficiencyOf(Q, 20), (x, level, i) => x > level && Q[i] > Q[i - 20], 1e-9, FITTED[102].textbook);
 // The SAR: TQQQ is held while the price is at or above it and out while at or below (a switch at one close, so the
 // holding is read on the reading's row). A close exactly on the SAR crosses nothing, so either holding can stand there

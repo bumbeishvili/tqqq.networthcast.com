@@ -8359,7 +8359,9 @@ CODE[97] = withDefaults(CODE[97], { name: "Bare Credit spread", defaults: { fund
 // ("set these two as default"): cash while SSO leads (PSQ), TQQQ while GLD leads (SOXL), up more than 17.2% (17%).
 CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: { lookback: 480, sig1: "soxx", sig2: "sso", hold2: "cash", sig3: "gld", hold3: "tqqq", sig4: "qqq", hold4: "sqqq", level: 17.2, park: "soxl", when: "day", splitDays: false } });
 CODE[98] = withDefaults(CODE[98], { name: "Bare Short rate", defaults: { level: 0.2, park: "gld", splitDays: false } });
-CODE[99] = withDefaults(CODE[99], { name: "Bare IBS", defaults: { fund: "soxl", buyAt: 0.208, park: "gld", splitDays: false } });
+// #99 sell over 0.78 (0.8), cash between trades (GLD): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these two as default").
+CODE[99] = withDefaults(CODE[99], { name: "Bare IBS", defaults: { fund: "soxl", buyAt: 0.208, sellAt: 0.78, park: "cash", splitDays: false } });
 // #100, #101 and #102 (29 November 2026, "set these three as default"):
 //   #100, four moved: 5.75 times the cushion (3), the floor at 64% of the peak (80%), the rest in SQQQ (cash), a switch
 //   at one close. With $80K and $3K a month on 2010-2025 55.2% a year, max drawdown 45.4% (14.7%, 20.5% before; the
@@ -8375,7 +8377,9 @@ CODE[99] = withDefaults(CODE[99], { name: "Bare IBS", defaults: { fund: "soxl", 
 // SOXL: 22 September to 20 November 2026 it fell 76.5%.
 CODE[100] = withDefaults(CODE[100], { name: "Bare CPPI", defaults: { fund: "gld", multiplier: 7, floor: 87, when: "day", park: "soxl", splitDays: false } });
 CODE[101] = withDefaults(CODE[101], { name: "Bare ADX", defaults: { fund: "qld", signal: "tqqq", days: 5, level: 37, direction: false, park: "soxl" } });
-CODE[102] = withDefaults(CODE[102], { name: "Bare Efficiency ratio", defaults: { signal: "soxl", window: 17, level: 0.1, needRise: false, park: "soxl" } });
+// #102 SOXS (TQQQ) while BRKB’s (SOXL’s) 45-day (17) ratio is above 0.22 (0.1) and up (either way), TQQQ while out (SOXL): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set these two as default").
+CODE[102] = withDefaults(CODE[102], { name: "Bare Efficiency ratio", defaults: { fund: "soxs", signal: "brkb", window: 45, level: 0.22, needRise: true, park: "tqqq" } });
 // #103, #104 and #105 (29 November 2026, "set these defaults"):
 //   #103, four moved: TQQQ while SPY (QQQ) is above its SAR with step 0.1 (0.02) and cap 0.46 (0.2), SOXL otherwise
 //   (cash). With $80K and $3K a month on 2010-2025 75.7% a year, max drawdown 65.8% (25.3%, 60.1% before; the map:
@@ -8414,7 +8418,7 @@ CODE[109] = withDefaults(CODE[95], { name: "84-25 - Bare Four-way rotation", def
 // map's numbers. SPY's highs and lows start on 29 January 1993 (QQQ's in October 1985).
 // Its sell level moved again the same day, on the user's next run of that map ("update this"): 0.544 (0.54); the map:
 // 39.2% a year, max drawdown 53.0% (38.5%, 53.0%).
-CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signal: "spy", buyAt: 0.24, sellAt: 0.544, splitDays: true } });
+CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signal: "spy", buyAt: 0.24, sellAt: 0.544, park: "gld", splitDays: true } });   // park named since #99 moved it (2 December 2026)
 // #127 and #128: #123 and #118 at the user's picks on the map of Q1 1984 to Q4 2025, strategies of their own (29 November
 // 2026: "let's add those two finished strategies as 84-25 - bare ... their names as new strategies"). #127: SPY's (QQQ's)
 // %R over 10 days (15) under -93 (-51), sold over -80 (-75), GLD between trades (TQQQ), one close (two); the map 43.2% a
