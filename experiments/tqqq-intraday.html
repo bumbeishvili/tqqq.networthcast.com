@@ -107,6 +107,7 @@
   /* The ticker choice, first in the toolbar. */
   .ticker-pick select{font:600 12.5px var(--mono);color:var(--text);background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:3px 6px;cursor:pointer}
   .ticker-pick select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .date-range{display:inline-flex;align-items:center;gap:6px}
   /* The weekdays to keep: a button each, any number pressed, as tall as the month's dropdown beside them. */
   .day-pick{display:inline-flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden}
   .day-pick button{font:600 12.5px var(--mono);color:var(--muted);background:var(--panel);border:0;border-left:1px solid var(--border2);padding:3px 7px;cursor:pointer}
@@ -290,7 +291,7 @@
         <label class="ticker-pick" title="What the bars under the chart show for each day.">
           <select id="select-measure" aria-label="What the bars show"></select>
         </label>
-        <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="filters" title="Which days the charts show: month, weekday, trend, days before, open and close, period. The number is how many filters are on.">Filters<span class="filters-count" id="filters-count"></span></button>
+        <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="filters" title="Which days the charts show: month, dates, weekday, trend, days before, open and close, period. The number is how many filters are on.">Filters<span class="filters-count" id="filters-count"></span></button>
       </div>
     </div>
     <div class="filters" id="filters" inert>
@@ -298,6 +299,12 @@
         <label class="ticker-pick" title="Keep the days of one month, in every year. &quot;Month&quot; keeps them all.">
           <select id="select-month" aria-label="Month"></select>
         </label>
+        <span class="ticker-pick date-range" role="group" aria-label="Dates of the month" title="Keep the days from one date of the month to another, in every month, or in the month picked. Example: Nov and 20 to 30 keeps each November 20 to 30. From 25 to 5 keeps the turn of each month: the 25th to the month's end, and the 1st to the 5th.">
+          <span class="metric-name">Dates</span>
+          <select id="select-date-from" aria-label="From the date"></select>
+          <span class="metric-name">to</span>
+          <select id="select-date-to" aria-label="To the date"></select>
+        </span>
         <div class="day-pick" id="pick-weekdays" role="group" aria-label="Weekdays" title="Keep only the weekdays pressed. None pressed: every day."></div>
         <label class="switch" id="similar-switch">
           <input type="checkbox" id="toggle-similar">
@@ -309,7 +316,7 @@
           <span class="track"></span>
           <span class="switch-label">Similar trends only</span>
         </label>
-        <button type="button" class="filters-reset" id="filters-reset" title="Turn every filter off: all months and days, both switches, no trend or days-before rule, open and close any, the whole period.">Reset filters</button>
+        <button type="button" class="filters-reset" id="filters-reset" title="Turn every filter off: all months, dates and weekdays, both switches, no trend or days-before rule, open and close any, the whole period.">Reset filters</button>
       </div>
       <div class="filters-row trend-rules" title="Keep the days on which a reading of the trend was more, or less, than a value. Each reading is taken at the close before the day: that close against the mean or the median of the last N closes, or against the close N days before it, in percent, or the RSI over N days. Every rule must hold.">
         <span class="metric-name">Trend</span>
@@ -2267,6 +2274,45 @@ function setupCalendarFilter(onChange) {
   };
 }
 
+// Dates of the month (the user, 2026-12-02: "In intraday, make sure I can
+// filter by date as well, like each november between 20 and 30 nov"): keeps
+// the days from one date of the month to another, both included, with the
+// month dropdown or in every month. From a later date to an earlier one is the
+// turn of the month: 25 to 5 keeps the 25th to the month's end and the 1st to
+// the 5th. 1 to 31 keeps all. Like the calendar picks it runs on the period's
+// days and can leave the latest day out; it is kept, and the widget has none.
+// The day stamps are the file's dates at local midnight, so getDate() is New York's.
+const MONTH_DATES = d3.range(1, 32);
+const DATE_RANGE_ALL = { from: 1, to: 31 };
+const DATE_RANGE_STORAGE_KEY = 'tqqq-intraday-dates';
+function readSavedDateRange() {
+  if (EMBED) return { ...DATE_RANGE_ALL };
+  try {
+    const [from, to] = (localStorage.getItem(DATE_RANGE_STORAGE_KEY) || '').split('-').map(Number);
+    return MONTH_DATES.includes(from) && MONTH_DATES.includes(to) ? { from, to } : { ...DATE_RANGE_ALL };
+  } catch { return { ...DATE_RANGE_ALL }; }
+}
+const dateInRange = ({ from, to }, date) => (from <= to ? date >= from && date <= to : date >= from || date <= to);
+function setupDateRangeFilter(onChange) {
+  const state = readSavedDateRange();
+  const keep = () => {
+    try { localStorage.setItem(DATE_RANGE_STORAGE_KEY, `${state.from}-${state.to}`); } catch { /* storage unavailable */ }
+    d3.select('#select-date-from').property('value', state.from);
+    d3.select('#select-date-to').property('value', state.to);
+  };
+  for (const end of ['from', 'to']) {
+    d3.select(`#select-date-${end}`).on('change', function () { state[end] = +this.value; keep(); onChange(); })
+      .selectAll('option').data(MONTH_DATES).join('option').attr('value', date => date).text(date => date);
+  }
+  keep();
+  const narrows = () => state.from !== DATE_RANGE_ALL.from || state.to !== DATE_RANGE_ALL.to;
+  return {
+    filter: days => (narrows() ? days.filter(day => dateInRange(state, day.date.getDate())) : days),
+    active: () => (narrows() ? 1 : 0),
+    reset: () => { Object.assign(state, DATE_RANGE_ALL); keep(); },
+  };
+}
+
 // The filters' panel: shut until its button is pressed, and as it was left on
 // the next visit. Shut, it is inert: out of the tab order and the pointer's reach.
 const FILTERS_OPEN_STORAGE_KEY = 'tqqq-intraday-filters-open';
@@ -2893,8 +2939,8 @@ function loadData() {
 
     const refresh = () => {
       // The button's number: every filter that is on, the period among them when it is less than the whole file.
-      showFilterCount(calendar.active() + rules.active() + dayRules.active() + metric.active() + (trend.on ? 1 : 0) + (similar.on ? 1 : 0) + (periodDays.length < allDays.length ? 1 : 0));
-      const inRange = metric.filter(dayRules.filter(rules.filter(calendar.filter(periodDays))));
+      showFilterCount(calendar.active() + dates.active() + rules.active() + dayRules.active() + metric.active() + (trend.on ? 1 : 0) + (similar.on ? 1 : 0) + (periodDays.length < allDays.length ? 1 : 0));
+      const inRange = metric.filter(dayRules.filter(rules.filter(dates.filter(calendar.filter(periodDays)))));
       // The state to match is the latest day's, whatever the period and the histograms keep.
       const filtered = trend.on ? sameTrendDays(inRange, allDays[allDays.length - 1]) : inRange;
       let days = filtered, cutoff = null, reference = null;
@@ -2923,6 +2969,7 @@ function loadData() {
     let ready = false;                                 // one render once every control is wired
     const guarded = () => { if (ready) refresh(); };
     const calendar = setupCalendarFilter(guarded);
+    const dates = setupDateRangeFilter(guarded);
     const rules = setupTrendRules(allDays, guarded);
     const dayRules = setupDayRules(allDays, guarded);
     const metric = setupMetricFilters(asked, allDays, latestId, guarded);
@@ -2941,7 +2988,7 @@ function loadData() {
     // the Filters button counts goes back to keeping all days, held from redrawing until the last, then one draw.
     d3.select('#filters-reset').on('click', () => {
       ready = false;
-      for (const filter of [calendar, rules, dayRules, metric, similar, trend, period]) filter.reset();
+      for (const filter of [calendar, dates, rules, dayRules, metric, similar, trend, period]) filter.reset();
       ready = true;
       refresh();
     });
