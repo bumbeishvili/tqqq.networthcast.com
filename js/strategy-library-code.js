@@ -7923,7 +7923,9 @@ CODE[126] = bareReading({
 // 69.2% a year, max drawdown 68.4% (56.5%, 78.4%). #116: GLD (TQQQ) for 8 sessions (1) after SPY's (TQQQ's) Tuesday close
 // (Friday's) over the day before's high, SOXL between trades (cash); the map 61.3%, 64.3% (15.3%, 13.3%).
 CODE[115] = withDefaults(CODE[115], { name: "Bare Expiry day", defaults: { span: 2, rsiDays: 5, rsiUnder: 60 } });
-CODE[116] = withDefaults(CODE[116], { name: "Bare Strong Friday", defaults: { fund: "gld", hold: 8, signal: "spy", day: 2, park: "soxl" } });
+// #116 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this default"): BRKB for the trades (GLD).
+CODE[116] = withDefaults(CODE[116], { name: "Bare Strong Friday", defaults: { fund: "brkb", hold: 8, signal: "spy", day: 2, park: "soxl" } });
 // #117, #118 and #119 at the user's picks on the same map, the same evening ("set these defaults"). #117: SOXS (TQQQ) for 8
 // sessions (1) after SOXL's (TQQQ's) 8-day (5) rise of 13.5% (3%) to 16% (8%) with its 5-day (2) RSI from 55 (85) to 72
 // (95), SOXL between trades (cash); the map 140.0%, 72.5% (16.0%, 10.0%). #118: SOXL (TQQQ), SOXS while out (cash),

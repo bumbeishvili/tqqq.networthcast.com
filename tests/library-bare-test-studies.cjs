@@ -104,7 +104,7 @@ const thursdayBefore = (s) => s + 1 < T && weekday(dates[s]) === 4 && thirdFrida
   checkSessions('#115 at the pick: SQQQ for the Thursday and Friday of expiry week after TQQQ\'s RSI(5) under 60 the close before the Thursday', 115, {}, 'SQQQ',
     i => (thursdayBefore(i + 1) && r5[i] < 60) || (expiryRow(i + 1) && (thursdayBefore(i) ? r5[i - 1] < 60 : r5[i] < 60))); }
 checkSessions('#116 textbook: TQQQ after exactly the Friday closes above Thursday\'s high', 116, TEXTBOOK_116, 'TQQQ', i => weekday(dates[i]) === 5 && data.tqqqHigh[i - 1] > 0 && P[i] > data.tqqqHigh[i - 1]);
-checkSessions('#116 at the pick: GLD for exactly the 8 sessions after each Tuesday close of SPY above Monday\'s high', 116, {}, 'GLD',
+checkSessions('#116 at the pick: BRKB for exactly the 8 sessions after each Tuesday close of SPY above Monday\'s high', 116, {}, 'BRKB',
   i => [0, 1, 2, 3, 4, 5, 6, 7].some(k => i - k >= 1 && weekday(dates[i - k]) === 2 && data.spyHigh[i - k - 1] > 0 && data.spy[i - k] > data.spyHigh[i - k - 1]));
 const TEXTBOOK_117 = { fund: 'tqqq', hold: 1, signal: 'tqqq', days: 5, riseMin: 3, riseMax: 8, rsiDays: 2, rsiMin: 85, rsiMax: 95, park: 'cash' };
 const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, stat: 'mean', park: 'cash', splitDays: false }, TEXTBOOK_119 = { len: 1, start: 1, park: 'cash', splitDays: false };
