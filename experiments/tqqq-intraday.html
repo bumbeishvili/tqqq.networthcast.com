@@ -44,15 +44,31 @@
      so the histograms inside it measure their real width when they draw. */
   .filters[inert]{height:0;margin:0;padding-top:0;padding-bottom:0;border-width:0;overflow:hidden;visibility:hidden}
   .filters-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
-  /* A rule on the trend reads as a line: what is read, over how many days, more or less than what. */
-  .trend-rule-list{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;min-width:0}
-  .trend-rule{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:100%;font-size:12.5px;color:var(--muted)}   /* it wraps inside a phone's panel */
-  .trend-rule select,.trend-rule input{font:600 12.5px var(--mono);color:var(--text);background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:3px 6px}
-  .trend-rule select{field-sizing:content}   /* as wide as its choice, where the browser can */
-  .trend-rule input{width:6.5ch;text-align:right}
-  .trend-rule select:focus-visible,.trend-rule input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .trend-add,.trend-rule button,.filters-reset{font:600 12.5px var(--sans);color:var(--muted);background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:3px 9px;cursor:pointer}
-  .trend-add:hover,.trend-rule button:hover,.filters-reset:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
+  /* The filter lines: each a sentence with its choices inline (setupFilterLines); it wraps inside a phone's panel. */
+  .filter-lines{position:relative;display:flex;flex-direction:column;gap:6px}
+  #filter-lines-list{display:flex;flex-direction:column;gap:6px}
+  .filter-line,.line-conditions,.line-condition{display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:100%;font-size:12.5px;color:var(--muted)}
+  .line-conditions:empty{display:none}
+  .line-lead{min-width:2.4em;font-weight:600;color:var(--text)}
+  .filter-line select,.filter-line input,.choice-chip{font:600 12.5px var(--mono);color:var(--text);background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:3px 6px}
+  .filter-line select{field-sizing:content}   /* as wide as its choice, where the browser can */
+  .filter-line input{width:6.5ch;text-align:right}
+  .choice-chip{cursor:pointer;padding:3px 8px}
+  .choice-chip[aria-expanded="true"],.choice-chip:hover{border-color:var(--accent);color:var(--accent)}
+  .filter-line select:focus-visible,.filter-line input:focus-visible,.choice-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .line-condition:not(.is-reading) .cond-reading,.line-condition.is-reading .cond-earlier{display:none}
+  .filter-lines-foot{display:flex;align-items:center;gap:8px}
+  .filter-lines-info{color:var(--faint);cursor:help;font-size:13px}
+  .choice-pop{position:absolute;z-index:15;display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%;padding:6px;background:var(--panel);border:1px solid var(--border2);border-radius:8px;box-shadow:var(--shadow)}
+  .choice-pop[hidden]{display:none}
+  .choice-pop.months .choice-buttons{display:grid;grid-template-columns:repeat(6,auto)}
+  .choice-pop.months .choice-buttons button:nth-child(7){border-left:0}
+  .choice-pop.months .choice-buttons button:nth-child(n+7){border-top:1px solid var(--border2)}
+  .line-add,.line-remove,.cond-remove,.choice-any,.filters-reset{font:600 12.5px var(--sans);color:var(--muted);background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:3px 9px;cursor:pointer}
+  .line-add:hover,.line-remove:hover,.cond-remove:hover,.choice-any:hover,.filters-reset:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
+  .choice-any{white-space:nowrap}
+  .choice-any[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+  .line-remove[hidden]{display:none}
   .filters-reset{margin-left:auto}   /* the row's right end */
   .filters-reset:disabled{opacity:.45;cursor:default}
   /* Metric filters: one block per day statistic, each a labelled brushable
@@ -107,8 +123,7 @@
   /* The ticker choice, first in the toolbar. */
   .ticker-pick select{font:600 12.5px var(--mono);color:var(--text);background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:3px 6px;cursor:pointer}
   .ticker-pick select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .date-range{display:inline-flex;align-items:center;gap:6px}
-  /* The weekdays to keep: a button each, any number pressed, as tall as the month's dropdown beside them. */
+  /* The weekdays or months of a filter line, in its pop-up: a button each, any number pressed. */
   .day-pick{display:inline-flex;border:1px solid var(--border2);border-radius:6px;overflow:hidden}
   .day-pick button{font:600 12.5px var(--mono);color:var(--muted);background:var(--panel);border:0;border-left:1px solid var(--border2);padding:3px 7px;cursor:pointer}
   .day-pick button:first-child{border-left:0}
@@ -291,21 +306,11 @@
         <label class="ticker-pick" title="What the bars under the chart show for each day.">
           <select id="select-measure" aria-label="What the bars show"></select>
         </label>
-        <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="filters" title="Which days the charts show: month, dates, weekday, trend, days before, open and close, period. The number is how many filters are on.">Filters<span class="filters-count" id="filters-count"></span></button>
+        <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="filters" title="Which days the charts show: the filter lines, the two switches, open and close, period. The number is how many filters are on.">Filters<span class="filters-count" id="filters-count"></span></button>
       </div>
     </div>
     <div class="filters" id="filters" inert>
       <div class="filters-row">
-        <label class="ticker-pick" title="Keep the days of one month, in every year. &quot;Month&quot; keeps them all.">
-          <select id="select-month" aria-label="Month"></select>
-        </label>
-        <span class="ticker-pick date-range" role="group" aria-label="Dates of the month" title="Keep the days from one date of the month to another, in every month, or in the month picked. Example: Nov and 20 to 30 keeps each November 20 to 30. From 25 to 5 keeps the turn of each month: the 25th to the month's end, and the 1st to the 5th.">
-          <span class="metric-name">Dates</span>
-          <select id="select-date-from" aria-label="From the date"></select>
-          <span class="metric-name">to</span>
-          <select id="select-date-to" aria-label="To the date"></select>
-        </span>
-        <div class="day-pick" id="pick-weekdays" role="group" aria-label="Weekdays" title="Keep only the weekdays pressed. None pressed: every day."></div>
         <label class="switch" id="similar-switch">
           <input type="checkbox" id="toggle-similar">
           <span class="track"></span>
@@ -316,17 +321,22 @@
           <span class="track"></span>
           <span class="switch-label">Similar trends only</span>
         </label>
-        <button type="button" class="filters-reset" id="filters-reset" title="Turn every filter off: all months, dates and weekdays, both switches, no trend or days-before rule, open and close any, the whole period.">Reset filters</button>
+        <button type="button" class="filters-reset" id="filters-reset" title="Turn every filter off: no filter line, both switches off, open and close any, the whole period.">Reset filters</button>
       </div>
-      <div class="filters-row trend-rules" title="Keep the days on which a reading of the trend was more, or less, than a value. Each reading is taken at the close before the day: that close against the mean or the median of the last N closes, or against the close N days before it, in percent, or the RSI over N days. Every rule must hold.">
-        <span class="metric-name">Trend</span>
-        <div class="trend-rule-list" id="trend-rule-list"></div>
-        <button type="button" class="trend-add" id="trend-add">Add</button>
-      </div>
-      <div class="filters-row trend-rules" title="Keep the days whose earlier day moved more, or less, than a value. &quot;The Fri before&quot; is the latest Friday in the 7 days before; a holiday there leaves the day out. Every rule must hold. Example: Day Wed, and the Fri, the Mon and the Tue before, each prev close vs close more than 0%: the Wednesdays after three up days.">
-        <span class="metric-name">Days before</span>
-        <div class="trend-rule-list" id="day-rule-list"></div>
-        <button type="button" class="trend-add" id="day-rule-add">Add</button>
+      <div class="filter-lines" id="filter-lines">
+        <div id="filter-lines-list"></div>
+        <div class="filter-lines-foot">
+          <button type="button" class="line-add" id="filter-or" title="Add a line: a day is kept when any line keeps it">+ or</button>
+          <span class="filter-lines-info" tabindex="0" title="Each line keeps the days that match all of it. A day is kept when any line keeps it.
+Example: Keep Mondays in February from the 7th to the 31st, or Fridays in November from the 20th to the 25th.
+Price vs mean, price vs median, price change and RSI are read at the close before the day.
+The Fri before is the latest Friday in the 7 days before; a holiday there leaves the day out.
+From the 25th to the 5th keeps the turn of each month.">ⓘ</span>
+        </div>
+        <div class="choice-pop" id="choice-pop" role="group" hidden>
+          <div class="choice-buttons day-pick"></div>
+          <button type="button" class="choice-any"></button>
+        </div>
       </div>
       <div class="filters-row">
         <div class="metric" data-metric="open" title="Open vs the previous session's close. Drag across the bars to keep only days in that range. Double-click to clear.">
@@ -2201,118 +2211,6 @@ function setupMetricFilters(fund, allDays, latestId, onChange) {
     reset: () => { for (const f of filters) f.reset(); } };
 }
 
-// Calendar filter (the user, 2026-11-25: "an option to filter out data, like
-// specific months, or specific days (like november fridays for example) so two
-// dropdowns"): a month of the year, a dropdown whose first choice, its own
-// name, keeps them all, and the weekdays. Weekdays, several at once (the user,
-// 2026-12-02: "In intraday for filters I want to be able to choose multiple
-// days like thu and fri"): a button per weekday, each pressed one kept; none
-// pressed keeps every day, and so do all five. Together they keep, say, the
-// Thursdays and Fridays of every November. It runs first, on the period's
-// days, and unlike the histograms it can leave the latest day out: a Wednesday
-// is no Friday. Each pick is saved. The desktop widget shows the chart alone,
-// with no filters: nothing is filtered there. The day stamps are the file's
-// calendar dates at local midnight, so getMonth() and getDay() are New York's.
-// The names are short ("Month", "Nov"; "Fri"): wider ones pushed the period
-// slider onto a row of its own, which the chart paid for in height.
-const CALENDAR_PICKS = [
-  { control: 'dropdown', element: '#select-month', all: 'Month', storageKey: 'tqqq-intraday-month',
-    names: d3.range(12).map(month => d3.timeFormat('%b')(new Date(2000, month, 1))), of: day => day.date.getMonth() },
-  { control: 'buttons', element: '#pick-weekdays', storageKey: 'tqqq-intraday-weekday',
-    names: WEEKDAYS, of: day => day.date.getDay() - 1 },   // getDay(): 1 is Monday
-];
-// A pick's control, drawn from its names, calling choose(places) with the
-// places in its names it keeps ([] for all); it returns a function that shows
-// the places kept.
-const CALENDAR_CONTROLS = {
-  dropdown(pick, choose) {
-    const select = d3.select(pick.element).on('change', function () { choose(this.value === '' ? [] : [+this.value]); });
-    select.selectAll('option').data([{ value: '', text: pick.all }].concat(pick.names.map((text, k) => ({ value: String(k), text }))))
-      .join('option').attr('value', d => d.value).text(d => d.text);
-    return places => select.property('value', places.length ? String(places[0]) : '');
-  },
-  buttons(pick, choose) {
-    let kept = [];
-    const buttons = d3.select(pick.element).selectAll('button').data(pick.names.map((text, place) => ({ text, place }))).join('button')
-      .attr('type', 'button').text(d => d.text)
-      .on('click', (event, d) => choose(kept.includes(d.place) ? kept.filter(place => place !== d.place) : kept.concat(d.place).sort(d3.ascending)));
-    return (places) => { kept = places; buttons.attr('aria-pressed', d => String(places.includes(d.place))); };
-  },
-};
-// A pick as it is kept: its places in its names, comma-joined, '' for all.
-// The weekday dropdown before 2 December 2026 saved one place the same way, so its saved pick still holds.
-function readSavedPick(pick) {
-  if (EMBED) return [];
-  let saved;
-  try { saved = localStorage.getItem(pick.storageKey); } catch { return []; }
-  if (!/^\d+(,\d+)*$/.test(saved || '')) return [];
-  const places = saved.split(',').map(Number);
-  return places.every(place => pick.names[place] !== undefined) ? [...new Set(places)].sort(d3.ascending) : [];
-}
-function writeSavedPick(pick, places) {
-  try { localStorage.setItem(pick.storageKey, places.join(',')); } catch { /* storage unavailable */ }
-}
-// A pick narrows the days when it keeps some of its names but not all.
-const pickNarrows = state => state.places.length > 0 && state.places.length < state.pick.names.length;
-function setupCalendarFilter(onChange) {
-  const picked = CALENDAR_PICKS.map((pick) => {
-    const state = { pick, places: readSavedPick(pick) };
-    const keep = (places) => {
-      state.places = places;
-      writeSavedPick(pick, places);
-      show(places);
-    };
-    const show = CALENDAR_CONTROLS[pick.control](pick, (places) => { keep(places); onChange(); });
-    show(state.places);
-    state.reset = () => keep([]);
-    return state;
-  });
-  return {
-    filter: days => days.filter(day => picked.every(state => !pickNarrows(state) || state.places.includes(state.pick.of(day)))),
-    active: () => picked.filter(pickNarrows).length,
-    reset: () => { for (const state of picked) state.reset(); },
-  };
-}
-
-// Dates of the month (the user, 2026-12-02: "In intraday, make sure I can
-// filter by date as well, like each november between 20 and 30 nov"): keeps
-// the days from one date of the month to another, both included, with the
-// month dropdown or in every month. From a later date to an earlier one is the
-// turn of the month: 25 to 5 keeps the 25th to the month's end and the 1st to
-// the 5th. 1 to 31 keeps all. Like the calendar picks it runs on the period's
-// days and can leave the latest day out; it is kept, and the widget has none.
-// The day stamps are the file's dates at local midnight, so getDate() is New York's.
-const MONTH_DATES = d3.range(1, 32);
-const DATE_RANGE_ALL = { from: 1, to: 31 };
-const DATE_RANGE_STORAGE_KEY = 'tqqq-intraday-dates';
-function readSavedDateRange() {
-  if (EMBED) return { ...DATE_RANGE_ALL };
-  try {
-    const [from, to] = (localStorage.getItem(DATE_RANGE_STORAGE_KEY) || '').split('-').map(Number);
-    return MONTH_DATES.includes(from) && MONTH_DATES.includes(to) ? { from, to } : { ...DATE_RANGE_ALL };
-  } catch { return { ...DATE_RANGE_ALL }; }
-}
-const dateInRange = ({ from, to }, date) => (from <= to ? date >= from && date <= to : date >= from || date <= to);
-function setupDateRangeFilter(onChange) {
-  const state = readSavedDateRange();
-  const keep = () => {
-    try { localStorage.setItem(DATE_RANGE_STORAGE_KEY, `${state.from}-${state.to}`); } catch { /* storage unavailable */ }
-    d3.select('#select-date-from').property('value', state.from);
-    d3.select('#select-date-to').property('value', state.to);
-  };
-  for (const end of ['from', 'to']) {
-    d3.select(`#select-date-${end}`).on('change', function () { state[end] = +this.value; keep(); onChange(); })
-      .selectAll('option').data(MONTH_DATES).join('option').attr('value', date => date).text(date => date);
-  }
-  keep();
-  const narrows = () => state.from !== DATE_RANGE_ALL.from || state.to !== DATE_RANGE_ALL.to;
-  return {
-    filter: days => (narrows() ? days.filter(day => dateInRange(state, day.date.getDate())) : days),
-    active: () => (narrows() ? 1 : 0),
-    reset: () => { Object.assign(state, DATE_RANGE_ALL); keep(); },
-  };
-}
-
 // The filters' panel: shut until its button is pressed, and as it was left on
 // the next visit. Shut, it is inert: out of the tab order and the pointer's reach.
 const FILTERS_OPEN_STORAGE_KEY = 'tqqq-intraday-filters-open';
@@ -2332,23 +2230,50 @@ const showFilterCount = (count) => {
   d3.select('#filters-reset').property('disabled', !count);
 };
 
-// Trend rules (the user, 2026-11-25: "I want to be able to filter based on
-// the trend. So for example, all days where median/mean/rsi were (more than,
-// or less than, or less value than) x days"). A rule keeps the days on which
-// a reading of the trend was more, or less, than a value. A reading is taken
-// at the close BEFORE the day, from that close and the closes before it, so
-// it is what was known at the day's open:
-//   mean, median   that close against the mean, or the median, of the last N
-//                  closes (itself among them), in percent: +5 is 5% over it;
-//   change         that close against the close N days before it, in percent:
-//                  over 1 day, the day before's own move, so "less than -1"
-//                  keeps the days after a fall of more than 1% (the user,
-//                  2026-11-27: "in downtrend, where previous day was down 1%,
-//                  how fridays changed on average between open and close");
-//   rsi            Wilder's RSI over N days, 0 to 100.
-// Every rule must hold. A day with too few days before it for a rule has no
-// reading and is left out, the latest day like any other. The rules are kept
-// (localStorage); the desktop widget shows the chart alone and applies none.
+// Filter lines (the user, 2026-12-02: "What if I want feb 7-31 mon and nov
+// 20-25 fridays. Can we built a really powerful yet, simple to use filtering
+// system? That will be text based. Like we are doing for strategies, where it's
+// part of the natural language"). The filters read as sentences with their
+// choices inline, as a strategy's settings do:
+//   Keep [Mondays] in [February] from the [7th] to the [31st]
+//   or [Fridays] in [November] from the [20th] to the [25th]
+// A line keeps the days that match all of it: its weekdays (none picked: every
+// day), its months (none: every month), its dates of the month, and each of
+// its conditions ("+ and"). A day is kept when any line keeps it ("+ or"). A
+// line that narrows nothing yet is left out of that, so a line just added does
+// not undo the others. The lines took the place of the month dropdown, the
+// dates, the weekday buttons and the rows of trend and days-before rules,
+// which all had to hold together (2026-11-25 to 2026-12-02); a first visit
+// since carries what those had saved into the first line.
+//
+// Dates: from one date of the month to another, both included; from a later
+// date to an earlier one is the turn of the month (the 25th to the 5th: the
+// 25th to the month's end, then the 1st to the 5th). The day stamps are the
+// file's dates at local midnight, so getDay(), getMonth() and getDate() are
+// New York's.
+//
+// A condition reads one of two things:
+//   a reading at the close BEFORE the day, from that close and the closes
+//   before it, so what was known at the day's open (the user, 2026-11-25: "all
+//   days where median/mean/rsi were (more than, or less than ...) x days"):
+//     price vs mean, median  that close against the mean, or the median, of
+//                            the last N closes (itself among them), in percent;
+//     price change           that close against the close N days before it, in
+//                            percent: over 1 day, the day before's own move
+//                            (the user, 2026-11-27: "in downtrend, where
+//                            previous day was down 1%, how fridays changed");
+//     RSI                    Wilder's RSI over N days, 0 to 100;
+//   or an earlier day's move by one of the bars' measures (DAY_MEASURES; the
+//   user, 2026-12-02: "Show me all cases of Wed, where Fri, Mon, Tue close
+//   change was positive"): the trading day before, 2 to 5 trading days before
+//   (a holiday has no row in the file and is skipped), or the Mon ... Fri
+//   before, the latest day on that weekday in the 7 days before (for a
+//   Wednesday the Fri before is 5 days back and the Wed before 7; a holiday on
+//   it leaves the day out).
+// A day with too little history for a condition has no reading and is left
+// out, the latest day like any other. The lines run first, on the period's
+// days, and unlike the histograms they can leave the latest day out. They are
+// kept (localStorage); the desktop widget shows the chart alone and has none.
 const rollingGap = of => (closes, n) => closes.map((close, k) => (k < n - 1 ? null : (close / of(closes.slice(k - n + 1, k + 1)) - 1) * 100));
 const changeSeries = (closes, n) => closes.map((close, k) => (k < n ? null : (close / closes[k - n] - 1) * 100));
 // Wilder's RSI at each close: the first n changes averaged, each later one smoothed in at 1/n.
@@ -2362,39 +2287,34 @@ function rsiSeries(closes, n) {
     return k < n ? null : loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
   });
 }
-// fewest: the fewest days the reading can be over (a mean of one close is the close itself).
+// The readings at the close before the day. fewest: the fewest days one can be over (a mean of one close is the close itself).
 const TREND_RULE_MEASURES = {
-  mean: { name: 'Price vs mean', unit: '%', days: 50, fewest: 2, value: 0, series: rollingGap(d3.mean) },
-  median: { name: 'Price vs median', unit: '%', days: 50, fewest: 2, value: 0, series: rollingGap(d3.median) },
-  change: { name: 'Price change', unit: '%', days: 1, fewest: 1, value: 0, series: changeSeries },
+  mean: { name: 'price vs mean', unit: '%', days: 50, fewest: 2, value: 0, series: rollingGap(d3.mean) },
+  median: { name: 'price vs median', unit: '%', days: 50, fewest: 2, value: 0, series: rollingGap(d3.median) },
+  change: { name: 'price change', unit: '%', days: 1, fewest: 1, value: 0, series: changeSeries },
   rsi: { name: 'RSI', unit: '', days: 14, fewest: 2, value: 30, series: rsiSeries },
 };
 const TREND_RULE_SIDES = {
   more: { name: 'more than', holds: (reading, value) => reading > value },
   less: { name: 'less than', holds: (reading, value) => reading < value },
 };
-const TREND_RULE_MOST_DAYS = 400;        // the most days a rule reads over
-const TREND_RULE_DEFAULT = { measure: 'mean', side: 'more' };
-const TREND_RULES_STORAGE_KEY = 'tqqq-intraday-trend-rules';
-const newTrendRule = (measure, side) => ({ measure, side, days: TREND_RULE_MEASURES[measure].days, value: TREND_RULE_MEASURES[measure].value });
+const TREND_RULE_MOST_DAYS = 400;        // the most days a reading is over
 const validRuleDays = (measure, days) => Number.isInteger(days) && days >= TREND_RULE_MEASURES[measure].fewest && days <= TREND_RULE_MOST_DAYS;
-const validTrendRule = rule => !!rule && rule.measure in TREND_RULE_MEASURES && rule.side in TREND_RULE_SIDES
-  && validRuleDays(rule.measure, rule.days) && Number.isFinite(rule.value);
-// A row of rules as it is kept (localStorage): the valid ones of those saved under the key.
-function readSavedRules(storageKey, isValid) {
-  if (EMBED) return [];
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
-    return Array.isArray(saved) ? saved.filter(isValid) : [];
-  } catch { return []; }
-}
-function writeSavedRules(storageKey, rules) {
-  try { localStorage.setItem(storageKey, JSON.stringify(rules)); } catch { /* storage unavailable */ }
-}
-// A rule's dropdown, its choices from a { key: { name } } map.
+// The earlier days. Where each finds the earlier day, from the day's place k in the file's days: its place, or -1 for none.
+const DAY_RULE_MOST_BACK = 5;            // trading days back the "N trading days before" choices reach
+const WEEK_DAYS_BACK = 7;                // calendar days a "<weekday> before" looks back over
+const DAY_RULE_WHEN = Object.fromEntries([
+  ...d3.range(1, DAY_RULE_MOST_BACK + 1).map(back => [`back${back}`, { name: back === 1 ? 'the trading day before' : `${back} trading days before`, find: (days, k) => k - back }]),
+  ...WEEKDAYS.map((weekday, w) => [`last${weekday}`, { name: `the ${weekday} before`, find: (days, k) => {
+    for (let j = k - 1; j >= 0 && d3.timeDay.count(days[j].date, days[k].date) <= WEEK_DAYS_BACK; j--) if (days[j].date.getDay() - 1 === w) return j;   // getDay(): 1 is Monday
+    return -1;
+  } }]),
+]);
+const DAY_MEASURE_BY_ID = Object.fromEntries(DAY_MEASURES.map(measure => [measure.id, measure]));
+// A dropdown's choices from a { key: { name } } map.
 const fillRuleOptions = (select, names) => select.selectAll('option').data(Object.keys(names)).join('option').attr('value', key => key).text(key => names[key].name);
-// A rule's number field: it shows the rule's own, takes a valid number typed into it, and goes back on any other.
-// typing: the rules are drawn for a data refresh, which must not reset a field under the cursor.
+// A number field: it shows the condition's own, takes a valid number typed into it, and goes back on any other.
+// typing: the lines are drawn for a data refresh, which must not reset a field under the cursor.
 function ruleNumberField(inputs, typing, read, isValid, write, changed) {
   inputs.filter(function () { return !typing || this !== document.activeElement; }).property('value', read);
   inputs.on('change', function (event, rule) {
@@ -2404,120 +2324,206 @@ function ruleNumberField(inputs, typing, read, isValid, write, changed) {
     changed();
   });
 }
-// The rules' line in the panel and the filter they make. Each rule is a
-// sentence: what is read, of how many days, more or less than what, and a
-// button that takes it out; "Add" puts in one more. A number typed that is no
-// number, or a count of days out of range, goes back to what it was.
-function setupTrendRules(allDays, onChange) {
-  const state = { rules: readSavedRules(TREND_RULES_STORAGE_KEY, validTrendRule) };
+
+// A line's weekdays and months: the chip's words and the buttons of its pop-up.
+const LINE_CHOICES = {
+  weekdays: { label: 'Weekdays', any: 'every day', buttons: WEEKDAYS, names: ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays'], of: date => date.getDay() - 1 },   // getDay(): 1 is Monday
+  months: { label: 'Months', any: 'every month', buttons: d3.range(12).map(month => d3.timeFormat('%b')(new Date(2000, month, 1))),
+    names: d3.range(12).map(month => d3.timeFormat('%B')(new Date(2000, month, 1))), of: date => date.getMonth() },
+};
+// "Mondays"; "Thursdays and Fridays"; with three or more the short names, "Mon, Wed and Fri".
+const listWords = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+const choiceNarrows = (choice, picked) => picked.length > 0 && picked.length < choice.buttons.length;
+const choiceWords = (choice, picked) => (choiceNarrows(choice, picked) ? listWords(picked.map(k => (picked.length < 3 ? choice.names : choice.buttons)[k])) : choice.any);
+const MONTH_DATES = d3.range(1, 32);
+const ordinal = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+const dateInRange = ({ from, to }, date) => (from <= to ? date >= from && date <= to : date >= from || date <= to);
+// A condition: { what, side, value } and, for a reading, days, for an earlier day, measure.
+const conditionIsReading = cond => cond.what in TREND_RULE_MEASURES;
+const newCondition = (what, side = 'more') => (what in TREND_RULE_MEASURES
+  ? { what, days: TREND_RULE_MEASURES[what].days, side, value: TREND_RULE_MEASURES[what].value }
+  : { what, measure: DAY_MEASURE_DEFAULT.id, side, value: 0 });
+const CONDITION_DEFAULT = 'back1';       // "+ and" starts at the trading day before's close change
+const validCondition = cond => !!cond && cond.side in TREND_RULE_SIDES && Number.isFinite(cond.value)
+  && (conditionIsReading(cond) ? validRuleDays(cond.what, cond.days) : cond.what in DAY_RULE_WHEN && cond.measure in DAY_MEASURE_BY_ID);
+const CONDITION_GROUPS = [
+  { label: 'At the close before the day', options: TREND_RULE_MEASURES },
+  { label: 'An earlier day', options: DAY_RULE_WHEN },
+];
+const blankLine = () => ({ weekdays: [], months: [], from: 1, to: 31, conditions: [] });
+const validPicks = (picks, count) => Array.isArray(picks) && picks.every(k => Number.isInteger(k) && k >= 0 && k < count);
+const validLine = line => !!line && validPicks(line.weekdays, WEEKDAYS.length) && validPicks(line.months, 12)
+  && MONTH_DATES.includes(line.from) && MONTH_DATES.includes(line.to) && Array.isArray(line.conditions);
+const lineNarrows = line => Object.keys(LINE_CHOICES).some(field => choiceNarrows(LINE_CHOICES[field], line[field]))
+  || line.from !== 1 || line.to !== 31 || line.conditions.length > 0;
+const FILTER_LINES_STORAGE_KEY = 'tqqq-intraday-filter-lines';
+// The lines as kept: the valid ones, each with its valid conditions. A first visit since the lines came: what the
+// filters before them had saved, as one line.
+function readSavedLines() {
+  if (EMBED) return [blankLine()];
+  try {
+    const saved = JSON.parse(localStorage.getItem(FILTER_LINES_STORAGE_KEY));
+    if (!Array.isArray(saved)) return [linesBefore()];
+    const lines = saved.filter(validLine).map(line => ({ ...line, conditions: line.conditions.filter(validCondition) }));
+    return lines.length ? lines : [blankLine()];
+  } catch { return [blankLine()]; }
+}
+// The filters before the lines (until 2 December 2026) as one line: the weekdays and the month ("3,4", "10"), the
+// dates ("20-30"), the trend rules ({ measure, days, side, value }) and the days-before rules ({ when, measure, ... }).
+function linesBefore() {
+  const read = key => localStorage.getItem(key) || '';
+  const picks = (key, count) => { const places = /^\d+(,\d+)*$/.test(read(key)) ? read(key).split(',').map(Number) : []; return validPicks(places, count) ? [...new Set(places)].sort(d3.ascending) : []; };
+  const rules = key => { try { const saved = JSON.parse(read(key)); return Array.isArray(saved) ? saved.filter(Boolean) : []; } catch { return []; } };
+  const [from, to] = read('tqqq-intraday-dates').split('-').map(Number);
+  const conditions = rules('tqqq-intraday-trend-rules').map(rule => ({ what: rule.measure, days: rule.days, side: rule.side, value: rule.value }))
+    .concat(rules('tqqq-intraday-day-rules').map(rule => ({ what: rule.when, measure: rule.measure, side: rule.side, value: rule.value })))
+    .filter(validCondition);
+  return { weekdays: picks('tqqq-intraday-weekday', WEEKDAYS.length), months: picks('tqqq-intraday-month', 12),
+    from: MONTH_DATES.includes(from) ? from : 1, to: MONTH_DATES.includes(to) ? to : 31, conditions };
+}
+// The weekdays or months pop-up open: which line and which choice, so a data refresh, which draws the lines again,
+// leaves it open.
+let openChoice = null;   // { index, field }
+// The lines in the panel and the filter they make. Each line: its lead word, the weekdays and months chips, the dates,
+// its conditions, "+ and" and the button that takes it out; "+ or" under the last. A number typed that is no number,
+// or a count of days out of range, goes back to what it was.
+function setupFilterLines(allDays, onChange) {
+  const state = { lines: readSavedLines() };
   const place = new Map(allDays.map((day, k) => [day.id, k])), closes = allDays.map(day => day.close);
-  const series = new Map();   // a rule's reading at every close, worked out once for its measure and days
-  const readingsOf = (rule) => {
-    const key = `${rule.measure}|${rule.days}`;
-    if (!series.has(key)) series.set(key, TREND_RULE_MEASURES[rule.measure].series(closes, rule.days));
+  const series = new Map();   // a reading at every close, worked out once for its measure and days
+  const readingsOf = (cond) => {
+    const key = `${cond.what}|${cond.days}`;
+    if (!series.has(key)) series.set(key, TREND_RULE_MEASURES[cond.what].series(closes, cond.days));
     return series.get(key);
   };
-  const holds = (rule, day) => {
-    const before = place.get(day.id) - 1, reading = before < 0 ? null : readingsOf(rule)[before];
-    return reading !== null && TREND_RULE_SIDES[rule.side].holds(reading, rule.value);
+  const conditionHolds = (cond, k) => {
+    if (conditionIsReading(cond)) {
+      const reading = k > 0 ? readingsOf(cond)[k - 1] : null;
+      return reading !== null && TREND_RULE_SIDES[cond.side].holds(reading, cond.value);
+    }
+    const earlier = DAY_RULE_WHEN[cond.what].find(allDays, k);
+    return earlier >= 0 && TREND_RULE_SIDES[cond.side].holds(dayChange(allDays[earlier], DAY_MEASURE_BY_ID[cond.measure]), cond.value);
   };
-  const changed = () => { writeSavedRules(TREND_RULES_STORAGE_KEY, state.rules); draw(false); onChange(); };
+  const lineHolds = (line, day) => Object.keys(LINE_CHOICES).every(field => !choiceNarrows(LINE_CHOICES[field], line[field]) || line[field].includes(LINE_CHOICES[field].of(day.date)))
+    && dateInRange(line, day.date.getDate()) && line.conditions.every(cond => conditionHolds(cond, place.get(day.id)));
+  const save = () => { try { localStorage.setItem(FILTER_LINES_STORAGE_KEY, JSON.stringify(state.lines)); } catch { /* storage unavailable */ } };
+  const changed = () => { save(); draw(false); onChange(); };
+  const lineOf = element => d3.select(element.closest('.filter-line')).datum();
+
+  // The pop-up of a line's weekdays or months: a button for each, pressed while picked, and one that picks none.
+  const pop = d3.select('#choice-pop');
+  const chipOf = ({ index, field }) => d3.selectAll('#filter-lines-list .filter-line').nodes()[index]?.querySelector(`[data-choice="${field}"]`);
+  function closePop(focusChip) {
+    if (!openChoice) return;
+    const chip = chipOf(openChoice);
+    if (chip) { chip.setAttribute('aria-expanded', 'false'); if (focusChip) chip.focus(); }
+    openChoice = null;
+    pop.property('hidden', true);
+  }
+  function showPop() {
+    const chip = chipOf(openChoice), line = state.lines[openChoice.index], field = openChoice.field, choice = LINE_CHOICES[field];
+    if (!chip || !line) { openChoice = null; pop.property('hidden', true); return; }
+    chip.setAttribute('aria-expanded', 'true');
+    pop.property('hidden', false).attr('aria-label', choice.label).classed('months', field === 'months');
+    pop.select('.choice-buttons').selectAll('button').data(choice.buttons.map((text, k) => ({ text, k }))).join('button')
+      .attr('type', 'button').text(d => d.text).attr('aria-pressed', d => String(line[field].includes(d.k)))
+      .on('click', (event, d) => { line[field] = line[field].includes(d.k) ? line[field].filter(k => k !== d.k) : line[field].concat(d.k).sort(d3.ascending); changed(); });
+    pop.select('.choice-any').text(choice.any).attr('aria-pressed', String(!choiceNarrows(choice, line[field])))
+      .on('click', () => { line[field] = []; changed(); });
+    // Under its chip, inside the lines' box.
+    const box = pop.node().offsetParent.getBoundingClientRect(), at = chip.getBoundingClientRect();
+    const left = Math.max(0, Math.min(at.left - box.left, box.width - pop.node().offsetWidth));
+    pop.style('left', `${left}px`).style('top', `${at.bottom - box.top + 4}px`);
+  }
+  d3.select(document).on('pointerdown.choicepop', (event) => {
+    if (openChoice && !pop.node().contains(event.target) && event.target !== chipOf(openChoice)) closePop(false);
+  }).on('keydown.choicepop', (event) => { if (openChoice && event.key === 'Escape') closePop(true); });
+
   function draw(typing) {
-    const lines = d3.select('#trend-rule-list').selectAll('span.trend-rule').data(state.rules).join(enter => {
-      const line = enter.append('span').attr('class', 'trend-rule');
-      line.append('select').attr('class', 'rule-measure').attr('aria-label', 'What is read');
-      line.append('span').text('of');
-      line.append('input').attr('class', 'rule-days').attr('type', 'number').attr('max', TREND_RULE_MOST_DAYS).attr('step', 1).attr('aria-label', 'Days');
-      line.append('span').attr('class', 'rule-days-word');
-      line.append('select').attr('class', 'rule-side').attr('aria-label', 'More or less');
-      line.append('input').attr('class', 'rule-value').attr('type', 'number').attr('step', 'any').attr('aria-label', 'Value');
-      line.append('span').attr('class', 'rule-unit');
-      line.append('button').attr('type', 'button').attr('class', 'rule-remove').attr('aria-label', 'Remove this rule').text('×');
+    const lines = d3.select('#filter-lines-list').selectAll('div.filter-line').data(state.lines).join(enter => {
+      const line = enter.append('div').attr('class', 'filter-line');
+      line.append('span').attr('class', 'line-lead');
+      line.append('button').attr('type', 'button').attr('class', 'choice-chip').attr('data-choice', 'weekdays').attr('aria-haspopup', 'true').attr('aria-label', 'Weekdays');
+      line.append('span').text('in');
+      line.append('button').attr('type', 'button').attr('class', 'choice-chip').attr('data-choice', 'months').attr('aria-haspopup', 'true').attr('aria-label', 'Months');
+      line.append('span').text('from the');
+      line.append('select').attr('class', 'line-from').attr('aria-label', 'From the date');
+      line.append('span').text('to the');
+      line.append('select').attr('class', 'line-to').attr('aria-label', 'To the date');
+      line.append('span').attr('class', 'line-conditions');
+      line.append('button').attr('type', 'button').attr('class', 'line-add').text('+ and').attr('title', 'Add a condition to this line');
+      line.append('button').attr('type', 'button').attr('class', 'line-remove').attr('aria-label', 'Remove this line').text('×');
       return line;
     });
-    fillRuleOptions(lines.select('.rule-measure'), TREND_RULE_MEASURES);
-    fillRuleOptions(lines.select('.rule-side'), TREND_RULE_SIDES);
-    lines.select('.rule-measure').property('value', rule => rule.measure).on('change', function (event, rule) {
-      Object.assign(rule, newTrendRule(this.value, rule.side));   // another reading: its own usual days and value
+    lines.select('.line-lead').text((line, k) => (k === 0 ? 'Keep' : 'or'));
+    for (const field of Object.keys(LINE_CHOICES)) {
+      lines.select(`[data-choice="${field}"]`).text(line => `${choiceWords(LINE_CHOICES[field], line[field])} ▾`)
+        .attr('aria-expanded', (line, k) => String(!!openChoice && openChoice.index === k && openChoice.field === field))
+        .on('click', function () {
+          const index = state.lines.indexOf(lineOf(this)), same = openChoice && openChoice.index === index && openChoice.field === field;
+          closePop(same);
+          if (!same) { openChoice = { index, field }; showPop(); }
+        });
+    }
+    for (const end of ['from', 'to']) {
+      lines.select(`.line-${end}`).call(select => select.selectAll('option').data(MONTH_DATES).join('option').attr('value', date => date).text(ordinal))
+        .property('value', line => line[end]).on('change', function () { lineOf(this)[end] = +this.value; changed(); });
+    }
+    lines.select('.line-add').on('click', function () { const line = lineOf(this); line.conditions = line.conditions.concat(newCondition(CONDITION_DEFAULT)); changed(); });
+    lines.select('.line-remove').property('hidden', line => state.lines.length === 1 && !lineNarrows(line)).on('click', function () {
+      closePop(false);
+      const line = lineOf(this);
+      state.lines = state.lines.length > 1 ? state.lines.filter(other => other !== line) : [blankLine()];
       changed();
     });
-    lines.select('.rule-side').property('value', rule => rule.side).on('change', function (event, rule) { rule.side = this.value; changed(); });
-    lines.select('.rule-days').attr('min', rule => TREND_RULE_MEASURES[rule.measure].fewest);
-    ruleNumberField(lines.select('.rule-days'), typing, rule => rule.days, (days, rule) => validRuleDays(rule.measure, days), (rule, days) => { rule.days = days; }, changed);
-    lines.select('.rule-days-word').text(rule => (rule.days === 1 ? 'day is' : 'days is'));
-    ruleNumberField(lines.select('.rule-value'), typing, rule => rule.value, Number.isFinite, (rule, value) => { rule.value = value; }, changed);
-    lines.select('.rule-unit').text(rule => TREND_RULE_MEASURES[rule.measure].unit);
-    lines.select('.rule-remove').on('click', (event, rule) => { state.rules = state.rules.filter(other => other !== rule); changed(); });
-  }
-  d3.select('#trend-add').on('click', () => { state.rules = state.rules.concat(newTrendRule(TREND_RULE_DEFAULT.measure, TREND_RULE_DEFAULT.side)); changed(); });
-  draw(true);
-  const reset = () => { state.rules = []; writeSavedRules(TREND_RULES_STORAGE_KEY, state.rules); draw(false); };
-  return { filter: days => (state.rules.length ? days.filter(day => state.rules.every(rule => holds(rule, day))) : days), active: () => state.rules.length, reset };
-}
 
-// Days-before rules (the user, 2026-12-02: "For intraday, I want to make it more
-// powerful analysis tool. Here is a scenario: Show me all cases of Wed, where
-// Fri, Mon, Tue close change was positive"). A rule keeps the days on which an
-// earlier day moved more, or less, than a value, by one of the bars' measures
-// (DAY_MEASURES: prev close vs close is that day's close change). The earlier day:
-//   the trading day before, or 2 to 5 trading days before (the file has no
-//   row for a holiday, so it is skipped);
-//   the Mon, Tue, Wed, Thu or Fri before: the latest day on that weekday in the
-//   7 days before. For a Wednesday the Fri before is 5 days back and the Wed
-//   before 7. A holiday on it leaves no such day, and the day is left out, as
-//   is a day too early in the file to have it.
-// The scenario: Day Wed, and three rules, the Fri, the Mon and the Tue before,
-// each prev close vs close more than 0. Every rule must hold. Kept like the
-// trend rules (localStorage); the desktop widget applies none.
-const DAY_RULE_MOST_BACK = 5;            // trading days back the "N trading days before" choices reach
-const WEEK_DAYS_BACK = 7;                // calendar days a "<weekday> before" looks back over
-// Where each choice finds the earlier day, from the day's place k in the file's days: its place, or -1 for none.
-const DAY_RULE_WHEN = Object.fromEntries([
-  ...d3.range(1, DAY_RULE_MOST_BACK + 1).map(back => [`back${back}`, { name: back === 1 ? 'the trading day before' : `${back} trading days before`, find: (days, k) => k - back }]),
-  ...WEEKDAYS.map((weekday, w) => [`last${weekday}`, { name: `the ${weekday} before`, find: (days, k) => {
-    for (let j = k - 1; j >= 0 && d3.timeDay.count(days[j].date, days[k].date) <= WEEK_DAYS_BACK; j--) if (days[j].date.getDay() - 1 === w) return j;   // getDay(): 1 is Monday
-    return -1;
-  } }]),
-]);
-const DAY_MEASURE_BY_ID = Object.fromEntries(DAY_MEASURES.map(measure => [measure.id, measure]));
-const DAY_RULES_STORAGE_KEY = 'tqqq-intraday-day-rules';
-const newDayRule = () => ({ when: 'back1', measure: DAY_MEASURE_DEFAULT.id, side: 'more', value: 0 });
-const validDayRule = rule => !!rule && rule.when in DAY_RULE_WHEN && rule.measure in DAY_MEASURE_BY_ID && rule.side in TREND_RULE_SIDES && Number.isFinite(rule.value);
-// The row's line in the panel and the filter it makes: each rule the earlier
-// day, its measure, more or less than what, and the button that takes it out.
-function setupDayRules(allDays, onChange) {
-  const state = { rules: readSavedRules(DAY_RULES_STORAGE_KEY, validDayRule) };
-  const place = new Map(allDays.map((day, k) => [day.id, k]));
-  const holds = (rule, day) => {
-    const earlier = DAY_RULE_WHEN[rule.when].find(allDays, place.get(day.id));
-    return earlier >= 0 && TREND_RULE_SIDES[rule.side].holds(dayChange(allDays[earlier], DAY_MEASURE_BY_ID[rule.measure]), rule.value);
-  };
-  const changed = () => { writeSavedRules(DAY_RULES_STORAGE_KEY, state.rules); draw(false); onChange(); };
-  function draw(typing) {
-    const lines = d3.select('#day-rule-list').selectAll('span.trend-rule').data(state.rules).join(enter => {
-      const line = enter.append('span').attr('class', 'trend-rule');
-      line.append('select').attr('class', 'rule-when').attr('aria-label', 'Which day before');
-      line.append('select').attr('class', 'rule-measure').attr('aria-label', 'What is measured');
-      line.append('span').text('is');
-      line.append('select').attr('class', 'rule-side').attr('aria-label', 'More or less');
-      line.append('input').attr('class', 'rule-value').attr('type', 'number').attr('step', 'any').attr('aria-label', 'Value');
-      line.append('span').text('%');
-      line.append('button').attr('type', 'button').attr('class', 'rule-remove').attr('aria-label', 'Remove this rule').text('×');
-      return line;
+    const conditions = lines.select('.line-conditions').selectAll('span.line-condition').data(line => line.conditions).join(enter => {
+      const cond = enter.append('span').attr('class', 'line-condition');
+      cond.append('span').text('and');
+      cond.append('select').attr('class', 'cond-what').attr('aria-label', 'What is read')
+        .call(select => select.selectAll('optgroup').data(CONDITION_GROUPS).join('optgroup').attr('label', group => group.label)
+          .each(function (group) { fillRuleOptions(d3.select(this), group.options); }));
+      cond.append('span').attr('class', 'cond-reading').text('of');
+      cond.append('input').attr('class', 'cond-days cond-reading').attr('type', 'number').attr('max', TREND_RULE_MOST_DAYS).attr('step', 1).attr('aria-label', 'Days');
+      cond.append('span').attr('class', 'cond-days-word cond-reading');
+      cond.append('select').attr('class', 'cond-measure cond-earlier').attr('aria-label', 'What is measured').call(select => fillRuleOptions(select, DAY_MEASURE_BY_ID));
+      cond.append('span').text('is');
+      cond.append('select').attr('class', 'cond-side').attr('aria-label', 'More or less').call(select => fillRuleOptions(select, TREND_RULE_SIDES));
+      cond.append('input').attr('class', 'cond-value').attr('type', 'number').attr('step', 'any').attr('aria-label', 'Value');
+      cond.append('span').attr('class', 'cond-unit');
+      cond.append('button').attr('type', 'button').attr('class', 'cond-remove').attr('aria-label', 'Remove this condition').text('×');
+      return cond;
     });
-    fillRuleOptions(lines.select('.rule-when'), DAY_RULE_WHEN);
-    fillRuleOptions(lines.select('.rule-measure'), DAY_MEASURE_BY_ID);
-    fillRuleOptions(lines.select('.rule-side'), TREND_RULE_SIDES);
-    for (const field of ['when', 'measure', 'side']) {
-      lines.select(`.rule-${field}`).property('value', rule => rule[field]).on('change', function (event, rule) { rule[field] = this.value; changed(); });
-    }
-    ruleNumberField(lines.select('.rule-value'), typing, rule => rule.value, Number.isFinite, (rule, value) => { rule.value = value; }, changed);
-    lines.select('.rule-remove').on('click', (event, rule) => { state.rules = state.rules.filter(other => other !== rule); changed(); });
+    conditions.classed('is-reading', conditionIsReading);
+    // Another reading starts at its own usual days and value; a reading for an earlier day, or the other way, starts afresh.
+    conditions.select('.cond-what').property('value', cond => cond.what).on('change', function (event, cond) {
+      const line = lineOf(this), what = this.value;
+      const next = conditionIsReading({ what }) || conditionIsReading(cond) ? newCondition(what, cond.side) : { ...cond, what };
+      line.conditions = line.conditions.map(other => (other === cond ? next : other));
+      changed();
+    });
+    conditions.select('.cond-days').attr('min', cond => (conditionIsReading(cond) ? TREND_RULE_MEASURES[cond.what].fewest : 1));
+    ruleNumberField(conditions.select('.cond-days').filter(conditionIsReading), typing, cond => cond.days, (days, cond) => validRuleDays(cond.what, days), (cond, days) => { cond.days = days; }, changed);
+    conditions.select('.cond-days-word').text(cond => (cond.days === 1 ? 'day' : 'days'));
+    conditions.select('.cond-measure').property('value', cond => cond.measure || DAY_MEASURE_DEFAULT.id).on('change', function (event, cond) { cond.measure = this.value; changed(); });
+    conditions.select('.cond-side').property('value', cond => cond.side).on('change', function (event, cond) { cond.side = this.value; changed(); });
+    ruleNumberField(conditions.select('.cond-value'), typing, cond => cond.value, Number.isFinite, (cond, value) => { cond.value = value; }, changed);
+    conditions.select('.cond-unit').text(cond => (conditionIsReading(cond) ? TREND_RULE_MEASURES[cond.what].unit : '%'));
+    conditions.select('.cond-remove').on('click', function (event, cond) { const line = lineOf(this); line.conditions = line.conditions.filter(other => other !== cond); changed(); });
+    if (openChoice) showPop();
   }
-  d3.select('#day-rule-add').on('click', () => { state.rules = state.rules.concat(newDayRule()); changed(); });
+  d3.select('#filter-or').on('click', () => { closePop(false); state.lines = state.lines.concat(blankLine()); changed(); });
+  pop.property('hidden', !openChoice);
   draw(true);
-  const reset = () => { state.rules = []; writeSavedRules(DAY_RULES_STORAGE_KEY, state.rules); draw(false); };
-  return { filter: days => (state.rules.length ? days.filter(day => state.rules.every(rule => holds(rule, day))) : days), active: () => state.rules.length, reset };
+  const reset = () => { closePop(false); state.lines = [blankLine()]; save(); draw(false); };
+  return {
+    filter: (days) => {
+      const narrowing = state.lines.filter(lineNarrows);
+      return narrowing.length ? days.filter(day => narrowing.some(line => lineHolds(line, day))) : days;
+    },
+    active: () => state.lines.filter(lineNarrows).length,
+    reset,
+  };
 }
 
 // Similar-days control: just the toggle. With nothing saved it starts on
@@ -2939,8 +2945,8 @@ function loadData() {
 
     const refresh = () => {
       // The button's number: every filter that is on, the period among them when it is less than the whole file.
-      showFilterCount(calendar.active() + dates.active() + rules.active() + dayRules.active() + metric.active() + (trend.on ? 1 : 0) + (similar.on ? 1 : 0) + (periodDays.length < allDays.length ? 1 : 0));
-      const inRange = metric.filter(dayRules.filter(rules.filter(dates.filter(calendar.filter(periodDays)))));
+      showFilterCount(filterLines.active() + metric.active() + (trend.on ? 1 : 0) + (similar.on ? 1 : 0) + (periodDays.length < allDays.length ? 1 : 0));
+      const inRange = metric.filter(filterLines.filter(periodDays));
       // The state to match is the latest day's, whatever the period and the histograms keep.
       const filtered = trend.on ? sameTrendDays(inRange, allDays[allDays.length - 1]) : inRange;
       let days = filtered, cutoff = null, reference = null;
@@ -2968,10 +2974,7 @@ function loadData() {
     };
     let ready = false;                                 // one render once every control is wired
     const guarded = () => { if (ready) refresh(); };
-    const calendar = setupCalendarFilter(guarded);
-    const dates = setupDateRangeFilter(guarded);
-    const rules = setupTrendRules(allDays, guarded);
-    const dayRules = setupDayRules(allDays, guarded);
+    const filterLines = setupFilterLines(allDays, guarded);
     const metric = setupMetricFilters(asked, allDays, latestId, guarded);
     const similar = setupSimilarFilter(guarded);
     const trend = setupTrendFilter(allDays[allDays.length - 1], guarded);
@@ -2988,7 +2991,7 @@ function loadData() {
     // the Filters button counts goes back to keeping all days, held from redrawing until the last, then one draw.
     d3.select('#filters-reset').on('click', () => {
       ready = false;
-      for (const filter of [calendar, dates, rules, dayRules, metric, similar, trend, period]) filter.reset();
+      for (const filter of [filterLines, metric, similar, trend, period]) filter.reset();
       ready = true;
       refresh();
     });
