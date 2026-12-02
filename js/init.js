@@ -1,3 +1,5 @@
+// Stars made in another tab of the site show here at once, and this tab's next star keeps them (js/strategy-library.js).
+window.addEventListener('storage', slStarsChangedElsewhere);
 // Initialize: load CSV, derive data, set slider max, restore state, render
 (async function init() {
   readUiScale();   // the touch type scale (styles.css --ui-scale), before anything draws

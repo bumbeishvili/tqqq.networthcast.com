@@ -48,15 +48,15 @@ const STRATEGY_LIBRARY = [
     rules: 'Monthly. Gates: VIX≤25 · S&P>200-day MA · VWO mom>0 · BND mom>0. All true → 50% UPRO+50% TQQQ. 1–2 false → 50% QQQ+50% SPY. 3–4 false → 100% TLT.',
     here: '—', reported: '24.4% CAR · −54% DD (2010–2023)', src: 'ALV' },
   { n: 7, name: 'Bare dual momentum', formerNames: ['Antonacci dual momentum', 'Antonacci Dual Momentum → LETF sleeve (GEM)'], tag: 'momentum', runnable: true,
-    rules: 'Each month end, holds GLD if SPY beat both QQQ and T-bills, and TQQQ otherwise.\nStrength: return over the last 437 trading days.\nGLD: SPY led and beat T-bills.\nTQQQ: QQQ led, or the leader did not beat T-bills.\nSwitch: sell and buy at the same close.',
-    here: '—', reported: 'Widely-cited momentum framework; LETF amplifies premium + whipsaw · T-bills here are the cash interest setting · defaults from your pick on the map of 2010–2025 (30 November 2026): 437 days, GLD when SPY leads, TQQQ when QQQ leads and when out, a switch at one close. $100K once: 48.5% a year, max drawdown 69.9% (your copy before, 399 days with SPY, QLD and TQQQ, two days: 38.1%, 51.7%; the defaults before, your pick of 26 November with SOXL when out: 41.5%, 51.7%; buy & hold TQQQ 40.0%, 81.7%) · in TQQQ but for 4 spells in GLD (2013, 2014, 2022, 2025), 13 trades in 16 years · 2010–17 40.1%, 2018–25 57.4% · two days per switch 48.2% · 436 days 47.8%, 438 days 46.1% · cash in GLD’s place 50.0%, SPY 47.3% · 2026 to 27 November −39.9% (your copy before +2.0%): out of TQQQ at the 31 March close, back at the 30 April close 52% higher · 1983–2009 on the reconstructed prices −11.2% a year', src: 'QP' },
+    rules: 'Each month end, holds BRKB if SPY beat both QQQ and T-bills, TQQQ if QQQ did, and SOXL if the leader did not beat T-bills.\nStrength: return over the last 250 trading days.\nBRKB: SPY led and beat T-bills.\nTQQQ: QQQ led and beat T-bills.\nSOXL: the leader did not beat T-bills.\nSwitch: sell and buy at the same close.',
+    here: '—', reported: 'Widely-cited momentum framework; LETF amplifies premium + whipsaw · T-bills here are the cash interest setting · defaults from your pick on the map of 2010–2025 (2 December 2026, fitted at a 0.1% trading cost and kept at 0.02% here): 250 days, BRKB when SPY leads, TQQQ when QQQ leads, SOXL when the leader earned less than T-bills, a switch at one close. Your map at 0.1%: 56.7% a year, max drawdown 75.2% (437 days, GLD, TQQQ when out: 48.3%, 69.9%); with one setting 10% off, at worst 34.8% and 84.9%. $100K once: 57.3% a year, max drawdown 75.2% (4 May to 14 October 2022, in SOXL while the leader trailed T-bills, April 2022 to May 2023) · TQQQ on 75% of closes, SOXL 13%, BRKB 13%, 32 trades in 16 years · 2010–17 49.5%, 2018–25 65.4% · with $80K and $3K a month 59.1%, max drawdown 75.1% · 2026 to 1 December +25.1% (437 days: −34.6%) · 1983–2009 on the reconstructed prices −9.2% a year · the defaults before, your pick of 30 November (437 days, GLD when SPY leads, TQQQ when out): 48.5%, 69.9%; buy & hold TQQQ 40.0%, 81.7%', src: 'QP' },
   { n: 8, name: 'Siegel 200-day ±1% band', tag: 'origin', runnable: true,
     hidden: true,   // the user, 2026-11-27: "remove this strategy from library"; off the catalog, kept in the list so saved copies and share links still resolve
     rules: 'Signal: SPY vs its 166-day average with a ±3.2% band. Enter: SPY closes 3.2% above → TQQQ. Exit: SPY closes 3.2% below → cash. Freq: daily.',
     here: '—', reported: 'Origin of the whipsaw-buffer idea (DJIA 1886–2006) · defaults from your pick on the map of 2010–2025 (27 November 2026): a 3.2% band around the 166-day average (the rounded fit before, 3.5% and 145 days: 38.8% a year, max drawdown 57%, at the cost and interest below; published settings: 27.8%, 66%) · one step either way: a 3.1% band 36.2% (62%), 3.3% 38.1% (47%), 167 days 38.3% (47%)', src: 'F' },
   { n: 10, name: 'Bare trend line', formerNames: ['QQQ 200-day → TQQQ', 'QQQ 200-day → TQQQ (matched index, cash park)'], tag: 'app', runnable: true,
-    rules: 'Holds TQQQ while QQQ is above its 160-day median, and cash below it.\nBuy: QQQ closes above its 160-day median.\nSell: QQQ closes below it.\nChecked: daily.',
-    here: '32.8% / −55.9%', reported: "The app's canonical SMA config · defaults from your pick on the map of 2010–2025 (30 November 2026), with QQQ frozen: QQQ against its 160-day median, as before 27 November. With $80K and $3K a month 39.7% a year, max drawdown 54.8% (your copy before, QQQ against its 276-day average: 28.6%, 62.4%; the defaults before, SOXX against its 276-day average: 46.7%, 56.9%; published settings: 30.2%, 56%) · $100K once: 2010–17 32.9% a year, 2018–25 42.2%, 2026 to 27 November −13% · 155 days 38.5% (55%), 159 days 39.3%, 161 days 39.6%, 165 days 37.7%, the average in place of the median 38.2% (55%), SOXX in QQQ's place 30.1% (68%) · 111 trades in 16 years", src: 'F·BH' },
+    rules: 'Holds TQQQ while SOXX is above its 276-day average, and cash below it.\nBuy: SOXX closes above its 276-day average.\nSell: SOXX closes below it.\nChecked: daily.',
+    here: '32.8% / −55.9%', reported: "The app's canonical SMA config · defaults from your pick on the map of 2010–2025 (2 December 2026, fitted at a 0.1% trading cost and kept at 0.02% here): SOXX against its 276-day average, your pick of 27 November again. Your map at 0.1%: 43.3% a year, max drawdown 57.1% (QQQ against its 160-day median, your pick of 30 November: 36.7%, 54.9%); with one setting 10% off, at worst 36.2% and 77.9%. With $80K and $3K a month 46.5% a year, max drawdown 56.9% (QQQ's 160-day median 39.5%, 54.8%; published settings: 30.2%, 56%) · $100K once: 2010–17 40.4% a year, 2018–25 47.7%, 2026 to 1 December −11.2% (QQQ's median −12.6%) · on the reconstructed prices 1983–2009 12.9% and 1953–1982 20.8% (QQQ's median 16.2% and 28.1%) · 97 trades in 16 years", src: 'F·BH' },
   { n: 12, name: 'SSO/SHY 200-day rotation', formerNames: ['SSO/SHY 200-day own-price rotation (2×)'], tag: 'app', runnable: true,
     hidden: true,   // the user, 2026-11-27: "also remove this"; off the catalog, kept in the list so saved copies and share links still resolve
     rules: 'Signal: SSO\'s own price vs its 30-day median. Enter: above → SSO. Exit: below → cash. Freq: daily.',
@@ -444,14 +444,14 @@ STRATEGY_LIBRARY.push({
 // Defaults fitted to 2010-2025 (js/strategy-library-code.js); the published settings' numbers are in the card.
 STRATEGY_LIBRARY.push({
   n: 55, name: 'Bare seasonal', formerNames: ['Seasonal TQQQ'], tag: 'academic', runnable: true, src: 'HAL',
-  rules: 'Holds TQQQ from May to August and QQQ the rest of the year, by the calendar alone.\nSeason: TQQQ from the first trading day of May to the last of August, QQQ from September to April.\nTiming: at each close it holds what the next trading day calls for.\nOut of season: QQQ, or cash as a setting.\nSwitch: sell and buy at the same close.\nOption: the turn of the month, TQQQ through the last trading day of each month and the first 3 of the next.\nPublished form: the Halloween indicator, November to April.',
+  rules: 'Holds TQQQ in July and QQQ the rest of the year, by the calendar alone.\nSeason: TQQQ from the first trading day of July to the last, QQQ from August to June.\nTiming: at each close it holds what the next trading day calls for.\nOut of season: QQQ, or cash as a setting.\nSwitch: sell and buy at the same close.\nOption: the turn of the month, TQQQ through the last trading day of each month and the first 3 of the next.\nPublished form: the Halloween indicator, November to April.',
   here: '\u2014',
-  reported: 'Bouman and Jacobsen (2002): November to April beat May to October in 36 of 37 markets since 1970; Lakonishok and Smidt (1988): the last and first few trading days carry most of a month\u2019s return. On TQQQ, $100K lump sum: the Halloween months November to April with cash made 15.3% a year 2010\u20132025 (max drawdown 70%), with QQQ outside the window 25.1% (71%); the turn of the month, last 1 and first 3 days, 9.2% (39%); buy & hold TQQQ 39.6% (82%). Since 30 November 2026 the defaults are your pick on the map of 2010\u20132025: TQQQ from May to August, QQQ the rest of the year, a switch at one close. With $80K and $3K a month: 34.1% a year, max drawdown 53.4%. $100K once, with the cost and the interest: 2010\u201317 18.3% a year, 2018\u201325 42.4%, 2026 to 27 November +12%; on the reconstruction, 1983\u20132009 6.6% and 1953\u20131982 4.4%; 33 trades in 16 years. One step either way: April to August 34.0% with a 66% drawdown, June to August 30.2% (49%), May to July 33.7% (53%), May to September 29.8% (63%); cash in QQQ\u2019s place 27.4% (48%); the switch over two days 34.1% (55%). Your pick of 27 November, July alone, made 27.5% with a 32.4% drawdown (2010\u201317 26.9%, 2018\u201325 27.3%, 2026 \u22129%). Your pick of 26 November, May to November with cash and the switch over two days, made 32.0% with a 59% drawdown (2010\u201317 24.3%, 2018\u201325 40.2%, 2026 \u221228%). Before it the defaults were the fit over every start and end month pair and both parking choices, October to July with cash: 44.6% a year with a 75% max drawdown on 2010\u20132025 at the same cost and interest, 10 months of 12 in TQQQ, 33 trades in 16 years. The turn pattern\u2019s own fit ran to "nearly every day in", so its defaults stay the published 1 and 3.' },
+  reported: 'Bouman and Jacobsen (2002): November to April beat May to October in 36 of 37 markets since 1970; Lakonishok and Smidt (1988): the last and first few trading days carry most of a month\u2019s return. On TQQQ, $100K lump sum: the Halloween months November to April with cash made 15.3% a year 2010\u20132025 (max drawdown 70%), with QQQ outside the window 25.1% (71%); the turn of the month, last 1 and first 3 days, 9.2% (39%); buy & hold TQQQ 39.6% (82%). Since 2 December 2026 the defaults are your pick on the map of 2010\u20132025, fitted at a 0.1% trading cost and kept at 0.02% here: July alone, QQQ the rest of the year, a switch at one close, your pick of 27 November again. Your map at 0.1%: 26.7% a year, max drawdown 32.7% (May to August 29.4%, 53.6%); with one setting 10% off, at worst 26.7% and 32.7%. With $80K and $3K a month: 27.4% a year, max drawdown 32.4%. $100K once, with the cost and the interest: 27.1% a year, max drawdown 32.7%; 2010\u201317 26.9%, 2018\u201325 27.3%, 2026 to 1 December \u22126.6%; on the reconstruction, 1983\u20132009 8.0% and 1953\u20131982 10.9%; 33 trades in 16 years. Your pick of 30 November, May to August, made 29.8% with a 53.5% drawdown ($100K once; 2010\u201317 18.3%, 2018\u201325 42.4%, 2026 to 1 December +15.4%; 1983\u20132009 6.7%, 1953\u20131982 4.4%). One step either way from it, with $80K and $3K a month: April to August 34.0% with a 66% drawdown, June to August 30.2% (49%), May to July 33.7% (53%), May to September 29.8% (63%); cash in QQQ\u2019s place 27.4% (48%); the switch over two days 34.1% (55%). Your pick of 26 November, May to November with cash and the switch over two days, made 32.0% with a 59% drawdown (2010\u201317 24.3%, 2018\u201325 40.2%, 2026 \u221228%). Before it the defaults were the fit over every start and end month pair and both parking choices, October to July with cash: 44.6% a year with a 75% max drawdown on 2010\u20132025 at the same cost and interest, 10 months of 12 in TQQQ, 33 trades in 16 years. The turn pattern\u2019s own fit ran to "nearly every day in", so its defaults stay the published 1 and 3.' },
 {
   n: 56, name: 'Bare Donchian breakout', formerNames: ['Donchian breakout + ATR stop'], tag: 'crossover', runnable: true, src: 'TRT',
-  rules: 'Buys TQQQ on breakouts and sells to cash on breakdowns or a trailing stop.\nBuy: TQQQ closes above its highest close of the last 19 days.\nSell: TQQQ closes under its lowest close of the last 40 days.\nTrailing stop: sell at 4.6 average daily moves under the highest close since the buy.\nAverage move: over the last 5 days.\nData: closes only, so the rule is the same on every day of the chart.\nStart: its position before the Entry is replayed, so an Entry inside a trend starts in TQQQ.',
+  rules: 'Buys TQQQ on breakouts and sells to cash on breakdowns or a trailing stop.\nBuy: TQQQ closes above its highest close of the last 19 days.\nSell: TQQQ closes under its lowest close of the last 40 days.\nTrailing stop: sell at 4 average daily moves under the highest close since the buy.\nAverage move: over the last 5 days.\nData: closes only, so the rule is the same on every day of the chart.\nStart: its position before the Entry is replayed, so an Entry inside a trend starts in TQQQ.',
   here: '\u2014',
-  reported: 'The Turtle rules (Dennis and Eckhardt, 1983; Curtis Faith, Way of the Turtle): buy a 20- or 55-day breakout, exit a 10- or 20-day low or a stop two true ranges below the peak. On TQQQ at the close, $100K lump sum, 2010\u20132025: 55/20 with a 3-move stop 3.0% a year (max drawdown 39%), 55/20 without the stop 13.1% (46%), 20/10 with a 2-move stop 9.2% (41%); buy & hold TQQQ 39.6% (82%). The defaults are your picks on the map of 2010\u20132025: a 19-day breakout, a 40-day exit and the moves over 5 days (26 November 2026), and a stop 4.6 average moves below the peak (27 November, on the map with the drawdown taken at every close; it was 4.5). With $80K and $3K a month: 37.0% a year, max drawdown 32.3%. With the cost and the interest: max drawdown 36% (April to August 2010) where the defaults before 26 November fell 80%; 2010\u201317 26.0% a year, 2018\u201325 44.3%, 2026 to date +9%; on the reconstruction, 1983\u20132009 18.1% and 1953\u20131982 28.1%; 142 trades in 16 years. Without the stop the same channels make 29.1% with a 62% drawdown. One step either way: the breakout at 15 or 20 days 33.5% or 32.8%, the exit at 35 or 45 days 31.6% or 34.2%, the stop at 4.5 or 4.7 moves 34.4% or 33.5%, its moves over 7 days 29.7%. Before it the defaults were the fit over the option grids: a 15-day breakout, a 100-day exit, no stop, 38.3% a year with an 80% max drawdown at the same cost and interest, 31 trades.' });
+  reported: 'The Turtle rules (Dennis and Eckhardt, 1983; Curtis Faith, Way of the Turtle): buy a 20- or 55-day breakout, exit a 10- or 20-day low or a stop two true ranges below the peak. On TQQQ at the close, $100K lump sum, 2010\u20132025: 55/20 with a 3-move stop 3.0% a year (max drawdown 39%), 55/20 without the stop 13.1% (46%), 20/10 with a 2-move stop 9.2% (41%); buy & hold TQQQ 39.6% (82%). The defaults are your picks on the map of 2010\u20132025: a 19-day breakout, a 40-day exit and the moves over 5 days (26 November 2026), and a stop 4 average moves below the peak (2 December, fitted at a 0.1% trading cost and kept at 0.02% here; it was 4.6 from 27 November, 4.5 before). Your map at 0.1%: 33.4% a year, max drawdown 34.1% (4.6: 33.9%, 35.9%); with one setting 10% off, at worst 26.5% and 49.1%. With $80K and $3K a month: 36.1% a year, max drawdown 33.0%. $100K once, with the cost and the interest: 34.6% a year, max drawdown 33.8% (7 July to 18 November 2011) where the defaults before 26 November fell 80%; 2010\u201317 25.6% a year, 2018\u201325 44.1%, 2026 to 1 December +0.3%; on the reconstruction, 1983\u20132009 12.7% and 1953\u20131982 30.7%; 174 trades in 16 years. The 4.6 stop: 34.9% a year with a 35.7% drawdown, 2026 +9.4%, 1983\u20132009 18.1%. Without the stop the same channels make 30.1% with a 62% drawdown. One step either way, with $80K and $3K a month: the breakout at 15 or 20 days 34.3% (drawdown 48.7%) or 33.2%, the exit at 35 or 45 days 34.5% or 35.8%, the stop at 3.5 or 4.5 moves 33.0% or 36.3%, its moves over 7 days 30.0%. Before it the defaults were the fit over the option grids: a 15-day breakout, a 100-day exit, no stop, 38.3% a year with an 80% max drawdown at the same cost and interest, 31 trades.' });
 // The user (2026-11-09): the two sit at the top of the catalog's second page, after the first eight.
 STRATEGY_LIBRARY.splice(8, 0, ...STRATEGY_LIBRARY.splice(STRATEGY_LIBRARY.length - 2, 2));
 
@@ -846,8 +846,8 @@ STRATEGY_LIBRARY.push(...[
     rules: 'Holds TQQQ, and cash for Thursday and Friday sessions while TQQQ is under its 50-day average.\nDown trend: TQQQ’s close the session before is under the average of its last 50 closes.\nOut on: each Thursday and Friday session after such a close.\nSwitch: sell and buy at the same close.',
     settings: 'the fund held, the weekdays sat out, the fund read, the line’s days and whether it is an average or a median, the fund held while out, one trade per day, cash interest and trading cost.',
     source: 'Close to the core of 10-25 - Min - late-week SQQQ, without its RSI skip, lag rule and weekend check. The November study found most of the down-trend Thursday and Friday weakness in options expiry week. In the search, the best of 2,160 settings was SQQQ on Thursday and Friday while QQQ is under its 40-day median: 67.0% a year, max drawdown 70.0%, ahead in both halves.',
-    pick: { rules: 'Holds SOXL, and SOXS for Wednesday to Friday sessions after QID closed under its 2-day average.\nQID under its 2-day average: QID fell on the day, so QQQ rose.\nOut on: each Wednesday, Thursday and Friday session after such a close.\nSwitch: sell and buy at the same close.',
-      reported: 'The defaults are your pick on the map of 2010–2025 (29 November 2026), five settings moved (the textbook ones in brackets): SOXL held (TQQQ), SOXS while out (cash), Wednesday to Friday (Thursday and Friday), read on QID (TQQQ) against its 2-day average (50-day). QID is a short QQQ fund, so a close under its 2-day average is a day QQQ rose: the rule now shorts semis late in the week after an up day, and the down trend is gone from it. Your map’s numbers, with $80K and $3K a month: 102.9% a year, max drawdown 79.6% (before: 58.1%, 60.5%); here 101.2% and 79.6% (58.3%, 60.5%). With one setting 10% off, at worst 42.3% and 80.0% on your map. These are the years it was fitted on, so they are no test of it. $100K once, Q1 2010 to Q4 2025: 85.4% a year, max drawdown 83.5%, 15 June 2010 to 4 March 2013; 2010–17 27.1%, 2018–25 170.4%; SOXL on 67% of closes, SOXS on 33%, 1,726 trades. January to 27 November 2026: +88.8%.' } },
+    pick: { rules: 'Holds TQQQ, and QID for Thursday and Friday sessions while SPY is under its 85-day median.\nDown trend: SPY’s close the session before is under the median of its last 85 closes.\nOut on: each Thursday and Friday session after such a close.\nSwitch: sell at one close and buy at the next, so the session after each switch is in cash: a Thursday in cash, Friday in QID, Monday in cash, then TQQQ.',
+      reported: 'The defaults are your pick on the map of 2010–2025 (2 December 2026), fitted at a 0.1% trading cost and kept at 0.02% here; seven settings moved (the 29 November pick in brackets): TQQQ held (SOXL), QID while out (SOXS), Thursday and Friday (Wednesday to Friday), read on SPY (QID) against its 85-day median (2-day average), a switch over two days (one close). Your map at 0.1%: 55.9% a year, max drawdown 47.4% (before: 50.4%, 54.6%); with one setting 10% off, at worst 51.6% and 56.4%. Here at 0.1%, with $80K and $3K a month: 57.2% and 47.3%. These are the years it was fitted on, so they are no test of it. $100K once, Q1 2010 to Q4 2025: 61.7% a year, max drawdown 44.6%, 15 August 2022 to 6 January 2023; 2010–17 51.2%, 2018–25 73.0%; TQQQ on 87% of closes, cash on 9%, QID on 4%, 738 trades. The 29 November pick made 85.4% a year with an 83.5% drawdown. January to 1 December 2026: +45.5%.' } },
   // #119 hidden (the user, 2026-11-30, the same request as #62): at its pick it is Bare month-end dip with the dip filter at
   // 0-100%, in at the 6th to last close, out at the 2nd session's: the same value every day from 1985.
   { n: 119, hidden: true, name: 'First trading day', intro: BARE_STUDY_INTRO('the calendar study of 11 November 2026'), numbers: [8.8, 22.7, 384, 'in TQQQ on 5% of closes, cash the rest', '+6.3%'],
@@ -947,8 +947,8 @@ STRATEGY_LIBRARY.splice(0, STRATEGY_LIBRARY.length, ...keepNameRunsTogether(STRA
 // js/strategy-library-code.js; the user: "make sure all strategies have switching cost and cash percentage"). Their
 // notes were measured without them; each says what its defaults make with them, Q1 2010 to Q4 2025, $100K lump sum:
 // [CAGR %, max drawdown %] (tests/library-cost-cash.cjs's run).
-const COST_CASH_RESULTS = { 1: [42.5, 70], 2: [20.1, 44], 3: [16.6, 37], 8: [39.0, 44], 10: [37.5, 55], 12: [14.3, 25], 13: [42.4, 54], 15: [42.6, 54],
-  17: [21.0, 38], 18: [36.7, 62], 19: [44.8, 70], 20: [40.0, 58], 22: [35.5, 56], 23: [37.8, 55], 24: [45.1, 44], 25: [50.7, 61], 55: [29.8, 54], 56: [34.9, 36] };
+const COST_CASH_RESULTS = { 1: [42.5, 70], 2: [20.1, 44], 3: [16.6, 37], 8: [39.0, 44], 10: [44.0, 57], 12: [14.3, 25], 13: [42.4, 54], 15: [42.6, 54],
+  17: [21.0, 38], 18: [36.7, 62], 19: [44.8, 70], 20: [40.0, 58], 22: [35.5, 56], 23: [37.8, 55], 24: [45.1, 44], 25: [50.7, 61], 55: [27.1, 33], 56: [34.6, 34] };
 for (const [n, [cagr, dd]] of Object.entries(COST_CASH_RESULTS)) {
   const entry = STRATEGY_LIBRARY.find(e => e.n === +n), said = `Now with 4% a year on cash and 0.02% per trade: ${cagr.toFixed(1)}% a year, max drawdown ${dd}% (2010–2025).`;
   entry.reported = /[.!?]$/.test(entry.reported) ? entry.reported + ' ' + said : entry.reported + ' · ' + said;
@@ -1563,7 +1563,7 @@ function slMixMarkup(rows, data) {
   const ranked = [];
   for (const { s, now } of rows) {
     const parts = now.end && now.recent ? blendHoldingParts(now.end, data) : null;
-    if (parts) ranked.push({ s, parts, recent: now.recent, day: slDayChange(now) });
+    if (parts) ranked.push({ s, parts, recent: now.recent, day: slDayChange(now), priorParts: now.prior ? now.prior.parts : null });
   }
   if (!ranked.length) return { bar: slMixBar(`<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${slYears(d3.max(BLEND_WINDOWS))} years</span>`), card: '' };
   const { inMix, funds } = slMixOf(ranked);
@@ -1572,7 +1572,9 @@ function slMixMarkup(rows, data) {
   const priorRanked = rows.map(({ now }) => now.prior).filter(prior => prior && prior.recent && prior.parts).map(prior => ({ recent: prior.recent, parts: prior.parts }));
   const priorFunds = priorRanked.length ? new Map(slMixOf(priorRanked).funds) : null;
   const wasOf = (fund) => priorFunds ? priorFunds.get(fund) || 0 : null;
-  const close = _miniCloseName(Date.parse(data.dates[data.dates.length - 1]), false);
+  // While the market trades, the latest close is today's still to come, at the prices so far.
+  const live = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended).kind === 'live';
+  const close = live ? "today's close, at prices so far" : _miniCloseName(Date.parse(data.dates[data.dates.length - 1]), false);
   const priorClose = _miniCloseName(Date.parse(data.dates[data.dates.length - 2]), false);
   // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own. Its card is HTML
   // (slOpenMixCard), so it has no data-tip of its own.
@@ -1627,7 +1629,16 @@ function slMixCardHtml(inMix, funds, wasOf, count, close, priorClose, data) {
   // Complexity: the catalog's, at the strategy's defaults, on its 100% scale (slComplexityPct; the user: "add one
   // column, called complexity"). Like what it holds, it goes under the name on a narrow screen (styles.css).
   // A strategy's day change goes right after what it holds (the user, 2026-11-30: "put it on the side of holds ticker").
-  const holds = (r) => slPartsHtml(r.parts) + slDayFigureHtml(r.day);
+  // A strategy whose funds change at the latest close shows what it held before them, and the day's change beside the
+  // holdings that made it (the user, 2026-12-02: "why factually wrong": "SQQQ −1.4%" sat under "SQQQ +1.4%"): the
+  // session's move after the ones held through it, "TQQQ −1.4% → SQQQ"; outside the session the move to the
+  // extended-hours prints after the ones held now, "TQQQ → SQQQ +0.3%" (slDayChange).
+  const fundsOf = (parts) => parts.filter(([, part]) => part >= 0.005).map(([fund]) => fund).sort().join();
+  const holds = (r) => {
+    const day = slDayFigureHtml(r.day);
+    if (!r.priorParts || fundsOf(r.priorParts) === fundsOf(r.parts)) return slPartsHtml(r.parts) + day;
+    return r.day && r.day.session ? `${slPartsHtml(r.priorParts)} → ${slPartsHtml(r.parts)}${day}` : `${slPartsHtml(r.priorParts)}${day} → ${slPartsHtml(r.parts)}`;
+  };
   const rows = inMix.map(r => `<tr><td class="num">${slWholePct(r.share)}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${holds(r)}</span><span class="sl-mix-card-sub">complexity ${slComplexityPct(r.s)}</span></td><td class="sl-mix-card-holds">${holds(r)}</td><td class="num sl-mix-card-cx">${slComplexityPct(r.s)}</td>`
     // A return outside that window's top is faded: it gave the strategy no share (the user: "dim out areas that are
     // not considered").
@@ -2223,24 +2234,43 @@ function starButtonHtml(n, cls) {
 const slStarHtml = (n) => starButtonHtml(n, 'sl-star');
 // Whether a copy of library entry n gets a star in its window: the entry is on the catalog, where the starred list is.
 const starableLibraryN = (n) => n != null && STRATEGY_LIBRARY.some(e => e.n === +n && !e.hidden);
+// Another tab of the site may have changed the stars since this one read them, so a toggle starts from the stored list
+// and a change made in another tab shows here at once (the user, 2026-12-02: a star in one tab overwrote the stars made
+// in another, and that tab's next click wiped the second tab's).
+function slReadStars() {
+  _slStars = null;
+  return slStars();
+}
 function slToggleStar(n) {
-  const stars = slStars();
+  const stars = slReadStars();
   if (stars.has(n)) stars.delete(n); else stars.add(n);
   try { localStorage.setItem(SL_STARS_KEY, JSON.stringify([...stars])); } catch (e) {}
-  const on = stars.has(n), state = SL_STAR_STATE[on];
-  document.querySelectorAll(`[data-star-n="${n}"]`).forEach(button => {
+  slShowStars();
+}
+// Every star button, the library's count and its starred list when that is what it shows (a star taken off leaves it),
+// and the Strategy blend of the starred strategies, as the stars stand.
+function slShowStars() {
+  const stars = slStars();
+  document.querySelectorAll('[data-star-n]').forEach(button => {
+    const on = stars.has(+button.getAttribute('data-star-n')), state = SL_STAR_STATE[on];
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', String(on));
     button.title = state.title;
     button.textContent = state.glyph;
   });
-  // The library's count, and its starred list when that is what it shows (a star taken off leaves it).
   const body = document.getElementById('strategy-library-body');
   if (_strategyLibraryBuilt && body) {
     slUpdateStarredToggle(body);
     if (_slStarredOnly) renderLibraryPage(body);
   }
-  slRefreshStarredBlend();   // the Strategy blend of the starred strategies
+  slRefreshStarredBlend();
+}
+// A star changed in another tab (a null key: that tab cleared the storage). js/init.js listens for it, as
+// js/saved-configs.js does for the saved strategies.
+function slStarsChangedElsewhere(e) {
+  if (e.key !== SL_STARS_KEY && e.key !== null) return;
+  slReadStars();
+  slShowStars();
 }
 // The toggle's count: the starred strategies the catalog shows (a hidden entry keeps its star but is off the catalog).
 const slStarredShownCount = () => STRATEGY_LIBRARY.filter(s => !s.hidden && slStars().has(s.n)).length;

@@ -2872,16 +2872,17 @@
   .saved-config-pill .sc-metric-value.positive { color: var(--green-text); }
   .saved-config-pill .sc-metric-value.negative { color: var(--red-text); }
   /* The day's event: where the money goes at the latest day's close, a line under the card's numbers, its ⓘ beside it (js/saved-configs.js buildConfigPillHtml). */
-  /* The trade's line: always one line, the ⓘ right after the words; a card too narrow for them cuts the words with "…", never the ⓘ. */
-  :is(.saved-config-pill, .sl-card-now) .sc-event { min-width: 0; font-size: calc(10px * var(--ui-scale)); line-height: 1.35; }
-  :is(.saved-config-pill, .sl-card-now) .sc-event-move { display: flex; align-items: center; min-width: 0; font-weight: 700; color: var(--accent-text); }
-  :is(.saved-config-pill, .sl-card-now) .sc-event-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The trade's line, all of it (the user, 2026-12-02: "make sure switches today is fully visible"; it was one line cut
+     with "…"): the words wrap at their spaces, a fund list too long for the width breaks inside it, and the day's change
+     and the ⓘ follow the last word. */
+  :is(.saved-config-pill, .sl-card-now) .sc-event { display: inline; font-size: calc(10px * var(--ui-scale)); line-height: 1.35; overflow-wrap: break-word; }
+  :is(.saved-config-pill, .sl-card-now) .sc-event-move { display: inline; font-weight: 700; color: var(--accent-text); }
   /* On a day without a trade: the fund held now, in the event's place and type, paler. */
-  :is(.saved-config-pill, .sl-card-now) .sc-holding { min-width: 0; font-size: calc(10px * var(--ui-scale)); line-height: 1.35; font-weight: 700; color: var(--accent-text); opacity: 0.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :is(.saved-config-pill, .sl-card-now) .sc-holding { display: inline; font-size: calc(10px * var(--ui-scale)); line-height: 1.35; font-weight: 700; color: var(--accent-text); opacity: 0.5; overflow-wrap: break-word; }
   /* The trade or the fund, then the day's change: small, a quarter of its height under the line's baseline, as the
-     year's figure sits after a CAGR. A card too narrow for both cuts the words, never the figure. */
-  :is(.saved-config-pill, .sl-card-now) .sc-now { display: flex; align-items: baseline; min-width: 0; }
-  :is(.saved-config-pill, .sl-card-now) .sc-day { flex: none; align-self: baseline; margin-left: 3px; position: relative; top: 0.25em; font-size: calc(8px * var(--ui-scale)); white-space: nowrap; }
+     year's figure sits after a CAGR. */
+  :is(.saved-config-pill, .sl-card-now) .sc-now { display: block; min-width: 0; line-height: 1.35; }
+  :is(.saved-config-pill, .sl-card-now) .sc-day { margin-left: 3px; position: relative; top: 0.25em; font-size: calc(8px * var(--ui-scale)); white-space: nowrap; }
   :is(.saved-config-pill, .sl-card-now) .sc-day:empty { display: none; }
   :is(.saved-config-pill, .sl-card-now) .sc-event-move.action-buy { color: var(--green-text); }
   :is(.saved-config-pill, .sl-card-now) .sc-event-move.action-sell { color: var(--red-text); }
