@@ -6195,8 +6195,11 @@ CODE[69] = bareStrategy({
 CODE[67] = withDefaults(CODE[67], { name: "Bare SOXL lead", defaults: { soxlLeadDays: 100, soxlLeadEnter: -10, soxlLeadExit: -50 } });
 // #68 since 30 November 2026: the user's next pick on that map, with GLD frozen ("set this as default"): QQQ's RSI(2), out
 // at 51, back under 29, GLD while out, one close. With $80K and $3K a month 41.0% a year, max drawdown 39.5% (the
-// defaults before, with SOXS while out: 74.6%, 76.5%). #69 keeps the 27 November settings.
-CODE[68] = withDefaults(CODE[68], { name: "Bare RSI overheat", defaults: { rsiDays: 2, oh: 51, cool: 29, park: "gld", splitDays: false } });
+// defaults before, with SOXS while out: 74.6%, 76.5%). #69 keeps the 27 November settings. Since 2 December 2026 the
+// user's pick on that map fitted at a 0.1% trading cost and shipped at 0.02% ("set this as default"): the 27 November
+// settings again, RSI(6), out at 92, back under 23, one close, but QQQ while out (SOXS lost 59.8% in 2026 to 1
+// December; the user, the same evening: "use these defaults"); so #68 is #69's rule with QQQ in SOXS's place.
+CODE[68] = withDefaults(CODE[68], { name: "Bare RSI overheat", defaults: { rsiDays: 6, oh: 92, cool: 23, park: "qqq", splitDays: false } });
 CODE[69] = withDefaults(CODE[69], { name: "Bare RSI(2) dip-buy", defaults: { rsiDays: 6, buy: 23, sell: 92, park: "soxs", splitDays: false } });
 
 // #70 Bare MACD: #17's signal without its trailing stop: TQQQ while QQQ's MACD (its fast and slow
@@ -6249,7 +6252,10 @@ CODE[70] = bareStrategy({
 // #70 since 30 November 2026: the user's next pick on that map, with BRKB frozen ("set this as default"): MACD (2, 99, 2),
 // BRKB outside the signal, one close. With $80K and $3K a month 42.5% a year, max drawdown 39.5% (the defaults before,
 // with SOXX outside: 44.3%, 42.9%).
-CODE[70] = withDefaults(CODE[70], { name: "Bare MACD", defaults: { fastDays: 2, slowDays: 99, signalDays: 2, park: "brkb", splitDays: false } });
+// #70 since 2 December 2026: the user's pick on the map of 2010-2025 fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this as default"): MACD (4, 40, 14), were (2, 99, 2); BRKB outside the signal and one close stay. 36.2% a year,
+// max drawdown 35.4% on that map (28.9%, 42.0%): 351 trades in 16 years against 986.
+CODE[70] = withDefaults(CODE[70], { name: "Bare MACD", defaults: { fastDays: 4, slowDays: 40, signalDays: 14, park: "brkb", splitDays: false } });
 
 // #72 Min - late-week SQQQ, built as a bare entry and named by the user: first "Short strat -
 // late-week SQQQ" ("Just call it short strat - instead of bare"), then "Min" in its place
