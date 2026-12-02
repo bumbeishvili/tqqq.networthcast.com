@@ -6870,7 +6870,9 @@ const btSweep = (...parts) => [...new Set([].concat(...parts))].sort((a, b) => a
 // Windows in trading days: every day to 30, then wider steps to 750, with the month multiples the
 // papers use (63 a quarter, 126 a half year, 252 a year).
 const BT_DAYS = btSweep(btSteps(2, 30, 1), btSteps(32, 60, 2), btSteps(65, 120, 5), btSteps(130, 300, 10), btSteps(320, 500, 20), btSteps(550, 750, 50),
-  [63, 84, 105, 126, 147, 168, 189, 210, 231, 252, 273, 294, 315, 336, 378, 420, 462, 504]);
+  [63, 84, 105, 126, 147, 168, 189, 210, 231, 252, 273, 294, 315, 336, 378, 420, 462, 504],
+  // The map tries values between a dropdown's steps: 87, Bare Down-trend late week's line since 3 December 2026.
+  [87]);
 const BT_HL_FUNDS = ["tqqq", "qqq", "spy"];   // the funds with daily highs and lows (HIGH_LOW_FUNDS, js/data.js)
 const BT_FUND_OPTIONS = bareFundOptions(BARE_FUNDS);
 const BT_OUT_OPTIONS = [{ value: "cash", label: "cash" }].concat(BT_FUND_OPTIONS);
@@ -7937,7 +7939,8 @@ CODE[117] = withDefaults(CODE[117], { name: "Bare Steady climb", defaults: { fun
 // cost and shipped at the library's 0.02% (the user: "make sure strategy still sets 0.02% as a transaction cost"): TQQQ
 // (SOXL), Thursday and Friday (Wednesday to Friday), read on SPY (QID) against its 85-day (2) median (average), QID while
 // out (SOXS), a switch over two days (one close); the map 55.9%, 47.4% at 0.1%.
-CODE[118] = withDefaults(CODE[118], { name: "Bare Down-trend late week", defaults: { fund: "tqqq", sessions: "45", signal: "spy", days: 85, stat: "median", park: "qid", splitDays: true } });
+// Since 3 December 2026 the line is 87 days (85), the user's next pick on that map ("include these two").
+CODE[118] = withDefaults(CODE[118], { name: "Bare Down-trend late week", defaults: { fund: "tqqq", sessions: "45", signal: "spy", days: 87, stat: "median", park: "qid", splitDays: true } });
 CODE[119] = withDefaults(CODE[119], { name: "Bare First trading day", defaults: { len: 7, start: -5, park: "soxx", splitDays: true } });
 // #120 and #121 at the user's picks on the same map, the same night ("set these as defaults"). #120: SOXL (TQQQ) from a
 // close of SOXX (QQQ) more than 0.5 deviations (2) under its 3-day (10) average, TQQQ between trades (cash); the map 82.0%,

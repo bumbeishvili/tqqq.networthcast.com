@@ -115,9 +115,9 @@ const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, s
 { const avg = (i) => { let s = 0; for (let k = 0; k < 50; k++) s += P[i - k]; return s / 50; }, Qd = data.qid;
   checkSessions('#118 textbook: cash for exactly the Thursday and Friday sessions after a close under the 50-day average', 118, TEXTBOOK_118, 'CASH', i => [4, 5].includes(weekday(dates[i + 1])) && P[i] < avg(i));
   // The pick of 2 December 2026 at one close, so the holding follows the rule's closes: QID for the Thursday and Friday
-  // sessions after a SPY close under the median of its last 85 closes.
-  const SP = data.spy, median85 = (i) => { const w = SP.slice(i - 84, i + 1).sort((a, b) => a - b); return (w[42]); };
-  checkSessions('#118 at the pick, at one close: QID for exactly the Thursday and Friday sessions after a SPY close under its 85-day median', 118, { splitDays: false }, 'QID', i => i >= 84 && [4, 5].includes(weekday(dates[i + 1])) && SP[i] < median85(i));
+  // sessions after a SPY close under the median of its last 87 closes (85 until 3 December 2026).
+  const SP = data.spy, median87 = (i) => { const w = SP.slice(i - 86, i + 1).sort((a, b) => a - b); return (w[43]); };
+  checkSessions('#118 at the pick, at one close: QID for exactly the Thursday and Friday sessions after a SPY close under its 87-day median', 118, { splitDays: false }, 'QID', i => i >= 86 && [4, 5].includes(weekday(dates[i + 1])) && SP[i] < median87(i));
   checkSessions('#118 at the 29 November pick: SOXS for exactly the Wednesday to Friday sessions after a QID close under its 2-day average', 118, { fund: 'soxl', sessions: '345', signal: 'qid', days: 2, stat: 'mean', park: 'soxs', splitDays: false }, 'SOXS', i => [3, 4, 5].includes(weekday(dates[i + 1])) && Qd[i] < (Qd[i] + Qd[i - 1]) / 2); }
 { // A session's place from its month's end; past the data's last row the month's remaining weekdays count as sessions,
   // as the strategy reads them (so the data's last row is a month's last session when no weekday of its month is left:
