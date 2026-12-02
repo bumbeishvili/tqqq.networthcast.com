@@ -32,7 +32,7 @@ const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare St
   125: 'Bare Pullback in an up trend', 126: 'Bare Down days in a row' };   // #125 and #126 at the user's picks since   // #126 at the user's pick since ("set this as bare version")   // #125, #126: "let's add these two, add as test"
 // The one-session trades switch at one close by default; #120-#124, held for days, at two as the library's others do,
 // and #119 at its pick.
-const ONE_CLOSE = new Set([115, 116, 117, 122]);   // #122 at its pick too; #118 at two since its pick of 2 December 2026
+const ONE_CLOSE = new Set([115, 116, 117, 125]);   // #118 at two since its pick of 2 December 2026, #122 since its pick of 3 December; #125 at one since its pick of 3 December
 // Off the catalog (the user, 2026-11-30: exact copies of another bare rule at their picks); their code still runs saved copies.
 const HIDDEN = new Set([119, 126]);
 const run = (n, settings = {}, { from = A, to = NOW, d = data } = {}) => strategyOf(n).run(d, { ...defaultsOf(strategyOf(n)), ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
@@ -145,10 +145,10 @@ const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, s
   const wk = (iso) => Math.floor((Date.parse(iso) / 864e5 + 3) / 7), want = new Array(T).fill(false); let prev = -1, state = false;
   for (let i = 0; i < T; i++) { const last = i + 1 >= T || wk(dates[i + 1]) !== wk(dates[i]); if (last) { if (prev >= 0) state = data.qqq[i] < data.qqq[prev]; prev = i; } want[i] = state; }
   checkSessions('#121 textbook: TQQQ for exactly the weeks after a down week of QQQ', 121, { fund: 'tqqq', signal: 'qqq', by: 0, park: 'cash' }, 'TQQQ', i => want[i]);
-  // The pick: SOXL for the week after a week TQQQ ended down more than 9% (at one close; QLD between trades).
+  // The pick: SOXL for the week after a week TQQQ ended down more than 9.2% (9% until 3 December 2026; at one close, QLD between trades).
   const pick = new Array(T).fill(false); let p2 = -1, s2 = false;
-  for (let i = 0; i < T; i++) { const last = i + 1 >= T || wk(dates[i + 1]) !== wk(dates[i]); if (last) { if (p2 >= 0) s2 = data.tqqq[i] / data.tqqq[p2] - 1 < -0.09; p2 = i; } pick[i] = s2; }
-  checkSessions('#121 at the pick, at one close: SOXL for exactly the weeks after TQQQ ended a week down more than 9%', 121, { splitDays: false }, 'SOXL', i => pick[i]); }
+  for (let i = 0; i < T; i++) { const last = i + 1 >= T || wk(dates[i + 1]) !== wk(dates[i]); if (last) { if (p2 >= 0) s2 = data.tqqq[i] / data.tqqq[p2] - 1 < -0.092; p2 = i; } pick[i] = s2; }
+  checkSessions('#121 at the pick, at one close: SOXL for exactly the weeks after TQQQ ended a week down more than 9.2%', 121, { splitDays: false }, 'SOXL', i => pick[i]); }
 
 // #122-#124: the dip-buys, in from a close the entry allows until a close the exit allows, worked out here from QQQ.
 { const Q = data.qqq, QH = data.qqqHigh, QL = data.qqqLow, r5 = rsiOf(Q, 5), bar = (i) => QH[i] > 0 && QL[i] > 0;
@@ -165,22 +165,28 @@ const TEXTBOOK_118 = { fund: 'tqqq', sessions: '45', signal: 'tqqq', days: 50, s
   // The picks, worked out the same way (at one close, so the holding follows the rule's closes).
   const Pq = data.tqqq, PH = data.tqqqHigh, PL = data.tqqqLow, tbar = (i) => PH[i] > 0 && PL[i] > 0, tibs = (i) => (tbar(i) && PH[i] > PL[i] ? (Pq[i] - PL[i]) / (PH[i] - PL[i]) : NaN);
   const r2t = rsiOf(Pq, 2), overClose = (i) => i > 0 && Pq[i] > Pq[i - 1];
-  const a2 = machine(i => tibs(i) < 0.5 && r2t[i] < 35, overClose);
-  checkSessions('#122 at the pick: SOXL from exactly the TQQQ closes with IBS under 0.5 and RSI(2) under 35, to a close over the day before\'s', 122, {}, 'SOXL', i => a2[i]);
+  // #122's pick since 3 December 2026: SPY's IBS under 0.5 with its RSI(13) under 45, out over the day before's high.
+  const Sp = data.spy, SH = data.spyHigh, SL = data.spyLow, sbar = (i) => SH[i] > 0 && SL[i] > 0, sibs = (i) => (sbar(i) && SH[i] > SL[i] ? (Sp[i] - SL[i]) / (SH[i] - SL[i]) : NaN);
+  const r13s = rsiOf(Sp, 13), overSpyHigh = (i) => i > 0 && SH[i - 1] > 0 && Sp[i] > SH[i - 1];
+  const a2 = machine(i => sibs(i) < 0.5 && r13s[i] < 45, overSpyHigh);
+  checkSessions('#122 at the pick, at one close: SOXL from exactly the SPY closes with IBS under 0.5 and RSI(13) under 45, to a close over the day before\'s high', 122, { splitDays: false }, 'SOXL', i => a2[i]);
   const wr15 = (i) => { let hh = -Infinity, ll = Infinity; for (let k = 0; k < 15; k++) { if (!bar(i - k)) return NaN; hh = Math.max(hh, QH[i - k]); ll = Math.min(ll, QL[i - k]); } return hh > ll ? (hh - Q[i]) / (hh - ll) * -100 : NaN; };
   const b2 = machine(i => wr15(i) < -51, i => wr15(i) > -75 || overHigh(i));
   checkSessions('#123 at the pick, at one close: SOXL from exactly the closes with QQQ\'s %R(15) under -51, to a %R over -75 or a close over the day before\'s high', 123, { splitDays: false }, 'SOXL', i => b2[i]);
-  const small = (i) => { if (i < 11) return false; let rs = 0, hh = -Infinity; for (let k = 0; k < 11; k++) { if (!tbar(i - k)) return false; rs += PH[i - k] - PL[i - k]; } for (let k = 0; k < 5; k++) hh = Math.max(hh, PH[i - k]); return (hh - Pq[i]) / (rs / 11) > 0.5 && tibs(i) < 0.55; };
-  const c2 = machine(small, overClose);
-  checkSessions('#124 at the pick, at one close: SOXL from exactly the TQQQ closes 0.5 ranges under the 5-day high with IBS under 0.55, to a close over the day before\'s', 124, { splitDays: false }, 'SOXL', i => c2[i]); }
+  // #124's pick since 3 December 2026: SPY 3.5 ranges of 6 days under its 22-day high with IBS under 0.45, out over the day before's high.
+  const band = (i) => { if (i < 22) return false; let rs = 0, hh = -Infinity; for (let k = 0; k < 6; k++) { if (!sbar(i - k)) return false; rs += SH[i - k] - SL[i - k]; } for (let k = 0; k < 22; k++) { if (!sbar(i - k)) return false; hh = Math.max(hh, SH[i - k]); } return (hh - Sp[i]) / (rs / 6) > 3.5 && sibs(i) < 0.45; };
+  const c2 = machine(band, overSpyHigh);
+  checkSessions('#124 at the pick, at one close: SOXL from exactly the SPY closes 3.5 ranges under the 22-day high with IBS under 0.45, to a close over the day before\'s high', 124, { splitDays: false }, 'SOXL', i => c2[i]); }
 
 { // #125: TQQQ for 5 sessions after a QQQ close under its lowest close of the 3 before it, over its 200-day average.
   const Q = data.qqq, a200 = (i) => { let s = 0; for (let k = 0; k < 200; k++) s += Q[i - k]; return s / 200; };
   const pull = (i) => i >= 200 && Q[i] < Math.min(Q[i - 1], Q[i - 2], Q[i - 3]) && Q[i] > a200(i);
   checkSessions('#125 textbook: TQQQ for exactly the 5 sessions after each QQQ close under its 3-close low over its 200-day average', 125, { fund: 'tqqq', hold: 5, signal: 'qqq', lowDays: 3, trendDays: 200, park: 'cash' }, 'TQQQ', i => [0, 1, 2, 3, 4].some(k => pull(i - k)));
-  // The pick at one close: SOXL for the session after each SPXL close under the lowest of its 6 closes before, TQQQ otherwise.
-  const X = data.spxl, pull6 = (i) => i >= 6 && X[i] < Math.min(X[i - 1], X[i - 2], X[i - 3], X[i - 4], X[i - 5], X[i - 6]);
-  checkSessions('#125 at the pick, at one close: SOXL for exactly the session after each SPXL close under its 6-close low', 125, { splitDays: false }, 'SOXL', i => pull6(i));
+  // The pick since 3 December 2026: SOXL for 5 sessions after each BRKB close under the lowest of its 5 closes before, over
+  // its 210-day average; BRKB otherwise, at one close.
+  const X = data.brkb, x210 = (i) => { let s = 0; for (let k = 0; k < 210; k++) s += X[i - k]; return s / 210; };
+  const pull5 = (i) => i >= 210 && X[i] < Math.min(X[i - 1], X[i - 2], X[i - 3], X[i - 4], X[i - 5]) && X[i] > x210(i);
+  checkSessions('#125 at the pick: SOXL for exactly the 5 sessions after each BRKB close under its 5-close low over its 210-day average', 125, {}, 'SOXL', i => [0, 1, 2, 3, 4].some(k => pull5(i - k)));
   // #126: TQQQ for one session after a third (or later) TQQQ close in a row under the close before.
   const down3 = (i) => i >= 3 && P[i] < P[i - 1] && P[i - 1] < P[i - 2] && P[i - 2] < P[i - 3];
   checkSessions('#126 textbook: TQQQ for exactly the session after each third down close in a row of TQQQ', 126, { fund: 'tqqq', signal: 'tqqq', days: 3, park: 'cash', splitDays: false }, 'TQQQ', i => down3(i));

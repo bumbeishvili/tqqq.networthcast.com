@@ -151,7 +151,9 @@ const PICKS = [
     map: '49.5%, 52.3%', before: '37.7%, 100.0%', lump: '47.3%, 57.5%', since2010: '44.2%, 50.6%',
     rules: [/Holds GLD, and TQQQ for 10 sessions after SQQQ moved between −0\.5% and \+7\.5% over 5 days with its 2-day RSI between 77 and 92/] },
   // #125 moved to its 2010-2025 pick the same night; "before" is #125 at that pick, #131's own settings unchanged.
+  // #125 moved on 3 December 2026; #131 was made from it at 1 session, SPXL, 6 closes, no trend filter, TQQQ, two days (`fromAt`).
   { n: 131, from: 125, name: '84-25 - Bare Pullback in an up trend', fromName: 'Bare Pullback in an up trend', tips: [],
+    fromAt: { hold: 1, signal: 'spxl', lowDays: 6, trendDays: 0, park: 'tqqq', splitDays: true },
     moved: { fund: 'gld', hold: 3, signal: 'psq', lowDays: 2, trendDays: 60, park: 'qld', splitDays: false },
     map: '31.7%, 56.8%', before: '28.4%, 99.9%', lump: '27.7%, 71.4%', since2010: '32.9%, 40.2%',
     rules: [/Holds QLD, and GLD for 3 sessions after PSQ closes under its lowest close of the 2 before it while over its 60-day average/] },

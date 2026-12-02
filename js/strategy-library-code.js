@@ -7732,7 +7732,7 @@ CODE[121] = bareReading({
     btChoice("period", "For the next", "The fund is held for the next week (or month) after one that ended the way set.", "for the next {}", "week", BT_PERIODS),
     btSignalParam("after one where {}", "qqq", BT_FUND_OPTIONS),
     btChoice("direction", "Ended", "Down: buys after a fall, a reversal. Up: buys after a rise, a continuation.", "ended {}", "down", [{ value: "down", label: "down" }, { value: "up", label: "up" }]),
-    btNum("by", "By more than (%)", "How far the period's last close must be under (or over) the last close of the period before.", "by more than {}.", 0, btSteps(0, 15, 0.5), "%")],
+    btNum("by", "By more than (%)", "How far the period's last close must be under (or over) the last close of the period before.", "by more than {}.", 0, btSweep(btSteps(0, 15, 0.5), [9.2]), "%")],   // 9.2: the user's pick of 3 December 2026, between the steps
   park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
   unit: "%", icon: "rotate-ccw",
   panel: '"The " + PERIOD + " of " + SIG_NAME', readLabel: 'SIG_NAME + " over the last " + PERIOD', levelLabel: '"Level"',
@@ -7947,7 +7947,9 @@ CODE[119] = withDefaults(CODE[119], { name: "Bare First trading day", defaults: 
 // 68.6% (20.3%, 51.7%). #121: SOXL (TQQQ) for the week after one TQQQ (QQQ) ended down more than 9% (0%), QLD between
 // trades (cash); 45.1%, 48.8% (27.2%, 56.5%).
 CODE[120] = withDefaults(CODE[120], { name: "Bare Bollinger dip-buy", defaults: { fund: "soxl", signal: "soxx", deviations: 0.5, window: 3, park: "tqqq" } });
-CODE[121] = withDefaults(CODE[121], { name: "Bare Weekly reversal", defaults: { fund: "soxl", signal: "tqqq", by: 9, park: "qld" } });
+// #121 since 3 December 2026: down by more than 9.2% (9%), the user's pick on the map of 2010-2025 fitted at a 0.1% trading
+// cost and shipped at 0.02% ("set this as default").
+CODE[121] = withDefaults(CODE[121], { name: "Bare Weekly reversal", defaults: { fund: "soxl", signal: "tqqq", by: 9.2, park: "qld" } });
 // #122, #123 and #124 at the user's picks on the same map, the same night ("set these as defaults"). #122: SOXL (TQQQ) from
 // a close of TQQQ (QQQ) in the bottom 0.5 (0.25) of its day's range with its 2-day (5) RSI under 35 (25), out over the day
 // before's close (high), GLD between trades (cash), one close (two); the map 71.7%, 46.7% (24.2%, 40.5%). #123: SOXL
@@ -7955,16 +7957,25 @@ CODE[121] = withDefaults(CODE[121], { name: "Bare Weekly reversal", defaults: { 
 // between trades (cash); 93.3%, 56.1% (30.7%, 41.4%). #124: SOXL (TQQQ) from a TQQQ (QQQ) close more than 0.5 (2.5)
 // average ranges of 11 days (25) under its 5-day (10) high, in the bottom 0.55 (0.3) of its range, out over the day
 // before's close (high), GLD between trades (cash); 87.1%, 40.0% (29.2%, 44.6%).
-CODE[122] = withDefaults(CODE[122], { name: "Bare IBS and RSI dip", defaults: { fund: "soxl", signal: "tqqq", ibsUnder: 0.5, rsiDays: 2, rsiUnder: 35, exit: "close", park: "gld", splitDays: false } });
+// #122 since 3 December 2026: the user's pick on the map of 2010-2025 fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this as default"): read on SPY (TQQQ), RSI(13) (2) under 45 (35), out over the day before's high (close), QLD
+// between trades (GLD), a switch over two days (one close).
+CODE[122] = withDefaults(CODE[122], { name: "Bare IBS and RSI dip", defaults: { fund: "soxl", signal: "spy", ibsUnder: 0.5, rsiDays: 13, rsiUnder: 45, exit: "high", park: "qld", splitDays: true } });
 CODE[123] = withDefaults(CODE[123], { name: "Bare Williams %R dip", defaults: { fund: "soxl", days: 15, buyUnder: -51, sellOver: -75, park: "tqqq" } });
-CODE[124] = withDefaults(CODE[124], { name: "Bare Rubber band", defaults: { fund: "soxl", signal: "tqqq", multiple: 0.5, rangeDays: 11, highDays: 5, ibsUnder: 0.55, exit: "close", park: "gld" } });
+// #124 since 3 December 2026: the user's pick on the map of 2010-2025 fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this as default"): read on SPY (TQQQ), 3.5 (0.5) ranges of 6 days (11) under its 22-day high (5), IBS under 0.45
+// (0.55), out over the day before's high (close), TQQQ between trades (GLD).
+CODE[124] = withDefaults(CODE[124], { name: "Bare Rubber band", defaults: { fund: "soxl", signal: "spy", multiple: 3.5, rangeDays: 6, highDays: 22, ibsUnder: 0.45, exit: "high", park: "tqqq" } });
 // #126 at the user's pick on the same map ("set this as bare version"): SPXL (TQQQ) for one session after SQQQ (TQQQ)
 // closed down 1 day (3) in a row, SOXL between trades (cash), a switch over two days (one close); the map 73.2%, 59.2%
 // (21.5%, 31.5%). SQQQ down is a QQQ up day; over two days the session after a single one is spent in cash.
 // #125 at the user's pick on the same map ("se this default for 2010-2025"): SOXL (TQQQ) for 1 session (5) after SPXL
 // (QQQ) closed under its lowest close of the 6 (3) before it, no trend filter (200-day), TQQQ between trades (cash); the
 // map 75.4%, 59.5% (38.4%, 56.8%). #131, its 84-25 copy below, keeps its own settings.
-CODE[125] = withDefaults(CODE[125], { name: "Bare Pullback in an up trend", defaults: { fund: "soxl", hold: 1, signal: "spxl", lowDays: 6, trendDays: 0, park: "tqqq" } });
+// #125 since 3 December 2026: the user's pick on the map of 2010-2025 fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this as default"): 5 sessions (1) after BRKB (SPXL) closes under its lowest of 5 (6) while over its 210-day average
+// (off), BRKB between trades (TQQQ), one close (two days).
+CODE[125] = withDefaults(CODE[125], { name: "Bare Pullback in an up trend", defaults: { fund: "soxl", hold: 5, signal: "brkb", lowDays: 5, trendDays: 210, park: "brkb", splitDays: false } });
 CODE[126] = withDefaults(CODE[126], { name: "Bare Down days in a row", defaults: { fund: "spxl", signal: "sqqq", days: 1, park: "soxl", splitDays: true } });
 
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----
