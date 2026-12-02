@@ -8944,16 +8944,24 @@ function withCostAndCash(code, name) {
 // At each close the books move to the blend's parts after that close, sells and buys at that close, as tested
 // (scratchpad blend84/, 2026-12-01); a band that waited for a 1-10 point drift changed nothing, as the funds held change
 // on about 200 closes a year. A move that keeps the same funds is a "rebalance".
+// "Blend of" (the user, 2026-12-02: "I want to have an option to blend starred strategies so make sure we also have
+// that added into the platform"): every strategy, or only the ones starred in the library on this browser. The page
+// builds that blend too, from the same runs, and hands it over as data.blend.starred (the same shape); it builds it
+// again when a star changes. The stars stay in the browser, so a share link follows the stars of whoever opens it.
 const BLEND_LIBRARY_NUMBER = 132;
 CODE[BLEND_LIBRARY_NUMBER] = `{
   name: "Strategy blend",
   params: [
+${btParam("members", "Blend of", "Every strategy: all the library shows. Starred: only the ones you starred (★) in the library, on this browser.\nExample: 2 starred. Each of the three lists then has both, so each is half the blend.\nA share link uses the stars of whoever opens it.", "Blend of {}.", "all", [{ value: "all", label: "every strategy" }, { value: "starred", label: "the starred strategies" }], { fit: false })}
     ${mixCostParams("Yearly rate earned on the part of the money the blend keeps in cash.", null)}
   ],
   run(data, p) {
-    const B = data.blend;
-    if (!B) throw new Error("Strategy blend: the history of the strategies it follows is not built yet. The page builds it by itself, in about 5 seconds, while a copy of it is on the page or the strategy library is open. Reprocess on its library card builds it again.");
-    if (B.length !== data.dates.length) throw new Error("Strategy blend: its history has " + B.length + " closes and the data " + data.dates.length + ". Press Reprocess on the Strategy blend card in the strategy library.");
+    const all = data.blend;
+    if (!all) throw new Error("Strategy blend: the history of the strategies it follows is not built yet. The page builds it by itself, in about 5 seconds, while a copy of it is on the page or the strategy library is open. Reprocess on its library card builds it again.");
+    if (all.length !== data.dates.length) throw new Error("Strategy blend: its history has " + all.length + " closes and the data " + data.dates.length + ". Press Reprocess on the Strategy blend card in the strategy library.");
+    const B = p.members === "starred" ? all.starred : all;
+    if (!B) throw new Error("Strategy blend: the blend of the starred strategies is not built yet. Press Reprocess on the Strategy blend card in the strategy library.");
+    if (!Object.keys(B.names).length) throw new Error("Strategy blend: no strategy is starred in the strategy library on this browser. Star some with ☆ on their cards, or set Blend of to every strategy.");
     const log = [];
 ${MIX_BOOKS_SNIPPET}
     const pct = (x) => (x * 100).toFixed(1) + "%";

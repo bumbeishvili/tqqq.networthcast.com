@@ -25,7 +25,7 @@ const STRATEGY_LIBRARY = [
   // different and I am ok to have a button to click to reprocess". `blend`: never one of the strategies it ranks
   // (slBlendMembers), and its card carries the Reprocess button (slBlendCardHtml).
   { n: 132, name: 'Strategy blend', tag: 'app', runnable: true, blend: true,
-    rules: 'Holds what the library\u2019s best strategies hold: the header\u2019s Strategy blend at every close.\nRank: every other strategy in the library, over the last 1, 1.5 and 2 years, by its return above its cash interest divided by how much it swings day to day.\nPicks: the top 5 of each list. Each list is a third of the money, split evenly between its 5.\nTrades: at each close it moves to what its picks hold after that close, sells and buys at that close.\nHistory: one run of each strategy over all the data, built on this page. Reprocess builds it again with the latest prices.',
+    rules: 'Holds what the library\u2019s best strategies hold: the header\u2019s Strategy blend at every close.\nRank: every other strategy in the library, over the last 1, 1.5 and 2 years, by its return above its cash interest divided by how much it swings day to day.\nPicks: the top 5 of each list. Each list is a third of the money, split evenly between its 5.\nTrades: at each close it moves to what its picks hold after that close, sells and buys at that close.\nBlend of: every strategy, or only the ones you starred, on this browser.\nHistory: one run of each strategy over all the data, built on this page. Reprocess builds it again with the latest prices.',
     here: '\u2014', reported: 'Tested on 1 December 2026 from the 1983 close, growth of $1, cash at the Fed rate, 0.02% per trade: 1984\u20132025 113.0% a year, max drawdown 39%; 1984\u20131999 98.4%; 2000\u20132009 69.9%; 2010\u20132025 163.3%. Without the twenty 84-25 entries, fit on those years: 75.5% and 85%; 2000\u20132009 15.9%. The rule the header used before (the top 5 by return over 2, 4 and 8 weeks): 62.0%, 95%; 2000\u20132009 \u221214.8%' },
   { n: 1, name: 'Faber 10-month timing', formerNames: ['Faber 10-month / 200-day Timing Model'], tag: 'foundation', runnable: true,
     hidden: true,   // the user, 2026-11-27: "remove this too"; off the catalog, kept in the list so saved copies and share links still resolve
@@ -1781,15 +1781,79 @@ function buildBlendSeries() {
       }
       job.done++;
     }
-    const series = blendSeriesStart(strategies, data);
-    for (let t = 0; t < series.length; t += SL_BLEND_STRETCH) {
-      await pause();
-      blendSeriesFill(series, strategies, t, Math.min(t + SL_BLEND_STRETCH, series.length));
-    }
-    _blendBuilt = { series: Object.assign(series, { builtAt: Date.now(), leftOut }), version };
+    const series = await slBlendFrom(strategies, data, pause);
+    // The starred blend from the same runs, with the stars as they are now; their tracks are kept for the next star.
+    const starredMembers = members.filter(s => slStars().has(s.n));
+    const starredTracks = new Map(strategies.filter(x => slStars().has(x.n)).map(x => [x.n, x]));
+    const starred = await slBlendFrom([...starredTracks.values()], data, pause);
+    const builtAt = Date.now();
+    _blendBuilt = { series: Object.assign(series, { builtAt, leftOut, starred: Object.assign(starred, { builtAt, members: starredMembers.map(s => s.n), leftOut: leftOut.filter(name => starredMembers.some(s => s.name === name)) }) }),
+      version, data, span: [si, ei], starredTracks };
   })().catch((e) => { _slBlendError = (e && e.message) || String(e); console.error('Strategy blend: the history failed to build —', e); })
-    .finally(() => { _slBlendJob = null; slBlendBuilt(); });
+    .finally(() => {
+      _slBlendJob = null;
+      slBlendBuilt();
+      slRefreshStarredBlend();   // a star changed while it built: nothing to do otherwise
+    });
   return job.promise;
+}
+// The blend at every close from strategies' tracks (js/strategy-blend.js), SL_BLEND_STRETCH closes at a time with
+// `pause()` between; null once `stale()` says a newer build took its place.
+async function slBlendFrom(strategies, data, pause, stale = () => false) {
+  const series = blendSeriesStart(strategies, data);
+  for (let t = 0; t < series.length; t += SL_BLEND_STRETCH) {
+    await pause();
+    if (stale()) return null;
+    blendSeriesFill(series, strategies, t, Math.min(t + SL_BLEND_STRETCH, series.length));
+  }
+  return series;
+}
+
+// --- The blend of the starred strategies --------------------------------------------------------------------------
+// The user, 2026-12-02: "I want to have an option to blend starred strategies so make sure we also have that added
+// into the platform". The Strategy blend's "Blend of" setting (CODE[132]) picks every strategy or only the starred
+// ones; the starred blend is the same rule on the starred strategies' tracks alone (data.blend.starred). A build makes
+// it from the runs it made. A star changed afterwards makes it again from the tracks the build kept, which are the
+// starred ones only (every member's would be about 70 MB), with a run of each newly starred strategy on the data the
+// build ran on, so it stands on the same prices as the rest of the history. The strategies that read the history run
+// again (customBlendStamp takes its time).
+const slStarredMembers = () => slBlendMembers().filter(s => slStars().has(s.n));
+// Whether a starred blend was made for these members (its `members`: the numbers it took, in the library's order).
+const slSameMembers = (series, members) => series.members.length === members.length && members.every((s, k) => series.members[k] === s.n);
+let _slStarredJob = 0;
+async function slRefreshStarredBlend() {
+  const built = _blendBuilt;
+  if (!built || _slBlendJob) return;   // a build under way makes it at its end, from the stars then
+  const members = slStarredMembers();
+  if (slSameMembers(built.series.starred, members)) return;
+  const job = ++_slStarredJob, stale = () => job !== _slStarredJob || built !== _blendBuilt;
+  let slice = performance.now();
+  const pause = async () => {
+    if (performance.now() - slice < SL_YIELD_MS) return;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    slice = performance.now();
+  };
+  const tracks = built.starredTracks, leftOut = [];
+  for (const s of members) {
+    if (tracks.has(s.n)) continue;
+    await pause();
+    if (stale()) return;
+    try {
+      const run = slRunCodeFull(strategyHasCode(s.n), built.data, ...built.span);
+      tracks.set(s.n, { n: s.n, name: s.name, track: blendTrack(slRunControls(run, built.data), run.params.cashRate || 0, built.data) });
+    } catch (e) {
+      console.warn('Strategy blend: #' + s.n + ' failed to run —', (e && e.message) || e);
+      leftOut.push(s.name);
+    }
+  }
+  for (const n of [...tracks.keys()]) if (!members.some(s => s.n === n)) tracks.delete(n);
+  const starred = await slBlendFrom(members.filter(s => tracks.has(s.n)).map(s => tracks.get(s.n)), built.data, pause, stale);
+  if (!starred || stale()) return;
+  built.series.starred = Object.assign(starred, { builtAt: Date.now(), members: members.map(s => s.n), leftOut });
+  rebuildCustomData();   // the worker's copy of the data has the starred blend before it
+  slShowBlendStatus();
+  // The chart again only for a strategy that reads the history (a copy of the Strategy blend): a star is no reason to redraw.
+  if (typeof render === 'function' && savedConfigs.some(cfg => cfg.type === 'custom' && codeReadsBlend(cfg.code))) render();
 }
 // After a build: the data goes to the worker again with the history (js/saved-configs.js rebuildCustomData), the
 // entry's card is made again from new runs, and the page runs the strategies that read it again (customBlendStamp).
@@ -1822,7 +1886,8 @@ function slBlendStatusText() {
   const time = new Date(built.builtAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const moved = _blendBuilt.version !== _customDataVersion ? ' Prices have moved since.' : '';
   const left = built.leftOut.length ? ` Failed to run: ${built.leftOut.join(', ')}.` : '';
-  return `Built at ${time} from ${Object.keys(built.names).length} strategies, to ${close}.${moved}${left}`;
+  const starred = Object.keys(built.starred.names).length;
+  return `Built at ${time} from ${Object.keys(built.names).length} strategies (${starred} starred), to ${close}.${moved}${left}`;
 }
 function slShowBlendStatus() {
   const text = slBlendStatusText();
@@ -2092,6 +2157,7 @@ function slToggleStar(n) {
     slUpdateStarredToggle(body);
     if (_slStarredOnly) renderLibraryPage(body);
   }
+  slRefreshStarredBlend();   // the Strategy blend of the starred strategies
 }
 // The toggle's count: the starred strategies the catalog shows (a hidden entry keeps its star but is off the catalog).
 const slStarredShownCount = () => STRATEGY_LIBRARY.filter(s => !s.hidden && slStars().has(s.n)).length;

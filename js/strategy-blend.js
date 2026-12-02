@@ -123,8 +123,10 @@ function blendSeriesFill(series, strategies, from, to) {
 const blendSeries = (strategies, data) => blendSeriesFill(blendSeriesStart(strategies, data), strategies, 0, data.dates.length);
 
 // ---- The built history on this page (the browser; js/strategy-library.js builds it) ----
-// { series (blendSeries' result plus builtAt, the time it was built, and leftOut, the strategies that failed to run),
-//   version: the data version (_customDataVersion) its prices are from }. null until built.
+// { series (blendSeries' result plus builtAt, the time it was built, leftOut, the strategies that failed to run, and
+//   starred, the same for the starred strategies alone, with the library numbers it took as members),
+//   version: the data version (_customDataVersion) its prices are from, data and span: the data and the closes it ran
+//   on, starredTracks: the starred strategies' tracks by number, for the next star }. null until built.
 let _blendBuilt = null;
 // The history as a code strategy reads it (data.blend, js/saved-configs.js buildCustomData): the built one while it
 // covers exactly these dates, else null, and the strategy says to build it.

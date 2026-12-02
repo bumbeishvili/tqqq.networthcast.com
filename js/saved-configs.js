@@ -1203,9 +1203,10 @@ function invalidateCustomData() { rebuildCustomData(); _customDataVersion++; }
 // The data object made again and sent to the worker again, its prices as they were: a newly built Strategy blend
 // history (js/strategy-library.js buildBlendSeries). The runs that read it run again by customBlendStamp.
 function rebuildCustomData() { _customDataCache = null; _customDataSent = false; }
-// What a run's signature takes from the Strategy blend's history: when it was built, for code that reads it
-// (data.blend), so such a run is made again once it is built again; nothing for other code.
-const customBlendStamp = (code) => codeReadsBlend(code) ? 'blend' + (_blendBuilt ? _blendBuilt.series.builtAt : '') : '';
+// What a run's signature takes from the Strategy blend's history: when it was built, and when its blend of the starred
+// strategies was (made again when a star changes), for code that reads it (data.blend), so such a run is made again
+// once either is built again; nothing for other code.
+const customBlendStamp = (code) => codeReadsBlend(code) ? 'blend' + (_blendBuilt ? _blendBuilt.series.builtAt + '/' + _blendBuilt.series.starred.builtAt : '') : '';
 // The data a run's result stands on, for its signature (customSig): the
 // data's version while the run's window reaches the latest row, which a live
 // price moves between the files' refreshes, so the result follows the price

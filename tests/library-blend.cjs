@@ -126,5 +126,40 @@ const N = CODE.BLEND_LIBRARY_NUMBER, entry = strategyOf(N);
   ck('the module sees which code reads the history', B.codeReadsBlend(CODE[N]) && !B.codeReadsBlend(CODE[7]));
 }
 
+// ---- 5. Blend of the starred strategies ----
+// The page makes data.blend.starred from the starred members' tracks alone (js/strategy-library.js); here two of the
+// fixture's six stand for the starred ones.
+{
+  const STARRED = [14, 92];
+  const starred = B.blendSeries(members.filter(m => STARRED.includes(m.n)), data);
+  const withStarred = { ...data, blend: { ...series, starred } };
+  ck('the setting is there and blends every strategy by default', defaultsOf(entry).members === 'all');
+  const first = starred.known.indexOf(1), start = first - 30, end = data.dates.length - 1;
+  const p = { ...defaultsOf(entry), members: 'starred', tradeCost: 0, cashRate: 0, initial: 10000, monthly: 0, annualRaise: 0, contributions: {}, startIdx: start, endIdx: end, entryDate: data.dates[start], exitDate: data.dates[end] };
+  const res = entry.run(withStarred, p);
+  let off = 0;
+  res.holdings.forEach((h, k) => {
+    const t = start + k;
+    if (!starred.known[t]) return;
+    const value = Object.entries(h.h).reduce((a, [f, sh]) => a + sh * data[f][t], h.cash);
+    for (const f of new Set([...starred.funds, ...Object.keys(h.h)])) off = Math.max(off, Math.abs((h.h[f] || 0) * data[f][t] / value - (starred.parts[f] ? starred.parts[f][t] : 0)));
+  });
+  ck('starred: after every close it holds the starred blend\'s parts', off < 1e-9, 'largest gap ' + off);
+  // Each "follows …" list, with every starred name and its share taken out, leaves only the commas between them.
+  const names = members.filter(m => STARRED.includes(m.n)).map(m => m.name);
+  const lists = res.log.flatMap(r => [...(r.note || '').matchAll(/follows (.*)$/g)].map(m => m[1]));
+  const rest = lists.map(list => names.reduce((left, name) => left.split(name + ' ').map(x => x.replace(/^\d+%/, '')).join(''), list).replace(/, /g, '')).filter(Boolean);
+  ck('starred: its notes name only the starred strategies', lists.length > 0 && rest.length === 0, `${lists.length} lists; not starred: ${rest.slice(0, 3).join(' | ')}`);
+  // The setting's example: with 2 starred and both scored, each of the three lists has both, so each is half the blend.
+  const both = starred.picks.findIndex(list => list && list.length === 2);
+  ck('the tip\'s example: 2 starred, both scored, half the blend each', both > 0 && starred.picks[both].every(([, share]) => near(share, 0.5, 1e-12)), JSON.stringify(starred.picks[both]));
+  const allRun = entry.run(withStarred, { ...p, members: 'all' }), plain = entry.run(data, { ...p, members: 'all' });
+  ck('every strategy: the starred blend beside it changes nothing', allRun.log[allRun.log.length - 1].value === plain.log[plain.log.length - 1].value);
+  const message = (d) => { try { entry.run(d, p); return ''; } catch (e) { return e.message; } };
+  const none = { ...data, blend: { ...series, starred: B.blendSeries([], data) } };
+  ck('starred, none starred: it stops and says to star some', /no strategy is starred/.test(message(none)), message(none));
+  ck('starred, not built: it stops and says to reprocess', /starred strategies is not built/.test(message(data)) && /Reprocess/.test(message(data)), message(data));
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : 'library blend: all checks passed');
 process.exitCode = failures ? 1 : 0;
