@@ -1374,16 +1374,17 @@ const SL_NOW_WINDOW = '2010';
 // some days (trades, month ends, its last), so that value is the shorter run's last row, as a sidebar row's comes from
 // its run to yesterday's close (js/saved-configs.js scheduleCustomYesterdayRun); exit-shifted runs are exact for code,
 // which books each deposit on its date. null where either row is not at its close. Also `recent`, the run's returns
-// over the header mix's windows (slRecentReturns). All null for a run with no log.
+// over the header mix's windows, and `prior`, those returns and its holdings at the close before (slRecentFigures).
+// All null for a run with no log.
 function slNowOf(run, before, data) {
   const log = run && run.log;
-  if (!Array.isArray(log) || !log.length) return { event: null, held: null, end: null, sessionPct: null, recent: null };
+  if (!Array.isArray(log) || !log.length) return { event: null, held: null, end: null, sessionPct: null, recent: null, prior: null };
   const lastIdx = data.dates.length - 1, last = log[log.length - 1];
   const atCloses = last.date === data.dates[lastIdx] && before && before.date === data.dates[lastIdx - 1] && before.value > 0;
   return {
     event: dayEventOf(log), held: heldAtEnd(log), end: runEndHoldings(run.result, log, data),
     sessionPct: atCloses ? ((last.value - (run.contributions[last.date] || 0)) / before.value - 1) * 100 : null,
-    recent: slRecentReturns(run, data),
+    ...slRecentFigures(run, data),
   };
 }
 // Those facts for entry s (a code entry) on the data as it stands now, with the data version they stand on and the
@@ -1491,15 +1492,25 @@ function slRunControls(run, data) {
     : run.log.map(row => [row.date, runEndHoldings(null, [row], data)]);
   return read.filter(([, end]) => end).map(([date, end]) => ({ date, ...end }));
 }
-// A run's return and score over each of BLEND_WINDOWS to the latest close of `data`, { [closes]: { ret, score } }
-// (js/strategy-blend.js blendWindowAt). At every close it holds what it held after that close's trades, its cash
-// earning its own cash interest (none for a strategy without that setting), so a deposit is not a gain. null when, at
-// a close in the longest window, it held nothing yet or held what does not add up (blendHoldingParts): its returns are
-// not known, and the mix lists it as left out.
-function slRecentReturns(run, data) {
-  const lastIdx = data.dates.length - 1;
-  return blendWindowsAt(blendTrack(slRunControls(run, data), run.params.cashRate || 0, data, lastIdx - d3.max(BLEND_WINDOWS)), lastIdx);
+// A run's return and score over each of BLEND_WINDOWS to the latest close of `data`, `recent`: { [closes]: { ret,
+// score } } (js/strategy-blend.js blendWindowAt). At every close it holds what it held after that close's trades, its
+// cash earning its own cash interest (none for a strategy without that setting), so a deposit is not a gain. null
+// when, at a close in the longest window, it held nothing yet or held what does not add up (blendHoldingParts): its
+// returns are not known, and the mix leaves it out. Also `prior`, the same returns to the close before and the
+// holdings after it as parts of their value, { recent, parts }, for the mix at that close (the user, 2026-12-02: "what
+// was tqqq share yesterday and what it became today"): a run's past does not change with a newer close.
+function slRecentFigures(run, data) {
+  const lastIdx = data.dates.length - 1, controls = slRunControls(run, data);
+  const track = blendTrack(controls, run.params.cashRate || 0, data, lastIdx - 1 - d3.max(BLEND_WINDOWS));
+  const held = slControlAt(controls, data.dates[lastIdx - 1]);
+  return {
+    recent: blendWindowsAt(track, lastIdx),
+    prior: { recent: blendWindowsAt(track, lastIdx - 1), parts: held ? blendHoldingParts(held, data, lastIdx - 1) : null },
+  };
 }
+// The holdings standing at a close's date, as blendTrack reads them: the last of `controls` on or before it, null
+// before the first.
+const slControlAt = (controls, date) => controls[d3.bisector(c => c.date).right(controls, date) - 1] || null;
 // A window in closes as the reader is told it, in years (252 closes a year): 252 → 1, 378 → 1.5, 504 → 2.
 const slYears = (closes) => +(closes / 252).toFixed(1);
 // "2, 4 and 8"
@@ -1555,18 +1566,47 @@ function slMixMarkup(rows, data) {
     if (parts) ranked.push({ s, parts, recent: now.recent, day: slDayChange(now) });
   }
   if (!ranked.length) return { bar: slMixBar(`<span class="sl-mix-none">nothing: no strategy's holdings are known over the last ${slYears(d3.max(BLEND_WINDOWS))} years</span>`), card: '' };
-  // share, and topIn: the windows whose top it made.
-  blendShares(ranked.map(r => ({ windows: r.recent }))).forEach(({ share, topIn }, i) => Object.assign(ranked[i], { share, topIn }));
-  const inMix = d3.sort(ranked.filter(r => r.share > 0), (a, b) => b.share - a.share);
-  const funds = d3.sort(d3.rollups(inMix.flatMap(r => r.parts.map(([fund, part]) => ({ fund, part: part * r.share }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
+  const { inMix, funds } = slMixOf(ranked);
+  // The mix after the close before, of the strategies whose figures are known there: each fund's share then, 0 for one
+  // it did not hold; null when none are known.
+  const priorRanked = rows.map(({ now }) => now.prior).filter(prior => prior && prior.recent && prior.parts).map(prior => ({ recent: prior.recent, parts: prior.parts }));
+  const priorFunds = priorRanked.length ? new Map(slMixOf(priorRanked).funds) : null;
+  const wasOf = (fund) => priorFunds ? priorFunds.get(fund) || 0 : null;
   const close = _miniCloseName(Date.parse(data.dates[data.dates.length - 1]), false);
+  const priorClose = _miniCloseName(Date.parse(data.dates[data.dates.length - 2]), false);
   // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own. Its card is HTML
   // (slOpenMixCard), so it has no data-tip of its own.
   const icon = '<span class="info-icon sl-mix-info" tabindex="0" role="button" aria-label="How the mix is made" data-ph-capture-attribute-action="home-mix-info">ⓘ</span>';
   const top = funds.slice(0, SL_MIX_SHOWN);
   const chips = top.map(([fund, part], i) =>
-    `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${slFundDayHtml(fund, data)}${i === top.length - 1 ? icon : ''}</span>`).join('');
-  return { bar: slMixBar(chips), card: slMixCardHtml(inMix, funds, rows.length, close, data) };
+    `<span class="sl-mix-fund">${slShareHtml(part, wasOf(fund))} ${slFundHtml(fund)}${slFundDayHtml(fund, data)}${i === top.length - 1 ? icon : ''}</span>`).join('');
+  // The card lists the funds held after the close before and not now too, at the end: "12→0%".
+  const gone = priorFunds ? [...priorFunds.keys()].filter(fund => !funds.some(([held]) => held === fund)).map(fund => [fund, 0]) : [];
+  return { bar: slMixBar(chips), card: slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, close, priorClose, data) };
+}
+// The blend of `ranked` ({ parts, recent }, in the library's order; each gets its `share` and `topIn`, the windows
+// whose top it made): `inMix`, the ones with a share, largest first, and `funds`, [[fund, part]] of the blend, largest
+// first.
+function slMixOf(ranked) {
+  blendShares(ranked.map(r => ({ windows: r.recent }))).forEach(({ share, topIn }, i) => Object.assign(ranked[i], { share, topIn }));
+  const inMix = d3.sort(ranked.filter(r => r.share > 0), (a, b) => b.share - a.share);
+  const funds = d3.sort(d3.rollups(inMix.flatMap(r => r.parts.map(([fund, part]) => ({ fund, part: part * r.share }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
+  return { inMix, funds };
+}
+// A fund's share of the mix, with its share after the close before when that rounds to another whole percent:
+// "31→33%", or "33%". `was` null: not known.
+function slShareHtml(part, was) {
+  const now = slWholePct(part);
+  return was === null || slWholePct(was) === now ? `<b>${now}</b>` : `<b><span class="sl-mix-was">${Math.round(was * 100)}→</span>${now}</b>`;
+}
+// The card's line on those two shares, with the first fund whose share moved as its example: "TQQQ 31→33%: its share
+// after the 1 Dec close, then after the 2 Dec close." '' when the shares at the close before are not known.
+function slShareNote(funds, wasOf, close, priorClose) {
+  if (wasOf(funds[0][0]) === null) return '';
+  const moved = funds.find(([fund, part]) => slWholePct(wasOf(fund)) !== slWholePct(part));
+  return moved
+    ? ` ${slFundName(moved[0])} ${Math.round(wasOf(moved[0]) * 100)}→${slWholePct(moved[1])}: its share after ${priorClose}, then after ${close}.`
+    : ` No fund's share moved since ${priorClose}.`;
 }
 // A strategy's holdings for a narrow cell, each fund in its colour: "50% SOXS + 50% SOXL" breaks only at the plus.
 const slPartsHtml = (parts) => slPartsWords(parts, slFundHtml, '&nbsp;');
@@ -1578,7 +1618,7 @@ function slSignedPct(fraction) {
 // The ⓘ's card: what the mix is, every fund in it, a row for each strategy in it (its share, what it holds, its return
 // over each window), and the strategies left out. Each fund has its day change after its name, as on the bar, and each
 // strategy after what it holds.
-function slMixCardHtml(inMix, funds, count, close, data) {
+function slMixCardHtml(inMix, funds, wasOf, count, close, priorClose, data) {
   const years = BLEND_WINDOWS.map(slYears);
   // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css), a
   // line of its own, so its day change never leaves a "·" at a line's end.
@@ -1595,8 +1635,8 @@ function slMixCardHtml(inMix, funds, count, close, data) {
   return `<p>What the best of the library's ${count} strategies hold after ${close}.</p>`
     + `<p class="sl-mix-card-rule"><b>Ranked by steady gains:</b> the most return for the least daily swing, over the last ${slAndList(years)} years. A steady +90% can beat a bumpy +150%.</p>`
     + `<p class="sl-mix-card-note">Top ${BLEND_TOP} of each list. Each list is 1/${BLEND_WINDOWS.length} of the blend, so ${slWholePct(1 / BLEND_TOP)} for a strategy on all three. Faded: missed that list's top ${BLEND_TOP}.</p>`
-    + `<p class="sl-mix-card-note">Complexity: 100% = ${_escHtml(slComplexityScale().top.name)}. Returns leave out deposits. Cash earns each strategy's own interest.${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
-    + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`).join('')}</div>`
+    + `<p class="sl-mix-card-note">Complexity: 100% = ${_escHtml(slComplexityScale().top.name)}. Returns leave out deposits. Cash earns each strategy's own interest.${slShareNote(funds, wasOf, close, priorClose)}${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
+    + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span>${slShareHtml(part, wasOf(fund))} ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`).join('')}</div>`
     + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${years.map(y => `<th class="num">${y} yr</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 // The card, one for the page, made on first use and placed under the ⓘ (above it when there is more room there),
