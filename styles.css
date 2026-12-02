@@ -905,6 +905,7 @@
   .sl-fund { font-weight: 600; color: var(--text-muted); }   /* a fund's name; its colour comes inline (slFundHtml), cash keeps this grey */
   .sl-mix-fund b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
   .sl-mix-was { color: var(--text-muted); font-weight: 400; }   /* a fund's share after the close before, then "→" and now's */
+  .sl-mix-gone > :not(.sl-mix-info) { opacity: 0.55; }   /* a fund held after the close before and not now: "13→0% QLD" */
   /* A fund's day change after its name (js/strategy-library.js slFundDayHtml): small, a quarter of its height under
      the line's baseline, as a card's (.sc-day). On the bar it sits 3px after the name (the fund's 5px gap less 2). */
   .sl-mix-day { position: relative; top: 0.25em; margin-left: 3px; font-size: calc(9px * var(--ui-scale)); white-space: nowrap; }
