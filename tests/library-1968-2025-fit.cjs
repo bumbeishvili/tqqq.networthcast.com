@@ -63,9 +63,11 @@ const fallOf = (log) => { let peak = 0, fall = 0; for (const row of log) { peak 
   const { moneyWeightedCAGR } = require('../js/metrics.js');
   const monthEnds = dates.filter((d, k) => k === dates.length - 1 || dates[k + 1].slice(0, 7) !== d.slice(0, 7)).map(d => [d]);
   const paid = Object.keys(monthly(3000)).length, years = (Date.parse(dates[END]) - Date.parse(dates[START])) / (365.25 * 864e5);
-  const mapNumbers = (strategy) => { const log = run(strategy, {}, monthly(3000), 80000); return moneyWeightedCAGR(80000, 3000, 0, dates[START], dates[END], years, log[log.length - 1].value, monthEnds, 80000 + 3000 * paid).toFixed(1) + '%, ' + fallOf(log).toFixed(1) + '%'; };
+  const mapNumbers = (strategy, settings = {}) => { const log = run(strategy, settings, monthly(3000), 80000); return moneyWeightedCAGR(80000, 3000, 0, dates[START], dates[END], years, log[log.length - 1].value, monthEnds, 80000 + 3000 * paid).toFixed(1) + '%, ' + fallOf(log).toFixed(1) + '%'; };
   ck('with the map\'s money: 108.8%, 64.2%', mapNumbers(mine) === '108.8%, 64.2%', mapNumbers(mine));
-  ck('#74 there: 59.2%, 99.3%, the map note\'s "before"', mapNumbers(base) === '59.2%, 99.3%', mapNumbers(base));
+  // #74 as it stood on 1 December 2026: the user's pick of 3 December moved seven of its settings.
+  const BEFORE_3_DEC = { backLead: 13, overPct: 55.5, soxlLeadEnter: -55, soxlTrail: 70, lateLagDays: 7, runUpLevel: 29.5, runUpFar: 550 };
+  ck('#74 there, as it stood that day: 59.2%, 99.3%, the map note\'s "before"', mapNumbers(base, BEFORE_3_DEC) === '59.2%, 99.3%', mapNumbers(base, BEFORE_3_DEC));
   const lump = run(mine, {}), lumpText = ((Math.pow(lump[lump.length - 1].value / lump[0].value, 1 / years) - 1) * 100).toFixed(1) + '%, ' + fallOf(lump).toFixed(1) + '%';
   ck('$100K once: 115.2%, 72.6%', lumpText === '115.2%, 72.6%', lumpText);
 }

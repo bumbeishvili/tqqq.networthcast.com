@@ -5074,11 +5074,16 @@ const FIT_2010_2025 = "10-25 - SOXL, TQQQ, QQQ";   // was "SOXL, TQQQ - 2010-202
 // on the 3rd to last day (4th) and not at 81.5% or more under (73.5%); the late-week trade back on Monday (Tuesday), its RSI
 // over 43 days (18) at 42.5 (42), its lag over 7 days (15); SOXL after no run-up on (off), read on GLD at 29.5% above its
 // closes 325 and 550 trading days back.
+// The user's fourth pick on that map, 3 December 2026 ("set these three as default"), run at 0.1% a trade and shipped at
+// the library's 0.02%: 7 moved (the ones before in brackets): back from the ceiling at 18% (13%); overextended at 55.2%
+// (55.5%); SOXL from under -56% (-55%), back to TQQQ when the lead turns down 45 points (70); the late-week lag over 14
+// days (7); the run-up at 28.5% (29.5%) over its closes 325 and 528 back (550). $100K once at 0.1%, the map's: 433.5% a
+// year (418.4%), max drawdown 47.2% (47.2%). #133 names all seven, so it keeps its own.
 const FIT_2010_2025_DEFAULTS = {
-  lookbackDays: 500, startAvgDays: 67, topLead: 133, topDays: 18, backLead: 13, bearUnder: 28, bearSlope: 0, bearCloses: 40, overPct: 55.5, overWindow: 253, sqqqMaxDays: 30, nfciVeto: 0.98,
-  soxlLeadDays: 420, soxlLeadEnter: -55, soxlLeadExit: 150, soxlSell: "turn", soxlTrail: 70, soxlTrailFrom: 100, soxlPile: false,
-  bigRise: 8.6, bigDrop: 16.5, dipDay: 3, dipUnder: 51.5, dipUnderMax: 81.5, dipSellDay: 4, lateFund: "soxs", lateBackDay: 1, lateRsiSkip: true, lateRsiDays: 43, lateRsiLevel: 42.5, lateLagDays: 7, lateLagBy: 1, lateTrend: false, lateTrendDays: 37,
-  runUpSoxl: true, runUpSignal: "gld", runUpLevel: 29.5, runUpNear: 325, runUpFar: 550 };
+  lookbackDays: 500, startAvgDays: 67, topLead: 133, topDays: 18, backLead: 18, bearUnder: 28, bearSlope: 0, bearCloses: 40, overPct: 55.2, overWindow: 253, sqqqMaxDays: 30, nfciVeto: 0.98,
+  soxlLeadDays: 420, soxlLeadEnter: -56, soxlLeadExit: 150, soxlSell: "turn", soxlTrail: 45, soxlTrailFrom: 100, soxlPile: false,
+  bigRise: 8.6, bigDrop: 16.5, dipDay: 3, dipUnder: 51.5, dipUnderMax: 81.5, dipSellDay: 4, lateFund: "soxs", lateBackDay: 1, lateRsiSkip: true, lateRsiDays: 43, lateRsiLevel: 42.5, lateLagDays: 14, lateLagBy: 1, lateTrend: false, lateTrendDays: 37,
+  runUpSoxl: true, runUpSignal: "gld", runUpLevel: 28.5, runUpNear: 325, runUpFar: 528 };
 const FIT_2010_2025_LATE_WEEK = { section: "Late-week SOXS", trendTip: "Off here.",
   tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, it buys a fund at one weekday's close and sells it at another's." };
 // ===== SOXL while semis are cheap (withRunUpSoxl), from Bare Run-up switch =====
@@ -6684,10 +6689,13 @@ CODE[75] = withDefaults(CODE[73], { name: LATE_WEEK_84_25, defaults: {
 // before the picks (LATE_WEEK_OVER_BASE, which the tests also read), so it keeps its own settings and name. Its tips
 // are the base's plain ones.
 // Renamed with the second pick, beside #75 (the user: "rename that counterpart then, I want consistent names").
+// The user's third pick on that map, 3 December 2026 ("set these three as default"), run at 0.1% a trade and shipped at
+// the library's 0.02%: the lagging rule read on QID (SOXS) against GLD over 105 days (65) by more than 15% (8%). $100K
+// once at 0.1%, the map's: 263.9% a year (249.6%), max drawdown 56.0% (55.4%).
 const LATE_WEEK_10_25 = "10-25 - Late-week + overextended";   // was "Late-week + overextended SQQQ" until 27 November 2026
 const LATE_WEEK_OVER_BASE = CODE[73];
 CODE[73] = withDefaults(LATE_WEEK_OVER_BASE, { name: LATE_WEEK_10_25, defaults: {
-  trendFund: "qld", trendUnder: 1, trendDays: 26, fund: "soxl", park: "soxs", rsiFund: "qqq", rsiDays: 10, rsiLevel: 41.5, lagFund: "soxs", lagDays: 65, lagVs: "gld", lagBy: 8,
+  trendFund: "qld", trendUnder: 1, trendDays: 26, fund: "soxl", park: "soxs", rsiFund: "qqq", rsiDays: 10, rsiLevel: 41.5, lagFund: "qid", lagDays: 105, lagVs: "gld", lagBy: 15,
   overFund: "spxl", overPct: 67, overWindow: 390, overHold: "soxs" } });
 
 // ===== #72 at the user's pick on the map of Q1 2010 to Q4 2025 (27 November 2026, "set this as default") =====
@@ -6795,9 +6803,15 @@ CODE[78] = withDefaults(CODE[72], { name: MIN_LATE_WEEK_84_25, defaults: {
 // more under (−3) the 34-day (27) average (median), no weekend check (yes), the RSI over 15 days (6) at 44 (38), the lag
 // read on SOXL (GLD) over 7 days (2) by more than 1.5% (3.5%). With $80K and $3K a month 133.8% a year, max drawdown
 // 69.7% (the map: 134.7%, 69.7%; before the nine 61.8%, 73.7%, the map 61.7%, 73.7%). Its tips are #78's.
+// The user's next pick on that map, 3 December 2026 ("set these three as default"), run at 0.1% a trade and shipped at
+// the library's 0.02%: TQQQ held (SOXL), the down trend and the RSI read on it (SOXL), under the 30-day median (34-day
+// average) or less than 1.5% over it (8% or more under), with the weekend check (none); the RSI over 10 days (15) at 40.5
+// (44); the lag read on SPY (SOXL) against BRKB (TQQQ) over 5 days (7), for one day (to the weekend). That is 10-25 - Min -
+// late-week SQQQ with SOXS in the days out and three readings moved. $100K once at 0.1%, the map's: 173.7% a year
+// (121.6%), max drawdown 48.0% (69.8%). The median and the weekend check are #78's own, named here all the same.
 CODE[134] = withDefaults(CODE[78], { name: "Min - late-week SOXS", defaults: {
-  trendFund: "soxl", trendUnder: 8, trendDays: 34, trendLine: "average", fund: "soxl", park: "soxs", weekendCheck: false,
-  rsiFund: "soxl", rsiDays: 15, rsiLevel: 44, lagFund: "soxl", lagDays: 7, lagVs: "tqqq", lagBy: 1.5 } });
+  trendFund: "tqqq", trendUnder: -1.5, trendDays: 30, trendLine: "median", fund: "tqqq", park: "soxs", weekendCheck: true,
+  rsiFund: "tqqq", rsiDays: 10, rsiLevel: 40.5, lagFund: "spy", lagDays: 5, lagVs: "brkb", lagBy: 1.5, lagHold: "day" } });
 // #79: #41 at the user's pick on the map of Q1 1984 to Q4 2025 (28 November 2026, on their copy of #41: "let's set this
 // as default in new strategy and start it with 84-25"). Ten moved: the median over 238 closes (250), out over 54.5%
 // (55%) into PSQ (SQQQ); the crash exit read on a 90-day moving average (the main median) at 7% under it (28%), into

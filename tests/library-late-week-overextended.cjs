@@ -158,7 +158,9 @@ const minHeld = Object.fromEntries(run(MIN, OWN).log.map(row => [index[row.date]
 
 // ---- 7. The entry at the user's pick ----
 {
-  const PICK = { trendFund: 'qld', trendUnder: 1, trendDays: 26, fund: 'soxl', park: 'soxs', rsiFund: 'qqq', rsiDays: 10, rsiLevel: 41.5, lagFund: 'soxs', lagDays: 65, lagVs: 'gld', lagBy: 8,
+  // Since 3 December 2026 the user's third pick on that map moves the lagging rule: QID (SOXS) over 105 days (65) by more
+  // than 15% (8%).
+  const PICK = { trendFund: 'qld', trendUnder: 1, trendDays: 26, fund: 'soxl', park: 'soxs', rsiFund: 'qqq', rsiDays: 10, rsiLevel: 41.5, lagFund: 'qid', lagDays: 105, lagVs: 'gld', lagBy: 15,
     overFund: 'spxl', overPct: 67, overWindow: 390, overHold: 'soxs' };
   const now = strategyOf(OVER), d = defaultsOf(now), was = defaultsOf(overBase);
   ck('its name, the old one kept for saved copies', now.name === '10-25 - Late-week + overextended' && overBase.name === 'Late-week + overextended SQQQ', now.name);
@@ -169,7 +171,14 @@ const minHeld = Object.fromEntries(run(MIN, OWN).log.map(row => [index[row.date]
   const E2025 = dates.findIndex(d => d >= '2026-01-01') - 1, monthly = Object.fromEntries(dates.slice(START + 1, E2025 + 1).filter((date, k, all) => k === 0 || all[k - 1].slice(0, 7) !== date.slice(0, 7)).map(date => [date, 3000]));
   const log = now.run(data, { ...d, initial: 80000, contributions: monthly, startIdx: START, endIdx: E2025, dailyDisplay: true }).log;
   let peak = 0, fall = 0; log.forEach(r => { peak = Math.max(peak, r.value); fall = Math.max(fall, 1 - r.value / peak); });
-  ck('with $80K and $3K a month on 2010-2025 its max drawdown is the map\'s 53.4%', (fall * 100).toFixed(1) === '53.4', (fall * 100).toFixed(1) + '%');
+  ck('with $80K and $3K a month on 2010-2025 its max drawdown is 53.4%', (fall * 100).toFixed(1) === '53.4', (fall * 100).toFixed(1) + '%');
+  // The map of 3 December 2026 ran $100K once at 0.1% a trade: 263.9% a year, max drawdown 56.0% (before: 249.6%, 55.4%).
+  const { moneyWeightedCAGR } = require('../js/metrics.js');
+  const monthEnds = dates.filter((x, k) => k === dates.length - 1 || dates[k + 1].slice(0, 7) !== x.slice(0, 7)).map(x => [x]), years = (Date.parse(dates[E2025]) - Date.parse(dates[START])) / (365.25 * 864e5);
+  const mapLump = settings => { const l = now.run(data, { ...d, ...settings, tradeCost: 0.1, initial: 100000, contributions: {}, startIdx: START, endIdx: E2025, dailyDisplay: true }).log; let top = 0, f = 0; l.forEach(r => { top = Math.max(top, r.value); f = Math.max(f, 1 - r.value / top); });
+    return moneyWeightedCAGR(100000, 0, 0, dates[START], dates[E2025], years, l[l.length - 1].value, monthEnds, 100000).toFixed(1) + '%, ' + (f * 100).toFixed(1) + '%'; };
+  ck('the map\'s numbers, $100K once at 0.1% a trade: 263.9%, 56.0%', mapLump({}) === '263.9%, 56.0%', mapLump({}));
+  ck('and at the lagging rule before: 249.6%, 55.4%', mapLump({ lagFund: 'soxs', lagDays: 65, lagBy: 8 }) === '249.6%, 55.4%', mapLump({ lagFund: 'soxs', lagDays: 65, lagBy: 8 }));
   ck('it holds SOXL, and SOXS in between', log.some(r => r.held === 'SOXL') && log.some(r => r.held === 'SOXS') && !log.some(r => r.held === 'TQQQ' || r.held === 'SQQQ'));
 }
 

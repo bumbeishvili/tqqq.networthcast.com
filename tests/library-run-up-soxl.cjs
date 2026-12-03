@@ -32,7 +32,7 @@ const CASES = {
   50: [{ fund: 'soxl', level: 39, near: 50, far: 420 }, '272.3, 37.8', '162.1, 39.9'],
   80: [{ fund: 'qld', level: 44.5, near: 175, far: 325 }, '146.8, 47.2', '104.8, 45.2'],
   76: [{ fund: 'sso', level: 1, near: 126, far: 175 }, '230.3, 42.6', '196.3, 42.3'],
-  74: [{ fund: 'gld', level: 29.5, near: 325, far: 550 }, '438.5, 47.2', '354.6, 39.0'],   // 438.6 counted from the first row, after the first buy's cost (the card)
+  74: [{ fund: 'gld', level: 28.5, near: 325, far: 528 }, '454.3, 47.2', '356.6, 37.7'],   // 454.4 counted from the first row, after the first buy's cost (the card); the user's pick of 3 December 2026
 };
 const run = (st, s, a, b) => st.run(data, { ...defaultsOf(st), ...s, initial: 100000, contributions: {}, startIdx: a, endIdx: b, dailyDisplay: true });
 const figures = res => { const log = res.log; let peak = 0, fall = 0; for (const r of log) { peak = Math.max(peak, r.value); fall = Math.max(fall, 1 - r.value / peak); }
