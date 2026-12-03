@@ -5177,13 +5177,17 @@ CODE[74] = fitWithDefaults(74, FIT_2010_2025, FIT_2010_2025_DEFAULTS, FIT_2010_2
 // (100-day); Big days 10% up (14.5%); the Month-end dip not at 88.5% or more under the high (68%); the late-week RSI
 // skip at 29.7 (29.5), the lagging week by more than 5% (4.5%); the run-up read on SSO (SOXX) at 1% (21.5%) above its
 // closes 126 (294) and 175 (440) back. The screenshot did not show the map's own numbers.
+// The user's fourth pick on that map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a trade,
+// shipped at the library's 0.02%: the lookback 564 days (563) with the start averaged over ±52 (55); SQQQ 16 days at
+// most (14); SOXL from a lead under 22% (20%); the run-up against SSO's close 119 trading days back (126). The map's
+// measure: 177.6% a year (174.7%), max drawdown 53.4% (53.4%).
 const FIT_1984_2025 = "84-25 - SOXL, TQQQ, QQQ";   // was "SOXL, TQQQ, QQQ - 1984-2025 fit", then "1984 - SOXL, TQQQ, QQQ", on 26 November 2026
 const FIT_1984_2025_DEFAULTS = {
-  lookbackDays: 563, startAvgDays: 55, topLead: 126, topDays: 0, backLead: 28, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
-  sqqqMaxDays: 14, nfciVeto: 0.276, soxlLeadDays: 330, soxlLeadEnter: 20, soxlSell: "turn", soxlTrail: 55, soxlTrailFrom: 20, soxlConfirm: 200, bigRise: 10, bigDrop: 21.5,
+  lookbackDays: 564, startAvgDays: 52, topLead: 126, topDays: 0, backLead: 28, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
+  sqqqMaxDays: 16, nfciVeto: 0.276, soxlLeadDays: 330, soxlLeadEnter: 22, soxlSell: "turn", soxlTrail: 55, soxlTrailFrom: 20, soxlConfirm: 200, bigRise: 10, bigDrop: 21.5,
   dipUnder: 33, dipUnderMax: 88.5, dipSellDay: 1, lateRsiSkip: true, lateRsiLevel: 29.7, lateLagDays: 11, lateLagBy: 5, lateTrendDays: 38,
   // SOXL after no run-up (withRunUpSoxl), on since 29 November 2026; read on SSO at the third pick.
-  runUpSoxl: true, runUpSignal: "sso", runUpLevel: 1, runUpNear: 126, runUpFar: 175 };
+  runUpSoxl: true, runUpSignal: "sso", runUpLevel: 1, runUpNear: 119, runUpFar: 175 };
 const FIT_1984_2025_LATE_WEEK = { section: "Late-week SQQQ", trendTip: "On here, at 38 days.",
   tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, it buys a fund at one weekday's close and sells it at another's." };
 CODE[76] = fitWithDefaults(76, FIT_1984_2025, FIT_1984_2025_DEFAULTS, FIT_1984_2025_LATE_WEEK);
@@ -5200,10 +5204,15 @@ CODE[76] = fitWithDefaults(76, FIT_1984_2025, FIT_1984_2025_DEFAULTS, FIT_1984_2
 // 0.5%; each switch over two days; SOXL after no run-up read on SPY at 32.5% over its closes 440 and 700 trading days
 // back. It is fitted on 1968 to 2025, so those years are no test of it.
 const FIT_1968_2025 = "68-25 - SOXL, TQQQ, QQQ";
+// The user's next pick on that map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a trade, shipped at
+// the library's 0.02%: the bear exit 7% under the median (7.5%), only while it rises less than 29% a year (23%), after 16
+// closes (11); overextended at 55.4% (55%); Big days 9.8% up (9.5%); the Month-end dip not at 90.4% or more under (90.5%);
+// the run-up at 32.4% (32.5%) over SPY's closes 438 (440) and 700 back. The map's measure: 104.1% a year (102.3%), max
+// drawdown 66.2% (73.3%).
 const FIT_1968_2025_DEFAULTS = Object.assign({}, FIT_2010_2025_DEFAULTS, {
-  lookbackDays: 460, startAvgDays: 15, topLead: 124, topDays: 6, backLead: 50, bearUnder: 7.5, bearSlope: 23, bearCloses: 11, overPct: 55, overWindow: 252, sqqqMaxDays: 2, nfciVeto: 0.17,
-  soxlLeadEnter: -65, soxlTrail: 130, soxlTrailFrom: 90, soxlConfirm: 10, bigRise: 9.5, bigDrop: 22.5, dipUnder: 0, dipUnderMax: 90.5, dipSellDay: 3,
-  lateOutDay: 4, lateRsiDays: 54, lateRsiLevel: 34.5, lateLagDays: 2, lateLagBy: 0.5, splitDays: true, runUpSignal: "spy", runUpLevel: 32.5, runUpNear: 440, runUpFar: 700 });
+  lookbackDays: 460, startAvgDays: 15, topLead: 124, topDays: 6, backLead: 50, bearUnder: 7, bearSlope: 29, bearCloses: 16, overPct: 55.4, overWindow: 252, sqqqMaxDays: 2, nfciVeto: 0.17,
+  soxlLeadEnter: -65, soxlTrail: 130, soxlTrailFrom: 90, soxlConfirm: 10, bigRise: 9.8, bigDrop: 22.5, dipUnder: 0, dipUnderMax: 90.4, dipSellDay: 3,
+  lateOutDay: 4, lateRsiDays: 54, lateRsiLevel: 34.5, lateLagDays: 2, lateLagBy: 0.5, splitDays: true, runUpSignal: "spy", runUpLevel: 32.4, runUpNear: 438, runUpFar: 700 });
 // The late-week texts are #74's: the same SOXS trade with the down trend off.
 CODE[133] = fitWithDefaults(133, FIT_1968_2025, FIT_1968_2025_DEFAULTS, FIT_2010_2025_LATE_WEEK);
 // Steady fit with it, Q1 2010 to Q4 2025: 155.6% a year to 175.5% with the same 39.3% drawdown

@@ -3,7 +3,7 @@
  * third pick on the map of 1984 to 2025, set as the defaults on 29 November 2026 ("set these as defaults"; the #76
  * section of js/strategy-library-code.js). 30 settings differ from #53's.
  * Pure Node — no browser/server. Checks, on the repo's own price history:
- *   1. its settings are #53's, in the same order, with the 30 defaults moved and no other, "SOXL after no run-up"
+ *   1. its settings are #53's, in the same order, with the 31 defaults moved and no other, "SOXL after no run-up"
  *      among them;
  *   2. it trades as #53 does with those 30 set by hand, row for row, with a lump sum, with contributions
  *      and a withdrawal, and with one trade per day;
@@ -27,11 +27,13 @@ const FIT = 53, MINE = 76;
 // The 30 settings that differ from #53's at the third pick (29 November 2026). The pick put three back at #53's values:
 // the start averaged over ±55, SOXL's lead over 330 days, Big days at 10% up. "SOXL after no run-up" (withRunUpSoxl) is
 // on here, read on SSO, and off in #53.
+// Since 3 December 2026 the user's fourth pick: the lookback 564 (563), the start over ±52 (55, #53's own, so not moved
+// before), SQQQ 16 days at most (14), SOXL from under 22% (20%), the run-up 119 days back (126).
 const MOVED = {
-  lookbackDays: 563, topLead: 126, topDays: 0, backLead: 28, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
-  sqqqMaxDays: 14, nfciVeto: 0.276, soxlLeadEnter: 20, soxlSell: 'turn', soxlTrail: 55, soxlTrailFrom: 20, soxlConfirm: 200, bigDrop: 21.5,
+  lookbackDays: 564, startAvgDays: 52, topLead: 126, topDays: 0, backLead: 28, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
+  sqqqMaxDays: 16, nfciVeto: 0.276, soxlLeadEnter: 22, soxlSell: 'turn', soxlTrail: 55, soxlTrailFrom: 20, soxlConfirm: 200, bigDrop: 21.5,
   dipUnder: 33, dipUnderMax: 88.5, dipSellDay: 1, lateRsiSkip: true, lateRsiLevel: 29.7, lateLagDays: 11, lateLagBy: 5, lateTrendDays: 38,
-  runUpSoxl: true, runUpSignal: 'sso', runUpLevel: 1, runUpNear: 126, runUpFar: 175,
+  runUpSoxl: true, runUpSignal: 'sso', runUpLevel: 1, runUpNear: 119, runUpFar: 175,
 };
 const { dates, tqqq: T, soxl: SOXL } = data, at = d => dates.findIndex(x => x >= d);
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
@@ -49,7 +51,7 @@ const pct = v => (v * 100).toFixed(1) + '%';
   ck('#53\'s settings, in the same order', ids.join() === settingsOf(fit).map(p => p.id).join(), ids.join());
   const d = defaultsOf(mine), d53 = defaultsOf(fit);
   const moved = ids.filter(id => JSON.stringify(d[id]) !== JSON.stringify(d53[id]));
-  ck('the 30 defaults moved, and no other', moved.length === 30 && moved.slice().sort().join() === Object.keys(MOVED).sort().join() && moved.every(id => d[id] === MOVED[id]),
+  ck('the 31 defaults moved, and no other', moved.length === 31 && moved.slice().sort().join() === Object.keys(MOVED).sort().join() && moved.every(id => d[id] === MOVED[id]),
     moved.map(id => `${id} ${JSON.stringify(d53[id])} -> ${JSON.stringify(d[id])}`).join(', '));
   const byId = Object.fromEntries(settingsOf(mine).map(p => [p.id, p]));
   // A number between two of a setting's options counts (the map picked NFCI 0.276 and an RSI level of 29.7); the
@@ -60,11 +62,11 @@ const pct = v => (v * 100).toFixed(1) + '%';
   ck('each of them is one of its setting\'s own choices, or between two', Object.entries(MOVED).every(([id, v]) => fits(id, v)), Object.entries(MOVED).filter(([id, v]) => !fits(id, v)).map(([id]) => id).join());
 }
 
-// ---- 2. It is #53 with the 30 set by hand ----
+// ---- 2. It is #53 with the 31 set by hand ----
 {
   const monthly = Object.fromEntries(dates.slice(Y2010 + 1, END + 1).filter((date, k, all) => k === 0 || all[k - 1].slice(0, 7) !== date.slice(0, 7)).map(date => [date, 4000]));
   const withMoney = { ...monthly, '2020-06-15': -50000 };
-  ck('a lump sum from 1984: #53 with the 30, row for row', sameRows(run(mine, {}, { from: Y84 }), run(fit, MOVED, { from: Y84 })));
+  ck('a lump sum from 1984: #53 with the 31, row for row', sameRows(run(mine, {}, { from: Y84 }), run(fit, MOVED, { from: Y84 })));
   ck('contributions and a withdrawal: row for row', sameRows(run(mine, {}, { contributions: withMoney }), run(fit, MOVED, { contributions: withMoney })));
   ck('one trade per day: row for row', sameRows(run(mine, { splitDays: true }), run(fit, { ...MOVED, splitDays: true })));
   ck('and the two differ at their defaults, so the checks above can fail', !sameRows(run(mine), run(fit)));
@@ -98,7 +100,7 @@ const pct = v => (v * 100).toFixed(1) + '%';
 // ---- 4. The drawdowns on its card ----
 {
   ck('1984 to 2025: #53\'s max drawdown 87.1%', pct(fallOf(run(fit, {}, { from: Y84 }))) === '87.1%', pct(fallOf(run(fit, {}, { from: Y84 }))));
-  ck('its own at the third pick, 51.9%', pct(fallOf(run(mine, {}, { from: Y84 }))) === '51.9%', pct(fallOf(run(mine, {}, { from: Y84 }))));
+  ck('its own at the fourth pick, 52.2%', pct(fallOf(run(mine, {}, { from: Y84 }))) === '52.2%', pct(fallOf(run(mine, {}, { from: Y84 }))));
   ck('and 60.2% with the run-up off', pct(fallOf(run(mine, { runUpSoxl: false }, { from: Y84 }))) === '60.2%', pct(fallOf(run(mine, { runUpSoxl: false }, { from: Y84 }))));
 }
 

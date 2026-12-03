@@ -31,7 +31,7 @@ const IDS = ['runUpSoxl', 'runUpSignal', 'runUpLevel', 'runUpNear', 'runUpFar'];
 const CASES = {
   50: [{ fund: 'soxl', level: 39, near: 52, far: 420 }, '278.1, 35.9', '165.6, 39.9'],   // the user's pick of 3 December 2026 (50 days back before)
   80: [{ fund: 'qld', level: 44.5, near: 175, far: 325 }, '146.8, 47.2', '104.8, 45.2'],
-  76: [{ fund: 'sso', level: 1, near: 126, far: 175 }, '230.3, 42.6', '196.3, 42.3'],
+  76: [{ fund: 'sso', level: 1, near: 119, far: 175 }, '233.7, 42.6', '197.2, 42.3'],   // the user's pick of 3 December 2026 (126 days back before)
   74: [{ fund: 'gld', level: 28.5, near: 325, far: 528 }, '454.3, 47.2', '356.6, 37.7'],   // 454.4 counted from the first row, after the first buy's cost (the card); the user's pick of 3 December 2026
 };
 const run = (st, s, a, b) => st.run(data, { ...defaultsOf(st), ...s, initial: 100000, contributions: {}, startIdx: a, endIdx: b, dailyDisplay: true });
