@@ -3,7 +3,8 @@
  * 3 December 2026: "let's do all strong and medium and #16, remember to start them with bare test, also remember to
  * include options at relevant places, so it's easy to fit them and see"; the #135-#144 section of
  * js/strategy-library-code.js). Pure Node, on the repo's own price history. Checks:
- *   1. each has a card named "Bare test - …", tag bare, runnable, shown; every setting has options holding its default;
+ *   1. each has a card named "Bare test - …", or "Bare - …" once the user has fitted it (its test name kept as a former
+ *      name), tag bare, runnable, shown; every setting has options holding its default;
  *      cash interest and trading cost are there and fit: false;
  *   2. each runs Q1 2010 to Q4 2025 at its defaults with a row for every day;
  *   3. every setting Fit may move changes the run when moved (on 1994 to now, where each rule acts): nothing is wired
@@ -33,7 +34,8 @@ vm.createContext(page);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
 for (const n of NS) {
   const st = strategyOf(n), card = page.LIBRARY.find(e => e.n === n), params = settingsOf(st), D = defaultsOf(st);
-  ck(`#${n}: card "${card && card.name}", tag bare, runnable, shown, named as its code`, card && /^Bare test - /.test(card.name) && card.name === st.name && card.tag === 'bare' && card.runnable && !card.hidden);
+  ck(`#${n}: card "${card && card.name}", tag bare, runnable, shown, named as its code`, card && /^Bare (test )?- /.test(card.name) && card.name === st.name && card.tag === 'bare' && card.runnable && !card.hidden);
+  if (card && card.name.startsWith('Bare - ')) ck(`#${n} fitted: its test name is kept as a former name`, (card.formerNames || []).includes('Bare test - ' + card.name.slice('Bare - '.length)), JSON.stringify(card.formerNames));
   const bad = params.filter(p => !p.options.some(o => String(optionValue(o)) === String(D[p.id])));
   ck(`#${n}: every setting's options hold its default`, bad.length === 0, bad.map(p => p.id).join());
   ck(`#${n}: cash interest and trading cost, left alone by Fit`, ['cashRate', 'tradeCost'].every(id => params.some(p => p.id === id && p.fit === false)));
@@ -49,7 +51,10 @@ for (const n of NS) {
 
 // ---- 3. Wiring: every setting Fit may move changes the run, on 1994 to now ----
 for (const n of NS) {
-  const st = strategyOf(n), D = defaultsOf(st), base = JSON.stringify(run(st, {}, A94, LAST).log.map(r => [r.held, r.value]));
+  // With the same fund held in and out (#136 at the user's pick: QLD both ways) the rule's own settings move nothing, so
+  // they are read with cash while out.
+  const st = strategyOf(n), D = defaultsOf(st), same = D.fund !== undefined && D.fund === D.park ? { park: 'cash' } : {};
+  const base = JSON.stringify(run(st, same, A94, LAST).log.map(r => [r.held, r.value]));
   const dead = [];
   for (const p of settingsOf(st)) {
     if (p.fit === false) continue;
@@ -58,7 +63,7 @@ for (const n of NS) {
     const at = p.options.map(optionValue).findIndex(v => String(v) === String(D[p.id]));
     const order = [p.options[at + 1], p.options[at - 1]].filter(Boolean).map(optionValue).concat(values);
     // Settings that only matter with another one moved: the park's one-trade-per-day needs a fund to hold while out.
-    const extra = p.id === 'splitDays' ? { park: 'qqq' } : p.id === 'park' ? {} : {};
+    const extra = p.id === 'splitDays' ? { park: 'qqq' } : same;
     const base2 = p.id === 'splitDays' ? JSON.stringify(run(st, extra, A94, LAST).log.map(r => [r.held, r.value])) : base;
     let moved = false;
     for (const v of order.slice(0, 12)) { if (JSON.stringify(run(st, { ...extra, [p.id]: v }, A94, LAST).log.map(r => [r.held, r.value])) !== base2) { moved = true; break; } }
@@ -78,20 +83,25 @@ const logRet = (px, i) => (i > 0 && px[i] > 0 && px[i - 1] > 0 ? Math.log(px[i] 
 const inFund = (r, fund = 'TQQQ') => r.held === fund;
 // A one-close rule (splitDays has nothing to do with a switch to cash): the holding at a row follows that row's reading.
 const followsAll = (log, rule) => log.filter((r, k) => k > 0 && r.reading !== null).every(r => inFund(r) === rule(r));
-{ // #135 downside swing.
-  const q = S('qqq'), log = logs[135], W = 21;
+{ // #135 downside swing, at its defaults (since 3 December 2026 the user's pick: GLD held on GLD's, TQQQ while out).
+  const D = defaultsOf(strategyOf(135)), q = S(D.signal), log = logs[135], W = D.window, IN = D.fund.toUpperCase(), OUT = D.park.toUpperCase();
   const ours = i => { let s = 0; for (let k = i - W + 1; k <= i; k++) { const r = logRet(q, k); if (r === null) return null; if (r < 0) s += r * r; } return Math.sqrt(s / W * 252) * 100; };
-  ck('#135: the downside swing on every row equals the one computed here', log.every(r => close(r.reading, ours(dates.indexOf(r.date)), 1e-7)));
-  ck('#135: TQQQ exactly on the rows the swing is under 15%', followsAll(log, r => r.reading < 15));
+  ck(`#135: the downside swing of ${D.signal.toUpperCase()} over ${W} days on every row equals the one computed here`, log.every(r => close(r.reading, ours(dates.indexOf(r.date)), 1e-7)));
+  // A switch between two funds rests a close in cash, so the rule is read both ways: each fund only on its side of the level.
+  const wrong = log.slice(1).filter((r, k) => r.reading !== null && !(r.held === IN ? r.reading < D.level : r.held === OUT ? r.reading >= D.level : r.held === 'CASH' && log[k].held !== 'CASH'));
+  ck(`#135: ${IN} only on rows the swing is under ${D.level}%, ${OUT} only on rows at or over it, cash for one close per switch`, wrong.length === 0, wrong.slice(0, 3).map(r => `${r.date} ${r.held} ${r.reading}`).join('; '));
+  ck(`#135: both ${IN} and ${OUT} held since 2010`, log.some(r => r.held === IN) && log.some(r => r.held === OUT));
 }
-{ // #136 Fed-cycle weeks: known answers around the meeting of 10 December 2025 (trading days 9 Dec to 16 Dec 2025).
-  const log = logs[136], at = d => log.find(r => r.date === d);
+{ // #136 Fed-cycle weeks: known answers around the meeting of 10 December 2025 (trading days 9 Dec to 16 Dec 2025), at
+  // the paper's TQQQ and cash (the defaults since the user's pick hold QLD both ways).
+  const s = strategyOf(136), D = defaultsOf(s), paper = { fund: 'tqqq', park: 'cash' }, log = run(s, paper).log, at = d => log.find(r => r.date === d);
+  if (D.fund === D.park) ck(`#136 at the defaults: ${D.fund.toUpperCase()} on every close, as it is held in and out`, logs[136].every(r => r.held === D.fund.toUpperCase()));
   // 8 December is the 27th trading day after the meeting of 29 October (Thanksgiving closed 27 November): week 5.
   const want = { '2025-12-08': 5, '2025-12-09': 0, '2025-12-10': 0, '2025-12-15': 0, '2025-12-16': 1, '2025-12-22': 1, '2025-12-23': 2 };
   const got = Object.fromEntries(Object.keys(want).map(d => [d, at(d) && at(d).reading]));
   ck('#136: the week around the 10 December 2025 meeting: day before 0, three days after 0, then 1, then 2', Object.keys(want).every(d => got[d] === want[d]), JSON.stringify(got));
   ck('#136: TQQQ exactly in the even weeks', followsAll(log, r => r.reading % 2 === 0));
-  const s = strategyOf(136), odd = run(s, { weeks: 'odd' }).log;
+  const odd = run(s, { ...paper, weeks: 'odd' }).log;
   ck('#136: odd weeks hold TQQQ exactly where even weeks hold cash', odd.every((r, k) => k === 0 || log[k].reading === null || (r.held === 'TQQQ') !== (log[k].held === 'TQQQ')));
 }
 { // #137 Fed direction: the rate change and the last move, from the rate series.

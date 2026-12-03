@@ -648,10 +648,11 @@ const BARE_TEST_SWITCH = 'A switch between two funds sells at one close and buys
 // `intro` in place of `row` and `evidence`: a rule from this library's own studies (#115 on), not from the sheet.
 // `hidden`: off the catalog, kept in the list so saved copies and share links still resolve.
 // `through`: the last day of the 2026 figure, 27 November unless the card says otherwise.
-const bareTestCard = ({ n, name, was, rules, settings, row, evidence, intro, numbers: [cagr, dd, trades, held, y2026], source, pick, hidden, through = '27 November' }) => {
+// `pickPrefix`: what the name starts with once fitted, "Bare " unless the block gives another (#135-#144: "Bare - ").
+const bareTestCard = ({ n, name, was, rules, settings, row, evidence, intro, numbers: [cagr, dd, trades, held, y2026], source, pick, hidden, through = '27 November', pickPrefix = 'Bare ' }) => {
   const formerly = [].concat(was || []);
   return {
-  n, name: (pick ? 'Bare ' : 'Bare test - ') + name, ...(pick ? { formerNames: ['Bare test - ' + (formerly[0] || name)].concat(formerly.map(w => 'Bare ' + w)) } : {}), tag: 'bare', runnable: true,
+  n, name: (pick ? pickPrefix : 'Bare test - ') + name, ...(pick ? { formerNames: ['Bare test - ' + (formerly[0] || name)].concat(formerly.map(w => 'Bare ' + w)) } : {}), tag: 'bare', runnable: true,
   ...(hidden ? { hidden: true } : {}),
   rules: (pick ? pick.rules : rules) + '\n\nAs settings: ' + settings + (pick ? '' : ' ' + BARE_TEST_SWITCH),
   here: '—',
@@ -915,15 +916,22 @@ STRATEGY_LIBRARY.push(...[
 // js/strategy-library-code.js. Numbers: this app's backtest, Q1 2010 to Q4 2025, $100K once, then 2026 to 2 December;
 // buy & hold TQQQ made 40.0% a year with an 82% max drawdown on those years and −0.3% in 2026.
 const BARE_RESEARCH_INTRO = (paper) => `Bare test (3 December 2026): from ${paper}, at its settings there until you fit it on 2010–2025.`;
+// Once fitted, each is named "Bare - <name>" (the user, 3 December 2026: "just call it bare - downside volatility and
+// keep doing the same convention for next 9 strategies I'll paste").
+const BARE_RESEARCH_PICK_PREFIX = 'Bare - ';
 STRATEGY_LIBRARY.push(...[
   { n: 135, name: 'Downside volatility', intro: BARE_RESEARCH_INTRO('Wang and Yan (J. Banking & Finance 2021)'), through: '2 December', numbers: [31.8, 41.3, 100, 'in TQQQ on 73% of closes, cash on 27%', '+3.7%'],
     rules: 'Holds TQQQ while QQQ’s downside swing over the last 21 days is under 15% a year; cash otherwise.\nDownside swing: the size of its down days; up days count as 0. Example: −2%, +3%, −1%, +2% is 1.1% a day, 18% a year.\nChecked: daily.',
     settings: 'the fund held, the fund read, the window (2 to 750 days), the level (2% to 150% a year), the fund held while out, one trade per day, cash interest and trading cost.',
-    source: 'Scaling by downside swings beat scaling by all swings out of sample, in 70 of 103 portfolios. Bare volatility targeting counts up days too.' },
+    source: 'Scaling by downside swings beat scaling by all swings out of sample, in 70 of 103 portfolios. Bare volatility targeting counts up days too.',
+    pick: { rules: 'Holds GLD while GLD’s downside swing over the last 280 days is under 10.5% a year; TQQQ otherwise.\nDownside swing: the size of its down days; up days count as 0. Example: −2%, +3%, −1%, +2% is 1.1% a day, 18% a year.\nChecked: daily.\nSwitch: sell at one close, buy at the next.',
+      reported: 'Since 3 December 2026 the defaults are your pick on the map of 2010–2025 fitted at a 0.1% trading cost and kept at 0.02% here, five settings moved (the paper’s in brackets): GLD held (TQQQ) while GLD’s (QQQ’s) downside swing over 280 days (21) is under 10.5% a year (15%), TQQQ while out (cash). So it holds gold while gold’s down days are small, and TQQQ while they are big. Your map at 0.1%: 52.2% a year, max drawdown 43.1% (31.1%, 41.5%); with one setting 10% off, at worst 29.2% and 81.7%. Q1 2010 to Q4 2025, $100K once: 52.7% a year, max drawdown 43.1%, 23 April to 2 July 2010 (31.8%, 41.3%); 2010–17 42.9% (41.5%), 2018–25 63.1% (22.7%); 68 trades (100); TQQQ on 2,239 of 4,025 closes, GLD on 1,752, cash on 34. January to 3 December 2026: +3.0% (+3.7%), in TQQQ on every close, so its 52.6% fall from 2 June to 20 November is TQQQ’s. Before that, the paper’s settings: Wang and Yan (J. Banking & Finance 2021). Scaling by downside swings beat scaling by all swings out of sample, in 70 of 103 portfolios.' } },
   { n: 136, name: 'Fed-cycle weeks', intro: BARE_RESEARCH_INTRO('Cieslak, Morse and Vissing-Jorgensen (J. Finance 2019)'), through: '2 December', numbers: [23.1, 61.8, 791, 'in TQQQ on 53% of closes, cash on 47%', '+30.2%'],
     rules: 'Holds TQQQ in the even weeks of the Fed’s meeting cycle, cash in the odd ones.\nWeeks: week 0 is the day before a scheduled Fed meeting to three days after; week 1 the next five trading days, and so on to the next meeting.\nMeetings: every scheduled meeting from 1994 to December 2026, from the Fed’s calendars. Before 1994 there is no reading: cash.',
     settings: 'the fund held, even or odd weeks, the weeks moved up to 3 trading days either way, the fund held while out, one trade per day, cash interest and trading cost.',
-    source: 'On 1994–2016 the even weeks earned the whole stock premium (Sharpe 0.92 against 0.45 held throughout); 2017 on is after the paper. Here 2010–17 made 42.3% a year and 2018–25 6.4%.' },
+    source: 'On 1994–2016 the even weeks earned the whole stock premium (Sharpe 0.92 against 0.45 held throughout); 2017 on is after the paper. Here 2010–17 made 42.3% a year and 2018–25 6.4%.',
+    pick: { rules: 'Holds QLD on every close: QLD in the even weeks of the Fed’s meeting cycle, and QLD in the odd ones too.\nSo the weeks change nothing: it is QLD bought and held.\nWeeks: week 0 is the day before a scheduled Fed meeting to three days after; week 1 the next five trading days, and so on to the next meeting.',
+      reported: 'Since 3 December 2026 the defaults are your pick on the map of 2010–2025 fitted at a 0.1% trading cost and kept at 0.02% here, two settings moved (the paper’s in brackets): QLD in the even weeks (TQQQ), QLD in the odd ones (cash). The same fund both ways, so it holds QLD on every close and never trades: QLD bought and held, the Fed rule doing nothing. Your map at 0.1%: 31.2% a year, max drawdown 63.7% (18.3%, 63.4%); with one setting 10% off, at worst 31.2% and 63.7%, since the weeks move nothing. Q1 2010 to Q4 2025, $100K once: 31.2% a year, max drawdown 63.7%, 19 November 2021 to 28 December 2022 (23.1%, 61.8%); 2010–17 33.3% (42.3%), 2018–25 29.2% (6.4%); no trades (791). January to 3 December 2026: +9.2% (+30.3%). Before that, the paper’s settings: Cieslak, Morse and Vissing-Jorgensen (J. Finance 2019). On 1994–2016 the even weeks earned the whole stock premium (Sharpe 0.92 against 0.45 held throughout).' } },
   { n: 137, name: 'Fed direction', intro: BARE_RESEARCH_INTRO('Jensen, Mercer and Johnson (JFE 1996) and Conover et al. (FAJ 2005)'), through: '2 December', numbers: [29.3, 69.9, 4, 'in TQQQ on 62% of closes, cash on 38%', '+39.4%'],
     rules: 'Holds TQQQ from a cut of the Fed’s rate until the next hike; cash from a hike until the next cut.\nCut or hike: the Fed funds rate 0.25 points lower (or higher) than 21 trading days before.\nChecked: daily, on the rate published the next morning.',
     settings: 'the fund held, after a cut or after a hike, the step that counts as a move (0.05 to 2 points), the days it is measured over, the fund held while out, one trade per day, cash interest and trading cost.',
@@ -956,7 +964,7 @@ STRATEGY_LIBRARY.push(...[
     rules: 'Holds TQQQ or cash by QQQ’s day. When QQQ’s 20-day swing is above its 252-day average: TQQQ after a down day, cash after an up day (fade). When below: TQQQ after an up day, cash after a down day (follow).\nChecked: daily; a flat day keeps what it held.',
     settings: 'the fund held, the fund read, the swing’s window, the average’s window, fade or follow when swings are high and when low, the fund held while out, one trade per day, cash interest and trading cost.',
     source: 'Daily index moves repeat when swings are low and reverse when they are high. It trades often: 1,986 trades since 2010 here.' },
-].map(bareTestCard));
+].map(card => bareTestCard({ pickPrefix: BARE_RESEARCH_PICK_PREFIX, ...card })));
 // #111: Bare SOXL, out after SPY run-ups with only SOXL and cash (the user, 29 November 2026: "I want just cash and
 // soxl buy and out from the next day, no waiting ... create and I'll test"). Its code is #85's at other defaults.
 // Hidden at the user's word, 29 November 2026: "remove both of them from library now, keep old ones". Its code stays,

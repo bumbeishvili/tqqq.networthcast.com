@@ -8541,6 +8541,11 @@ CODE[135] = bareReading({
   tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s downside swing over the last " + W + " days is under " + LEVEL + "% a year.\\nUp days count as 0, so a rise with big up days stays in.\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"the downside swing is under " + LEVEL + "%"', outNote: '"the downside swing is at or over " + LEVEL + "%"',
 });
+// #135 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this as default, just call it bare - downside volatility"), five moved: GLD held (TQQQ) while GLD's (QQQ's)
+// downside swing over 280 days (21) is under 10.5% a year (15%), TQQQ while out (cash). The map: 52.2% a year, max
+// drawdown 43.1% (31.1%, 41.5%).
+CODE[135] = withDefaults(CODE[135], { name: "Bare - Downside volatility", defaults: { fund: "gld", signal: "gld", window: 280, level: 10.5, park: "tqqq" } });
 
 // #136 Fed-cycle weeks (Cieslak, Morse and Vissing-Jorgensen, J. Finance 2019): the trading days around each
 // scheduled FOMC meeting counted in weeks, week 0 the day before the meeting to three days after, week 1 the next
@@ -8575,6 +8580,10 @@ CODE[136] = bareReading({
   tip: '"Hold " + FUND_NAME + " in the " + (EVEN ? "even" : "odd") + " weeks of the Fed\'s meeting cycle: week 0 is the day before a meeting to three days after, week 1 the next five trading days.\\nIn the other weeks hold " + OUT_NAME + ". Meetings from 1994 to December 2026; before 1994 there is no reading."',
   inNote: '(EVEN ? "an even" : "an odd") + " week of the Fed cycle"', outNote: '(EVEN ? "an odd" : "an even") + " week of the Fed cycle"',
 });
+// #136 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this"), two moved: QLD held (TQQQ) in the even weeks and QLD while out (cash). The same fund both ways, so it holds
+// QLD on every close: QLD bought and held, the weeks moving nothing. The map: 31.2% a year, max drawdown 63.7% (18.3%, 63.4%).
+CODE[136] = withDefaults(CODE[136], { name: "Bare - Fed-cycle weeks", defaults: { fund: "qld", park: "qld" } });
 
 // #137 Fed direction (Jensen, Mercer and Johnson, JFE 1996; Conover et al., FAJ 2005): the last move of the Fed's rate,
 // a rise or fall of at least the step over the days set, decides; in after a cut (or a hike, as a setting) until the
