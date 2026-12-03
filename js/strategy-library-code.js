@@ -6757,8 +6757,12 @@ CODE[40] = withDefaults(OVER_PARK_BASE, { name: "10-25 - Min - Overextension par
 const NFCI_TURN_BASE = CODE[48], BUY_BACK_TURN_BASE = CODE[49];
 CODE[48] = withDefaults(NFCI_TURN_BASE, { name: "10-25 - Extend floor turn", defaults: {
   asset: "soxl", stat: "sma", window: 70, overPct: 35, park: "soxs", crashStat: "median", crashWindow: 110, exitPct: 17.5, slopeGate: 105, belowGate: 14, bigRise: 5.5, bigDrop: 17, splitDays: false } });
+// #49 at the user's next pick on that map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a trade,
+// shipped at the library's 0.02%: out over 55.4% (55.5%), the buy-back line 34.6% under (35%), Big days 9.8% up (8.5%).
+// The map's measure: 142.3% a year (139.4%), max drawdown 42.2% (42.2%). #77 is built from #49 and names all three, so
+// it keeps its own.
 CODE[49] = withDefaults(BUY_BACK_TURN_BASE, { name: "10-25 - Extend buy-back turn", defaults: {
-  window: 252, overPct: 55.5, park: "soxs", exitPct: -1.5, confirmDays: 11, dipReentry: 77, bbPct: -35, sliceStop: 6, sliceCap: 2, bigRise: 8.5, bigDrop: 16.4, splitDays: false } });
+  window: 252, overPct: 55.4, park: "soxs", exitPct: -1.5, confirmDays: 11, dipReentry: 77, bbPct: -34.6, sliceStop: 6, sliceCap: 2, bigRise: 9.8, bigDrop: 16.4, splitDays: false } });
 // #50 at the user's pick on the map of Q1 2010 to Q4 2025, renamed (28 November 2026: "set this as default, call it
 // 10-25 tqqq-qqq floor turns"; was "TQQQ vs QQQ + Turnaround Monday"). #52 is built from #50's code further up, before
 // this, so it keeps the settings before; the code before (TQQQ_QQQ_TURN_BASE) is kept for the tests. Thirteen moved: the

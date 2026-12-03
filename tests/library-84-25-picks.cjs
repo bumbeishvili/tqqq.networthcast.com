@@ -46,7 +46,9 @@ const ck = (name, ok, detail) => {
 };
 
 const PICKS = [
+  // #49 moved on 3 December 2026 (55.4%, -34.6%, 9.8%); #77 names those three itself (`fromAt`: #49 as it stood).
   { n: 77, from: 49, name: '84-25 - Extend buy-back turn', fromName: '10-25 - Extend buy-back turn', tips: [],
+    fromAt: { overPct: 55.5, bbPct: -35, bigRise: 8.5 },
     moved: { window: 243, overPct: 54.5, park: 'psq', exitPct: 10, confirmDays: 3, dipReentry: 10, bbPct: -27.5, sliceStop: 11.5, sliceCap: 57, bigRise: 9.5, bigDrop: 23.5 },
     map: '87.7%, 63.6%', before: '48.4%, 98.9%', lump: '84.8%, 63.6%', since2010: '112.7%, 54.6%',
     rules: [/^Hold TQQQ\. When it closes 54\.5% above its median of the last 243 closes, switch to PSQ\./m,
