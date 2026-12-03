@@ -144,10 +144,11 @@ const fundsOf = D => [D.fund.toUpperCase(), D.park.toUpperCase()];
   ck(`#139: the state at each of ${checks} month ends equals the one computed here`, wrongState === 0, wrongState + ' wrong');
   ck('#139: the fund held is the state\'s (a day in cash while a switch is under way)', wrongHeld === 0, wrongHeld + ' wrong');
 }
-// #140 and #142: turbulence from a covariance built here, on 40 rows spread over 2010-2025.
-{
-  const F = ['qqq', 'spy', 'soxx', 'gld', 'brkb'], W = 504, n = F.length;
-  const x = (k, i) => logRet(S(F[k]), i);
+// #140 and #142, at their defaults: turbulence from a covariance built here, on 40 rows spread over 2010-2025: the five
+// funds' log returns, and the Baa spread's daily change when the credit setting is on.
+const turbulenceHere = (D) => {
+  const F = ['qqq', 'spy', 'soxx', 'gld', 'brkb'].concat(D.withRates ? ['baaSpread'] : []), W = D.window, n = F.length;
+  const x = (k, i) => (F[k] === 'baaSpread' ? S('baaSpread')[i] - S('baaSpread')[i - 1] : logRet(S(F[k]), i));
   const readingsAt = (i) => {
     const mean = F.map((f, k) => { let s = 0; for (let j = i - W; j < i; j++) s += x(k, j); return s / W; });
     const C = F.map((f, a) => F.map((g, b) => { let s = 0; for (let j = i - W; j < i; j++) s += (x(a, j) - mean[a]) * (x(b, j) - mean[b]); return s / (W - 1); }));
@@ -158,14 +159,19 @@ const fundsOf = D => [D.fund.toUpperCase(), D.park.toUpperCase()];
     for (let a = 0; a < n; a++) { let s = d[a]; for (let k = 0; k < a; k++) s -= L[a][k] * y[k]; y.push(s / L[a][a]); }
     return { full: y.reduce((s, v) => s + v * v, 0) / n, diag: d.reduce((s, v, k) => s + v * v / C[k][k], 0) / n };
   };
+  return { avg: (i, M, key) => { let s = 0; for (let k = 0; k < M; k++) s += readingsAt(i - k)[key]; return s / M; } };
+};
+{
   const rows = Array.from({ length: 40 }, (_, k) => A + 30 + Math.floor(k * (B - A - 30) / 40));
-  const avg = (i, M, key) => { let s = 0; for (let k = 0; k < M; k++) s += readingsAt(i - k)[key]; return s / M; };
+  const T = defaultsOf(strategyOf(140)), C = defaultsOf(strategyOf(142)), hereT = turbulenceHere(T), hereC = turbulenceHere(C);
+  const what = (D) => `normal from ${D.window} days, ${D.smooth}-day average${D.withRates ? ', with the credit spread' : ''}`;
   const t = logs[140], c = logs[142];
-  const offT = rows.filter(i => !close(t[i - A].reading, avg(i, 10, 'full'), 1e-6)), offC = rows.filter(i => !close(c[i - A].reading, avg(i, 20, 'full') / avg(i, 20, 'diag'), 1e-6));
-  ck('#140: turbulence (10-day average) on 40 rows equals the one computed here', offT.length === 0, offT.slice(0, 3).map(i => dates[i] + ' ' + t[i - A].reading + ' vs ' + avg(i, 10, 'full')).join(' | '));
-  ck('#142: correlation surprise (20-day averages) on 40 rows equals the one computed here', offC.length === 0, offC.slice(0, 3).map(i => dates[i]).join());
-  ck('#140: TQQQ exactly while turbulence is under 1.5', followsAll(t, r => r.reading < 1.5));
-  ck('#142: TQQQ exactly while the surprise is under 1', followsAll(c, r => r.reading < 1));
+  const offT = rows.filter(i => !close(t[i - A].reading, hereT.avg(i, T.smooth, 'full'), 1e-6));
+  const offC = rows.filter(i => !close(c[i - A].reading, hereC.avg(i, C.smooth, 'full') / hereC.avg(i, C.smooth, 'diag'), 1e-6));
+  ck(`#140: turbulence (${what(T)}) on 40 rows equals the one computed here`, offT.length === 0, offT.slice(0, 3).map(i => dates[i] + ' ' + t[i - A].reading + ' vs ' + hereT.avg(i, T.smooth, 'full')).join(' | '));
+  ck(`#142: correlation surprise (${what(C)}) on 40 rows equals the one computed here`, offC.length === 0, offC.slice(0, 3).map(i => dates[i]).join());
+  ckRuleBothWays(140, t, r => r.reading !== null && r.reading < T.level, ...fundsOf(T), `turbulence is under ${T.level}`);
+  ckRuleBothWays(142, c, r => r.reading !== null && r.reading < C.level, ...fundsOf(C), `the surprise is under ${C.level}`);
 }
 { // #140 and #142 with the credit spread on ("withRates"): a distance and a ratio of two, never under 0. With the Fed's
   // rate in that setting, until 3 December 2026, a window in which the rate never moved read about −1e13 on the next Fed
@@ -178,9 +184,9 @@ const fundsOf = D => [D.fund.toUpperCase(), D.park.toUpperCase()];
   }
 }
 { // #141 two-state model: a chance, the holding follows it, and the fit grid does not move with the Entry.
-  const log = logs[141];
+  const log = logs[141], P = defaultsOf(strategyOf(141));
   ck('#141: every reading is a chance between 0 and 1', log.every(r => r.reading === null || (r.reading >= 0 && r.reading <= 1)));
-  ck('#141: TQQQ exactly while the calm chance is above 0.5', followsAll(log, r => r.reading > 0.5));
+  ckRuleBothWays(141, log, r => r.reading !== null && r.reading > P.level, ...fundsOf(P), `the calm chance is above ${P.level}`);
   ck('#141: calm and stormy both seen since 2010', log.some(r => r.reading > 0.9) && log.some(r => r.reading < 0.1));
 }
 { // #143 bubble: the run-up from the prices; out only from a close where all three signs hold.

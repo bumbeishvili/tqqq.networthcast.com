@@ -8784,6 +8784,10 @@ CODE[140] = bareReading({
   tip: '"Hold " + FUND_NAME + " while the day\'s unusualness across " + names.map(k => k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + ", averaged over " + M + " days, is under " + LEVEL + ".\\nA normal day reads about 1.\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"turbulence is under " + LEVEL', outNote: '"turbulence is at or over " + LEVEL',
 });
+// #140 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("include this defaults"): under 1.4 (1.5), the credit spread counted (not), normal from 110 days (504), averaged over
+// 4 days (10), QLD while out (cash). The map: 53.4% a year, max drawdown 52.5% (17.0%, 88.1% at the paper's settings).
+CODE[140] = withDefaults(CODE[140], { name: "Bare - Market turbulence", defaults: { level: 1.4, withRates: true, window: 110, smooth: 4, park: "qld" } });
 
 // #142 Correlation surprise: the unusualness that comes from the funds moving together in an unusual way, the full
 // reading over the one with correlations set to 0, each averaged over the days set: about 1 when the moves fit the usual
@@ -8808,6 +8812,12 @@ CODE[142] = bareReading({
   tip: '"Hold " + FUND_NAME + " while the correlation surprise across " + names.map(k => k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + ", averaged over " + M + " days, is under " + LEVEL + ".\\nAbout 1 when they move together as usual.\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"correlation surprise is under " + LEVEL', outNote: '"correlation surprise is at or over " + LEVEL',
 });
+// #142 since 3 December 2026: the user's pick on the map of 2010-2025, shipped at 0.02% ("include this defaults"): GLD held
+// (TQQQ) while the surprise is under 1.2 (1), the credit spread counted (not), normal from 46 days (504), SOXL while out
+// (cash), a switch at one close (two days). The user's map read 72.7% a year, max drawdown 46.3%: that is these settings
+// on the code before the credit fix of the same day, with the Fed's rate still in (reproduced to the decimal). On the
+// code as it is the map's measure gives 50.7%, 46.8% (2.0%, 71.3% at the paper's settings).
+CODE[142] = withDefaults(CODE[142], { name: "Bare - Correlation surprise", defaults: { fund: "gld", level: 1.2, withRates: true, window: 46, park: "soxl", splitDays: false } });
 
 // A two-state Gaussian hidden Markov model of daily log returns r[a..b] fitted by EM (Baum-Welch) from a fixed start,
 // so a fit depends on its window alone: both states at the window's mean, deviations 0.7 and 1.5 times its own, staying
@@ -8900,6 +8910,11 @@ CODE[141] = bareReading({
   tip: '"Hold " + FUND_NAME + " while the chance that " + SIG_NAME + " is in its calm state, averaged over " + M + " days, is above " + LEVEL + ".\\nThe two states are fitted on its last " + YEARS + " years of daily returns, again every " + REFIT + " trading days.\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"the calm chance is above " + LEVEL', outNote: '"the calm chance is at or under " + LEVEL',
 });
+// #141 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("include this defaults"): QLD's calm state (QQQ's), fitted on 15 years (10), refitted every 360 trading days (252), a
+// calm chance above 0.4 (0.5) averaged over 12 days (6), GLD while out (cash). The map: 56.9% a year, max drawdown 41.9%
+// (31.6%, 54.3%).
+CODE[141] = withDefaults(CODE[141], { name: "Bare - Two-state regime", defaults: { signal: "qld", years: 15, refit: 360, level: 0.4, smooth: 12, park: "gld" } });
 
 // #143 Bubble run-up (Greenwood, Shleifer and You, JFE 2019): out once the signal has beaten the market fund by more
 // than the level over the lookback, has risen more than its own level over the recent days, and (as a setting) swings
