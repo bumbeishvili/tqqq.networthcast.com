@@ -200,13 +200,17 @@ const turbulenceHere = (D) => {
   const y26 = run(s, {}, B, LAST).log, out26 = y26.find(r => r.held === 'CASH'), back = y26.find((r, k) => k > 0 && r.held === 'TQQQ' && y26[k - 1].held === 'CASH');
   ck('#143: at the paper\'s settings, out on 26 May 2026 and back on 20 November 2026 (the card)', out26 && out26.date === '2026-05-26' && back && back.date === '2026-11-20', JSON.stringify([out26 && out26.date, back && back.date]));
 }
-{ // #144 follow or fade: QQQ's 20-day swing against its 252-day average, and the day's move.
-  const q = S('qqq'), log = logs[144];
-  const vol = i => { const r = []; for (let k = i - 19; k <= i; k++) { const v = logRet(q, k); if (v === null) return null; r.push(v); } const mu = r.reduce((a, b) => a + b, 0) / 20; return Math.sqrt(r.reduce((a, b) => a + (b - mu) ** 2, 0) / 20 * 252) * 100; };
+{ // #144 follow or fade, at its defaults: the signal's swing against its average, and the day's move.
+  const D = defaultsOf(strategyOf(144)), q = S(D.signal), log = logs[144], W = D.volDays;
+  const vol = i => { const r = []; for (let k = i - W + 1; k <= i; k++) { const v = logRet(q, k); if (v === null) return null; r.push(v); } const mu = r.reduce((a, b) => a + b, 0) / W; return Math.sqrt(r.reduce((a, b) => a + (b - mu) ** 2, 0) / W * 252) * 100; };
   const sample = log.filter((r, k) => k % 37 === 1);
-  ck('#144: the 20-day swing on sampled rows equals the one computed here', sample.every(r => close(r.reading, vol(dates.indexOf(r.date)), 1e-6)));
-  const want = r => { const i = dates.indexOf(r.date), move = q[i] / q[i - 1] - 1; if (move === 0) return null; return r.reading > r.level ? move < 0 : move > 0; };
-  ck('#144: TQQQ exactly as the day and the swing say (fade when high, follow when low)', log.slice(1).every(r => { const w = want(r); return w === null || inFund(r) === w; }));
+  ck(`#144: the ${W}-day swing of ${D.signal.toUpperCase()} on sampled rows equals the one computed here`, sample.every(r => close(r.reading, vol(dates.indexOf(r.date)), 1e-6)));
+  // In or out by the day's move: the swing over its average (r.level) takes the high mode, else the low one; fade is in
+  // after a down day, follow after an up day; a flat day keeps what the rule said before.
+  let inNow = false; const state = new Map();
+  log.forEach((r, k) => { if (k === 0) return; const i = dates.indexOf(r.date), move = q[i] / q[i - 1] - 1;
+    if (move !== 0) { const mode = r.reading > r.level ? D.highMode : D.lowMode; inNow = mode === 'fade' ? move < 0 : move > 0; } state.set(r.date, inNow); });
+  ckRuleBothWays(144, log, r => state.get(r.date) === true, ...fundsOf(D), `the day and the swing say in (${D.highMode} when high, ${D.lowMode} when low)`);
 }
 
 // ---- 5. The Entry moves nothing ----

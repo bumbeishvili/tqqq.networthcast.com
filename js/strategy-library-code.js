@@ -8994,6 +8994,10 @@ ${BT_SUMS_SNIPPET}
   tip: '"Hold " + FUND_NAME + " by " + SIG_NAME + "\'s day: when its " + VD + "-day swing is above its " + AV + "-day average, " + (HIGH_FADE ? "in after a down day (fade)" : "in after an up day (follow)") + "; when below, " + (LOW_FADE ? "in after a down day (fade)" : "in after an up day (follow)") + ".\\nOtherwise hold " + OUT_NAME + ". A flat day keeps what it held."',
   inNote: '"the day and the swing say in"', outNote: '"the day and the swing say out"',
 });
+// #144 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this as default"), four moved: SPY's day (QQQ's), its 7-day swing (20) against its 90-day average (252), SOXL
+// while out (cash). The map's measure: 50.8% a year, max drawdown 56.2% (6.2%, 70.9%).
+CODE[144] = withDefaults(CODE[144], { name: "Bare - Volatility follow or fade", defaults: { signal: "spy", volDays: 7, avgDays: 90, park: "soxl" } });
 
 // #108 and #109: Bare Distance from the high and Bare Four-way rotation at the user's picks on the map of Q1 1984 to Q4
 // 2025, each a strategy of its own (29 November 2026: "Put this as a new strategy and call it 84-25 bare distance from
