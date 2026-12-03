@@ -2423,32 +2423,43 @@ let _strategyLibraryBuilt = false;
 const SL_PAGE_SIZE = 8;   // cards per page — each one costs a full set of sims
 let _slPage = 1, _slQuery = '';
 
-// ---- The catalog's order (the user, 2026-11-24: "ability to sort based on name, difficulty
-// 2010-today return, last year return, all time return", "ascending and descending both") ----
-// Each sort starts in the direction that reads best for it (`first`) and the button beside it turns
-// it round. A sort on a run reads one figure (`field`) of one window (`window`) of every entry in the
-// list, not only of the cards on screen: the runs still missing are made when it is picked, and kept.
-// The trades are counted from 2010 (the user, 2026-11-24: "also one sort rule should be count of
-// transactions (from 2010 - today)"). The user, 2026-11-29: "remove last 12 months And add drawdown all and
-// drawdown 2010-today". A drawdown sort starts with the smallest fall. A sort with `of` orders by what it makes of the
-// entry and its window (slPerComplexity).
-const SL_SORTS = [
-  { key: 'library', label: 'Library order', first: 'asc' },
-  { key: 'name', label: 'Name', first: 'asc' },
+// ---- Sort (the user, 2026-11-24: "include ability to sort based on name, difficulty
+// 2010-today return, last year return, all time return", "ascending and descending both"; 2026-12-03: "can sorting have
+// it's own settings pannel, otherwise it gets exponentially limited and many, use it logically and with words like in
+// other cases") ----
+// A sentence in its own panel, its parts dropdowns: "Sort by [Return] over [2010–today], [per complexity], [highest
+// first]." A measure read off a run (`windowed`) takes a period and can be divided by complexity; a new measure starts
+// in its own first direction. The trades are a strategy's own (customRowTraded), a drawdown sort starts with the
+// smallest fall, and "per complexity" divides the figure by the Complexity % over 100 (slPerComplexity).
+const SL_SORT_MEASURES = [
+  { key: 'library', label: 'Library order', first: 'asc', dirs: { asc: 'as listed', desc: 'reversed' } },
+  { key: 'name', label: 'Name', first: 'asc', dirs: { asc: 'A to Z', desc: 'Z to A' } },
   { key: 'complexity', label: 'Complexity', first: 'asc' },
-  { key: '2010', label: 'Return, 2010–today', first: 'desc', window: '2010', field: 'cagr' },
-  { key: SL_YEAR_TO_DATE, label: 'Return, year to date', first: 'desc', window: SL_YEAR_TO_DATE, field: 'cagr' },
-  { key: '1953', label: 'Return, all time', first: 'desc', window: '1953', field: 'cagr' },
-  { key: 'dd2010', label: 'Drawdown, 2010–today', first: 'asc', window: '2010', field: 'dd' },
-  { key: 'dd1953', label: 'Drawdown, all time', first: 'asc', window: '1953', field: 'dd' },
-  { key: 'trades', label: 'Trades, 2010–today', first: 'asc', window: '2010', field: 'trades' },
-  { key: 'cagrPerComplexity2010', label: SL_PER_COMPLEXITY[0].label, first: 'desc', window: '2010', of: (s, m) => slPerComplexity(s, m.cagr) },
-  { key: 'ddPerComplexity2010', label: SL_PER_COMPLEXITY[1].label, first: 'asc', window: '2010', of: (s, m) => slPerComplexity(s, m.dd) },
+  { key: 'cagr', label: 'Return', first: 'desc', windowed: true },
+  { key: 'dd', label: 'Drawdown', first: 'asc', windowed: true },
+  { key: 'trades', label: 'Trades', first: 'asc', windowed: true },
 ];
-const SL_DIRECTIONS = { asc: '↑ Ascending', desc: '↓ Descending' };
+const SL_SORT_WINDOWS = [
+  { key: '2010', label: '2010–today' },
+  { key: SL_YEAR_TO_DATE, label: 'this year' },
+  { key: '1953', label: 'all time' },
+];
+const SL_SORT_PER = [{ value: false, label: 'as it is' }, { value: true, label: 'per complexity' }];
+const SL_SORT_DIRS = { asc: 'lowest first', desc: 'highest first' };
 const SL_YIELD_MS = 25;   // a return sort's runs pause this often, so its count shows and the window responds
-let _slSort = SL_SORTS[0], _slSortDir = _slSort.first;
+// The picked sort: { measure, window (a windowed measure's period, else null), per }, and its direction.
+let _slSort = { measure: 'library', window: null, per: false }, _slSortDir = 'asc';
+let _slSortWindow = '2010', _slSortPer = false;   // the period and "per complexity" kept while a measure without them is picked
 let _slSortJob = 0;       // the latest sort asked for: runs made for an earlier one stop
+const slSortMeasure = (key) => SL_SORT_MEASURES.find(m => m.key === key);
+const slSortDirWords = (measure) => slSortMeasure(measure).dirs || SL_SORT_DIRS;
+// The sort as words: "Return, 2010–today, per complexity, highest first".
+function slSortSummary() {
+  const m = slSortMeasure(_slSort.measure), parts = [m.label];
+  if (m.windowed) parts.push(SL_SORT_WINDOWS.find(w => w.key === _slSort.window).label);
+  if (m.windowed && _slSort.per) parts.push('per complexity');
+  return parts.concat(slSortDirWords(_slSort.measure)[_slSortDir]).join(', ');
+}
 
 // An entry's window for a sort (slWindowMetric), or null where it has none. A run that throws is said
 // in the console and kept as none, so the entry sorts last and is not run again.
@@ -2462,12 +2473,12 @@ function slSortWindow(st, s, key) {
 }
 // What a sort orders an entry by; null for an entry it has nothing for.
 function slSortValue(st, s, sort) {
-  if (sort.key === 'library') return STRATEGY_LIBRARY.indexOf(s);
-  if (sort.key === 'name') return s.name.toLowerCase();
-  if (sort.key === 'complexity') { const c = slComplexity(s); return c ? c.points : null; }
+  if (sort.measure === 'library') return STRATEGY_LIBRARY.indexOf(s);
+  if (sort.measure === 'name') return s.name.toLowerCase();
+  if (sort.measure === 'complexity') { const c = slComplexity(s); return c ? c.points : null; }
   const m = strategyRunnable(s) ? slSortWindow(st, s, sort.window) : null;
-  if (!m) return null;
-  return sort.of ? sort.of(s, m) : m[sort.field];
+  if (!m || m[sort.measure] == null) return null;
+  return sort.per ? slPerComplexity(s, m[sort.measure]) : m[sort.measure];
 }
 // The list in the picked order. Entries the sort has nothing for come last in either direction;
 // equal ones keep the library's order.
@@ -2514,13 +2525,11 @@ function buildStrategyLibrary() {
       <div class="sl-tools">
         <input id="sl-search" class="sl-search" type="search" autocomplete="off" spellcheck="false"
                placeholder="Search strategies — name, tag, or rule text…" aria-label="Search strategies">
-        <select id="sl-sort" class="sl-sort" aria-label="Sort strategies by">
-          ${SL_SORTS.map(sort => `<option value="${sort.key}"${sort === _slSort ? ' selected' : ''}>${sort.label}</option>`).join('')}
-        </select>
-        <button type="button" id="sl-sort-dir" class="sl-sort-dir" title="Reverse the order">${SL_DIRECTIONS[_slSortDir]}</button>
+        <button type="button" id="sl-sort-btn" class="sl-sort-btn" aria-expanded="false" aria-controls="sl-sort-panel"><span class="sl-sort-word">Sort: </span><span class="sl-sort-summary"></span> <span class="sl-sort-caret" aria-hidden="true">▾</span></button>
         <button type="button" id="sl-starred" class="sl-starred-btn" aria-pressed="false" title="Show only starred strategies" aria-label="Show only starred strategies">★ <span class="sl-starred-word">Starred </span><span class="sl-starred-count"></span></button>
         <span class="sl-sort-status" hidden></span>
       </div>
+      <div id="sl-sort-panel" class="sl-sort-panel" hidden></div>
     </div>
     <div class="sl-noresults" hidden></div>
     <div class="sl-cards"></div>`;
@@ -2550,13 +2559,43 @@ function buildStrategyLibrary() {
   _strategyLibraryBuilt = true;
 }
 
-// The sort's dropdown and its direction button. A new sort starts on the first page, in its own
-// first direction; the button turns the order round and says which it now is.
+// The sort's button and its panel: the button names the sort and opens or shuts the panel (Escape shuts it too); the
+// panel's sentence is rebuilt at each pick, a windowed measure's period and "per complexity" showing only where they
+// apply. A pick goes to the first page.
 function setupLibrarySort(body) {
-  const select = body.querySelector('#sl-sort'), button = body.querySelector('#sl-sort-dir');
-  const apply = (direction) => { _slSortDir = direction; button.textContent = SL_DIRECTIONS[direction]; _slPage = 1; renderLibraryPage(body); };
-  select.addEventListener('change', () => { _slSort = SL_SORTS.find(sort => sort.key === select.value); apply(_slSort.first); });
-  button.addEventListener('click', () => apply(_slSortDir === 'asc' ? 'desc' : 'asc'));
+  const button = body.querySelector('#sl-sort-btn'), panel = body.querySelector('#sl-sort-panel');
+  const NAMES = { measure: 'Sort by', window: 'Over', per: 'As it is or per complexity', dir: 'Order' };
+  const select = (name, options, picked) => `<select class="inline-select" data-sl-sort="${name}" aria-label="${NAMES[name]}">${options.map(o =>
+    `<option value="${esc(String(o.value))}"${String(o.value) === String(picked) ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
+  const show = () => {
+    const m = slSortMeasure(_slSort.measure), dirs = slSortDirWords(_slSort.measure);
+    panel.innerHTML = '<p class="sl-sort-line">Sort by '
+      + select('measure', SL_SORT_MEASURES.map(x => ({ value: x.key, label: x.label })), _slSort.measure)
+      + (m.windowed ? ' over ' + select('window', SL_SORT_WINDOWS.map(w => ({ value: w.key, label: w.label })), _slSort.window)
+        + ', ' + select('per', SL_SORT_PER, _slSort.per) : '')
+      + ', ' + select('dir', [m.first, m.first === 'asc' ? 'desc' : 'asc'].map(d => ({ value: d, label: dirs[d] })), _slSortDir) + '.</p>';
+    body.querySelector('.sl-sort-summary').textContent = slSortSummary();
+    button.title = 'Sort by ' + slSortSummary();
+  };
+  const open = (on) => { panel.hidden = !on; button.setAttribute('aria-expanded', String(on)); button.classList.toggle('on', on); };
+  panel.addEventListener('change', (e) => {
+    const part = e.target.getAttribute('data-sl-sort'), value = e.target.value;
+    if (part === 'measure') {
+      const m = slSortMeasure(value);
+      _slSort = { measure: value, window: m.windowed ? _slSortWindow : null, per: m.windowed ? _slSortPer : false };
+      _slSortDir = m.first;
+    } else if (part === 'window') { _slSortWindow = value; _slSort = { ..._slSort, window: value }; }
+    else if (part === 'per') { _slSortPer = value === 'true'; _slSort = { ..._slSort, per: _slSortPer }; }
+    else if (part === 'dir') _slSortDir = value;
+    show();
+    _slPage = 1;
+    renderLibraryPage(body);
+    const again = panel.querySelector(`[data-sl-sort="${part}"]`);
+    if (again) again.focus();
+  });
+  button.addEventListener('click', () => open(panel.hidden));
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); open(false); button.focus(); } });
+  show();
 }
 
 // Entries matching the current query, and only the starred ones while that toggle is on. Text-only, so filtering
