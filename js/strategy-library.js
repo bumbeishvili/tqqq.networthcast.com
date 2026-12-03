@@ -1716,12 +1716,14 @@ function slMixCardHtml(inMix, funds, wasOf, count, close, priorClose, data, left
   // A strategy whose funds change at the latest close shows what it held before them, and the day's change beside the
   // holdings that made it (the user, 2026-12-02: "why factually wrong": "SQQQ −1.4%" sat under "SQQQ +1.4%"): the
   // session's move after the ones held through it, "TQQQ −1.4% → SQQQ"; outside the session the move to the
-  // extended-hours prints after the ones held now, "TQQQ → SQQQ +0.3%" (slDayChange).
+  // extended-hours prints after the ones held now, "TQQQ → SQQQ +0.3%" (slDayChange). With the next close at those prints
+  // in the rows (provisionalSession), the move to them is earned before that close's switch, by the ones held through
+  // it, as in the session: "TQQQ +10.0% → cash".
   const fundsOf = (parts) => parts.filter(([, part]) => part >= 0.005).map(([fund]) => fund).sort().join();
   const holds = (r) => {
     const day = slDayFigureHtml(r.day);
     if (!r.priorParts || fundsOf(r.priorParts) === fundsOf(r.parts)) return slPartsHtml(r.parts) + day;
-    return r.day && r.day.session ? `${slPartsHtml(r.priorParts)} → ${slPartsHtml(r.parts)}${day}` : `${slPartsHtml(r.priorParts)}${day} → ${slPartsHtml(r.parts)}`;
+    return r.day && r.day.session && !provisionalSession() ? `${slPartsHtml(r.priorParts)} → ${slPartsHtml(r.parts)}${day}` : `${slPartsHtml(r.priorParts)}${day} → ${slPartsHtml(r.parts)}`;
   };
   const rows = inMix.concat(left).map(r => `<tr${r.share > 0 ? '' : ' class="sl-mix-gone"'}><td class="num">${slShareCell(r.share, shareWas(r))}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${holds(r)}</span><span class="sl-mix-card-sub">complexity ${slComplexityPct(r.s)}</span></td><td class="sl-mix-card-holds">${holds(r)}</td><td class="num sl-mix-card-cx">${slComplexityPct(r.s)}</td>`
     // A return outside that window's top is faded: it gave the strategy no share (the user: "dim out areas that are
