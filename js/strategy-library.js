@@ -647,14 +647,15 @@ const BARE_TEST_SWITCH = 'A switch between two funds sells at one close and buys
 // "Bare <any>" still resolve.
 // `intro` in place of `row` and `evidence`: a rule from this library's own studies (#115 on), not from the sheet.
 // `hidden`: off the catalog, kept in the list so saved copies and share links still resolve.
-const bareTestCard = ({ n, name, was, rules, settings, row, evidence, intro, numbers: [cagr, dd, trades, held, y2026], source, pick, hidden }) => {
+// `through`: the last day of the 2026 figure, 27 November unless the card says otherwise.
+const bareTestCard = ({ n, name, was, rules, settings, row, evidence, intro, numbers: [cagr, dd, trades, held, y2026], source, pick, hidden, through = '27 November' }) => {
   const formerly = [].concat(was || []);
   return {
   n, name: (pick ? 'Bare ' : 'Bare test - ') + name, ...(pick ? { formerNames: ['Bare test - ' + (formerly[0] || name)].concat(formerly.map(w => 'Bare ' + w)) } : {}), tag: 'bare', runnable: true,
   ...(hidden ? { hidden: true } : {}),
   rules: (pick ? pick.rules : rules) + '\n\nAs settings: ' + settings + (pick ? '' : ' ' + BARE_TEST_SWITCH),
   here: '—',
-  reported: pick ? pick.reported : `${intro || `Bare test: row ${row} of the building-blocks sheet (28 November 2026), ${evidence} evidence there, at its textbook settings until you fit it on 2010–2025.`} Q1 2010 to Q4 2025, $100K once: ${cagr}% a year, max drawdown ${dd}%; ${held}, ${trades} trades. January to 27 November 2026: ${y2026}. ${source}`,
+  reported: pick ? pick.reported : `${intro || `Bare test: row ${row} of the building-blocks sheet (28 November 2026), ${evidence} evidence there, at its textbook settings until you fit it on 2010–2025.`} Q1 2010 to Q4 2025, $100K once: ${cagr}% a year, max drawdown ${dd}%; ${held}, ${trades} trades. January to ${through} 2026: ${y2026}. ${source}`,
   };
 };
 STRATEGY_LIBRARY.push(...[
@@ -906,6 +907,55 @@ STRATEGY_LIBRARY.push(...[
     source: 'The session after 3 down days in a row averaged +0.99% for TQQQ in the November study. Against random timing with the same days in TQQQ (8%), it beat 100% of 1,000 draws on 2010–2025, 86% on 2010–2017 and 100% on 2018–2025; on 1985–2009, 16.2% a year, beating 99%.',
     pick: { rules: 'Holds SOXL, and SPXL after QQQ up days.\nUp day: SQQQ closes under the close before.\nThe switch takes two days, so the session after a single up day is spent in cash, and SPXL is held from the second up day in a row.\nBack to SOXL: after the first QQQ down day.',
       reported: 'The defaults are your pick on the map of 2010–2025 (29 November 2026), five settings moved (the textbook ones in brackets): SPXL for the trades (TQQQ) for one session as before, after SQQQ (TQQQ) closed down 1 day (3) in a row, SOXL between trades (cash), a switch over two days (at one close). SQQQ down is a QQQ up day, so the rule now runs the other way: it follows up days into SPXL. Your map’s numbers, with $80K and $3K a month: 73.2% a year, max drawdown 59.2% (before: 21.5%, 31.5%); here 72.3% and 59.2% (21.3%, 31.8%). With one setting 10% off, at worst 31.7% and 81.8% on your map. These are the years it was fitted on, so they are no test of it. $100K once, Q1 2010 to Q4 2025: 64.8% a year, max drawdown 59.2%, 3 January to 12 October 2022; 2010–17 24.6%, 2018–25 117.9%; SPXL on 41% of closes, SOXL on 27%, cash on 33%, 2,638 trades. January to 27 November 2026: +55.6%.' } },
+].map(bareTestCard));
+// #135-#144 "Bare test - …": rules from published research (the user, 3 December 2026: "surf the web and list most
+// promising 20 candidates for bare strategies, that are genuinely new ... I want to see a genuine edge in them", then
+// "let's do all strong and medium and #16, remember to start them with bare test, also remember to include options at
+// relevant places"). Each at its paper's settings until the user fits it on 2010–2025; the #135-#144 section of
+// js/strategy-library-code.js. Numbers: this app's backtest, Q1 2010 to Q4 2025, $100K once, then 2026 to 2 December;
+// buy & hold TQQQ made 40.0% a year with an 82% max drawdown on those years and −0.3% in 2026.
+const BARE_RESEARCH_INTRO = (paper) => `Bare test (3 December 2026): from ${paper}, at its settings there until you fit it on 2010–2025.`;
+STRATEGY_LIBRARY.push(...[
+  { n: 135, name: 'Downside volatility', intro: BARE_RESEARCH_INTRO('Wang and Yan (J. Banking & Finance 2021)'), through: '2 December', numbers: [31.8, 41.3, 100, 'in TQQQ on 73% of closes, cash on 27%', '+3.7%'],
+    rules: 'Holds TQQQ while QQQ’s downside swing over the last 21 days is under 15% a year; cash otherwise.\nDownside swing: the size of its down days; up days count as 0. Example: −2%, +3%, −1%, +2% is 1.1% a day, 18% a year.\nChecked: daily.',
+    settings: 'the fund held, the fund read, the window (2 to 750 days), the level (2% to 150% a year), the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'Scaling by downside swings beat scaling by all swings out of sample, in 70 of 103 portfolios. Bare volatility targeting counts up days too.' },
+  { n: 136, name: 'Fed-cycle weeks', intro: BARE_RESEARCH_INTRO('Cieslak, Morse and Vissing-Jorgensen (J. Finance 2019)'), through: '2 December', numbers: [23.1, 61.8, 791, 'in TQQQ on 53% of closes, cash on 47%', '+30.2%'],
+    rules: 'Holds TQQQ in the even weeks of the Fed’s meeting cycle, cash in the odd ones.\nWeeks: week 0 is the day before a scheduled Fed meeting to three days after; week 1 the next five trading days, and so on to the next meeting.\nMeetings: every scheduled meeting from 1994 to December 2026, from the Fed’s calendars. Before 1994 there is no reading: cash.',
+    settings: 'the fund held, even or odd weeks, the weeks moved up to 3 trading days either way, the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'On 1994–2016 the even weeks earned the whole stock premium (Sharpe 0.92 against 0.45 held throughout); 2017 on is after the paper. Here 2010–17 made 42.3% a year and 2018–25 6.4%.' },
+  { n: 137, name: 'Fed direction', intro: BARE_RESEARCH_INTRO('Jensen, Mercer and Johnson (JFE 1996) and Conover et al. (FAJ 2005)'), through: '2 December', numbers: [29.3, 69.9, 4, 'in TQQQ on 62% of closes, cash on 38%', '+39.4%'],
+    rules: 'Holds TQQQ from a cut of the Fed’s rate until the next hike; cash from a hike until the next cut.\nCut or hike: the Fed funds rate 0.25 points lower (or higher) than 21 trading days before.\nChecked: daily, on the rate published the next morning.',
+    settings: 'the fund held, after a cut or after a hike, the step that counts as a move (0.05 to 2 points), the days it is measured over, the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'Stocks did better and steadier after the Fed’s first cut, over 38 years. Bare Short rate reads the rate’s level; this its last move. Since 2010 the rate moved few times: 4 trades.' },
+  { n: 138, name: 'Relative short rate', intro: BARE_RESEARCH_INTRO('Campbell (1991) and Hodrick (1992), with Ang and Bekaert (RFS 2007)'), through: '2 December', numbers: ['23.0', 69.9, 120, 'in TQQQ on 39% of closes, cash on 61%', '+39.4%'],
+    rules: 'Holds TQQQ while the Fed’s rate is under its own average of the last 252 trading days; cash otherwise.\nChecked: daily, on the rate published the next morning.',
+    settings: 'the fund held, the average’s window, the level (−3 to +3 points above the average), the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'The short rate against its 12-month average was the one robust short-term predictor across five countries, with a negative sign; Goyal and Welch (2008) found it weak out of sample.' },
+  { n: 139, name: 'Momentum turning points', intro: BARE_RESEARCH_INTRO('Goulding, Harvey and Mazzoleni (JFE 2023)'), through: '2 December', numbers: ['32.0', 72.3, 113, 'in TQQQ on 68% of closes, QLD on 26%, cash on 5%', '−12.2%'],
+    rules: 'Each month’s last close, reads QQQ’s 252-day (slow) and 42-day (fast) returns and holds a fund for the state they make.\nBoth up: TQQQ. Slow up, fast down (a correction): QLD. Slow down, fast up (a rebound): QLD. Both down: cash.',
+    settings: 'the fund read, the two windows, the fund for each of the four states, how often it checks (every close, or each week’s or month’s last close), one trade per day, cash interest and trading cost.',
+    source: 'Turning points, where the two speeds disagree, have come more often since 2009 and cost trend following; a fund for each state recovers much of it.' },
+  { n: 140, name: 'Market turbulence', intro: BARE_RESEARCH_INTRO('Kritzman and Li (FAJ 2010)'), through: '2 December', numbers: [17.8, '88.0', 144, 'in TQQQ on 84% of closes, cash on 16%', '+21.9%'],
+    rules: 'Holds TQQQ while the day’s unusualness across QQQ, SPY, SOXX, GLD and BRKB, averaged over 10 days, is under 1.5; cash otherwise.\nUnusualness: how far the day’s moves are from the last 504 days’ normal, their correlations counted (a Mahalanobis distance); about 1 on a typical day, 10 or more on a crash day.\nChecked: daily.',
+    settings: 'the fund held, the level, the Fed’s rate and the credit spread counted too or not, the days that set normal, the days averaged, the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'Risky assets earned much less in turbulent periods, and turbulence lasts. No other library rule reads several funds’ moves together.' },
+  { n: 141, name: 'Two-state regime', intro: BARE_RESEARCH_INTRO('Bulla et al. (J. Asset Management 2011) and Nystrup et al. (JPM 2015)'), through: '2 December', numbers: [32.2, 54.1, 92, 'in TQQQ on 73% of closes, cash on 27%', '−25.8%'],
+    rules: 'Holds TQQQ while QQQ is likely in its calm state; cash otherwise.\nStates: a two-state model fitted on QQQ’s last 10 years of daily returns, again every 252 trading days; calm is the state with the smaller swing.\nLikely: its chance, averaged over 6 days, above 0.5.\nChecked: daily.',
+    settings: 'the fund held, the fund read, the years each fit reads, how often it refits, the chance to beat, the days averaged, the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'Out of sample and after costs, on three markets over about 40 years: swings 41% lower, returns 0.2 to 2 points a year higher. Shu, Yu and Mulvey (2024) found the same on 1990–2023.' },
+  { n: 142, name: 'Correlation surprise', intro: BARE_RESEARCH_INTRO('Kinlaw and Turkington (J. Asset Management 2014)'), through: '2 December', numbers: [2.9, 71.3, 166, 'in TQQQ on 29% of closes, cash on 71%', '+54.9%'],
+    rules: 'Holds TQQQ while QQQ, SPY, SOXX, GLD and BRKB move together as usual; cash while they do so in an unusual way.\nCorrelation surprise: the day’s unusualness across them over the same with their correlations set to 0, each averaged over 20 days; about 1 when they move together as usual. In while it is under 1.\nChecked: daily.',
+    settings: 'the fund held, the level, the Fed’s rate and the credit spread counted too or not, the days that set normal, the days averaged, the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'With swings held equal, unusual co-movement was followed by higher risk and lower returns. It reads co-movement apart from the size of the moves. Since 2010 its reading had a median of 1.17, so at 1 it is out most of the time.' },
+  { n: 143, name: 'Bubble run-up', intro: BARE_RESEARCH_INTRO('Greenwood, Shleifer and You (JFE 2019)'), through: '2 December', numbers: ['40.0', 81.7, 0, 'in TQQQ on every close', '+101.3%'],
+    rules: 'Holds TQQQ until SOXX has run far ahead of SPY; then cash.\nRun-up: SOXX beat SPY by more than 100% over the last 504 trading days, rose more than 20% over the last 126, and swings more over 63 days than over 252.\nBack to TQQQ: after SOXX falls 40% from its high since, or 252 trading days later.\nExample: out on 26 May 2026, SOXX 102.5 points ahead of SPY; back on 20 November, SOXX 40% under its high.',
+    settings: 'the fund held, the fund read, the market against, the lookback, the run-up level, the recent days and their rise, rising swings counted or not, the fall that brings it back, the days that bring it back, the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'After a 100% two-year run-up over the market, US industries crashed 40% within two years about half the time; acceleration and rising swings told the crashes apart. From 2010 to 2025 SOXX never got that far ahead with the other two signs (117 points at most), so it held TQQQ throughout; at 50% it would have gone out in 2017, 2021 and 2024.' },
+  { n: 144, name: 'Volatility follow or fade', intro: BARE_RESEARCH_INTRO('LeBaron (J. Business 1992)'), through: '2 December', numbers: [17.2, 64.4, 1986, 'in TQQQ on 53% of closes, cash on 47%', '−16.5%'],
+    rules: 'Holds TQQQ or cash by QQQ’s day. When QQQ’s 20-day swing is above its 252-day average: TQQQ after a down day, cash after an up day (fade). When below: TQQQ after an up day, cash after a down day (follow).\nChecked: daily; a flat day keeps what it held.',
+    settings: 'the fund held, the fund read, the swing’s window, the average’s window, fade or follow when swings are high and when low, the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'Daily index moves repeat when swings are low and reverse when they are high. It trades often: 1,986 trades since 2010 here.' },
 ].map(bareTestCard));
 // #111: Bare SOXL, out after SPY run-ups with only SOXL and cash (the user, 29 November 2026: "I want just cash and
 // soxl buy and out from the next day, no waiting ... create and I'll test"). Its code is #85's at other defaults.

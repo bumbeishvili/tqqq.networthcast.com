@@ -1,0 +1,192 @@
+/*
+ * Library entries #135-#144, "Bare test - …": rules from published research at their papers' settings (the user,
+ * 3 December 2026: "let's do all strong and medium and #16, remember to start them with bare test, also remember to
+ * include options at relevant places, so it's easy to fit them and see"; the #135-#144 section of
+ * js/strategy-library-code.js). Pure Node, on the repo's own price history. Checks:
+ *   1. each has a card named "Bare test - …", tag bare, runnable, shown; every setting has options holding its default;
+ *      cash interest and trading cost are there and fit: false;
+ *   2. each runs Q1 2010 to Q4 2025 at its defaults with a row for every day;
+ *   3. every setting Fit may move changes the run when moved (on 1994 to now, where each rule acts): nothing is wired
+ *      to nothing;
+ *   4. each reading, as the log carries it, equals the same number computed here from the prices alone (or, for the
+ *      two-state model, its own invariants), and the fund held follows the rule on it;
+ *   5. a reading does not depend on the Entry: the same rows from another Entry read the same;
+ *   6. the card figures: $100K once, Q1 2010 to Q4 2025.
+ *
+ *   node tests/library-bare-research.cjs
+ */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const { data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
+let failures = 0;
+const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
+const NS = [135, 136, 137, 138, 139, 140, 141, 142, 143, 144];
+const { dates } = data, lastBefore = d => dates.findIndex(x => x >= d) - 1;
+const A = lastBefore('2010-01-01'), B = lastBefore('2026-01-01'), A94 = lastBefore('1994-06-01'), LAST = dates.length - 1;
+const run = (s, set = {}, a = A, b = B) => s.run(data, { ...defaultsOf(s), ...set, initial: 100000, contributions: {}, startIdx: a, endIdx: b, dailyDisplay: true });
+const close = (x, y, tol = 1e-9) => (x === null && y === null) || (x !== null && y !== null && Math.abs(x - y) <= tol * Math.max(1, Math.abs(y)));
+const optionValue = o => (o && typeof o === 'object' ? o.value : o);
+
+// ---- 1. Cards and settings ----
+const stub = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : stub), apply: () => stub });
+const page = { console, window: {}, document: stub, localStorage: stub, setTimeout: () => 0 };
+vm.createContext(page);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
+for (const n of NS) {
+  const st = strategyOf(n), card = page.LIBRARY.find(e => e.n === n), params = settingsOf(st), D = defaultsOf(st);
+  ck(`#${n}: card "${card && card.name}", tag bare, runnable, shown, named as its code`, card && /^Bare test - /.test(card.name) && card.name === st.name && card.tag === 'bare' && card.runnable && !card.hidden);
+  const bad = params.filter(p => !p.options.some(o => String(optionValue(o)) === String(D[p.id])));
+  ck(`#${n}: every setting's options hold its default`, bad.length === 0, bad.map(p => p.id).join());
+  ck(`#${n}: cash interest and trading cost, left alone by Fit`, ['cashRate', 'tradeCost'].every(id => params.some(p => p.id === id && p.fit === false)));
+}
+
+// ---- 2. Runs ----
+const logs = {};
+for (const n of NS) {
+  const res = run(strategyOf(n)), log = res.log;
+  logs[n] = log;
+  ck(`#${n}: a row for every day of 2010-2025`, log.length === B - A + 1 && log.every((r, k) => r.date === dates[A + k]), log.length + ' rows');
+}
+
+// ---- 3. Wiring: every setting Fit may move changes the run, on 1994 to now ----
+for (const n of NS) {
+  const st = strategyOf(n), D = defaultsOf(st), base = JSON.stringify(run(st, {}, A94, LAST).log.map(r => [r.held, r.value]));
+  const dead = [];
+  for (const p of settingsOf(st)) {
+    if (p.fit === false) continue;
+    const values = p.options.map(optionValue).filter(v => String(v) !== String(D[p.id]));
+    // A nearby value first (a far one can be degenerate), then the rest until one moves the run.
+    const at = p.options.map(optionValue).findIndex(v => String(v) === String(D[p.id]));
+    const order = [p.options[at + 1], p.options[at - 1]].filter(Boolean).map(optionValue).concat(values);
+    // Settings that only matter with another one moved: the park's one-trade-per-day needs a fund to hold while out.
+    const extra = p.id === 'splitDays' ? { park: 'qqq' } : p.id === 'park' ? {} : {};
+    const base2 = p.id === 'splitDays' ? JSON.stringify(run(st, extra, A94, LAST).log.map(r => [r.held, r.value])) : base;
+    let moved = false;
+    for (const v of order.slice(0, 12)) { if (JSON.stringify(run(st, { ...extra, [p.id]: v }, A94, LAST).log.map(r => [r.held, r.value])) !== base2) { moved = true; break; } }
+    if (!moved) dead.push(p.id);
+  }
+  // #143 holds TQQQ throughout at the paper's settings since 1994 but in 2026: its settings are read with the level at 50%.
+  if (n === 143 && dead.length) {
+    const st2 = strategyOf(143), alive = dead.filter(id => { const p = settingsOf(st2).find(q => q.id === id), D2 = { level: 50 }; const b = JSON.stringify(run(st2, D2, A94, LAST).log.map(r => [r.held, r.value]));
+      return p.options.map(optionValue).filter(v => String(v) !== String(defaultsOf(st2)[id])).slice(0, 12).some(v => JSON.stringify(run(st2, { ...D2, [id]: v }, A94, LAST).log.map(r => [r.held, r.value])) !== b); });
+    ck(`#143: with the level at 50%, every setting moves the run`, alive.length === dead.length, dead.filter(id => !alive.includes(id)).join());
+  } else ck(`#${n}: every setting Fit may move changes the run`, dead.length === 0, dead.join());
+}
+
+// ---- 4. Readings from the prices alone, and the fund held ----
+const S = (f) => data[f];
+const logRet = (px, i) => (i > 0 && px[i] > 0 && px[i - 1] > 0 ? Math.log(px[i] / px[i - 1]) : null);
+const inFund = (r, fund = 'TQQQ') => r.held === fund;
+// A one-close rule (splitDays has nothing to do with a switch to cash): the holding at a row follows that row's reading.
+const followsAll = (log, rule) => log.filter((r, k) => k > 0 && r.reading !== null).every(r => inFund(r) === rule(r));
+{ // #135 downside swing.
+  const q = S('qqq'), log = logs[135], W = 21;
+  const ours = i => { let s = 0; for (let k = i - W + 1; k <= i; k++) { const r = logRet(q, k); if (r === null) return null; if (r < 0) s += r * r; } return Math.sqrt(s / W * 252) * 100; };
+  ck('#135: the downside swing on every row equals the one computed here', log.every(r => close(r.reading, ours(dates.indexOf(r.date)), 1e-7)));
+  ck('#135: TQQQ exactly on the rows the swing is under 15%', followsAll(log, r => r.reading < 15));
+}
+{ // #136 Fed-cycle weeks: known answers around the meeting of 10 December 2025 (trading days 9 Dec to 16 Dec 2025).
+  const log = logs[136], at = d => log.find(r => r.date === d);
+  // 8 December is the 27th trading day after the meeting of 29 October (Thanksgiving closed 27 November): week 5.
+  const want = { '2025-12-08': 5, '2025-12-09': 0, '2025-12-10': 0, '2025-12-15': 0, '2025-12-16': 1, '2025-12-22': 1, '2025-12-23': 2 };
+  const got = Object.fromEntries(Object.keys(want).map(d => [d, at(d) && at(d).reading]));
+  ck('#136: the week around the 10 December 2025 meeting: day before 0, three days after 0, then 1, then 2', Object.keys(want).every(d => got[d] === want[d]), JSON.stringify(got));
+  ck('#136: TQQQ exactly in the even weeks', followsAll(log, r => r.reading % 2 === 0));
+  const s = strategyOf(136), odd = run(s, { weeks: 'odd' }).log;
+  ck('#136: odd weeks hold TQQQ exactly where even weeks hold cash', odd.every((r, k) => k === 0 || log[k].reading === null || (r.held === 'TQQQ') !== (log[k].held === 'TQQQ')));
+}
+{ // #137 Fed direction: the rate change and the last move, from the rate series.
+  const R = data.shortRate, log = logs[137], D = 21, STEP = 0.25;
+  let last = 0; const state = new Map();
+  for (let i = 0; i <= B; i++) { const c = i - D >= 0 && isFinite(R[i]) && isFinite(R[i - D]) ? R[i] - R[i - D] : null; if (c !== null && c >= STEP - 1e-9) last = 1; else if (c !== null && c <= -STEP + 1e-9) last = -1; state.set(dates[i], { c, last }); }
+  ck('#137: the 21-day rate change on every row equals the one computed here', log.every(r => close(r.reading, state.get(r.date).c, 1e-9)));
+  ck('#137: TQQQ exactly while the last move was a cut', log.slice(1).every(r => inFund(r) === (state.get(r.date).last === -1)));
+}
+{ // #138 relative short rate.
+  const R = data.shortRate, log = logs[138], W = 252;
+  const ours = i => { let s = 0; for (let k = i - W + 1; k <= i; k++) { if (!isFinite(R[k])) return null; s += R[k]; } return R[i] - s / W; };
+  ck('#138: the rate less its 252-day average on every row equals the one computed here', log.every(r => close(r.reading, ours(dates.indexOf(r.date)), 1e-7)));
+  ck('#138: TQQQ exactly while it is under 0', followsAll(log, r => r.reading < 0));
+}
+{ // #139 turning points: at each month's last close, the state from the two returns; the fund of that state from the next row on.
+  const q = S('qqq'), log = logs[139], FUNDS = { bull: 'TQQQ', correction: 'QLD', rebound: 'QLD', bear: 'CASH' };
+  const ret = (i, L) => q[i] / q[i - L] - 1, stateAt = i => (ret(i, 252) > 0 ? (ret(i, 42) > 0 ? 'bull' : 'correction') : (ret(i, 42) > 0 ? 'rebound' : 'bear'));
+  const monthEnd = i => dates[i + 1] === undefined || dates[i + 1].slice(0, 7) !== dates[i].slice(0, 7);
+  let state = null, wrongState = 0, wrongHeld = 0, checks = 0;
+  for (let i = 0; i <= B; i++) {
+    if (monthEnd(i) && i >= 252) state = stateAt(i);
+    const r = i >= A ? log[i - A] : null;
+    if (!r || i === A) continue;
+    if (monthEnd(i)) { checks++; if (r.state !== state) wrongState++; }
+    // A two-day switch rests a day in cash: the fund of the state is held from the close after the check at the latest.
+    const prevCheck = monthEnd(i - 1);
+    if (!prevCheck && r.held !== FUNDS[state] && !(r.held === 'CASH')) wrongHeld++;
+  }
+  ck(`#139: the state at each of ${checks} month ends equals the one computed here`, wrongState === 0, wrongState + ' wrong');
+  ck('#139: the fund held is the state\'s (a day in cash while a switch is under way)', wrongHeld === 0, wrongHeld + ' wrong');
+}
+// #140 and #142: turbulence from a covariance built here, on 40 rows spread over 2010-2025.
+{
+  const F = ['qqq', 'spy', 'soxx', 'gld', 'brkb'], W = 504, n = F.length;
+  const x = (k, i) => logRet(S(F[k]), i);
+  const readingsAt = (i) => {
+    const mean = F.map((f, k) => { let s = 0; for (let j = i - W; j < i; j++) s += x(k, j); return s / W; });
+    const C = F.map((f, a) => F.map((g, b) => { let s = 0; for (let j = i - W; j < i; j++) s += (x(a, j) - mean[a]) * (x(b, j) - mean[b]); return s / (W - 1); }));
+    // Inverse by Cholesky: C = L L^T, then solve for d.
+    const L = C.map(r => r.map(() => 0));
+    for (let a = 0; a < n; a++) for (let b = 0; b <= a; b++) { let s = C[a][b]; for (let k = 0; k < b; k++) s -= L[a][k] * L[b][k]; L[a][b] = a === b ? Math.sqrt(s) : s / L[b][b]; }
+    const d = F.map((f, k) => x(k, i) - mean[k]), y = [];
+    for (let a = 0; a < n; a++) { let s = d[a]; for (let k = 0; k < a; k++) s -= L[a][k] * y[k]; y.push(s / L[a][a]); }
+    return { full: y.reduce((s, v) => s + v * v, 0) / n, diag: d.reduce((s, v, k) => s + v * v / C[k][k], 0) / n };
+  };
+  const rows = Array.from({ length: 40 }, (_, k) => A + 30 + Math.floor(k * (B - A - 30) / 40));
+  const avg = (i, M, key) => { let s = 0; for (let k = 0; k < M; k++) s += readingsAt(i - k)[key]; return s / M; };
+  const t = logs[140], c = logs[142];
+  const offT = rows.filter(i => !close(t[i - A].reading, avg(i, 10, 'full'), 1e-6)), offC = rows.filter(i => !close(c[i - A].reading, avg(i, 20, 'full') / avg(i, 20, 'diag'), 1e-6));
+  ck('#140: turbulence (10-day average) on 40 rows equals the one computed here', offT.length === 0, offT.slice(0, 3).map(i => dates[i] + ' ' + t[i - A].reading + ' vs ' + avg(i, 10, 'full')).join(' | '));
+  ck('#142: correlation surprise (20-day averages) on 40 rows equals the one computed here', offC.length === 0, offC.slice(0, 3).map(i => dates[i]).join());
+  ck('#140: TQQQ exactly while turbulence is under 1.5', followsAll(t, r => r.reading < 1.5));
+  ck('#142: TQQQ exactly while the surprise is under 1', followsAll(c, r => r.reading < 1));
+}
+{ // #141 two-state model: a chance, the holding follows it, and the fit grid does not move with the Entry.
+  const log = logs[141];
+  ck('#141: every reading is a chance between 0 and 1', log.every(r => r.reading === null || (r.reading >= 0 && r.reading <= 1)));
+  ck('#141: TQQQ exactly while the calm chance is above 0.5', followsAll(log, r => r.reading > 0.5));
+  ck('#141: calm and stormy both seen since 2010', log.some(r => r.reading > 0.9) && log.some(r => r.reading < 0.1));
+}
+{ // #143 bubble: the run-up from the prices; out only from a close where all three signs hold.
+  const s = strategyOf(143), x = S('soxx'), m = S('spy');
+  const log = run(s, { level: 50 }).log, runUp = i => ((x[i] / x[i - 504] - 1) - (m[i] / m[i - 504] - 1)) * 100;
+  ck('#143: the run-up over SPY on every row equals the one computed here (level 50%)', log.every(r => close(r.reading, runUp(dates.indexOf(r.date)), 1e-7)));
+  const outs = log.filter((r, k) => k > 0 && r.held === 'CASH' && log[k - 1].held === 'TQQQ');
+  const sd = (i, W) => { const r = []; for (let k = i - W + 1; k <= i; k++) r.push(logRet(x, k)); const mu = r.reduce((a, b) => a + b, 0) / W; return Math.sqrt(r.reduce((a, b) => a + (b - mu) ** 2, 0) / W); };
+  const firesAt = r => { const i = dates.indexOf(r.date); return runUp(i) > 50 && (x[i] / x[i - 126] - 1) * 100 > 20 && sd(i, 63) > sd(i, 252); };
+  ck(`#143: each of its ${outs.length} moves out comes at a close with all three signs (level 50%)`, outs.length > 0 && outs.every(firesAt), outs.filter(r => !firesAt(r)).map(r => r.date).join());
+  const y26 = run(s, {}, B, LAST).log, out26 = y26.find(r => r.held === 'CASH'), back = y26.find((r, k) => k > 0 && r.held === 'TQQQ' && y26[k - 1].held === 'CASH');
+  ck('#143: at the paper\'s settings, out on 26 May 2026 and back on 20 November 2026 (the card)', out26 && out26.date === '2026-05-26' && back && back.date === '2026-11-20', JSON.stringify([out26 && out26.date, back && back.date]));
+}
+{ // #144 follow or fade: QQQ's 20-day swing against its 252-day average, and the day's move.
+  const q = S('qqq'), log = logs[144];
+  const vol = i => { const r = []; for (let k = i - 19; k <= i; k++) { const v = logRet(q, k); if (v === null) return null; r.push(v); } const mu = r.reduce((a, b) => a + b, 0) / 20; return Math.sqrt(r.reduce((a, b) => a + (b - mu) ** 2, 0) / 20 * 252) * 100; };
+  const sample = log.filter((r, k) => k % 37 === 1);
+  ck('#144: the 20-day swing on sampled rows equals the one computed here', sample.every(r => close(r.reading, vol(dates.indexOf(r.date)), 1e-6)));
+  const want = r => { const i = dates.indexOf(r.date), move = q[i] / q[i - 1] - 1; if (move === 0) return null; return r.reading > r.level ? move < 0 : move > 0; };
+  ck('#144: TQQQ exactly as the day and the swing say (fade when high, follow when low)', log.slice(1).every(r => { const w = want(r); return w === null || inFund(r) === w; }));
+}
+
+// ---- 5. The Entry moves nothing ----
+for (const n of NS) {
+  const st = strategyOf(n), from = A + 300, other = run(st, {}, from).log, overlap = logs[n].slice(from - A);
+  const diff = other.findIndex((r, k) => r.date !== overlap[k].date || !close(r.reading === undefined ? null : r.reading, overlap[k].reading === undefined ? null : overlap[k].reading, 1e-9));
+  ck(`#${n}: the readings from an Entry 300 days later are the same`, diff < 0, diff < 0 ? '' : other[diff].date);
+}
+
+// ---- 6. The card figures ----
+for (const n of NS) {
+  const log = logs[n], card = page.LIBRARY.find(e => e.n === n);
+  const y = (Date.parse(log[log.length - 1].date) - Date.parse(log[0].date)) / (365.25 * 864e5), cagr = ((Math.pow(log[log.length - 1].value / log[0].value, 1 / y) - 1) * 100).toFixed(1);
+  let pk = 0, f = 0; log.forEach(r => { pk = Math.max(pk, r.value); f = Math.max(f, 1 - r.value / pk); });
+  ck(`#${n}: the card's 2010-2025 figures, ${cagr}% a year and ${(f * 100).toFixed(1)}%`, card.reported.includes(`$100K once: ${cagr}% a year, max drawdown ${(f * 100).toFixed(1)}%`), card.reported.slice(0, 200));
+}
+
+console.log(failures ? `\n${failures} check(s) failed` : 'library bare research: all checks passed');
+process.exit(failures ? 1 : 0);

@@ -8491,6 +8491,449 @@ CODE[106] = withDefaults(CODE[106], { name: "Bare Two-fund ratio switch", defaul
 // #107 read on TQQQ (QLD), drift 0.592% (0.59%), alarm 2% (0.5%): since 3 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
 // 0.02% ("set these defaults").
 CODE[107] = withDefaults(CODE[107], { name: "Bare CUSUM", defaults: { signal: "tqqq", drift: 0.592, threshold: 2, park: "soxl" } });
+// ===== #135-#144 "Bare test - …": rules from published research (the user, 3 December 2026: "surf the web and list most
+// promising 20 candidates for bare strategies, that are genuinely new and don't overlap too much with existing bare
+// strategies, I want to see a genuine edge in them", then of that list: "let's do all strong and medium and #16, remember
+// to start them with bare test, also remember to include options at relevant places, so it's easy to fit them and see").
+// Each at the paper's settings until the user fits it; every fund, window, level and choice is a setting. Intraday
+// momentum (the list's #1) waits for the 3:30 pm prices in the data. The papers are named on each card.
+
+// #135 Downside volatility (Wang and Yan, J. Banking & Finance 2021): in while the signal's downside swing, the root
+// of the mean of its squared down days (up days count as 0) on a yearly scale, is under the level.
+CODE[135] = bareReading({
+  name: BT + "Downside volatility",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {}'s downside swing", "qqq", BT_SIGNAL_OPTIONS, "The fund the rule watches.\nDownside swing: how big its down days are; up days count as 0.\nExample: −2%, +3%, −1%, +2% is a downside swing of 1.1% a day, 18% a year."),
+    btNum("window", "Over (days)", "How many trading days back it looks.\n21 is a month, the paper's window.", "over the last {} days", 21, BT_DAYS),
+    btNum("level", "Is under (%)", "Hold the fund while the downside swing, as a yearly rate, is under this.", "is under {} a year.", 15, btSweep(btSteps(2, 60, 0.5), btSteps(62, 150, 2)), "%")],
+  unit: "%", icon: "activity",
+  panel: '"Downside swing of " + SIG_NAME', readLabel: 'SIG_NAME + " downside swing, " + W + " days"', levelLabel: '"Level"',
+  column: ["Downside swing", "The signal fund's downside swing over the window, a yearly rate in percent: up days count as 0."],
+  setup: `
+    const W = Math.max(2, Math.round(+p.window) || 21), LEVEL = +p.level || 0;
+    // Prefix sums of the squared down-day log returns (up days as 0), and of the days with a return.
+    const dn = new Float64Array(p.endIdx + 2), days = new Float64Array(p.endIdx + 2);
+    for (let i = 0; i <= p.endIdx; i++) {
+      const ok = i > 0 && S[i] > 0 && S[i - 1] > 0, r = ok ? Math.log(S[i] / S[i - 1]) : 0;
+      dn[i + 1] = dn[i] + (r < 0 ? r * r : 0); days[i + 1] = days[i] + (ok ? 1 : 0);
+    }
+    const readingAt = (i) => { const a = i - W + 1; return a >= 1 && days[i + 1] - days[a] === W ? Math.sqrt((dn[i + 1] - dn[a]) / W * 252) * 100 : null; };
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r < LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s downside swing over the last " + W + " days is under " + LEVEL + "% a year.\\nUp days count as 0, so a rise with big up days stays in.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"the downside swing is under " + LEVEL + "%"', outNote: '"the downside swing is at or over " + LEVEL + "%"',
+});
+
+// #136 Fed-cycle weeks (Cieslak, Morse and Vissing-Jorgensen, J. Finance 2019): the trading days around each
+// scheduled FOMC meeting counted in weeks, week 0 the day before the meeting to three days after, week 1 the next
+// five, and so on; in during the even weeks (or the odd ones, as a setting). The meeting days: every scheduled FOMC
+// meeting from 1994 to December 2026, its last day, from the Fed's calendars (federalreserve.gov fomccalendars.htm and
+// fomchistorical<year>.htm, gathered for the calendar study of 2 December 2026), the 30 of 1994-1999 without a statement
+// included. Before 1994 there is no list: no reading, so the out holding. Meetings after December 2026 are to be added.
+const FOMC_MEETINGS = ["1994-02-04", "1994-03-22", "1994-05-17", "1994-07-06", "1994-08-16", "1994-09-27", "1994-11-15", "1994-12-20", "1995-02-01", "1995-03-28", "1995-05-23", "1995-07-06", "1995-08-22", "1995-09-26", "1995-11-15", "1995-12-19", "1996-01-31", "1996-03-26", "1996-05-21", "1996-07-03", "1996-08-20", "1996-09-24", "1996-11-13", "1996-12-17", "1997-02-05", "1997-03-25", "1997-05-20", "1997-07-02", "1997-08-19", "1997-09-30", "1997-11-12", "1997-12-16", "1998-02-04", "1998-03-31", "1998-05-19", "1998-07-01", "1998-08-18", "1998-09-29", "1998-11-17", "1998-12-22", "1999-02-03", "1999-03-30", "1999-05-18", "1999-06-30", "1999-08-24", "1999-10-05", "1999-11-16", "1999-12-21", "2000-02-02", "2000-03-21", "2000-05-16", "2000-06-28", "2000-08-22", "2000-10-03", "2000-11-15", "2000-12-19", "2001-01-31", "2001-03-20", "2001-05-15", "2001-06-27", "2001-08-21", "2001-10-02", "2001-11-06", "2001-12-11", "2002-01-30", "2002-03-19", "2002-05-07", "2002-06-26", "2002-08-13", "2002-09-24", "2002-11-06", "2002-12-10", "2003-01-29", "2003-03-18", "2003-05-06", "2003-06-25", "2003-08-12", "2003-09-16", "2003-10-28", "2003-12-09", "2004-01-28", "2004-03-16", "2004-05-04", "2004-06-30", "2004-08-10", "2004-09-21", "2004-11-10", "2004-12-14", "2005-02-02", "2005-03-22", "2005-05-03", "2005-06-30", "2005-08-09", "2005-09-20", "2005-11-01", "2005-12-13", "2006-01-31", "2006-03-28", "2006-05-10", "2006-06-29", "2006-08-08", "2006-09-20", "2006-10-25", "2006-12-12", "2007-01-31", "2007-03-21", "2007-05-09", "2007-06-28", "2007-08-07", "2007-09-18", "2007-10-31", "2007-12-11", "2008-01-30", "2008-03-18", "2008-04-30", "2008-06-25", "2008-08-05", "2008-09-16", "2008-10-29", "2008-12-16", "2009-01-28", "2009-03-18", "2009-04-29", "2009-06-24", "2009-08-12", "2009-09-23", "2009-11-04", "2009-12-16", "2010-01-27", "2010-03-16", "2010-04-28", "2010-06-23", "2010-08-10", "2010-09-21", "2010-11-03", "2010-12-14", "2011-01-26", "2011-03-15", "2011-04-27", "2011-06-22", "2011-08-09", "2011-09-21", "2011-11-02", "2011-12-13", "2012-01-25", "2012-03-13", "2012-04-25", "2012-06-20", "2012-08-01", "2012-09-13", "2012-10-24", "2012-12-12", "2013-01-30", "2013-03-20", "2013-05-01", "2013-06-19", "2013-07-31", "2013-09-18", "2013-10-30", "2013-12-18", "2014-01-29", "2014-03-19", "2014-04-30", "2014-06-18", "2014-07-30", "2014-09-17", "2014-10-29", "2014-12-17", "2015-01-28", "2015-03-18", "2015-04-29", "2015-06-17", "2015-07-29", "2015-09-17", "2015-10-28", "2015-12-16", "2016-01-27", "2016-03-16", "2016-04-27", "2016-06-15", "2016-07-27", "2016-09-21", "2016-11-02", "2016-12-14", "2017-02-01", "2017-03-15", "2017-05-03", "2017-06-14", "2017-07-26", "2017-09-20", "2017-11-01", "2017-12-13", "2018-01-31", "2018-03-21", "2018-05-02", "2018-06-13", "2018-08-01", "2018-09-26", "2018-11-08", "2018-12-19", "2019-01-30", "2019-03-20", "2019-05-01", "2019-06-19", "2019-07-31", "2019-09-18", "2019-10-30", "2019-12-11", "2020-01-29", "2020-04-29", "2020-06-10", "2020-07-29", "2020-09-16", "2020-11-05", "2020-12-16", "2021-01-27", "2021-03-17", "2021-04-28", "2021-06-16", "2021-07-28", "2021-09-22", "2021-11-03", "2021-12-15", "2022-01-26", "2022-03-16", "2022-05-04", "2022-06-15", "2022-07-27", "2022-09-21", "2022-11-02", "2022-12-14", "2023-02-01", "2023-03-22", "2023-05-03", "2023-06-14", "2023-07-26", "2023-09-20", "2023-11-01", "2023-12-13", "2024-01-31", "2024-03-20", "2024-05-01", "2024-06-12", "2024-07-31", "2024-09-18", "2024-11-07", "2024-12-18", "2025-01-29", "2025-03-19", "2025-05-07", "2025-06-18", "2025-07-30", "2025-09-17", "2025-10-29", "2025-12-10", "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09"];
+CODE[136] = bareReading({
+  name: BT + "Fed-cycle weeks",
+  params: [btFundParam("Hold {}"),
+    btChoice("weeks", "Weeks held", "Week 0: the day before a Fed meeting to three days after. Week 1: the next five trading days, and so on to the next meeting.\nThe paper: stocks earned their whole premium in weeks 0, 2, 4 and 6.", "in the {} weeks of the Fed's meeting cycle.", "even", [{ value: "even", label: "even" }, { value: "odd", label: "odd" }]),
+    btNum("shift", "Week start (days)", "Moves the weeks later (or earlier, below 0) by this many trading days.\n0: week 0 starts the day before the meeting, as the paper counts.", "The weeks start {} trading days from the paper's count.", 0, btSteps(-3, 3, 1))],
+  unit: "num", decimals: 0, icon: "calendar",
+  panel: '"Week of the Fed cycle"', readLabel: '"Week since the Fed meeting"',
+  column: ["Week", "The week of the Fed's meeting cycle at this close: 0 around the meeting, then one more every five trading days."],
+  rest: '"cash"',
+  setup: `
+    const MEETINGS = ${JSON.stringify(FOMC_MEETINGS)}, EVEN = (p.weeks || "even") === "even", SHIFT = Math.round(+p.shift || 0);
+    // The row of each meeting day; days after the data's last row are left out.
+    const meetingRows = MEETINGS.map(d => data.dates.indexOf(d)).filter(k => k >= 0);
+    // The week at row i: from the latest meeting m at or before row i + 1 − SHIFT, floor((i − m + 1 − SHIFT) / 5).
+    const weekAt = new Float64Array(p.endIdx + 1).fill(NaN);
+    for (let i = 0, k = -1; i <= p.endIdx; i++) {
+      while (k + 1 < meetingRows.length && meetingRows[k + 1] <= i + 1 - SHIFT) k++;
+      if (k >= 0) weekAt[i] = Math.floor((i - meetingRows[k] + 1 - SHIFT) / 5);
+    }
+    const readingAt = (i) => (weekAt[i] === weekAt[i] ? weekAt[i] : null);
+    const levelAt = (i) => null;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const w = readingAt(i); inAt[i] = w !== null && (w % 2 === 0) === EVEN ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " in the " + (EVEN ? "even" : "odd") + " weeks of the Fed\'s meeting cycle: week 0 is the day before a meeting to three days after, week 1 the next five trading days.\\nIn the other weeks hold " + OUT_NAME + ". Meetings from 1994 to December 2026; before 1994 there is no reading."',
+  inNote: '(EVEN ? "an even" : "an odd") + " week of the Fed cycle"', outNote: '(EVEN ? "an odd" : "an even") + " week of the Fed cycle"',
+});
+
+// #137 Fed direction (Jensen, Mercer and Johnson, JFE 1996; Conover et al., FAJ 2005): the last move of the Fed's rate,
+// a rise or fall of at least the step over the days set, decides; in after a cut (or a hike, as a setting) until the
+// next move the other way. The rate: data.shortRate, the Fed funds effective rate from 1954.
+CODE[137] = bareReading({
+  name: BT + "Fed direction",
+  params: [btFundParam("Hold {}"),
+    btChoice("after", "After a", "Cut: hold the fund from a fall of the Fed's rate until the next rise.\nHike: the other way round.", "after a Fed rate {}", "cut", [{ value: "cut", label: "cut" }, { value: "hike", label: "hike" }]),
+    btNum("step", "A move is at least (points)", "How far the rate must move to count as a cut or a hike.\nThe Fed moves in steps of 0.25.\nThe daily rate wobbles by a few hundredths, so a small step reads noise.", "of at least {} percentage points", 0.25, btSteps(0.05, 2, 0.05)),
+    btNum("days", "Over (days)", "How many trading days the move is measured over: today's rate against the rate that many days back.", "over {} trading days, until the next move the other way.", 21, BT_DAYS)],
+  unit: "num", decimals: 2, icon: "percent",
+  panel: '"Fed rate move"', readLabel: '"Fed rate change over " + D + " days"', levelLabel: 'AFTER_CUT ? "Cut level" : "Hike level"',
+  column: ["Rate change", "The Fed's rate today less its rate the days set back, in percentage points."],
+  lines: '[{ key: "fedRate", label: "Fed rate", unit: "%", group: "Fed rate", tall: false, linear: true }]',
+  row: `          ...(isFinite(R[i]) ? { fedRate: R[i] } : {}),`,
+  setup: `
+    const R = data.shortRate;
+    if (!R) throw new Error("The rule needs the Fed's rate (data.shortRate)");
+    const STEP = Math.abs(+p.step) || 0.25, D = Math.max(1, Math.round(+p.days) || 21), AFTER_CUT = (p.after || "cut") === "cut";
+    const readingAt = (i) => (i - D >= 0 && isFinite(R[i]) && isFinite(R[i - D]) ? R[i] - R[i - D] : null);
+    const levelAt = (i) => (AFTER_CUT ? -STEP : STEP);
+    // The last move: 1 a hike, -1 a cut, 0 none seen yet.
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0, last = 0; i <= p.endIdx; i++) {
+      const c = readingAt(i);
+      if (c !== null && c >= STEP - 1e-9) last = 1; else if (c !== null && c <= -STEP + 1e-9) last = -1;
+      inAt[i] = last === (AFTER_CUT ? -1 : 1) ? 1 : 0;
+    }`,
+  tip: '"Hold " + FUND_NAME + " from a " + (AFTER_CUT ? "cut" : "hike") + " of the Fed\'s rate, a " + (AFTER_CUT ? "fall" : "rise") + " of at least " + STEP + " points over " + D + " trading days, until the next move the other way.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"the last Fed move was a " + (AFTER_CUT ? "cut" : "hike")', outNote: '"the last Fed move was a " + (AFTER_CUT ? "hike" : "cut") + ", or none yet"',
+});
+
+// #138 Relative short rate (Campbell 1991, Hodrick 1992; Ang and Bekaert, RFS 2007): the Fed's rate less its own
+// average over the window; in while that is under the level.
+CODE[138] = bareReading({
+  name: BT + "Relative short rate",
+  params: [btFundParam("Hold {}"),
+    btNum("window", "Average over (days)", "How many trading days the rate's average covers.\n252 is the paper's 12 months.", "while the Fed's rate less its average over the last {} days", 252, BT_DAYS),
+    btNum("level", "Is under (points)", "Hold the fund while the rate is less than this above its average.\n0: while the rate is under its average.\nAbove 0 leaves room for a small rise.", "is under {} percentage points.", 0, btSteps(-3, 3, 0.05))],
+  unit: "num", decimals: 2, icon: "percent",
+  panel: '"Fed rate against its average"', readLabel: '"Fed rate less its " + W + "-day average"', levelLabel: '"Level"',
+  column: ["Rate gap", "The Fed's rate less its average over the window, in percentage points."],
+  lines: '[{ key: "fedRate", label: "Fed rate", unit: "%", group: "Fed rate", tall: false, linear: true }]',
+  row: `          ...(isFinite(R[i]) ? { fedRate: R[i] } : {}),`,
+  setup: `
+    const R = data.shortRate;
+    if (!R) throw new Error("The rule needs the Fed's rate (data.shortRate)");
+    const W = Math.max(2, Math.round(+p.window) || 252), LEVEL = +p.level || 0;
+    const sum = new Float64Array(p.endIdx + 2), have = new Float64Array(p.endIdx + 2);
+    for (let i = 0; i <= p.endIdx; i++) { const ok = isFinite(R[i]); sum[i + 1] = sum[i] + (ok ? R[i] : 0); have[i + 1] = have[i] + (ok ? 1 : 0); }
+    const readingAt = (i) => { const a = i - W + 1; return a >= 0 && have[i + 1] - have[a] === W ? R[i] - (sum[i + 1] - sum[a]) / W : null; };
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const g = readingAt(i); inAt[i] = g !== null && g < LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while the Fed\'s rate is less than " + LEVEL + " points above its average over the last " + W + " days.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"the rate is under its average + " + LEVEL', outNote: '"the rate is at or over its average + " + LEVEL',
+});
+
+// #139 Momentum turning points (Goulding, Harvey and Mazzoleni, JFE 2023): a slow and a fast return of the signal
+// say one of four states: both up (bull), both down (bear), slow up and fast down (correction), slow down and fast up
+// (rebound); each state holds its own fund.
+const btStateFund = (id, label, tip, text, def) => btChoice(id, label, tip, text, def, BT_OUT_OPTIONS);
+CODE[139] = `{
+  name: "${BT}Momentum turning points",
+  params: [
+${btSignalParam("Read {}'s returns")}
+${btNum("slowDays", "Slow return over (days)", "The slow return: over this many trading days.\n252 is the paper's 12 months.", "over the last {} days (slow)", 252, BT_DAYS)}
+${btNum("fastDays", "Fast return over (days)", "The fast return: over this many trading days.\n42 is the paper's 2 months.", "and {} days (fast).", 42, BT_DAYS)}
+${btStateFund("fundBull", "Both up", "The fund held while both returns are up.", "Both up: hold {}.", "tqqq")}
+${btStateFund("fundCorrection", "Slow up, fast down", "A correction: the slow return is up and the fast one down.\nThe paper: staying in paid in US stocks.", "Slow up, fast down: {}.", "qld")}
+${btStateFund("fundRebound", "Slow down, fast up", "A rebound: the slow return is down and the fast one up.\nThe paper: getting back in paid.", "Slow down, fast up: {}.", "qld")}
+${btStateFund("fundBear", "Both down", "The fund held while both returns are down.", "Both down: {}.", "cash")}
+${btWhenParam("Checked at {}.", "month")}
+    ${mixCostParams("Yearly rate earned on money held in cash.")}
+  ],
+  columns: [
+    { key: "slow", label: "Slow return", tip: "The signal fund's slow return at the last check, in percent." },
+    { key: "fast", label: "Fast return", tip: "The signal fund's fast return at the last check, in percent." },
+    { key: "state", label: "State", tip: "Bull (both up), correction (slow up, fast down), rebound (slow down, fast up) or bear (both down), at the last check." }
+  ],
+  run(data, p) {
+    const log = [], SIG = p.signal || "qqq", S = data[SIG], SIG_NAME = SIG.toUpperCase();
+    if (!S) throw new Error("No prices for " + SIG_NAME + " (data." + SIG + ")");
+    const FUNDS = { bull: p.fundBull || "tqqq", correction: p.fundCorrection || "qld", rebound: p.fundRebound || "qld", bear: p.fundBear || "cash" };
+    for (const state of Object.keys(FUNDS)) if (FUNDS[state] !== "cash" && !data[FUNDS[state]]) throw new Error("No prices for " + FUNDS[state].toUpperCase() + " (data." + FUNDS[state] + ")");
+${BT_MIX_HEAD}
+    const SLOW = Math.max(1, Math.round(+p.slowDays) || 252), FAST = Math.max(1, Math.round(+p.fastDays) || 42);
+    const retAt = (i, L) => (i - L >= 0 && S[i] > 0 && S[i - L] > 0 ? S[i] / S[i - L] - 1 : null);
+    const stateAt = (i) => { const s = retAt(i, SLOW), f = retAt(i, FAST); if (s === null || f === null) return null; return s > 0 ? (f > 0 ? "bull" : "correction") : (f > 0 ? "rebound" : "bear"); };
+    const nameOf = (f) => (f === "cash" ? "cash" : f.toUpperCase());
+    const whyOf = (i, st) => SIG_NAME + " " + pct(retAt(i, SLOW)) + " over " + SLOW + " days and " + pct(retAt(i, FAST)) + " over " + FAST + " at " + WHEN_SAID + ": " + st + ", " + nameOf(FUNDS[st]);
+    let state = null, at = null;
+    for (let j = p.startIdx - 1; j >= 0; j--) if (isCheck(j)) { state = stateAt(j); at = j; break; }
+    let applied = null, waiting = false, pendingKey = null, why = state === null ? "no full slow return yet: in cash" : whyOf(at, state) + " (before the Entry)";
+    for (let i = p.startIdx; i <= p.endIdx; i++) {
+${BT_MIX_DAY_HEAD}
+      let rebalance = false;
+      if (isCheck(i)) { const st = stateAt(i); if (st !== null && st !== state) why = whyOf(i, st); if (st !== null) { state = st; at = i; } }
+      const fund = state === null ? "cash" : FUNDS[state], target = fund === "cash" ? {} : { [fund]: 1 };
+${btMixLoop(`          slow: at === null ? null : retAt(at, SLOW) * 100, fast: at === null ? null : retAt(at, FAST) * 100, state: state,`)}
+    }
+    return { log, holdings, lines: [{ key: "slow", label: SIG_NAME + " " + SLOW + "-day return", unit: "%" }, { key: "fast", label: SIG_NAME + " " + FAST + "-day return", unit: "%" }] };
+  }
+}`;
+
+// The day's unusualness across several funds (Kritzman and Li, FAJ 2010): each day's moves (log returns of prices,
+// changes of rates) against their means and covariance over the W days before it, as a Mahalanobis distance, and the
+// same with the correlations set to 0 (Kinlaw and Turkington, J. Asset Management 2014). Both are divided by the
+// number of series, so a typical day reads about 1. NaN until W full days of every series are there.
+function btTurbulence(series, W, to) {
+  const n = series.length, x = series.map(({ v, rate }) => {
+    const out = new Float64Array(to + 1).fill(NaN);
+    for (let i = 1; i <= to; i++) { const a = v[i - 1], b = v[i]; if (rate ? isFinite(a) && isFinite(b) : a > 0 && b > 0) out[i] = rate ? b - a : Math.log(b / a); }
+    return out;
+  });
+  const full = new Float64Array(to + 1).fill(NaN), diag = new Float64Array(to + 1).fill(NaN);
+  const ok = (i) => { for (let k = 0; k < n; k++) if (!(x[k][i] === x[k][i])) return false; return true; };
+  const s1 = new Float64Array(n), s2 = new Float64Array(n * n);
+  let count = 0;
+  const add = (i, sign) => { for (let a = 0; a < n; a++) { s1[a] += sign * x[a][i]; for (let b = 0; b < n; b++) s2[a * n + b] += sign * x[a][i] * x[b][i]; } count += sign; };
+  const m = new Float64Array(n * 2 * n), d = new Float64Array(n);
+  for (let i = 1; i <= to; i++) {
+    // The window: rows i − W to i − 1, every series there.
+    if (i - 1 >= 1 && ok(i - 1)) add(i - 1, 1);
+    if (i - 1 - W >= 1 && ok(i - 1 - W)) add(i - 1 - W, -1);
+    if (count !== W || !ok(i)) continue;
+    // The covariance, inverted by Gauss-Jordan on [C | I].
+    for (let a = 0; a < n; a++) for (let b = 0; b < 2 * n; b++) m[a * 2 * n + b] = b < n ? (s2[a * n + b] - s1[a] * s1[b] / W) / (W - 1) : (b - n === a ? 1 : 0);
+    let singular = false;
+    for (let c = 0; c < n && !singular; c++) {
+      let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(m[r * 2 * n + c]) > Math.abs(m[piv * 2 * n + c])) piv = r;
+      if (!(Math.abs(m[piv * 2 * n + c]) > 1e-18)) { singular = true; break; }
+      if (piv !== c) for (let b = 0; b < 2 * n; b++) { const t = m[c * 2 * n + b]; m[c * 2 * n + b] = m[piv * 2 * n + b]; m[piv * 2 * n + b] = t; }
+      const inv = 1 / m[c * 2 * n + c]; for (let b = 0; b < 2 * n; b++) m[c * 2 * n + b] *= inv;
+      for (let r = 0; r < n; r++) if (r !== c) { const f = m[r * 2 * n + c]; if (f) for (let b = 0; b < 2 * n; b++) m[r * 2 * n + b] -= f * m[c * 2 * n + b]; }
+    }
+    if (singular) continue;
+    for (let a = 0; a < n; a++) d[a] = x[a][i] - s1[a] / W;
+    let q = 0, qd = 0;
+    for (let a = 0; a < n; a++) { for (let b = 0; b < n; b++) q += d[a] * m[a * 2 * n + n + b] * d[b]; qd += d[a] * d[a] / ((s2[a * n + a] - s1[a] * s1[a] / W) / (W - 1)); }
+    full[i] = q / n; diag[i] = qd / n;
+  }
+  return { full, diag };
+}
+// The series a turbulence rule reads: the funds set, plus the Fed's rate and the Baa spread when that is on.
+const BT_TURB_FUNDS = ["qqq", "spy", "soxx", "gld", "brkb"];
+const btTurbParams = (smoothDef) => [
+  btBool("withRates", "With rates and credit", "Yes: the day's change in the Fed's rate and in the Baa credit spread count too (the spread from 1986).\nNo: the five funds alone.", "With the Fed's rate and the credit spread too: {}.", false),
+  btNum("window", "Normal from (days)", "How many trading days back set what a normal day looks like.\n504 is two years.", "Normal is set by the last {} days,", 504, BT_DAYS.filter(d => d >= 20)),
+  btNum("smooth", "Averaged over (days)", "The reading is the average of this many days.\n1: the day alone.", "and the reading averaged over {} days.", smoothDef, btSteps(1, 60, 1))];
+const BT_TURB_SETUP = `${bareFn(btTurbulence)}
+    const WITH_RATES = p.withRates === true, W = Math.max(20, Math.round(+p.window) || 504), M = Math.max(1, Math.round(+p.smooth) || 1);
+    const names = ${JSON.stringify(BT_TURB_FUNDS)}.concat(WITH_RATES ? ["shortRate", "baaSpread"] : []);
+    for (const k of names) if (!data[k]) throw new Error("The rule needs " + k + " (data." + k + ")");
+    const turb = btTurbulence(names.map(k => ({ v: data[k], rate: k === "shortRate" || k === "baaSpread" })), W, p.endIdx);
+    // The average of the last M days of a daily series; NaN until all M are there. Summed day by day, not from running
+    // totals: a near-singular window (reconstructed series moving in lockstep before 1994) reads astronomically high,
+    // and a running total that carried it would lose every later day to rounding.
+    const avgOf = (arr) => { const out = new Float64Array(p.endIdx + 1).fill(NaN);
+      for (let i = M - 1; i <= p.endIdx; i++) { let s = 0, k = 0; for (; k < M; k++) { const v = arr[i - k]; if (!(v === v)) break; s += v; } if (k === M) out[i] = s / M; }
+      return out; };`;
+
+// #140 Market turbulence: in while the day's unusualness, averaged, is under the level.
+CODE[140] = bareReading({
+  name: BT + "Market turbulence",
+  params: [btFundParam("Hold {}"),
+    btNum("level", "Is under", "Hold the fund while the reading is under this.\nA normal day reads about 1; a crash day 10 or more.", "while the day's unusualness across QQQ, SPY, SOXX, GLD and BRKB is under {}.", 1.5, btSweep(btSteps(0.3, 5, 0.05), btSteps(5.5, 20, 0.5))),
+    ...btTurbParams(10)],
+  unit: "num", decimals: 2, icon: "activity",
+  panel: '"Market turbulence"', readLabel: '"Turbulence, " + M + "-day average"', levelLabel: '"Level"',
+  column: ["Turbulence", "How unusual the day's moves across the funds were against the window's normal: about 1 on a typical day; averaged over the days set."],
+  setup: `${BT_TURB_SETUP}
+    const LEVEL = +p.level || 0, smooth = avgOf(turb.full);
+    const readingAt = (i) => (smooth[i] === smooth[i] ? smooth[i] : null);
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r < LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while the day\'s unusualness across " + names.map(k => k === "shortRate" ? "the Fed rate" : k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + ", averaged over " + M + " days, is under " + LEVEL + ".\\nA normal day reads about 1.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"turbulence is under " + LEVEL', outNote: '"turbulence is at or over " + LEVEL',
+});
+
+// #142 Correlation surprise: the unusualness that comes from the funds moving together in an unusual way, the full
+// reading over the one with correlations set to 0, each averaged over the days set: about 1 when the moves fit the usual
+// correlations.
+CODE[142] = bareReading({
+  name: BT + "Correlation surprise",
+  params: [btFundParam("Hold {}"),
+    btNum("level", "Is under", "Hold the fund while the reading is under this.\n1: the funds move together as usual. Above 1: in an unusual way, whatever the size of the moves.", "while the funds' correlation surprise is under {}.", 1, btSteps(0.3, 4, 0.05)),
+    ...btTurbParams(20)],
+  unit: "num", decimals: 2, icon: "activity",
+  panel: '"Correlation surprise"', readLabel: '"Correlation surprise, " + M + "-day average"', levelLabel: '"Level"',
+  column: ["Correlation surprise", "The day's unusualness across the funds over the same with their correlations set to 0: about 1 when they move together as usual; averaged over the days set."],
+  setup: `${BT_TURB_SETUP}
+    // The two readings each averaged over the days set, then divided: an average of daily ratios leans high, since a
+    // quiet day's small divisor gives a large ratio.
+    const LEVEL = +p.level || 0, fullAvg = avgOf(turb.full), diagAvg = avgOf(turb.diag), smooth = new Float64Array(p.endIdx + 1).fill(NaN);
+    for (let i = 0; i <= p.endIdx; i++) if (diagAvg[i] > 0) smooth[i] = fullAvg[i] / diagAvg[i];
+    const readingAt = (i) => (smooth[i] === smooth[i] ? smooth[i] : null);
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r < LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while the correlation surprise across " + names.map(k => k === "shortRate" ? "the Fed rate" : k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + ", averaged over " + M + " days, is under " + LEVEL + ".\\nAbout 1 when they move together as usual.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"correlation surprise is under " + LEVEL', outNote: '"correlation surprise is at or over " + LEVEL',
+});
+
+// A two-state Gaussian hidden Markov model of daily log returns r[a..b] fitted by EM (Baum-Welch) from a fixed start,
+// so a fit depends on its window alone: both states at the window's mean, deviations 0.7 and 1.5 times its own, staying
+// put 98% and 95% of days. Densities are scaled per day by their larger one, which cancels in the posteriors. Returns
+// the states' means, deviations and moves, and the filtered chance of each state at b.
+function btHmmFit(r, a, b, iters) {
+  const T = b - a + 1;
+  let mean = 0, v = 0;
+  for (let t = a; t <= b; t++) mean += r[t];
+  mean /= T;
+  for (let t = a; t <= b; t++) v += (r[t] - mean) * (r[t] - mean);
+  const sd = Math.sqrt(v / T) || 1e-4;
+  const mu = [mean, mean], sg = [0.7 * sd, 1.5 * sd], A = [[0.98, 0.02], [0.05, 0.95]], pi = [0.5, 0.5];
+  const al = new Float64Array(2 * T), be = new Float64Array(2 * T), c = new Float64Array(T), e = new Float64Array(2 * T);
+  const dens = () => { for (let t = 0; t < T; t++) { const x = r[a + t], l0 = -0.5 * ((x - mu[0]) / sg[0]) ** 2 - Math.log(sg[0]), l1 = -0.5 * ((x - mu[1]) / sg[1]) ** 2 - Math.log(sg[1]), mx = Math.max(l0, l1); e[2 * t] = Math.exp(l0 - mx); e[2 * t + 1] = Math.exp(l1 - mx); } };
+  const forward = () => {
+    for (let t = 0; t < T; t++) {
+      const p0 = t ? al[2 * t - 2] * A[0][0] + al[2 * t - 1] * A[1][0] : pi[0], p1 = t ? al[2 * t - 2] * A[0][1] + al[2 * t - 1] * A[1][1] : pi[1];
+      const w0 = p0 * e[2 * t], w1 = p1 * e[2 * t + 1], s = w0 + w1 || 1e-300;
+      al[2 * t] = w0 / s; al[2 * t + 1] = w1 / s; c[t] = s;
+    }
+  };
+  for (let it = 0; it < iters; it++) {
+    dens(); forward();
+    be[2 * T - 2] = 1; be[2 * T - 1] = 1;
+    for (let t = T - 2; t >= 0; t--) for (let k = 0; k < 2; k++) be[2 * t + k] = (A[k][0] * e[2 * t + 2] * be[2 * t + 2] + A[k][1] * e[2 * t + 3] * be[2 * t + 3]) / c[t + 1];
+    const g = [0, 0], gx = [0, 0], gFrom = [0, 0], xi = [[0, 0], [0, 0]];
+    for (let t = 0; t < T; t++) {
+      const g0 = al[2 * t] * be[2 * t], g1 = al[2 * t + 1] * be[2 * t + 1], s = g0 + g1 || 1e-300, x = r[a + t];
+      g[0] += g0 / s; g[1] += g1 / s; gx[0] += g0 / s * x; gx[1] += g1 / s * x;
+      if (t === 0) { pi[0] = g0 / s; pi[1] = g1 / s; }
+      if (t < T - 1) {
+        gFrom[0] += g0 / s; gFrom[1] += g1 / s;
+        for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) xi[j][k] += al[2 * t + j] * A[j][k] * e[2 * t + 2 + k] * be[2 * t + 2 + k] / c[t + 1];
+      }
+    }
+    for (let k = 0; k < 2; k++) mu[k] = gx[k] / (g[k] || 1e-300);
+    const gv = [0, 0];
+    for (let t = 0; t < T; t++) { const g0 = al[2 * t] * be[2 * t], g1 = al[2 * t + 1] * be[2 * t + 1], s = g0 + g1 || 1e-300, x = r[a + t]; gv[0] += g0 / s * (x - mu[0]) ** 2; gv[1] += g1 / s * (x - mu[1]) ** 2; }
+    for (let k = 0; k < 2; k++) sg[k] = Math.max(1e-4, Math.sqrt(gv[k] / (g[k] || 1e-300)));
+    for (let j = 0; j < 2; j++) { const rowSum = xi[j][0] + xi[j][1] || 1e-300; A[j][0] = xi[j][0] / rowSum; A[j][1] = xi[j][1] / rowSum; }
+  }
+  dens(); forward();
+  return { mu, sg, A, last: [al[2 * T - 2], al[2 * T - 1]] };
+}
+// #141 Two-state regime (Bulla et al., J. Asset Management 2011; Nystrup et al., JPM 2015): refitted at fixed rows
+// (every `refit` rows from the data's first, so a reading does not depend on the Entry), on the last `years` of the
+// signal's daily returns; between refits the calm state's chance is carried day by day with that fit. Calm: the state
+// with the smaller swing. In while the calm chance, averaged over the days set, is above the level.
+CODE[141] = bareReading({
+  name: BT + "Two-state regime",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("while {} is likely in its calm state"),
+    btNum("years", "Fitted on (years)", "How many years of the signal's daily returns each fit reads.", "(two states fitted on its last {} years of daily returns,", 10, btSteps(2, 30, 1)),
+    btNum("refit", "Refitted every (days)", "How often the two states are fitted again, in trading days.\n252 is once a year.", "refitted every {} trading days),", 252, BT_DAYS.filter(d => d >= 21)),
+    btNum("level", "Calm chance above", "Hold the fund while the chance of the calm state is above this.\n0.5: whichever state is likelier.", "with a calm chance above {}", 0.5, btSteps(0.05, 0.95, 0.05)),
+    btNum("smooth", "Averaged over (days)", "The chance is averaged over this many days.\n1: the day alone. 6 in the paper.", "averaged over {} days.", 6, btSteps(1, 30, 1))],
+  unit: "num", decimals: 2, icon: "activity",
+  panel: '"Calm state of " + SIG_NAME', readLabel: '"Chance of the calm state, " + M + "-day average"', levelLabel: '"Level"',
+  column: ["Calm chance", "The chance that the signal fund is in its calm state, from the two-state model fitted on its returns; averaged over the days set."],
+  setup: `${bareFn(btHmmFit)}
+    const YEARS = Math.max(1, Math.round(+p.years) || 10), REFIT = Math.max(1, Math.round(+p.refit) || 252), LEVEL = +p.level || 0, M = Math.max(1, Math.round(+p.smooth) || 1), SPAN = YEARS * 252;
+    const r = new Float64Array(p.endIdx + 1).fill(NaN);
+    for (let i = 1; i <= p.endIdx; i++) if (S[i] > 0 && S[i - 1] > 0) r[i] = Math.log(S[i] / S[i - 1]);
+    // The first row of an unbroken run of returns up to each row.
+    const runFrom = new Int32Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) runFrom[i] = r[i] === r[i] ? (i > 0 && r[i - 1] === r[i - 1] ? runFrom[i - 1] : i) : i + 1;
+    const calm = new Float64Array(p.endIdx + 1).fill(NaN);
+    // Fits only from the last refit row before the warm-up the Entry needs: earlier ones cannot change what it holds.
+    const firstFit = Math.max(0, Math.floor((p.startIdx - M - REFIT) / REFIT) * REFIT);
+    for (let f = firstFit; f <= p.endIdx; f += REFIT) {
+      if (f - SPAN + 1 < runFrom[f]) continue;
+      const fit = btHmmFit(r, f - SPAN + 1, f, 25), ck = fit.sg[0] <= fit.sg[1] ? 0 : 1;
+      let q0 = fit.last[0], q1 = fit.last[1];
+      calm[f] = ck === 0 ? q0 : q1;
+      for (let i = f + 1; i < f + REFIT && i <= p.endIdx; i++) {
+        if (!(r[i] === r[i])) break;
+        const x = r[i], p0 = q0 * fit.A[0][0] + q1 * fit.A[1][0], p1 = q0 * fit.A[0][1] + q1 * fit.A[1][1];
+        const l0 = -0.5 * ((x - fit.mu[0]) / fit.sg[0]) ** 2 - Math.log(fit.sg[0]), l1 = -0.5 * ((x - fit.mu[1]) / fit.sg[1]) ** 2 - Math.log(fit.sg[1]), mx = Math.max(l0, l1);
+        const w0 = p0 * Math.exp(l0 - mx), w1 = p1 * Math.exp(l1 - mx), s = w0 + w1 || 1e-300;
+        q0 = w0 / s; q1 = w1 / s; calm[i] = ck === 0 ? q0 : q1;
+      }
+    }
+    const smooth = new Float64Array(p.endIdx + 1).fill(NaN);
+    for (let i = M - 1; i <= p.endIdx; i++) { let s = 0, ok = true; for (let k = 0; k < M; k++) { const v = calm[i - k]; if (!(v === v)) { ok = false; break; } s += v; } if (ok) smooth[i] = s / M; }
+    const readingAt = (i) => (smooth[i] === smooth[i] ? smooth[i] : null);
+    const levelAt = (i) => LEVEL;
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) { const v = readingAt(i); inAt[i] = v !== null && v > LEVEL ? 1 : 0; }`,
+  tip: '"Hold " + FUND_NAME + " while the chance that " + SIG_NAME + " is in its calm state, averaged over " + M + " days, is above " + LEVEL + ".\\nThe two states are fitted on its last " + YEARS + " years of daily returns, again every " + REFIT + " trading days.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"the calm chance is above " + LEVEL', outNote: '"the calm chance is at or under " + LEVEL',
+});
+
+// #143 Bubble run-up (Greenwood, Shleifer and You, JFE 2019): out once the signal has beaten the market fund by more
+// than the level over the lookback, has risen more than its own level over the recent days, and (as a setting) swings
+// more than over the year; back in after a fall of the drop set from its highest close since, or after the days set.
+CODE[143] = bareReading({
+  name: BT + "Bubble run-up",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("until {}", "soxx", BT_SIGNAL_OPTIONS, "The fund whose run-up is read: an industry against the market, as in the paper."),
+    btChoice("versus", "Against", "The market the run-up is measured against.", "has beaten {}", "spy", BT_SIGNAL_OPTIONS),
+    btNum("lookback", "Over (days)", "How many trading days the run-up covers.\n504 is the paper's two years.", "over the last {} days", 504, BT_DAYS),
+    btNum("level", "By more than (%)", "The run-up: the signal fund's return less the market's over the lookback.\nThe paper: 100% and more, a crash within two years about half the time.", "by more than {}", 100, btSweep(btSteps(10, 300, 5), btSteps(320, 600, 20)), "%"),
+    btNum("accelDays", "Rising over (days)", "The run-up must still be speeding: the signal fund's own return over this many recent days is above the level below.", "and has risen over the last {} days", 126, BT_DAYS),
+    btNum("accelPct", "By more than (%)", "The signal fund's return over those recent days must be above this.", "by more than {}", 20, btSteps(-20, 150, 5), "%"),
+    btBool("volUp", "Swings rising", "Yes: also only while its swings over 63 days are bigger than over 252 days, the paper's third sign.\nNo: the two returns alone.", "with its swings rising: {}.", true),
+    btNum("backDrop", "Back after a fall of (%)", "Back in once the signal fund has fallen this far from its highest close since it went out.\nThe paper calls a 40% fall a crash.", "Back in after a fall of {} from its high since", 40, btSteps(5, 80, 5), "%"),
+    btChoice("backDays", "Or after (days)", "Back in after this many trading days out, fallen or not.\nNever: only the fall brings it back.", "or after {}.", 252, [{ value: 0, label: "never" }].concat(BT_DAYS.map(d => ({ value: d, label: d + " days" }))))],
+  unit: "%", icon: "trending-up",
+  panel: '"Run-up of " + SIG_NAME', readLabel: 'SIG_NAME + " less " + VS_NAME + ", " + L + " days"', levelLabel: '"Level"',
+  column: ["Run-up", "The signal fund's return less the market's over the lookback, in percentage points."],
+  lines: '[{ key: "accel", label: "Return over the recent days", unit: "%" }]',
+  row: `          accel: retPct(S, i, AD),`,
+  setup: `${BT_RETURN_SNIPPET}
+${BT_SUMS_SNIPPET}
+    const VS = p.versus || "spy", V = data[VS], VS_NAME = VS.toUpperCase();
+    if (!V) throw new Error("No prices for " + VS_NAME + " (data." + VS + ")");
+    const L = Math.max(1, Math.round(+p.lookback) || 504), LEVEL = +p.level || 0, AD = Math.max(1, Math.round(+p.accelDays) || 126), ACCEL = +p.accelPct || 0;
+    const VOL_UP = p.volUp !== false, DROP = (+p.backDrop || 40) / 100, BACK_DAYS = Math.max(0, Math.round(+p.backDays) || 0);
+    const sums = btReturnSums(S, p.endIdx), sd = (i, W) => { const w = btWindow(sums, i, W); return w ? w.sd : null; };
+    const readingAt = (i) => { const a = retPct(S, i, L), b = retPct(V, i, L); return a === null || b === null ? null : a - b; };
+    const levelAt = (i) => LEVEL;
+    const fires = (i) => { const run = readingAt(i), acc = retPct(S, i, AD); if (run === null || acc === null || !(run > LEVEL && acc > ACCEL)) return false; if (!VOL_UP) return true; const s63 = sd(i, 63), s252 = sd(i, 252); return s63 !== null && s252 !== null && s63 > s252; };
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0, out = false, since = 0, high = 0; i <= p.endIdx; i++) {
+      if (!out && fires(i)) { out = true; since = 0; high = S[i]; }
+      else if (out) { since++; high = Math.max(high, S[i] || 0); if (S[i] > 0 && S[i] <= high * (1 - DROP) || (BACK_DAYS && since >= BACK_DAYS)) out = false; }
+      inAt[i] = readingAt(i) !== null && !out ? 1 : 0;
+    }`,
+  tip: '"Hold " + FUND_NAME + " until " + SIG_NAME + " has beaten " + VS_NAME + " by more than " + LEVEL + "% over " + L + " days and risen more than " + ACCEL + "% over " + AD + (VOL_UP ? ", with its swings rising" : "") + ".\\nThen hold " + OUT_NAME + " until it falls " + Math.round(DROP * 100) + "% from its high since" + (BACK_DAYS ? ", or for " + BACK_DAYS + " trading days" : "") + "."',
+  inNote: '"no run-up out"', outNote: '"out after a run-up"',
+});
+
+// #144 Volatility follow or fade (LeBaron, J. Business 1992): when the signal swings more than its usual, the next day
+// tends to reverse its move; when it is calmer, to repeat it. At each close: in after a down day when swings are high
+// (fade), after an up day when they are low (follow); each mode a setting.
+CODE[144] = bareReading({
+  name: BT + "Volatility follow or fade",
+  params: [btFundParam("Hold {}"),
+    btSignalParam("as {}'s day says,"),
+    btNum("volDays", "Swing over (days)", "How many trading days the swing covers.", "its swing over the last {} days", 20, BT_DAYS),
+    btNum("avgDays", "Against its average over (days)", "The swing is high when it is above its own average over this many days.", "against its average over {} days.", 252, BT_DAYS),
+    btChoice("highMode", "Swing high", "Fade: in after a down day, out after an up day.\nFollow: the other way round.", "When the swing is high, {} the day,", "fade", [{ value: "fade", label: "fade" }, { value: "follow", label: "follow" }]),
+    btChoice("lowMode", "Swing low", "Follow: in after an up day, out after a down day.\nFade: the other way round.", "when it is low, {} it.", "follow", [{ value: "follow", label: "follow" }, { value: "fade", label: "fade" }])],
+  unit: "%", icon: "activity",
+  panel: 'SIG_NAME + " swing"', readLabel: 'SIG_NAME + " swing, " + VD + " days"', levelLabel: '"Its " + AV + "-day average"',
+  column: ["Swing", "The signal fund's swing over the days set, a yearly rate in percent."],
+  levelColumn: ["Average swing", "That swing's own average over the days set."],
+  lines: '[{ key: "dayMove", label: "Day\'s move", unit: "%" }]',
+  row: `          dayMove: retPct(S, i, 1),`,
+  setup: `${BT_RETURN_SNIPPET}
+${BT_SUMS_SNIPPET}
+    const VD = Math.max(2, Math.round(+p.volDays) || 20), AV = Math.max(2, Math.round(+p.avgDays) || 252);
+    const HIGH_FADE = (p.highMode || "fade") === "fade", LOW_FADE = (p.lowMode || "follow") === "fade";
+    const sums = btReturnSums(S, p.endIdx);
+    const vol = new Float64Array(p.endIdx + 1).fill(NaN);
+    for (let i = 0; i <= p.endIdx; i++) { const w = btWindow(sums, i, VD); if (w) vol[i] = w.sd * Math.sqrt(252) * 100; }
+    const vs = new Float64Array(p.endIdx + 2), vc = new Float64Array(p.endIdx + 2);
+    for (let i = 0; i <= p.endIdx; i++) { const ok = vol[i] === vol[i]; vs[i + 1] = vs[i] + (ok ? vol[i] : 0); vc[i + 1] = vc[i] + (ok ? 1 : 0); }
+    const readingAt = (i) => (vol[i] === vol[i] ? vol[i] : null);
+    const levelAt = (i) => { const a = i - AV + 1; return a >= 0 && vc[i + 1] - vc[a] === AV ? (vs[i + 1] - vs[a]) / AV : null; };
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) {
+      const v = readingAt(i), avg = levelAt(i), move = retPct(S, i, 1);
+      if (v === null || avg === null || move === null || move === 0) { inAt[i] = i > 0 ? inAt[i - 1] : 0; continue; }
+      const fade = v > avg ? HIGH_FADE : LOW_FADE;
+      inAt[i] = (move < 0) === fade ? 1 : 0;
+    }`,
+  tip: '"Hold " + FUND_NAME + " by " + SIG_NAME + "\'s day: when its " + VD + "-day swing is above its " + AV + "-day average, " + (HIGH_FADE ? "in after a down day (fade)" : "in after an up day (follow)") + "; when below, " + (LOW_FADE ? "in after a down day (fade)" : "in after an up day (follow)") + ".\\nOtherwise hold " + OUT_NAME + ". A flat day keeps what it held."',
+  inNote: '"the day and the swing say in"', outNote: '"the day and the swing say out"',
+});
+
 // #108 and #109: Bare Distance from the high and Bare Four-way rotation at the user's picks on the map of Q1 1984 to Q4
 // 2025, each a strategy of its own (29 November 2026: "Put this as a new strategy and call it 84-25 bare distance from
 // high", then "also do the same with this, new strategy, 84-25 same name"). Built on the Bare picks above.
