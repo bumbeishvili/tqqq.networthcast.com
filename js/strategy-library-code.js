@@ -8651,7 +8651,8 @@ CODE[138] = bareReading({
 // ("set this"), four moved: SOXL held (TQQQ) while the rate is more than 1.05 points (0) under its 504-day average (252),
 // QQQ while out (cash). SOXL only after fast cuts: 18 March 2020 to 11 February 2021 and 15 to 29 December 2025; QQQ on
 // 3,782 of 4,025 closes. The map: 32.7% a year, max drawdown 35.1% (22.2%, 69.9%).
-CODE[138] = withDefaults(CODE[138], { name: "Bare - Relative short rate", defaults: { fund: "soxl", window: 504, level: -1.05, park: "qqq" } });
+// Named "Bare - Fed rate against its average" the same day (the user: "general enough but still clear enough").
+CODE[138] = withDefaults(CODE[138], { name: "Bare - Fed rate against its average", defaults: { fund: "soxl", window: 504, level: -1.05, park: "qqq" } });
 
 // #139 Momentum turning points (Goulding, Harvey and Mazzoleni, JFE 2023): a slow and a fast return of the signal
 // say one of four states: both up (bull), both down (bear), slow up and fast down (correction), slow down and fast up

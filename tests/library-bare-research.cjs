@@ -35,7 +35,10 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-libra
 for (const n of NS) {
   const st = strategyOf(n), card = page.LIBRARY.find(e => e.n === n), params = settingsOf(st), D = defaultsOf(st);
   ck(`#${n}: card "${card && card.name}", tag bare, runnable, shown, named as its code`, card && /^Bare (test )?- /.test(card.name) && card.name === st.name && card.tag === 'bare' && card.runnable && !card.hidden);
-  if (card && card.name.startsWith('Bare - ')) ck(`#${n} fitted: its test name is kept as a former name`, (card.formerNames || []).includes('Bare test - ' + card.name.slice('Bare - '.length)), JSON.stringify(card.formerNames));
+  // A fitted entry may be renamed too (#138: "Relative short rate" to "Fed rate against its average"): its names before
+  // stay, the test name first.
+  const RENAMED = { 138: ['Bare test - Relative short rate', 'Bare - Relative short rate'] };
+  if (card && card.name.startsWith('Bare - ')) ck(`#${n} fitted: its names before are kept as former names`, JSON.stringify(card.formerNames) === JSON.stringify(RENAMED[n] || ['Bare test - ' + card.name.slice('Bare - '.length)]), JSON.stringify(card.formerNames));
   const bad = params.filter(p => !p.options.some(o => String(optionValue(o)) === String(D[p.id])));
   ck(`#${n}: every setting's options hold its default`, bad.length === 0, bad.map(p => p.id).join());
   ck(`#${n}: cash interest and trading cost, left alone by Fit`, ['cashRate', 'tradeCost'].every(id => params.some(p => p.id === id && p.fit === false)));

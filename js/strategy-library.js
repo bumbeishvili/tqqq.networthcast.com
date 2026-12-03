@@ -644,7 +644,7 @@ STRATEGY_LIBRARY.push(...[
 // so saved copies still resolve.
 const BARE_TEST_SWITCH = 'A switch between two funds sells at one close and buys at the next.';
 // `was`: the names the entry had before renames, its textbook name first, so saved copies under "Bare test - <first>" or
-// "Bare <any>" still resolve.
+// "<pickPrefix><any>" still resolve.
 // `intro` in place of `row` and `evidence`: a rule from this library's own studies (#115 on), not from the sheet.
 // `hidden`: off the catalog, kept in the list so saved copies and share links still resolve.
 // `through`: the last day of the 2026 figure, 27 November unless the card says otherwise.
@@ -652,7 +652,7 @@ const BARE_TEST_SWITCH = 'A switch between two funds sells at one close and buys
 const bareTestCard = ({ n, name, was, rules, settings, row, evidence, intro, numbers: [cagr, dd, trades, held, y2026], source, pick, hidden, through = '27 November', pickPrefix = 'Bare ' }) => {
   const formerly = [].concat(was || []);
   return {
-  n, name: (pick ? pickPrefix : 'Bare test - ') + name, ...(pick ? { formerNames: ['Bare test - ' + (formerly[0] || name)].concat(formerly.map(w => 'Bare ' + w)) } : {}), tag: 'bare', runnable: true,
+  n, name: (pick ? pickPrefix : 'Bare test - ') + name, ...(pick ? { formerNames: ['Bare test - ' + (formerly[0] || name)].concat(formerly.map(w => pickPrefix + w)) } : {}), tag: 'bare', runnable: true,
   ...(hidden ? { hidden: true } : {}),
   rules: (pick ? pick.rules : rules) + '\n\nAs settings: ' + settings + (pick ? '' : ' ' + BARE_TEST_SWITCH),
   here: '—',
@@ -938,7 +938,9 @@ STRATEGY_LIBRARY.push(...[
     source: 'Stocks did better and steadier after the Fed’s first cut, over 38 years. Bare Short rate reads the rate’s level; this its last move. Since 2010 the rate moved few times: 4 trades.',
     pick: { rules: 'Holds TQQQ from a fall of the Fed funds rate until the next rise; GLD from a rise until the next fall.\nFall or rise: the rate 0.05 points lower (or higher) than 17 trading days before.\nAt 0.05 the rate’s daily drift counts, so most turns come without a Fed decision. Example: January 2010, 0.12% to 0.05% and back to 0.12% with the Fed’s target unchanged.\nChecked: daily, on the rate published the next morning.\nSwitch: sell at one close, buy at the next.',
       reported: 'Since 3 December 2026 the defaults are your pick on the map of 2010–2025 fitted at a 0.1% trading cost and kept at 0.02% here, three settings moved (the paper’s in brackets): a move of at least 0.05 points (0.25) over 17 trading days (21), GLD while out (cash). At 0.05 the effective rate’s daily drift counts as a move: the rule turned 93 times in 2010–2025, mostly with no Fed decision. Your map at 0.1%: 42.4% a year, max drawdown 58.0% (29.3%, 69.9%); with one setting 10% off, at worst 20.8% and 69.9%. Q1 2010 to Q4 2025, $100K once: 43.7% a year, max drawdown 58.0%, 16 December 2024 to 8 April 2025 (29.3%, 69.9%); 2010–17 50.8% (33.3%), 2018–25 36.9% (25.5%); 182 trades (4); TQQQ on 2,215 of 4,025 closes, GLD on 1,719, cash on 91. January to 3 December 2026: +19.0% (+39.4%), TQQQ to 18 September, GLD from 21 September. Before that, the paper’s settings: Jensen, Mercer and Johnson (JFE 1996) and Conover et al. (FAJ 2005). Stocks did better and steadier after the Fed’s first cut, over 38 years.' } },
-  { n: 138, name: 'Relative short rate', intro: BARE_RESEARCH_INTRO('Campbell (1991) and Hodrick (1992), with Ang and Bekaert (RFS 2007)'), through: '2 December', numbers: ['23.0', 69.9, 120, 'in TQQQ on 39% of closes, cash on 61%', '+39.4%'],
+  // Renamed on 3 December 2026 from the paper's term (the user: "make sure name ... it general enough but still clear
+  // enough for it to make sense"); the old names are kept for saved copies.
+  { n: 138, name: 'Fed rate against its average', was: 'Relative short rate', intro: BARE_RESEARCH_INTRO('Campbell (1991) and Hodrick (1992), with Ang and Bekaert (RFS 2007)'), through: '2 December', numbers: ['23.0', 69.9, 120, 'in TQQQ on 39% of closes, cash on 61%', '+39.4%'],
     rules: 'Holds TQQQ while the Fed’s rate is under its own average of the last 252 trading days; cash otherwise.\nChecked: daily, on the rate published the next morning.',
     settings: 'the fund held, the average’s window, the level (−3 to +3 points above the average), the fund held while out, one trade per day, cash interest and trading cost.',
     source: 'The short rate against its 12-month average was the one robust short-term predictor across five countries, with a negative sign; Goyal and Welch (2008) found it weak out of sample.',
