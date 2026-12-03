@@ -6750,7 +6750,10 @@ const BUY_BACK_BASE = CODE[45];
 // drawdown 81.3% (75.5%, 81.3% before). No entry is built from #40's code; the code before (OVER_PARK_BASE) is kept
 // for the tests.
 const OVER_PARK_BASE = CODE[40];
-CODE[40] = withDefaults(OVER_PARK_BASE, { name: "10-25 - Min - Overextension park", defaults: { park: "soxs", window: 234, overPct: 53.5, splitDays: false } });
+// #40 since 3 December 2026: the user's next pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
+// 0.02% ("set this two as default"): the median over 233 closes (234), far above at 53.2% (53.5%); the map 82.2%, 81.3%
+// (81.9%, 81.3%).
+CODE[40] = withDefaults(OVER_PARK_BASE, { name: "10-25 - Min - Overextension park", defaults: { park: "soxs", window: 233, overPct: 53.2, splitDays: false } });
 // #48 and #49 at the user's picks on the map of Q1 2010 to Q4 2025, renamed (28 November 2026: "set these two / first
 // one should be 10-25 extend floor turn / second one should be 10-25 extend buyback turn"; were "NFCI veto + Turnaround
 // Monday" and "Buy-back + Turnaround Monday"). Nothing is built from either code; the codes before (NFCI_TURN_BASE,
@@ -8032,7 +8035,9 @@ CODE[124] = withDefaults(CODE[124], { name: "Bare Rubber band", defaults: { fund
 // #125 since 3 December 2026: the user's pick on the map of 2010-2025 fitted at a 0.1% trading cost and shipped at 0.02%
 // ("set this as default"): 5 sessions (1) after BRKB (SPXL) closes under its lowest of 5 (6) while over its 210-day average
 // (off), BRKB between trades (TQQQ), one close (two days).
-CODE[125] = withDefaults(CODE[125], { name: "Bare Pullback in an up trend", defaults: { fund: "soxl", hold: 5, signal: "brkb", lowDays: 5, trendDays: 210, park: "brkb", splitDays: false } });
+// Since 3 December 2026 the user's next pick on the same map ("set this two as default"): the trend average over 207 days
+// (210); the map 63.8%, 59.0% (63.5%, 59.0%).
+CODE[125] = withDefaults(CODE[125], { name: "Bare Pullback in an up trend", defaults: { fund: "soxl", hold: 5, signal: "brkb", lowDays: 5, trendDays: 207, park: "brkb", splitDays: false } });
 CODE[126] = withDefaults(CODE[126], { name: "Bare Down days in a row", defaults: { fund: "spxl", signal: "sqqq", days: 1, park: "soxl", splitDays: true } });
 
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----

@@ -22,7 +22,8 @@ const ck = (name, ok, detail) => {
   console.log('  FAIL  ' + name + (detail ? '   ' + detail : ''));
 };
 
-const MOVED = { park: 'soxs', window: 234, overPct: 53.5, splitDays: false };
+// The pick since 3 December 2026 (the one of 27 November had 234 closes and 53.5%).
+const MOVED = { park: 'soxs', window: 233, overPct: 53.2, splitDays: false };
 const WAS = { park: 'sqqq', window: 250, overPct: 55, splitDays: true };
 const { dates } = data;
 const START = dates.findIndex(d => d >= '2010-01-04') - 1, END = dates.findIndex(d => d >= '2026-01-01') - 1;
@@ -42,7 +43,13 @@ const firstCloses = (amount) => Object.fromEntries(dates.slice(START + 1, END + 
   ck('the four moved to the pick, the rest kept', wrong.length === 0, wrong.map(id => `${id} ${d[id]}`).join(', '));
   const byId = Object.fromEntries(settingsOf(mine).map(p => [p.id, p]));
   const values = (id) => byId[id].options.map(o => (o && typeof o === 'object' ? o.value : o));
-  ck('every moved value is among its options', Object.keys(MOVED).every(id => values(id).some(v => String(v) === String(MOVED[id]))), Object.keys(MOVED).filter(id => !values(id).some(v => String(v) === String(MOVED[id]))).join());
+  // A number between two of a setting's options counts: the map can pick one (233 closes, 53.2%), and the sidebar's
+  // dropdown shows it in its place (customParamOptionsWithCurrent).
+  const isOption = (id, v) => values(id).some(o => String(o) === String(v)) || (typeof v === 'number' && (() => {
+    const nums = values(id).filter(x => typeof x === 'number');
+    return nums.length > 1 && v > Math.min(...nums) && v < Math.max(...nums);
+  })());
+  ck('every moved value is one of its options, or between two', Object.keys(MOVED).every(id => isOption(id, MOVED[id])), Object.keys(MOVED).filter(id => !isOption(id, MOVED[id])).join());
 }
 
 // ---- 2. The code before at the pick, row for row ----
@@ -59,7 +66,7 @@ const firstCloses = (amount) => Object.fromEntries(dates.slice(START + 1, END + 
   const years = (a, b) => (Date.parse(b) - Date.parse(a)) / (365.25 * 864e5);
   const lump = run(mine).log;
   const perYear = Math.pow(lump[lump.length - 1].value / lump[0].value, 1 / years(lump[0].date, lump[lump.length - 1].date)) - 1;
-  ck('$100K once: 84.5% a year, max drawdown 81.3%', (perYear * 100).toFixed(1) === '84.5' && (fallOf(lump) * 100).toFixed(1) === '81.3', `${(perYear * 100).toFixed(1)}%, ${(fallOf(lump) * 100).toFixed(1)}%`);
+  ck('$100K once: 84.8% a year, max drawdown 81.3%', (perYear * 100).toFixed(1) === '84.8' && (fallOf(lump) * 100).toFixed(1) === '81.3', `${(perYear * 100).toFixed(1)}%, ${(fallOf(lump) * 100).toFixed(1)}%`);
   // The map's rate is the chart's (cfgMoneyWeightedCAGR -> moneyWeightedCAGR in js/metrics.js): the strategy gets each $3K
   // at the month's first close, the rate counts it at the month's last (the page's monthlyData rows).
   const contributions = firstCloses(3000);
@@ -69,7 +76,7 @@ const firstCloses = (amount) => Object.fromEntries(dates.slice(START + 1, END + 
     const rate = moneyWeightedCAGR(80000, 3000, 0, dates[START], dates[END], years(dates[START], dates[END]), final, monthEnds, 80000 + 3000 * Object.keys(contributions).length);
     return `${rate.toFixed(1)}%, ${(fallOf(log) * 100).toFixed(1)}%`;
   };
-  ck('$80K and $3K a month: 85.0% a year money-weighted, max drawdown 81.3%', mapRate(mine) === '85.0%, 81.3%', mapRate(mine));
+  ck('$80K and $3K a month: 85.4% a year money-weighted, max drawdown 81.3%', mapRate(mine) === '85.4%, 81.3%', mapRate(mine));
   ck('the settings before: 75.5% a year, max drawdown 81.3%', mapRate(base) === '75.5%, 81.3%', mapRate(base));
 }
 
@@ -81,7 +88,7 @@ const firstCloses = (amount) => Object.fromEntries(dates.slice(START + 1, END + 
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
   const card = page.LIBRARY.find(e => e.n === 40);
   ck('the card: the new name, the old ones kept for saved copies', card.name === '10-25 - Min - Overextension park' && card.formerNames.includes('Min - Overextension, SQQQ park'), card.name);
-  ck('the card gives the pick\'s rules', /53\.5% above its median of the last 234 closes, switch to SOXS, selling and buying at one close/.test(card.rules) && !/SQQQ/.test(card.rules), card.rules);
+  ck('the card gives the pick\'s rules', /53\.2% above its median of the last 233 closes, switch to SOXS, selling and buying at one close/.test(card.rules) && !/SQQQ/.test(card.rules), card.rules);
 }
 
 console.log(failures ? `${failures} failure(s)` : 'library-overextension-park: all checks pass');
