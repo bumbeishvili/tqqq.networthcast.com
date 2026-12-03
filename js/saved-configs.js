@@ -2646,7 +2646,7 @@ function panelResetParams(type) {
   return Object.assign(strategyDefaultParams(type, savedConfigInPanel(type)), Object.fromEntries(Object.keys(now).filter(id => frozen.has(id)).map(id => [id, now[id]])));
 }
 function resetPanelToDefaults(type) {
-  delete _fitNotes['panel:' + type];
+  setFitNoteText('panel:' + type, null);
   applyControlParams(type, panelResetParams(type));
   if (typeof saveSliders === 'function') saveSliders();
   if (typeof render === 'function') render();
@@ -2659,7 +2659,7 @@ function resetCustomToDefaults(cfgId) {
   if (!cfg) return;
   const frozen = fitFrozenIds(cfg.id);
   cfg.params = Object.fromEntries(Object.entries(cfg.params || {}).filter(([id]) => frozen.has(id)));
-  delete _fitNotes[cfg.id];
+  delete cfg.fitNote;
   persistSavedConfigs();
   if (typeof render === 'function') render();
 }
@@ -3217,15 +3217,15 @@ function buildNativeSettingsHeaderHtml(type) {
   if (!CONFIG_PARAM_IDS[type]) return '';
   const key = 'panel:' + type;
   const atDefaults = paramsEqual(captureParams(type), panelResetParams(type), type);
-  const note = _fitNotes[key] ? buildFitNoteHtml(_fitNotes[key]) : '';
+  const note = buildFitNoteFor(key);
   return `<div class="strategy-panel-section-label settings-head"><span>Settings</span><span class="settings-actions">`
     + `${FIT_PANELS[type] ? buildFitButtonHtml(key) : ''}`
     + `<button type="button" class="settings-reset-btn" data-sc-reset="${type}"${atDefaults ? ' disabled' : ''}>Reset to default</button>`
     + `</span></div>${note}`;
 }
-// A setting changed by hand replaces the panel's last fit result.
+// A setting changed by hand shows in the panel's note as it is now; the note goes only once every setting is back at its default.
 document.addEventListener('change', (e) => {
-  for (const type of Object.keys(FIT_PANELS)) if ((CONFIG_PARAM_IDS[type] || []).includes(e.target.id)) delete _fitNotes['panel:' + type];
+  for (const type of Object.keys(FIT_PANELS)) if ((CONFIG_PARAM_IDS[type] || []).includes(e.target.id)) dropSpentFitNote('panel:' + type);
 }, true);
 
 // --- Parameters-panel pill list ----------------------------------------
@@ -3612,11 +3612,12 @@ function _cpKeyDown(e) { if (e.key === 'Escape') closeCustomParamPopup(); }
 function _cpDocDown(e) {
   if (_cpOpen && !_cpOpen.popup.contains(e.target) && e.target !== _cpOpen.trigger && !_cpOpen.trigger.contains(e.target)) closeCustomParamPopup();
 }
-// A code strategy's setting set to one of its choices, by hand: kept, the last fit's note dropped, the chart drawn again.
+// A code strategy's setting set to one of its choices, by hand: kept, shown in the map's note as it is now (the note
+// goes once every setting is back at its default), the chart drawn again.
 function setCustomParamOption(cfg, sp, o) {
   cfg.params = cfg.params || {};
   cfg.params[sp.id] = (typeof o.value === 'boolean') ? o.value : String(o.value);
-  delete _fitNotes[cfg.id];
+  dropSpentFitNote(cfg.id);
   persistSavedConfigs();
   if (typeof render === 'function') render();
 }
@@ -3736,9 +3737,59 @@ const FIT_BETWEEN_MAX = 20;   // values tried on each side of a pick, between th
 const FIT_DD_TOL = 0.001;     // the second stage's room over the drawdown found: 0.1 of a point, what the note shows
 const FIT_LIMIT_RETRIES = 3;  // tries at getting past a rest short of the limit (fitSearch)
 const FIT_LIMIT_EASE = 0.05;  // how much each try eases the limit under where the settings stand
-// key (a code strategy's cfg id, or "panel:9sig" / "panel:sma") -> what the map's last Use set
-// { text, changes: [{ label, from, to }] }, until a setting is changed by hand
-const _fitNotes = {};
+// ---- The note the map's Use leaves under Settings ----
+// Kept until "Reset to default" (the user, 2026-12-03: "when I click use from map and then leave window, previous
+// overrides gets hidden, can you make sure they stay indefinitely, even if I refresh, unless reset to default is
+// clicked"). Its first line, the map's numbers at the last Use, is kept with the strategy: a code strategy's
+// cfg.fitNote (saved with it, not put in share links), the 9sig or SMA strategy open in its panel likewise. A panel's
+// base line keeps it in memory: its settings themselves go back to the defaults on a reload (js/init.js restores only
+// the money and the dates), so the note lives as long as they do. The list under it is every setting that differs from
+// its default, read as the settings stand: a second Use adds to it, a setting changed by hand shows as it is now, and
+// nothing drops out. With every setting back at its default there is nothing left to show, and the note goes with it.
+// key: a code strategy's cfg id, or "panel:9sig" / "panel:sma".
+const _panelFitNotes = {};
+// The saved strategy a key's note is kept on, or null for a panel's base line.
+const fitNoteCfg = (key) => (fitIsPanel(key) ? savedConfigInPanel(key.slice(6)) : savedConfigs.find(c => c.id === key)) || null;
+function fitNoteText(key) {
+  const cfg = fitNoteCfg(key);
+  if (cfg) return cfg.fitNote || null;
+  return fitIsPanel(key) ? _panelFitNotes[key] || null : null;
+}
+// text: the map's line to keep, or null to clear the note.
+function setFitNoteText(key, text) {
+  const cfg = fitNoteCfg(key);
+  if (cfg) {
+    if (text) cfg.fitNote = text; else delete cfg.fitNote;
+    persistSavedConfigs();
+  } else if (fitIsPanel(key)) {
+    if (text) _panelFitNotes[key] = text; else delete _panelFitNotes[key];
+  }
+}
+// Every setting of a key that differs from its default, as its dropdown reads: [{ label, from, to }].
+function fitOverridesOf(key) {
+  if (fitIsPanel(key)) {
+    const type = key.slice(6), pf = window.previewFit;
+    if (!pf) return [];
+    const now = captureParams(type), defaults = strategyDefaultParams(type, savedConfigInPanel(type));
+    return pf.settings(type).map(s => document.getElementById(s.id))
+      .filter(el => el && el.id in defaults && String(now[el.id]) !== String(defaults[el.id]))
+      .map(el => ({ label: pf.name(el.id), from: selectOptionText(el, defaults[el.id]), to: selectOptionText(el, now[el.id]) }));
+  }
+  const cfg = savedConfigs.find(c => c.id === key);
+  if (!cfg) return [];
+  const schema = getCustomSchema(cfg), defaultOf = sp => coerceCustomVal(sp, sp.default);
+  return schema.filter(sp => sp && sp.id != null && String(customParamValue(cfg, sp)) !== String(defaultOf(sp)))
+    .map(sp => ({ label: fitLabel(schema, sp), from: customOptionLabel(sp, defaultOf(sp)), to: customOptionLabel(sp, customParamValue(cfg, sp)) }));
+}
+// After a setting is changed by hand: the note stays unless every setting is back at its default.
+function dropSpentFitNote(key) {
+  if (fitNoteText(key) && !fitOverridesOf(key).length) setFitNoteText(key, null);
+}
+// The note under a key's Settings, or '' when there is none.
+function buildFitNoteFor(key) {
+  const text = fitNoteText(key), changes = text ? fitOverridesOf(key) : [];
+  return changes.length ? buildFitNoteHtml({ text, changes }) : '';
+}
 
 // ---- Fit: frozen settings ----
 // The user (2026-11-23): "I want to be able to select parameters that can be frozen, so inside each
@@ -4567,7 +4618,6 @@ function nativeFitJob(type, free, period) {
   const base = pf.base(type, period), cur = {};
   selects.forEach(el => { cur[el.id] = el.value; });
   const optionsOf = (el) => Array.from(el.options).filter(o => !o.disabled).map(o => o.value);
-  const optionText = (el, v) => { const o = Array.from(el.options).find(x => x.value === String(v)); return o ? o.textContent.trim() : String(v); };
   // A panel setting that belongs to a rule (pf.needs) shows while that rule's setting is not off; a frozen one is read off the page.
   const ruleOn = (id, values) => { const rule = pf.needs(id); return !rule || String(rule in values ? values[rule] : document.getElementById(rule).value) !== String(pf.off(rule)); };
   // The stamp leaves the free settings' own values out of account (each read at its first option), so a fit's change keeps the store.
@@ -4577,10 +4627,10 @@ function nativeFitJob(type, free, period) {
   const store = fitRunStore(key, [pf.stamp(type, base, Object.fromEntries(selects.map(el => [el.id, optionsOf(el)[0]]))), ids.join(','), _customDataVersion].join('|'), ids);
   return {
     key, cur, store,
-    settings: pf.settings(type).map(s => document.getElementById(s.id)).filter(Boolean).map(el => ({ id: el.id, name: pf.name(el.id), now: el.value, text: v => optionText(el, v) })),
+    settings: pf.settings(type).map(s => document.getElementById(s.id)).filter(Boolean).map(el => ({ id: el.id, name: pf.name(el.id), now: el.value, text: v => selectOptionText(el, v) })),
     // A select's value can be in another unit than its text ("1 quarter" is 3 months), so a round fit goes by the text.
     space: selects.map(el => ({ id: el.id, label: pf.name(el.id), values: optionsOf(el),
-      between: () => [], text: v => optionText(el, v), number: v => fitShownNumber(optionText(el, v)),
+      between: () => [], text: v => selectOptionText(el, v), number: v => fitShownNumber(selectOptionText(el, v)),
       off: pf.off(el.id), shown: values => ruleOn(el.id, values) })),
     cagrOf: period ? fitCagrOfBase(base) : f => window._mwCagrOfFinal(f),
     apply: (values) => {
@@ -4640,9 +4690,12 @@ function fitLabel(schema, sp) {
   const name = String(sp.label || sp.id).replace(/\s*\([^()]*\)\s*$/, '');
   return section ? `${section} · ${name}` : name;
 }
+// A select's option text for a value, or the value itself when no option has it.
+function selectOptionText(el, v) {
+  const o = Array.from(el.options).find(x => x.value === String(v));
+  return o ? o.textContent.trim() : String(v);
+}
 // Each changed setting, old → new, as its dropdown reads (the user: "a quick summary of what changed").
-const fitChangesOf = (space, from, to) => space.filter(s => String(to[s.id]) !== String(from[s.id]))
-  .map(s => ({ label: s.label, from: s.text(from[s.id]), to: s.text(to[s.id]) }));
 const buildFitChangesHtml = (changes) => changes.length
   ? `<ul class="fit-changes">${changes.map(c => `<li>${_escHtml(c.label)}: ${_escHtml(c.from)} → <b>${_escHtml(c.to)}</b></li>`).join('')}</ul>` : '';
 // The result under Settings: what moved, then each changed setting.
@@ -5007,7 +5060,7 @@ function renderCustomPanelBody(cfgId) {
     // "Reset to default" leaves a frozen setting as it is, so it has nothing to do while every other one is at its default.
     const frozen = fitFrozenIds(cfg.id);
     const atDefaults = schema.every(sp => sp.id == null || frozen.has(sp.id) || String(customParamValue(cfg, sp)) === String(coerceCustomVal(sp, sp.default)));
-    const fitNote = _fitNotes[cfg.id] ? buildFitNoteHtml(_fitNotes[cfg.id]) : '';
+    const fitNote = buildFitNoteFor(cfg.id);
     html += `<div class="strategy-panel-section-label settings-head" style="margin-top:14px"><span>Settings</span>`
       + `<span class="settings-actions">${buildFitButtonHtml(cfg.id)}`
       + `<button type="button" class="settings-reset-btn" data-custom-reset="${_escHtml(cfg.id)}"${atDefaults ? ' disabled' : ''}>Reset to default</button></span></div>${fitNote}${controls}`;

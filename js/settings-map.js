@@ -806,15 +806,16 @@ function mapShownDot(map) {
 }
 // The shown set put on the strategy, with a note under Settings as a fit leaves one (the user, 2026-11-26, of Use with
 // the best shown and no dot clicked: "this happens when I click use, but If I select green and then click it works").
+// The note's line is kept with the strategy until Reset to default, and lists every setting off its default
+// (setFitNoteText, fitOverridesOf in js/saved-configs.js).
 function useMapDot(map) {
   const { job } = map, dot = mapShownDot(map), now = mapNowDot(map);
   const changed = job.space.filter(s => String(dot.values[s.id]) !== String(job.cur[s.id]));
   if (!changed.length) return;
   const one = (text, was) => (was ? was + ' → ' : '') + text;
   const moved = `CAGR ${one(fitCagrText(job.cagrOf, dot.r), now && fitCagrText(job.cagrOf, now.r))}, max drawdown ${one(fitDdText(dot.r), now && fitDdText(now.r))}`;
-  _fitNotes[job.key] = { text: `${fitYearsNote(map.years)}From the map: ${changed.length} setting${changed.length > 1 ? 's' : ''} changed. ${moved}.${dot.flat ? ' ' + mapWorstText(job, dot) : ''}`,
-    changes: fitChangesOf(job.space, job.cur, dot.values) };
   job.apply(dot.values, changed);
+  setFitNoteText(job.key, `${fitYearsNote(map.years)}From the map: ${changed.length} setting${changed.length > 1 ? 's' : ''} changed. ${moved}.${dot.flat ? ' ' + mapWorstText(job, dot) : ''}`);
   closeMapWindow();
   render();
 }
