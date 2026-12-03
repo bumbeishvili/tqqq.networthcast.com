@@ -81,7 +81,9 @@ const weekday = date => new Date(date + 'T12:00:00Z').getUTCDay();
   ck('the map of 3 December, $100K once at 0.1% a trade: 173.7%, 48.0%', mapLump(MOVED) === '173.7%, 48.0%', mapLump(MOVED));
   ck('and at the settings of 1 December: 121.6%, 69.8%', mapLump(FIRST) === '121.6%, 69.8%', mapLump(FIRST));
   ck('the settings of 1 December with that map\'s money: 133.8%, 69.7%', mapNumbers(base, FIRST) === '133.8%, 69.7%', mapNumbers(base, FIRST));
-  ck('#78 with the five edits only: 61.8%, 73.7%, that map note\'s "before"', mapNumbers(base, EDITS) === '61.8%, 73.7%', mapNumbers(base, EDITS));
+  // #78 as it stood then: its down trend moved on 3 December 2026 (-0.5% over a 28-day median; -3% over 27 days before).
+  const EDITS_THEN = { ...EDITS, trendUnder: -3, trendDays: 27 };
+  ck('#78 with the five edits only: 61.8%, 73.7%, that map note\'s "before"', mapNumbers(base, EDITS_THEN) === '61.8%, 73.7%', mapNumbers(base, EDITS_THEN));
   const lump = run(mine, {}), lumpText = ((Math.pow(lump[lump.length - 1].value / lump[0].value, 1 / years) - 1) * 100).toFixed(1) + '%, ' + fallOf(lump).toFixed(1) + '%';
   ck('$100K once at its defaults: 188.1%, 47.0%', lumpText === '188.1%, 47.0%', lumpText);
 }

@@ -6813,10 +6813,15 @@ CODE[45] = withDefaults(BUY_BACK_BASE, { name: "10-25 - Stretch buy-back", defau
 //   weekend (one day). 72.9% a year, max drawdown 69.5% (62.3%, 99.6%; the map: 73.3%, 69.5% and 62.8%, 99.6%). Its
 //   tips are #72's plain ones.
 const BUY_BACK_TURN_84_25 = "84-25 - Extend buy-back turn", MIN_LATE_WEEK_84_25 = "84-25 - Min - late-week SQQQ";
+// #77 at the user's next pick on the map of 1984-2025, 3 December 2026 ("set these defaults"), run at $100K once and
+// 0.1% a trade, shipped at 0.02%: out over 54.4% (54.5%). The map: 80.6% a year (80.1%), max drawdown 64.3% (64.3%).
 CODE[77] = withDefaults(CODE[49], { name: BUY_BACK_TURN_84_25, defaults: {
-  window: 243, overPct: 54.5, park: "psq", exitPct: 10, confirmDays: 3, dipReentry: 10, bbPct: -27.5, sliceStop: 11.5, sliceCap: 57, bigRise: 9.5, bigDrop: 23.5 } });
+  window: 243, overPct: 54.4, park: "psq", exitPct: 10, confirmDays: 3, dipReentry: 10, bbPct: -27.5, sliceStop: 11.5, sliceCap: 57, bigRise: 9.5, bigDrop: 23.5 } });
+// #78 at the user's next pick on the same map, 3 December 2026 ("set these defaults"), run at $100K once and 0.1% a trade,
+// shipped at 0.02%: the down trend under the 28-day median (27) or less than 0.5% over it (3%). The map: 57.7% a year
+// (57.6%), max drawdown 69.8% (70.9%). #134 is built from #78 and names both, so it keeps its own.
 CODE[78] = withDefaults(CODE[72], { name: MIN_LATE_WEEK_84_25, defaults: {
-  trendFund: "qld", trendUnder: -3, trendDays: 27, fund: "qld", rsiDays: 6, rsiLevel: 38, lagFund: "gld", lagBy: 3.5, lagHold: "weekend" } });
+  trendFund: "qld", trendUnder: -0.5, trendDays: 28, fund: "qld", rsiDays: 6, rsiLevel: 38, lagFund: "gld", lagBy: 3.5, lagHold: "weekend" } });
 // #134: the user's copy of #78 at their pick on the map of Q1 2010 to Q4 2025 (1 December 2026: "set this as new
 // strategy, call it min-late week soxs"). Fourteen moved from #78: SOXL held, the down trend and the RSI read on it
 // (QLD, QLD, QQQ), SOXS in the days out (SQQQ), the lag compared with TQQQ (QLD); the map's nine: the down trend 8% or
@@ -6857,9 +6862,12 @@ CODE[79] = withDefaults(CODE[41], { name: "84-25 - Min - Overextension + crash e
 // 57.5% (100.8%, 57.5%). The re-entry line sits under the floor (and under the deep buy), so a break buys back after 14
 // closes at almost any lead; while the lead stays under the floor it sells again at the next close (the card's note gives
 // the counts).
+// The user's next pick on the same map, 3 December 2026 ("set these defaults"), run at $100K once and 0.1% a trade, shipped
+// at 0.02%: the start over ±78 (77), the overextended line 63.5% (59.5%), the credit veto 0.15 (1.15). The map: 108.8% a
+// year (117.4%), max drawdown 60.0% (77.5%): less return for a smaller fall.
 CODE[80] = withDefaults(CODE[50], { name: "84-25 - TQQQ-QQQ floor turns", defaults: {
-  lookbackDays: 559, startAvgDays: 77, topLead: 107, topDays: 10, backLead: 31, floorLead: -6, floorBackDays: 108, floorBackOver: 0.5, floorBackCloses: 7,
-  reentryLead: -60, reentryCloses: 14, deepLead: -57, overPct: 59.5, overWindow: 237, sqqqMaxDays: 18, deepGuard: 19, nfciVeto: 1.15, bigRise: 14.5, bigDrop: 20.5,
+  lookbackDays: 559, startAvgDays: 78, topLead: 107, topDays: 10, backLead: 31, floorLead: -6, floorBackDays: 108, floorBackOver: 0.5, floorBackCloses: 7,
+  reentryLead: -60, reentryCloses: 14, deepLead: -57, overPct: 63.5, overWindow: 237, sqqqMaxDays: 18, deepGuard: 19, nfciVeto: 0.15, bigRise: 14.5, bigDrop: 20.5,
   splitDays: true, runUpSignal: "qld", runUpLevel: 44.5, runUpNear: 175, runUpFar: 325 } });
 // #81, #82 and #83: #44, #48 and #45 at the user's picks on the map of Q1 1984 to Q4 2025 (28 November 2026: "set these
 // defaults for three new strategies, but start with 84-25 like with others"). No tip quotes a default.
@@ -6879,8 +6887,12 @@ CODE[80] = withDefaults(CODE[50], { name: "84-25 - TQQQ-QQQ floor turns", defaul
 //   the drawdown's 0.2).
 CODE[81] = withDefaults(CODE[44], { name: "84-25 - NFCI, overextend, crash", defaults: {
   window: 340, overPct: 74.5, park: "psq", exitPct: -25, crashAsset: "qid", slopeGate: 37, belowGate: 74, nfciTh: 0.26, splitDays: false } });
+// #82 at the user's next pick on the same map, 3 December 2026 ("set these defaults"), run at $100K once and 0.1% a trade,
+// shipped at 0.02%: out over 85% (80%) into BRKB (QID); the crash exit into BRKB (cash) after 17 closes under (22); the
+// credit veto 0.22 (0.24); Big days in after a 18.5% fall (23%). The map: 58.0% a year (60.8%), max drawdown 61.4%
+// (74.1%).
 CODE[82] = withDefaults(CODE[48], { name: "84-25 - Extend floor turn", defaults: {
-  stat: "median", window: 214, overPct: 85, park: "qid", crashStat: "rsi", crashWindow: 50, exitPct: 9, belowGate: 22, nfciTh: 0.24, bigRise: 10.5, bigDrop: 23 } });
+  stat: "median", window: 214, overPct: 80, park: "brkb", crashStat: "rsi", crashWindow: 50, exitPct: 9, crashAsset: "brkb", belowGate: 17, nfciTh: 0.22, bigRise: 10.5, bigDrop: 18.5 } });
 CODE[83] = withDefaults(CODE[45], { name: "84-25 - Stretch buy-back", defaults: {
   window: 243, overPct: 54.5, park: "psq", exitPct: 10, confirmDays: 9, dipReentry: 51, bbPct: -33, sliceStop: 7 } });
 
@@ -8773,7 +8785,14 @@ const SMA_LIBRARY = {
   // $80K and $3K a month 110.7% a year, max drawdown 49.0% (79.6%, 74.0% before; the map: 111.9%, 49.0% and 79.8%, 74.0%).
   33: ["10-25 - SMA · max return", {"fund": "qid", "signal": "spy", "window": 360, "entryBuf": 5, "exitBuf": 14, "confirmBuy": 4, "confirmSell": 13, "settleDays": 5, "rsiSellWindow": 2, "rsiSell": 23, "rsiBuyWindow": 3, "rsiBuy": 24, "outAsset": "soxl", "cashRate": 0, "easeIn": 252, "easeOut": 0, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 41, "brakeWindow": 480}],
   34: ["10-25 - SMA · min drawdown", {"fund": "tqqq", "signal": "qqq", "window": 30, "entryBuf": 0.1, "exitBuf": 3.5, "confirmBuy": 3, "confirmSell": 10, "settleDays": 1, "rsiSellWindow": 4, "rsiSell": 65, "rsiBuyWindow": 17, "rsiBuy": 65, "outAsset": "sso", "cashRate": 0, "easeIn": 7, "easeOut": 42, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 35, "brakeWindow": 270}],
-  35: ["84-25 - SMA", {"fund": "spy", "signal": "qqq", "window": 30, "entryBuf": 13, "exitBuf": 12, "confirmBuy": 0, "confirmSell": 10, "settleDays": 5, "rsiSellWindow": 6, "rsiSell": 80, "rsiBuyWindow": 16, "rsiBuy": 70, "outAsset": "tqqq", "cashRate": 0, "easeIn": 7, "easeOut": 25, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 30, "brakeWindow": 270}],
+  // #35 at the user's pick on the map of 1984-2025, 3 December 2026 ("set this as default", "you do what I say please",
+  // then the next pick: "set these defaults"), run at $100K once and 0.1% a trade, shipped at 0.02% (the ones before in
+  // brackets): QID (SPY) on BRKB's (QQQ's) 120-day average (30), in 9.1% over it (13%), out 1% under (12%), after 3 days
+  // in (0) and 39 out (10), 4 days between trades (5); RSI(3) over 31 sells (RSI(6) over 80), RSI(41) under 58.5 to buy
+  // (RSI(16) under 70); cash at 4% (0%); eased in over 96 trading days (7) and out over 147, the "7 months" (25); the
+  // brake on QQQ (SSO) 27% (30%) over its 330-day average (270). The map: 61.6% a year, max drawdown 62.4% (43.6%, 84.4%
+  // at the settings before; the user's copy that morning 57.4%, 62.9%).
+  35: ["84-25 - SMA", {"fund": "qid", "signal": "brkb", "window": 120, "entryBuf": 9.1, "exitBuf": 1, "confirmBuy": 3, "confirmSell": 39, "settleDays": 4, "rsiSellWindow": 3, "rsiSell": 31, "rsiBuyWindow": 41, "rsiBuy": 58.5, "outAsset": "tqqq", "cashRate": 4, "easeIn": 96, "easeOut": 147, "tradeCost": 0.02, "brakeAsset": "qqq", "brakePct": 27, "brakeWindow": 330}],
   36: ["SMA · min drawdown 1990–2025", {"fund": "tqqq", "signal": "spxl", "window": 220, "entryBuf": 0, "exitBuf": 5, "confirmBuy": 0, "confirmSell": 10, "settleDays": 0, "rsiSellWindow": 2, "rsiSell": 15, "rsiBuyWindow": 8, "rsiBuy": 45, "outAsset": "cash", "cashRate": 0, "easeIn": 4, "easeOut": 12, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 30, "brakeWindow": 270}],
   37: ["SMA · max return 1953–2025", {"fund": "tqqq", "signal": "spxl", "window": 20, "entryBuf": 0.4, "exitBuf": 0.4, "confirmBuy": 0, "confirmSell": 0, "settleDays": 0, "rsiSellWindow": 12, "rsiSell": 80, "rsiBuyWindow": 17, "rsiBuy": 0, "outAsset": "spy", "cashRate": 0, "easeIn": 1, "easeOut": 6, "tradeCost": 0.02, "brakeAsset": "qld", "brakePct": 35, "brakeWindow": 300}],
   38: ["SMA · min drawdown 1953–2025", {"fund": "qld", "signal": "spxl", "window": 20, "entryBuf": 0.5, "exitBuf": 0.3, "confirmBuy": 0, "confirmSell": 0, "settleDays": 1, "rsiSellWindow": 8, "rsiSell": 85, "rsiBuyWindow": 25, "rsiBuy": 75, "outAsset": "cash", "cashRate": 0, "easeIn": 0, "easeOut": 5, "tradeCost": 0.02, "brakeAsset": "qqq", "brakePct": 20, "brakeWindow": 250}]
