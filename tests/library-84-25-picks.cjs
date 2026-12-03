@@ -143,9 +143,9 @@ const PICKS = [
   // #118 has moved since (its pick of 2 December 2026): #128 is #118 as it stood on 29 November (`fromAt`) with these four.
   { n: 128, from: 118, name: '84-25 - Bare Down-trend late week', fromName: 'Bare Down-trend late week', tips: [],
     fromAt: { fund: 'soxl', sessions: '345', signal: 'qid', days: 2, stat: 'mean', park: 'soxs', splitDays: false },
-    moved: { fund: 'qld', sessions: '51', signal: 'soxl', park: 'qid' },
-    map: '48.8%, 81.7%', before: '28.7%, 99.7%', lump: '49.1%, 81.7%', since2010: '26.3%, 63.8%',
-    rules: [/Holds QLD, and QID for Friday and Monday sessions after SOXL closed under its 2-day average/] },
+    moved: { fund: 'brkb', sessions: '1', signal: 'qld', days: 3, stat: 'median', park: 'qid' },   // the pick of 3 December 2026
+    map: '26.5%, 40.6%', before: '28.7%, 99.7%', lump: '27.6%, 40.6%', since2010: '13.2%, 34.9%',
+    rules: [/Holds BRKB, and QID for Monday sessions after QLD closed under its 3-day median/] },
   // #129-#131: #65, #117 and #125 at the user's picks on the same map ("set new 84-25 strategy with this", "also set these
   // two for 84-25 version").
   { n: 129, from: 65, name: '84-25 - Bare floor', fromName: 'Bare floor', tips: [],

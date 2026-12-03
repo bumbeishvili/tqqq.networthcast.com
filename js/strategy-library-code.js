@@ -8973,7 +8973,10 @@ CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signa
 CODE[127] = withDefaults(CODE[123], { name: "84-25 - Bare Williams %R dip", defaults: { signal: "spy", days: 10, buyUnder: -93, sellOver: -80, sellOnHigh: true, park: "brkb", splitDays: false } });
 // It names every setting #118's picks have moved, so a new pick of #118 leaves it as it is (#118's of 2 December 2026
 // moved the line, its kind and one trade per day).
-CODE[128] = withDefaults(CODE[118], { name: "84-25 - Bare Down-trend late week", defaults: { fund: "qld", sessions: "51", signal: "soxl", days: 2, stat: "mean", park: "qid", splitDays: false } });
+// #128 since the user's next pick on that map, 3 December 2026 ("set these defaults"), run at $100K once and 0.1% a trade,
+// shipped at 0.02%: BRKB held (QLD), out on Mondays (Fridays and Mondays) after QLD (SOXL) closed under its 3-day (2)
+// median (average), QID while out as before. The map: 21.4% a year (32.9%), max drawdown 43.9% (84.0%).
+CODE[128] = withDefaults(CODE[118], { name: "84-25 - Bare Down-trend late week", defaults: { fund: "brkb", sessions: "1", signal: "qld", days: 3, stat: "median", park: "qid", splitDays: false } });
 // #129, #130 and #131: #65, #117 and #125 at the user's picks on the same map, strategies of their own (29 November 2026:
 // "set new 84-25 strategy with this", then "also set these two for 84-25 version"). #129: the start price averaged over
 // ±127 days (51), the floor at -30% (5%), back within 20 days after 2 closes (4) 1 point over (2), re-entry after 12
