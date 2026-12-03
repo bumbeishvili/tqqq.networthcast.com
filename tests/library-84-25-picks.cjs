@@ -119,27 +119,27 @@ const PICKS = [
   // #95 moved on 2 December 2026 (cash, TQQQ, 17.2%); #109 was made from it at PSQ, SOXL and 17% (`fromAt`).
   { n: 109, from: 95, name: '84-25 - Bare Four-way rotation', fromName: 'Bare Four-way rotation', tips: [],
     fromAt: { hold2: 'psq', hold3: 'soxl', level: 17 },
-    moved: { lookback: 210, sig1: 'sso', sig2: 'spy', sig3: 'qld', hold3: 'soxx', hold4: 'spxl', level: -18.5, park: 'soxx', when: 'week', splitDays: true },
-    map: '39.2%, 51.6%', before: '29.7%, 99.8%', lump: '38.3%, 51.6%', since2010: '32.1%, 51.2%',
-    rules: [/SSO, SPY, QLD and QQQ .* 210 days/, /TQQQ while SSO leads, PSQ while SPY leads, SOXX while QLD leads, SPXL while QQQ leads/, /SOXX when even the leader is down 18\.5%/] },
+    moved: { lookback: 168, sig1: 'qld', sig2: 'soxl', hold2: 'brkb', sig3: 'qld', hold3: 'soxx', sig4: 'tqqq', hold4: 'brkb', level: -24, park: 'psq', when: 'month' },   // the pick of 3 December 2026
+    map: '37.8%, 48.7%', before: '29.7%, 99.8%', lump: '38.3%, 48.7%', since2010: '28.6%, 48.7%',
+    rules: [/QLD, SOXL, QLD and TQQQ .* 168 days/, /TQQQ while QLD leads, BRKB while SOXL leads, SOXX while QLD leads, BRKB while TQQQ leads/, /PSQ when even the leader is down 24%/] },
   // #99 moved on 2 December 2026 (sell over 0.78, cash); #110 was made from it at 0.8 and GLD (`fromAt`).
   { n: 110, from: 99, name: '84-25 - Bare IBS', fromName: 'Bare IBS', tips: [],
     fromAt: { sellAt: 0.8, park: 'gld' },
-    moved: { signal: 'spy', buyAt: 0.24, sellAt: 0.544, splitDays: true },
-    map: '39.0%, 53.0%', before: '33.3%, 95.7%', lump: '35.1%, 53.1%', since2010: '47.3%, 44.6%',
-    rules: [/Buy SOXL: SPY closes in the bottom 0\.24 of its day’s range/, /SPY closes above 0\.544 of its range, into GLD/, /SPY’s highs and lows, which start in January 1993\. Before them it holds GLD/] },
+    moved: { signal: 'spy', buyAt: 0.24, sellAt: 0.544, park: 'brkb', splitDays: true },   // BRKB since the pick of 3 December 2026
+    map: '44.4%, 51.6%', before: '33.3%, 95.7%', lump: '43.7%, 51.6%', since2010: '37.7%, 47.7%',
+    rules: [/Buy SOXL: SPY closes in the bottom 0\.24 of its day’s range/, /SPY closes above 0\.544 of its range, into BRKB/, /SPY’s highs and lows, which start in January 1993\. Before them it holds BRKB/] },
   // #85's level moved to 21.2 on 2 December 2026; #113 was made from it at 21.5 (`fromAt`).
   { n: 113, from: 85, name: '84-25 - Bare Run-up switch', fromName: 'Bare Run-up switch', tips: [],
     fromAt: { level: 21.5 },
-    moved: { signal: 'sso', count: 4, shortest: 140, longest: 252, level: 27.5, fund: 'qid', park: 'gld', mixed: 'tqqq' },
-    map: '41.0%, 51.6%', before: '27.1%, 99.0%', lump: '38.2%, 54.2%', since2010: '31.2%, 51.6%',
-    rules: [/SSO .* 140, 177, 215 and 252 trading days back/, /27\.5% above all 4: QID/, /Above some: TQQQ/, /Above none: GLD/] },
+    moved: { signal: 'spy', count: 8, shortest: 130, longest: 252, level: 20, fund: 'sqqq', park: 'sqqq', parkCloses: 2, mixed: 'tqqq', splitDays: true },   // the pick of 3 December 2026
+    map: '38.6%, 41.7%', before: '27.1%, 99.0%', lump: '38.1%, 41.7%', since2010: '26.2%, 35.4%',
+    rules: [/SPY .* 130, 147, 165, 182, 200, 217, 235 and 252 trading days back/, /20% above all 8: SQQQ/, /Above some: TQQQ/, /Above none: SQQQ for up to 2 closes/] },
   // #127 and #128: #123 and #118 at the user's picks on the same map (29 November 2026: "let's add those two finished
   // strategies as 84-25 - bare ... their names as new strategies").
   { n: 127, from: 123, name: '84-25 - Bare Williams %R dip', fromName: 'Bare Williams %R dip', tips: [],
-    moved: { signal: 'spy', days: 10, buyUnder: -93, sellOver: -80, park: 'gld', splitDays: false },
-    map: '42.9%, 39.3%', before: '35.6%, 99.5%', lump: '38.9%, 39.3%', since2010: '32.6%, 37.0%',
-    rules: [/Holds GLD, and SOXL from a close with SPY’s 10-day Williams %R under −93/, /a %R over −80 or a close over the day before’s high/] },
+    moved: { signal: 'spy', days: 10, buyUnder: -93, sellOver: -80, park: 'brkb', splitDays: false },   // BRKB since the pick of 3 December 2026
+    map: '50.3%, 43.2%', before: '35.6%, 99.5%', lump: '49.3%, 43.2%', since2010: '31.4%, 42.2%',
+    rules: [/Holds BRKB, and SOXL from a close with SPY’s 10-day Williams %R under −93/, /a %R over −80 or a close over the day before’s high/] },
   // #118 has moved since (its pick of 2 December 2026): #128 is #118 as it stood on 29 November (`fromAt`) with these four.
   { n: 128, from: 118, name: '84-25 - Bare Down-trend late week', fromName: 'Bare Down-trend late week', tips: [],
     fromAt: { fund: 'soxl', sessions: '345', signal: 'qid', days: 2, stat: 'mean', park: 'soxs', splitDays: false },

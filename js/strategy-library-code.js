@@ -8362,7 +8362,11 @@ CODE[112] = withDefaults(CODE[85], { name: "Bare SOXL for a day after SPY run-up
 // #113: #85 at the user's pick on the map of Q1 1984 to Q4 2025, a strategy of its own (the same message): SSO's close
 // against 4 past closes, 140 to 252 trading days back, 27.5%; QID when above all, TQQQ when above some, GLD when above
 // none. The map: 41.3% a year, max drawdown 51.6% (25.9%, 100.0%).
-CODE[113] = withDefaults(CODE[85], { name: "84-25 - Bare Run-up switch", defaults: { signal: "sso", count: 4, shortest: 140, longest: 252, level: 27.5, fund: "qid", park: "gld", mixed: "tqqq", when: "day", splitDays: false } });
+// The user's next pick on that map, 3 December 2026 ("also set these as defaults"), run at $100K once and 0.1% a trade,
+// shipped at 0.02%: SPY (SSO) against 8 closes (4) from 130 days back (140) to 252; over 20% (27.5%) above all: SQQQ
+// (QID); above none: SQQQ (GLD) for up to 2 closes after each switch into it, then cash (as long as the rule says so);
+// a switch over two days (one close). The map: 35.9% a year (34.9%), max drawdown 41.7% (57.8%).
+CODE[113] = withDefaults(CODE[85], { name: "84-25 - Bare Run-up switch", defaults: { signal: "spy", count: 8, shortest: 130, longest: 252, level: 20, fund: "sqqq", park: "sqqq", parkCloses: 2, mixed: "tqqq", when: "day", splitDays: true } });
 // #114: Bare overextension (#26) with the switch into its short fund only at the close of a chosen weekday (the user,
 // 29 November 2026: "let's add rule, as buy sqqq on tuesday close when overextended and make it a dropdown and include
 // any day as an option and I will test myself if it has any edge, create it as overextension copy"). While TQQQ is over
@@ -8501,20 +8505,29 @@ CODE[107] = withDefaults(CODE[107], { name: "Bare CUSUM", defaults: { signal: "t
 // days (90), back within 15.5% (19%), SOXL while out (GLD). The map: 31.9% a year (30.9%), max drawdown 54.2% (58.6%).
 CODE[108] = withDefaults(CODE[88], { name: "84-25 - Bare Distance from the high", defaults: {
   fund: "brkb", signal: "brkb", outPct: 24.5, window: 150, backPct: 15.5, park: "soxl" } });
+// The user's next pick on that map, 3 December 2026 ("also set these as defaults"), run at $100K once and 0.1% a trade,
+// shipped at 0.02%: returns over 168 days (210); QLD (SSO), SOXL (SPY), QLD and TQQQ (QQQ) compared, SOXL's slot holding
+// BRKB (PSQ) and TQQQ's BRKB (SPXL); the leader up more than -24% (-18.5%), else PSQ (SOXX); checked at each month's last
+// close (week's), a switch at one close (two days). QLD is read in two slots: on a tie the first leads, so the second
+// (SOXX) never does. The map: 37.8% a year (36.9%), max drawdown 49.0% (51.7%).
 CODE[109] = withDefaults(CODE[95], { name: "84-25 - Bare Four-way rotation", defaults: {
-  lookback: 210, sig1: "sso", sig2: "spy", hold2: "psq", sig3: "qld", hold3: "soxx", hold4: "spxl", level: -18.5, park: "soxx", when: "week", splitDays: true } });   // hold2 named since #95 moved it (2 December 2026)
+  lookback: 168, sig1: "qld", hold1: "tqqq", sig2: "soxl", hold2: "brkb", sig3: "qld", hold3: "soxx", sig4: "tqqq", hold4: "brkb", level: -24, park: "psq", when: "month", splitDays: false } });
 // #110: Bare IBS at the user's pick on the same map (the same day: "include this for 84-25"): SPY's day range (QQQ's),
 // buy under 0.24 (0.208), sell over 0.54 (0.8), a switch over two days (one close). The screenshot did not show the
 // map's numbers. SPY's highs and lows start on 29 January 1993 (QQQ's in October 1985).
 // Its sell level moved again the same day, on the user's next run of that map ("update this"): 0.544 (0.54); the map:
 // 39.2% a year, max drawdown 53.0% (38.5%, 53.0%).
-CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signal: "spy", buyAt: 0.24, sellAt: 0.544, park: "gld", splitDays: true } });   // park named since #99 moved it (2 December 2026)
+// BRKB between trades (GLD) since the user's pick of 3 December 2026 ("also set these as defaults"; run at $100K once and
+// 0.1% a trade, shipped at 0.02%); the map: 33.8% a year (25.8%), max drawdown 53.2% (55.1%).
+CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signal: "spy", buyAt: 0.24, sellAt: 0.544, park: "brkb", splitDays: true } });
 // #127 and #128: #123 and #118 at the user's picks on the map of Q1 1984 to Q4 2025, strategies of their own (29 November
 // 2026: "let's add those two finished strategies as 84-25 - bare ... their names as new strategies"). #127: SPY's (QQQ's)
 // %R over 10 days (15) under -93 (-51), sold over -80 (-75), GLD between trades (TQQQ), one close (two); the map 43.2% a
 // year, max drawdown 39.3% (35.8%, 99.5%). SPY's highs and lows start in January 1993: it holds GLD until then. #128: QLD
 // (SOXL), QID while out (SOXS), Friday and Monday (Wednesday to Friday), read on SOXL (QID); 48.7%, 81.7% (29.0%, 99.7%).
-CODE[127] = withDefaults(CODE[123], { name: "84-25 - Bare Williams %R dip", defaults: { signal: "spy", days: 10, buyUnder: -93, sellOver: -80, park: "gld", splitDays: false } });
+// BRKB between trades (GLD) since the user's pick of 3 December 2026 ("also set these as defaults"; run at $100K once and
+// 0.1% a trade, shipped at 0.02%); the map: 45.5% a year (35.4%), max drawdown 43.6% (39.5%).
+CODE[127] = withDefaults(CODE[123], { name: "84-25 - Bare Williams %R dip", defaults: { signal: "spy", days: 10, buyUnder: -93, sellOver: -80, sellOnHigh: true, park: "brkb", splitDays: false } });
 // It names every setting #118's picks have moved, so a new pick of #118 leaves it as it is (#118's of 2 December 2026
 // moved the line, its kind and one trade per day).
 CODE[128] = withDefaults(CODE[118], { name: "84-25 - Bare Down-trend late week", defaults: { fund: "qld", sessions: "51", signal: "soxl", days: 2, stat: "mean", park: "qid", splitDays: false } });
