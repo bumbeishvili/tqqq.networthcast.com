@@ -6775,8 +6775,12 @@ CODE[50] = withDefaults(TQQQ_QQQ_TURN_BASE, { name: "10-25 - TQQQ-QQQ floor turn
 // 251-day median (234), SQQQ at most 155 days (40), Big days 8.5% up (8.6%), a switch over two days (one close), the
 // run-up read on SOXL (SOXX) at 39% (21.5%) above its closes 50 (294) and 420 (440) trading days back. The map:
 // 275.3% a year, max drawdown 36.8% (214.9%, 39.7%).
+// The user's next pick on that map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a trade, shipped
+// at the library's 0.02%: back at 25% (36%), SQQQ over 55.3% (55.5%), Big days 8.6% up (8.5%), the run-up against SOXL's
+// close 52 trading days back (50). The map's measure: 267.3% a year (261.3%), max drawdown 36.2% (38.2%). #80 names all
+// four, so it keeps its own.
 CODE[50] = withDefaults(withRunUpSoxl(CODE[50], { name: "10-25 - TQQQ-QQQ floor turns" }), { name: "10-25 - TQQQ-QQQ floor turns", defaults: {
-  runUpSoxl: true, backLead: 36, overPct: 55.5, overWindow: 251, sqqqMaxDays: 155, bigRise: 8.5, splitDays: true, runUpSignal: "soxl", runUpLevel: 39, runUpNear: 50, runUpFar: 420 } });
+  runUpSoxl: true, backLead: 25, overPct: 55.3, overWindow: 251, sqqqMaxDays: 155, bigRise: 8.6, splitDays: true, runUpSignal: "soxl", runUpLevel: 39, runUpNear: 52, runUpFar: 420 } });
 CODE[45] = withDefaults(BUY_BACK_BASE, { name: "10-25 - Stretch buy-back", defaults: {
   window: 234, overPct: 53.5, park: "soxs", crashAsset: "gld", confirmDays: 35, dipReentry: 97, sliceStop: 6.5, sliceCap: 2, splitDays: false } });
 

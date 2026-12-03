@@ -29,7 +29,7 @@ const notRunUp = ({ fund, level, near, far }) => i => [near, far].every(L => !(d
 const IDS = ['runUpSoxl', 'runUpSignal', 'runUpLevel', 'runUpNear', 'runUpFar'];
 // n: [the reading, on and off: CAGR %, max drawdown %]
 const CASES = {
-  50: [{ fund: 'soxl', level: 39, near: 50, far: 420 }, '272.3, 37.8', '162.1, 39.9'],
+  50: [{ fund: 'soxl', level: 39, near: 52, far: 420 }, '278.1, 35.9', '165.6, 39.9'],   // the user's pick of 3 December 2026 (50 days back before)
   80: [{ fund: 'qld', level: 44.5, near: 175, far: 325 }, '146.8, 47.2', '104.8, 45.2'],
   76: [{ fund: 'sso', level: 1, near: 126, far: 175 }, '230.3, 42.6', '196.3, 42.3'],
   74: [{ fund: 'gld', level: 28.5, near: 325, far: 528 }, '454.3, 47.2', '356.6, 37.7'],   // 454.4 counted from the first row, after the first buy's cost (the card); the user's pick of 3 December 2026
@@ -71,7 +71,7 @@ for (const [n, [reading, onFig, offFig]] of Object.entries(CASES)) {
   const keys = (res.lines || []).filter(l => l.group === 'Run-up').map(l => l.key).join();
   ck('#50: the chart\'s "Run-up" panel', keys === 'ruNear,ruFar,ruLevel', keys);
   const row = res.log[res.log.length - 1], i = at.get(row.date), S = data.soxl;
-  ck('#50: the last row\'s readings are SOXL against its closes 50 and 420 back', Math.abs(row.ruNear - (S[i] / S[i - 50] - 1) * 100) < 1e-9 && Math.abs(row.ruFar - (S[i] / S[i - 420] - 1) * 100) < 1e-9 && row.ruLevel === 39, JSON.stringify([row.ruNear, row.ruFar, row.ruLevel]));
+  ck('#50: the last row\'s readings are SOXL against its closes 52 and 420 back', Math.abs(row.ruNear - (S[i] / S[i - 52] - 1) * 100) < 1e-9 && Math.abs(row.ruFar - (S[i] / S[i - 420] - 1) * 100) < 1e-9 && row.ruLevel === 39, JSON.stringify([row.ruNear, row.ruFar, row.ruLevel]));
   const offSt = strategyOf(53), offRes = run(offSt, {}, A, NOW);
   ck('#53 (off by default): no panel and no readings', defaultsOf(offSt).runUpSoxl === false && !(offRes.lines || []).some(l => l.group === 'Run-up') && offRes.log.every(r => r.ruNear == null), '');
 }

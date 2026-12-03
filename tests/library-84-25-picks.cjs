@@ -71,8 +71,10 @@ const PICKS = [
   // #80 at the user's next pick on the same map (29 November 2026: "set these as defaults"), 21 moved from its first:
   // 100.3%, 57.5% before (with "SOXL after no run-up", on since that morning), 96.8%, 61.1% once and 133.9%, 43.2% on
   // 2010-2025. The map: 130.8%, 57.5% (100.8%, 57.5%). Its switch over two days is #50's since #50's pick that day, so
-  // splitDays is not among the moved. "Before" is #50 at its own defaults.
+  // splitDays is not among the moved. "Before" is #50 at its own defaults as they stood: #50 moved on 3 December 2026
+  // (back 25%, 55.3%, 8.6%, 52 days); #80 names those four itself (`fromAt`).
   { n: 80, from: 50, name: '84-25 - TQQQ-QQQ floor turns', fromName: '10-25 - TQQQ-QQQ floor turns', tips: [],
+    fromAt: { backLead: 36, overPct: 55.5, bigRise: 8.5, runUpNear: 50 },
     moved: { lookbackDays: 559, startAvgDays: 77, topLead: 107, topDays: 10, backLead: 31, floorLead: -6, floorBackDays: 108, floorBackOver: 0.5, floorBackCloses: 7, reentryLead: -60, reentryCloses: 14, deepLead: -57, overPct: 59.5, overWindow: 237, sqqqMaxDays: 18, deepGuard: 19, nfciVeto: 1.15, bigRise: 14.5, bigDrop: 20.5,
       runUpSignal: 'qld', runUpLevel: 44.5, runUpNear: 175, runUpFar: 325 },
     map: '130.1%, 57.5%', before: '93.6%, 93.4%', lump: '123.8%, 74.8%', since2010: '146.8%, 47.2%',

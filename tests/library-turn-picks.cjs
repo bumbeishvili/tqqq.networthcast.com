@@ -4,7 +4,9 @@
  * 2026: "set these two / first one should be 10-25 extend floor turn / second one should be 10-25 extend buyback turn"),
  * and #50 "10-25 - TQQQ-QQQ floor turns" (was "TQQQ vs QQQ + Turnaround Monday") at the user's pick on the same map (28
  * November 2026: "set this as default, call it 10-25 tqqq-qqq floor turns"), and since 29 November at the next pick there
- * ("set these two as defaults": eleven of the code's settings, then the run-up's reading).
+ * ("set these two as defaults": eleven of the code's settings, then the run-up's reading), and since 3 December at the
+ * next ("set this as default": back at 25%, overextended at 55.3%, Big days 8.6% up, the run-up 52 days back). Back at
+ * 25% is the code's own default, so it is no longer among the moved.
  * Pure Node — no browser/server. Checks, for each, on the repo's own price history:
  *   1. its defaults are the code's before the pick (NFCI_TURN_BASE, BUY_BACK_TURN_BASE) with the ones the pick moved,
  *      each an option or, as the map can pick, a value between two options next to each other;
@@ -46,13 +48,13 @@ const PICKS = [
     rules: [/^Hold TQQQ\. When it closes 55\.5% above its median of the last 252 closes, switch to SOXS\./, /Sell line: 1\.5% below the median\. The first close under it sells to cash\. Buy back after 11 closes in a row above it\./, /77% of the way/, /Buy-back line: 35% below the median/, /6% under its buy price, and it can happen twice/,
       /Big days: after TQQQ rises 8\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 16\.4% or more in a day, buy TQQQ and sell at the next close\.$/] },
   { n: 50, name: '10-25 - TQQQ-QQQ floor turns', former: 'TQQQ vs QQQ + Turnaround Monday', base: 'TQQQ_QQQ_TURN_BASE',
-    moved: { lookbackDays: 553, startAvgDays: 66, topLead: 124, topDays: 18, backLead: 36, floorLead: 9, floorBackDays: 5, floorBackCloses: 2, deepLead: -32.5, overPct: 55.5, overWindow: 251, sqqqMaxDays: 155, bigRise: 8.5, bigDrop: 16.3 },
-    map: '163.5%, 37.6%', before: '146.7%, 38.3%', lump: '162.1%, 39.9%', switchNext: true,
-    runUp: { defaults: { runUpSoxl: true, runUpSignal: 'soxl', runUpLevel: 39, runUpNear: 50, runUpFar: 420 }, map: '274.8%, 37.0%', lump: '272.3%, 37.8%' },
-    rules: [/1\.9 to 2\.5 years ago/, /Ceiling: at 124% ahead \(TQQQ grew 2\.24 times as much as QQQ\), switch to SQQQ for up to 18 days, then cash\. Back to TQQQ at 36% ahead\./,
-      /Floor: under 9% ahead, sell to cash\. Within 5 days of the break, 2 closes in a row at 11% ahead or more buy TQQQ back; after that, 5 closes in a row at 25% ahead\./, /Deep buy: at 32\.5% behind/, /more than 55\.5% above its 251-day median/,
-      /Hold SQQQ at most 155 days/, /falls 25%/, /NFCI\) is above 0\.5\./, /closes a Monday under the prior day's low/, /SOXL in place of TQQQ while SOXL is no more than 39% above both its closes 50 and 420 trading days back/,
-      /Big days: after TQQQ rises 8\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 16\.3% or more in a day, buy TQQQ and sell at the next close\.$/] },
+    moved: { lookbackDays: 553, startAvgDays: 66, topLead: 124, topDays: 18, floorLead: 9, floorBackDays: 5, floorBackCloses: 2, deepLead: -32.5, overPct: 55.3, overWindow: 251, sqqqMaxDays: 155, bigRise: 8.6, bigDrop: 16.3 },
+    map: '167.1%, 37.6%', before: '146.7%, 38.3%', lump: '165.6%, 39.9%', switchNext: true,
+    runUp: { defaults: { runUpSoxl: true, runUpSignal: 'soxl', runUpLevel: 39, runUpNear: 52, runUpFar: 420 }, map: '280.3%, 35.6%', lump: '278.1%, 35.9%' },
+    rules: [/1\.9 to 2\.5 years ago/, /Ceiling: at 124% ahead \(TQQQ grew 2\.24 times as much as QQQ\), switch to SQQQ for up to 18 days, then cash\. Back to TQQQ at 25% ahead\./,
+      /Floor: under 9% ahead, sell to cash\. Within 5 days of the break, 2 closes in a row at 11% ahead or more buy TQQQ back; after that, 5 closes in a row at 25% ahead\./, /Deep buy: at 32\.5% behind/, /more than 55\.3% above its 251-day median/,
+      /Hold SQQQ at most 155 days/, /falls 25%/, /NFCI\) is above 0\.5\./, /closes a Monday under the prior day's low/, /SOXL in place of TQQQ while SOXL is no more than 39% above both its closes 52 and 420 trading days back/,
+      /Big days: after TQQQ rises 8\.6% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 16\.3% or more in a day, buy TQQQ and sell at the next close\.$/] },
 ];
 const { dates } = data;
 const START = dates.findIndex(d => d >= '2010-01-04') - 1, END = dates.findIndex(d => d >= '2026-01-01') - 1;
