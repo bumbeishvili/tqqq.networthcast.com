@@ -83,14 +83,21 @@ const logRet = (px, i) => (i > 0 && px[i] > 0 && px[i - 1] > 0 ? Math.log(px[i] 
 const inFund = (r, fund = 'TQQQ') => r.held === fund;
 // A one-close rule (splitDays has nothing to do with a switch to cash): the holding at a row follows that row's reading.
 const followsAll = (log, rule) => log.filter((r, k) => k > 0 && r.reading !== null).every(r => inFund(r) === rule(r));
+// At a user's pick with a fund held while out, a switch between two funds rests a close in cash, so the rule is read both
+// ways: the rows off it, where the fund held in is not on a row the rule says in, the fund held out not on one it says out,
+// or cash lasts more than one close.
+const offRule = (log, isIn, IN, OUT) => log.slice(1).filter((r, k) => !(r.held === IN ? isIn(r) : r.held === OUT ? !isIn(r) : r.held === 'CASH' && log[k].held !== 'CASH'));
+const ckRuleBothWays = (n, log, isIn, IN, OUT, what) => {
+  const wrong = offRule(log, isIn, IN, OUT);
+  ck(`#${n}: ${IN} only on rows ${what}, ${OUT} only on the others, cash for one close per switch`, wrong.length === 0, wrong.slice(0, 3).map(r => `${r.date} ${r.held} ${r.reading}`).join('; '));
+  ck(`#${n}: both ${IN} and ${OUT} held since 2010`, log.some(r => r.held === IN) && log.some(r => r.held === OUT));
+};
+const fundsOf = D => [D.fund.toUpperCase(), D.park.toUpperCase()];
 { // #135 downside swing, at its defaults (since 3 December 2026 the user's pick: GLD held on GLD's, TQQQ while out).
-  const D = defaultsOf(strategyOf(135)), q = S(D.signal), log = logs[135], W = D.window, IN = D.fund.toUpperCase(), OUT = D.park.toUpperCase();
+  const D = defaultsOf(strategyOf(135)), q = S(D.signal), log = logs[135], W = D.window;
   const ours = i => { let s = 0; for (let k = i - W + 1; k <= i; k++) { const r = logRet(q, k); if (r === null) return null; if (r < 0) s += r * r; } return Math.sqrt(s / W * 252) * 100; };
   ck(`#135: the downside swing of ${D.signal.toUpperCase()} over ${W} days on every row equals the one computed here`, log.every(r => close(r.reading, ours(dates.indexOf(r.date)), 1e-7)));
-  // A switch between two funds rests a close in cash, so the rule is read both ways: each fund only on its side of the level.
-  const wrong = log.slice(1).filter((r, k) => r.reading !== null && !(r.held === IN ? r.reading < D.level : r.held === OUT ? r.reading >= D.level : r.held === 'CASH' && log[k].held !== 'CASH'));
-  ck(`#135: ${IN} only on rows the swing is under ${D.level}%, ${OUT} only on rows at or over it, cash for one close per switch`, wrong.length === 0, wrong.slice(0, 3).map(r => `${r.date} ${r.held} ${r.reading}`).join('; '));
-  ck(`#135: both ${IN} and ${OUT} held since 2010`, log.some(r => r.held === IN) && log.some(r => r.held === OUT));
+  ckRuleBothWays(135, log, r => r.reading !== null && r.reading < D.level, ...fundsOf(D), `the swing is under ${D.level}%`);
 }
 { // #136 Fed-cycle weeks: known answers around the meeting of 10 December 2025 (trading days 9 Dec to 16 Dec 2025), at
   // the paper's TQQQ and cash (the defaults since the user's pick hold QLD both ways).
@@ -104,18 +111,18 @@ const followsAll = (log, rule) => log.filter((r, k) => k > 0 && r.reading !== nu
   const odd = run(s, { ...paper, weeks: 'odd' }).log;
   ck('#136: odd weeks hold TQQQ exactly where even weeks hold cash', odd.every((r, k) => k === 0 || log[k].reading === null || (r.held === 'TQQQ') !== (log[k].held === 'TQQQ')));
 }
-{ // #137 Fed direction: the rate change and the last move, from the rate series.
-  const R = data.shortRate, log = logs[137], D = 21, STEP = 0.25;
+{ // #137 Fed direction, at its defaults: the rate change and the last move, from the rate series.
+  const R = data.shortRate, log = logs[137], P = defaultsOf(strategyOf(137)), D = P.days, STEP = P.step, IN_ON = P.after === 'hike' ? 1 : -1;
   let last = 0; const state = new Map();
   for (let i = 0; i <= B; i++) { const c = i - D >= 0 && isFinite(R[i]) && isFinite(R[i - D]) ? R[i] - R[i - D] : null; if (c !== null && c >= STEP - 1e-9) last = 1; else if (c !== null && c <= -STEP + 1e-9) last = -1; state.set(dates[i], { c, last }); }
-  ck('#137: the 21-day rate change on every row equals the one computed here', log.every(r => close(r.reading, state.get(r.date).c, 1e-9)));
-  ck('#137: TQQQ exactly while the last move was a cut', log.slice(1).every(r => inFund(r) === (state.get(r.date).last === -1)));
+  ck(`#137: the ${D}-day rate change on every row equals the one computed here`, log.every(r => close(r.reading, state.get(r.date).c, 1e-9)));
+  ckRuleBothWays(137, log, r => state.get(r.date).last === IN_ON, ...fundsOf(P), `the last move of ${STEP} points or more was a ${P.after}`);
 }
-{ // #138 relative short rate.
-  const R = data.shortRate, log = logs[138], W = 252;
+{ // #138 relative short rate, at its defaults.
+  const R = data.shortRate, log = logs[138], P = defaultsOf(strategyOf(138)), W = P.window;
   const ours = i => { let s = 0; for (let k = i - W + 1; k <= i; k++) { if (!isFinite(R[k])) return null; s += R[k]; } return R[i] - s / W; };
-  ck('#138: the rate less its 252-day average on every row equals the one computed here', log.every(r => close(r.reading, ours(dates.indexOf(r.date)), 1e-7)));
-  ck('#138: TQQQ exactly while it is under 0', followsAll(log, r => r.reading < 0));
+  ck(`#138: the rate minus its ${W}-day average on every row equals the one computed here`, log.every(r => close(r.reading, ours(dates.indexOf(r.date)), 1e-7)));
+  ckRuleBothWays(138, log, r => r.reading !== null && r.reading < P.level, ...fundsOf(P), `the gap is under ${P.level} points`);
 }
 { // #139 turning points: at each month's last close, the state from the two returns; the fund of that state from the next row on.
   const q = S('qqq'), log = logs[139], FUNDS = { bull: 'TQQQ', correction: 'QLD', rebound: 'QLD', bear: 'CASH' };

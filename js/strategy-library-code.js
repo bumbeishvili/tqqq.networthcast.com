@@ -8615,17 +8615,23 @@ CODE[137] = bareReading({
   tip: '"Hold " + FUND_NAME + " from a " + (AFTER_CUT ? "cut" : "hike") + " of the Fed\'s rate, a " + (AFTER_CUT ? "fall" : "rise") + " of at least " + STEP + " points over " + D + " trading days, until the next move the other way.\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"the last Fed move was a " + (AFTER_CUT ? "cut" : "hike")', outNote: '"the last Fed move was a " + (AFTER_CUT ? "hike" : "cut") + ", or none yet"',
 });
+// #137 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this"), three moved: a move of at least 0.05 points (0.25) over 17 trading days (21), GLD while out (cash). At
+// 0.05 the effective rate's daily drift counts as a move, so it turned 93 times in 2010-2025, mostly without a Fed
+// decision. The map: 42.4% a year, max drawdown 58.0% (29.3%, 69.9%).
+CODE[137] = withDefaults(CODE[137], { name: "Bare - Fed direction", defaults: { step: 0.05, days: 17, park: "gld" } });
 
-// #138 Relative short rate (Campbell 1991, Hodrick 1992; Ang and Bekaert, RFS 2007): the Fed's rate less its own
-// average over the window; in while that is under the level.
+// #138 Relative short rate (Campbell 1991, Hodrick 1992; Ang and Bekaert, RFS 2007): the Fed's rate minus its own
+// average over the window; in while that is under the level. "Minus" since 3 December 2026: "less" read as "less than"
+// (the user, at the sentence: "the fuck is written in here").
 CODE[138] = bareReading({
   name: BT + "Relative short rate",
   params: [btFundParam("Hold {}"),
-    btNum("window", "Average over (days)", "How many trading days the rate's average covers.\n252 is the paper's 12 months.", "while the Fed's rate less its average over the last {} days", 252, BT_DAYS),
-    btNum("level", "Is under (points)", "Hold the fund while the rate is less than this above its average.\n0: while the rate is under its average.\nAbove 0 leaves room for a small rise.", "is under {} percentage points.", 0, btSteps(-3, 3, 0.05))],
+    btNum("window", "Average over (days)", "How many trading days the rate's average covers.\n252 is the paper's 12 months.", "while the Fed's rate minus its average over the last {} days", 252, BT_DAYS),
+    btNum("level", "Is under (points)", "Hold the fund while the rate minus its average is under this.\n0: while the rate is under its average.\n−1: while it is more than 1 point under it, as after fast cuts. Example: on 17 March 2020 the rate was 0.25% and its 504-day average 2.00%: −1.75.\nAbove 0 leaves room for a small rise.", "is under {} percentage points.", 0, btSteps(-3, 3, 0.05))],
   unit: "num", decimals: 2, icon: "percent",
-  panel: '"Fed rate against its average"', readLabel: '"Fed rate less its " + W + "-day average"', levelLabel: '"Level"',
-  column: ["Rate gap", "The Fed's rate less its average over the window, in percentage points."],
+  panel: '"Fed rate against its average"', readLabel: '"Fed rate minus its " + W + "-day average"', levelLabel: '"Level"',
+  column: ["Rate gap", "The Fed's rate minus its average over the window, in percentage points."],
   lines: '[{ key: "fedRate", label: "Fed rate", unit: "%", group: "Fed rate", tall: false, linear: true }]',
   row: `          ...(isFinite(R[i]) ? { fedRate: R[i] } : {}),`,
   setup: `
@@ -8638,9 +8644,14 @@ CODE[138] = bareReading({
     const levelAt = (i) => LEVEL;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const g = readingAt(i); inAt[i] = g !== null && g < LEVEL ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while the Fed\'s rate is less than " + LEVEL + " points above its average over the last " + W + " days.\\nOtherwise hold " + OUT_NAME + "."',
-  inNote: '"the rate is under its average + " + LEVEL', outNote: '"the rate is at or over its average + " + LEVEL',
+  tip: '"Hold " + FUND_NAME + " while the Fed\'s rate minus its average over the last " + W + " days is under " + LEVEL + " points.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"the rate minus its average is under " + LEVEL', outNote: '"the rate minus its average is at or over " + LEVEL',
 });
+// #138 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set this"), four moved: SOXL held (TQQQ) while the rate is more than 1.05 points (0) under its 504-day average (252),
+// QQQ while out (cash). SOXL only after fast cuts: 18 March 2020 to 11 February 2021 and 15 to 29 December 2025; QQQ on
+// 3,782 of 4,025 closes. The map: 32.7% a year, max drawdown 35.1% (22.2%, 69.9%).
+CODE[138] = withDefaults(CODE[138], { name: "Bare - Relative short rate", defaults: { fund: "soxl", window: 504, level: -1.05, park: "qqq" } });
 
 // #139 Momentum turning points (Goulding, Harvey and Mazzoleni, JFE 2023): a slow and a fast return of the signal
 // say one of four states: both up (bull), both down (bear), slow up and fast down (correction), slow down and fast up
