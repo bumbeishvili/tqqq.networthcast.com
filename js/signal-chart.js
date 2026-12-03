@@ -127,10 +127,15 @@ const _miniDayMonth = t => { const d = new Date(t); return `${d.getUTCDate()} ${
 // Minutes to the close as a person says them: "26 min", "2 h", "2 h 26 min".
 const _miniCloseGap = min => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h` + (min % 60 ? ` ${min % 60} min` : '');
 // The close a latest day's trade is made at, as its chip and its card name it. t: that day;
-// open: it still trades (the minutes left to its close, minutesBeforeClose).
-const _miniCloseName = (t, open) => open ? "today's close" : `the ${_miniDayMonth(t)} close`;
-// What a trade made on a price from before the close still hangs on.
-const _miniNotFinal = min => `Not final: prices are from ${_miniCloseGap(min)} before the close.`;
+// open: it still trades (the minutes left to its close, minutesBeforeClose). A day still to
+// come after today (the next close at extended-hours prices, js/data.js addProvisionalRow) is
+// named by its date.
+const _miniCloseName = (t, open) => open && new Date(t).toISOString().slice(0, 10) === nyDateOf(new Date()) ? "today's close" : `the ${_miniDayMonth(t)} close`;
+// What a trade made on a price from before the close still hangs on; at the next close's
+// extended-hours prints, which prints they are.
+const _miniNotFinal = min => provisionalSession()
+  ? `Not final: ${SESSION_PRICES[provisionalSession()]}, ${_miniCloseGap(min)} before the close.`
+  : `Not final: prices are from ${_miniCloseGap(min)} before the close.`;
 // A day as the tooltips name it, the hovered day's and a trade's alike: weekday, then the log's
 // date ("Tue 21 Dec 21"). The weekday matters to rules that trade by it (the user, 2026-11-23:
 // "when hovering over signal chart, make sure day is included").
@@ -480,7 +485,15 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
     // or after-hours print (js/data.js's applyLiveQuotes, window._liveExtended):
     // a price line standing at a fund's close names the print on a second row,
     // "after hours $50.10 -0.7%", its change against that close (the user,
-    // 2026-11-06). The line itself keeps the close: the rules read closes.
+    // 2026-11-06). The line itself keeps the close: the rules read closes. With
+    // the next close at those prints in the rows (provisionalSession, since
+    // 2026-12-03) the line ends on the print: its second row says which prints.
+    const session = provisionalSession();
+    if (session) {
+      const row = daily[daily.length - 1];
+      for (const s of list) if (s.unit === '$' && s.endPt.d === latestDate && LIVE_FUNDS.some(f => row[f] === s.endPt.v)) s.extended = { text: SESSION_PRICES[session] };
+      return;
+    }
     for (const s of list) {
       if (!prints || s.unit !== '$' || s.endPt.d !== latestDate) continue;
       const fund = LIVE_FUNDS.find(f => prints[f] && daily[daily.length - 1][f] === s.endPt.v);

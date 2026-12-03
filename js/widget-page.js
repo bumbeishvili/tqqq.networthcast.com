@@ -74,6 +74,7 @@
   // ---- market data: the same files and derived globals js/init.js sets up ----
   readUiScale();   // the touch type scale (styles.css --ui-scale), before anything draws
   let highLowRows = null, liveQuotes = null;   // the Monday-rule funds' raw high/low rows; the latest live quotes, this page's only source of them
+  let weeklySources = null;   // the NFCI, short-rate and Baa-spread series the daily ones are built from (deriveMarket)
   async function loadMarketData() {
     const [qqq, tqqq, spy, qld, sso, spxl, sqqq, gld, soxl, soxx, soxs, psq, qid, brkb, nfci, shortRates, baaSpread, highLow, fetchedAt, live] = await Promise.all([
       loadQQQDaily(), loadTQQQDaily(), loadSPYDaily(), loadQLDDaily(), loadSSODaily(), loadSPXLDaily(),
@@ -88,24 +89,31 @@
     highLowRows = Object.fromEntries(HIGH_LOW_FUNDS.map((f, k) => [f, highLow[k]]));
     liveQuotes = live;
     handQuotesToFrame();
+    weeklySources = { nfci, shortRates, baaSpread };
     applyLive(live, fetchedAt);
-    nfciDaily = buildNfciDaily(daily, nfci);
-    shortRateDaily = buildShortRateDaily(daily, shortRates);
-    baaSpreadDaily = buildBaaSpreadDaily(daily, baaSpread);
+    deriveMarket();
+  }
+  // Everything the engines read off the daily rows, again whenever the rows change (as js/init.js deriveFromDaily).
+  function deriveMarket() {
+    nfciDaily = buildNfciDaily(daily, weeklySources.nfci);
+    shortRateDaily = buildShortRateDaily(daily, weeklySources.shortRates);
+    baaSpreadDaily = buildBaaSpreadDaily(daily, weeklySources.baaSpread);
     highLowDaily = buildHighLowDaily(daily, highLowRows);
     quarterlyData = periodRows(daily, getQuarter);
     monthlyData = periodRows(daily, getMonth);
     dailyDateToIdx = new Map(daily.map((d, i) => [d.date, i]));
   }
-  // The live quotes onto the daily rows (js/data.js applyLiveQuotes): the latest
-  // regular price on the latest row, and the funds' extended-hours prints for
-  // the signal chart's price lines and the badge. Returns what applied.
+  // The live quotes onto the daily rows (js/data.js applyLiveAndNextClose): the
+  // latest regular price on the latest row, outside the session the next close
+  // at the funds' extended-hours prints, and those prints for the signal
+  // chart's price lines and the badge. Returns what applied.
   function applyLive(live, filesFetchedAt) {
-    const applied = applyLiveQuotes(daily, highLowRows, live);
-    // The time the prices stand at, as the site keeps it: the latest trade when
-    // live prices applied, else the files' refresh. The signal chart reads it to
-    // tell a day still trading from a close (minutesBeforeClose).
-    window._dataFetchedAt = applied ? applied.asOf : filesFetchedAt;
+    const applied = applyLiveAndNextClose(daily, highLowRows, live);
+    // The time the prices stand at, as the site keeps it (js/init.js showLive):
+    // the latest extended-hours print when there is one, else the latest trade
+    // when live prices applied, else the files' refresh. The signal chart reads
+    // it to tell a close from a day still to close (minutesBeforeClose).
+    window._dataFetchedAt = applied ? (applied.extended ? new Date(applied.extended.time) : applied.asOf) : filesFetchedAt;
     window._liveExtended = applied ? applied.extended : null;
     return applied;
   }
@@ -176,7 +184,9 @@
     const ratio = (last.value - last.contributed) / prev.value;
     const change = computeDayChange(latestValue, latestValue / ratio);
     if (!change) return null;
-    return { text: fmtDayChangePct(change), color: tokenColor(change.pct >= 0 ? '--green-text' : '--red-text') };
+    // The next close at extended-hours prints (a provisional row): the move to them, named by their session.
+    const named = provisionalSession() ? EXTENDED_SESSION_NAMES[provisionalSession()] + ' ' : '';
+    return { text: named + fmtDayChangePct(change), color: tokenColor(change.pct >= 0 ? '--green-text' : '--red-text') };
   }
   // The top chart: every reading of your portfolio's value, what you had put
   // in by that day, and the profit between the two. Without readings (a
@@ -375,9 +385,11 @@
     handQuotesToFrame();
     if (!Array.isArray(daily) || !money) return;   // the first refresh is still loading: it applies these quotes itself
     try {
-      const before = window._dataFetchedAt instanceof Date ? window._dataFetchedAt.getTime() : null;
-      const applied = applyLive(live, window._dataFetchedAt);
-      if (applied && applied.asOf.getTime() !== before) await rerun();
+      const before = { ...daily[daily.length - 1] };
+      applyLive(live, window._dataFetchedAt);
+      const last = daily[daily.length - 1];
+      // A new day, a moved close or a moved print under the provisional row: the rows changed, so the run goes again.
+      if (last.date !== before.date || !last.provisional !== !before.provisional || LIVE_FUNDS.some(f => last[f] !== before[f])) { deriveMarket(); await rerun(); }
       else { portfolio = portfolioSeries(money, txRows || []); redraw(); }
     } catch (err) {
       showError(err && err.message ? err.message : String(err));

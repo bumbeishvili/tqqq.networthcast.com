@@ -333,9 +333,14 @@ function repriceAtPrevTradingDay(holdings, cash) {
 // move while the files stand at a close (the user, 2026-11-06). Null without
 // prints, and null when a held fund has no print: its close in the print's
 // place would pass off part of the move as none.
+// With the next close at those prints in the rows (a provisional row, js/data.js
+// addProvisionalRow) the runs carry the move themselves, a switch at that close
+// included, so this stands aside: null, and the caller's session change (to the
+// provisional row) is the move, named by its session (provisionalSession).
 function extendedMoveOf(holdings, cash) {
   const live = window._liveExtended;
   if (!live || typeof daily === 'undefined' || !daily || !daily.length) return null;
+  if (provisionalSession()) return null;
   const row = daily[daily.length - 1];
   let atClose = (typeof cash === 'number' && isFinite(cash)) ? cash : 0, atPrint = atClose;
   for (const k of Object.keys(holdings || {})) {

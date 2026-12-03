@@ -3252,10 +3252,11 @@ function holdingLineHtml(event, held) {
 function dayChangeHtml(delta) {
   return delta ? `<span class="sc-day-value ${delta.pct >= 0 ? 'positive' : 'negative'}">${fmtDayChangePct(delta)}</span>` : '';
 }
-// Since which close: "change since the 24 Nov close", or outside the session "after hours change since the 25 Nov close".
+// Since which close: "change since the 24 Nov close", or outside the session "after hours change since the 25 Nov close"
+// (the latest real close: a provisional row at those prints is not one, latestRealRow).
 function dayChangeTip(delta) {
   const close = (date) => _miniCloseName(Date.parse(date), false);
-  return delta.session ? `${EXTENDED_SESSION_NAMES[delta.session]} change since ${close(daily[daily.length - 1].date)}`
+  return delta.session ? `${EXTENDED_SESSION_NAMES[delta.session]} change since ${close(latestRealRow().date)}`
     : `change since ${close(daily[daily.length - 2].date)}`;
 }
 const cardDayChangeHtml = (cfgId) => `<span class="sc-day" data-day-change-for="${cfgId}">${dayChangeHtml(configDayChange(cfgId))}</span>`;

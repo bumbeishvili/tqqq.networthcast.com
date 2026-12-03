@@ -2415,9 +2415,11 @@ const sessionChangeFor = (i, ds, todayVal) => {
   if (cy && !cy.error) return computeDayChange(todayVal, cy.value);
   return null;
 };
+// With the next close at extended-hours prints in the rows (provisionalSession), the session's change is the move to
+// those prints, and the badge names their session as an extended move's does.
 const dayChangeFor = (i, ds, todayVal) => {
   if (ds && ds._txDay) return txLineDayChange(ds._txDay, todayVal);
-  return extendedChangeFor(i, ds, todayVal) || sessionChangeFor(i, ds, todayVal);
+  return extendedChangeFor(i, ds, todayVal) || withSession(sessionChangeFor(i, ds, todayVal), provisionalSession());
 };
 // The real account's sheet records values but no holdings, so its day move
 // is borrowed from the strategy it follows (window._txDay.move, see
@@ -2428,7 +2430,7 @@ const txFollowPct = () => {
   const move = window._txDay.move;
   if ('pct' in move) {
     const ext = move.holdings ? extendedMoveOf(move.holdings, 0) : null;
-    return ext ? { pct: (ext.ratio - 1) * 100, session: ext.session } : { pct: move.pct };
+    return ext ? { pct: (ext.ratio - 1) * 100, session: ext.session } : { pct: move.pct, session: provisionalSession() };
   }
   const last = chart.data.labels.length - 1;
   const i = 'idx' in move ? move.idx : chart.data.datasets.findIndex(d => d._configId === move.cfgId && !d._configSub);

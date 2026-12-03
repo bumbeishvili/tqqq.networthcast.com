@@ -47,6 +47,8 @@ function minutesBeforeClose(lastDate, fetchedAt) {
   if (!(fetchedAt instanceof Date)) return null;
   const part = Object.fromEntries(NY_CLOCK.formatToParts(fetchedAt).map(p => [p.type, p.value]));
   const nyDate = `${part.year}-${part.month}-${part.day}`, nyMin = +part.hour * 60 + +part.minute;
+  // A day after the prices' own (a provisional row at after-hours prices, addProvisionalRow): its close is still ahead.
+  if (lastDate > nyDate) return Math.round((Date.parse(lastDate) - Date.parse(nyDate)) / 60000) + MARKET_CLOSE_NY_MIN - nyMin;
   return nyDate === lastDate && nyMin < MARKET_CLOSE_NY_MIN ? MARKET_CLOSE_NY_MIN - nyMin : null;
 }
 
@@ -152,6 +154,84 @@ function applyLiveQuotes(dailyArr, highLowRows, live) {
     extended.prints[fund] = { session: x.session, price: x.price, time: x.time, changePct: x.changePct };
   }
   return { date, asOf, applied, skipped, appended, extended };
+}
+
+// ---- The next close at extended-hours prices ----
+// The user, 2026-12-03: "when doing after hours, and open is not yet clear, I want after hours price to be considered,
+// since blending does not seem to work otherwise", and for where: "Everywhere". Outside the regular session, with the
+// funds' pre-market, after-hours or overnight prints in (applyLiveQuotes' `extended`), a row for the next trading day
+// after the latest close stands in for that close: each fund at its print, a fund with no print at its close. Every run
+// reads it as it reads a live price in session, so the strategies, their cards, the library and the blend show what
+// they would do if the next close came at these prices. The row carries `provisional`: the prints' session and time.
+// The Monday rule's high and low rows get the print as that day's high, low and close. The row comes off before each
+// poll's quotes are laid on and goes back with the newer prints (applyLiveAndNextClose).
+// A print counts only from after the latest close: a pre-market print still in the feed after the close is not one.
+function nyMinuteOf(d) {
+  const part = Object.fromEntries(NY_CLOCK.formatToParts(d).map(p => [p.type, p.value]));
+  return +part.hour * 60 + +part.minute;
+}
+const printAfterClose = (time, closeDate) => {
+  const t = new Date(time), day = nyDateOf(t);
+  return day > closeDate || (day === closeDate && nyMinuteOf(t) >= MARKET_CLOSE_NY_MIN);
+};
+// The next day the exchange trades after a date, by its holiday calendar (usMarketDay, js/strategy-library-code.js).
+function nextMarketDay(dateStr) {
+  if (typeof usMarketDay !== 'function') throw new Error('nextMarketDay needs usMarketDay (js/strategy-library-code.js): the exchange calendar is not loaded');
+  const d = new Date(dateStr + 'T00:00:00Z');
+  do d.setUTCDate(d.getUTCDate() + 1); while (!usMarketDay(d.toISOString().slice(0, 10)));
+  return d.toISOString().slice(0, 10);
+}
+// Adds the row from `extended` (applyLiveQuotes'), if any print is from after the latest close. Returns it, or null.
+function addProvisionalRow(dailyArr, highLowRows, extended) {
+  const last = dailyArr[dailyArr.length - 1];
+  if (!extended || !last) return null;
+  if (last.provisional) throw new Error('addProvisionalRow: the latest row is a provisional one already');
+  const prints = Object.entries(extended.prints).filter(([, x]) => printAfterClose(x.time, last.date));
+  if (!prints.length) return null;
+  const time = prints.reduce((t, [, x]) => (Date.parse(x.time) > Date.parse(t) ? x.time : t), prints[0][1].time);
+  const session = prints.find(([, x]) => x.time === time)[1].session;
+  const row = { ...last, date: nextMarketDay(last.date), provisional: { session, time } };
+  for (const [fund, x] of prints) row[fund] = x.price;
+  dailyArr.push(row);
+  for (const [fund, rows] of Object.entries(highLowRows || {})) if (row[fund] > 0) rows.push([row.date, row[fund], row[fund], row[fund]]);
+  return row;
+}
+// Takes the provisional row off, if the latest row is one: { row, highLow } to put back, else null.
+function removeProvisionalRow(dailyArr, highLowRows) {
+  const last = dailyArr[dailyArr.length - 1];
+  if (!last || !last.provisional) return null;
+  dailyArr.pop();
+  const highLow = {};
+  for (const [fund, rows] of Object.entries(highLowRows || {})) if (rows.length && rows[rows.length - 1][0] === last.date) highLow[fund] = rows.pop();
+  return { row: last, highLow };
+}
+// The live quotes onto the rows (applyLiveQuotes), then outside the regular session the next close at the funds'
+// prints. What applyLiveQuotes returns, with `provisional` (the row added, or null); null when no live price applied,
+// with the rows as they were.
+function applyLiveAndNextClose(dailyArr, highLowRows, live) {
+  const removed = removeProvisionalRow(dailyArr, highLowRows);
+  const applied = applyLiveQuotes(dailyArr, highLowRows, live);
+  if (!applied) {
+    if (removed) {
+      dailyArr.push(removed.row);
+      for (const [fund, entry] of Object.entries(removed.highLow)) highLowRows[fund].push(entry);
+    }
+    return null;
+  }
+  applied.provisional = nyInSession() ? null : addProvisionalRow(dailyArr, highLowRows, applied.extended);
+  return applied;
+}
+// The session of the prints the latest row stands on ('pre', 'post', 'overnight') when it is a provisional one, else
+// null. Reads the page's `daily`.
+function provisionalSession() {
+  const last = typeof daily !== 'undefined' && Array.isArray(daily) ? daily[daily.length - 1] : null;
+  return last && last.provisional ? last.provisional.session : null;
+}
+// The prices a provisional row stands on, as words: "after-hours prices".
+const SESSION_PRICES = { pre: 'pre-market prices', post: 'after-hours prices', overnight: 'overnight prices' };
+// The latest close the files or the session made: the row before a provisional one, else the latest.
+function latestRealRow() {
+  return daily[daily.length - (provisionalSession() ? 2 : 1)];
 }
 
 // One colour per fund, wherever a fund's own series draws: the main chart's

@@ -1433,10 +1433,11 @@ const slLastRow = (log) => Array.isArray(log) && log.length ? { date: log[log.le
 // The day's change ({ pct, session }) as a sidebar row's (js/chart.js dayChangeFor): outside the regular session the
 // end holdings marked at the funds' latest pre-market or after-hours prints (extendedMoveOf, read here because a print
 // moves without a new run), else the session's move. null with neither.
+// With the next close at those prints in the rows (provisionalSession), the session's move is the move to them.
 function slDayChange(now) {
   const ext = now.end ? extendedMoveOf(now.end.h, now.end.cash) : null;
   if (ext) return { pct: (ext.ratio - 1) * 100, session: ext.session };
-  return now.sessionPct === null ? null : { pct: now.sessionPct };
+  return now.sessionPct === null ? null : { pct: now.sessionPct, session: provisionalSession() };
 }
 // Entry s's facts now, null for an entry with no code to run or before the data has loaded (no stats, as slStatsFor).
 const slNowIfAny = (s) => strategyHasCode(s.n) && computeLibraryStats() ? slNowFor(s) : null;
@@ -1548,7 +1549,7 @@ function slFundDayChange(fund, data) {
   const ext = extendedMoveOf({ [fund]: 1 }, 0);
   if (ext) return { pct: (ext.ratio - 1) * 100, session: ext.session };
   const lastIdx = data.dates.length - 1, last = data[fund][lastIdx], before = data[fund][lastIdx - 1];
-  return last > 0 && before > 0 ? { pct: (last / before - 1) * 100 } : null;
+  return last > 0 && before > 0 ? { pct: (last / before - 1) * 100, session: provisionalSession() } : null;
 }
 // A day change after a fund's or a strategy's name, small, as a card's (dayChangeHtml). '' without one.
 const slDayFigureHtml = (delta) => delta ? `<span class="sl-mix-day">${dayChangeHtml(delta)}</span>` : '';
@@ -1592,9 +1593,11 @@ function slMixMarkup(rows, data) {
   const priorRanked = rows.map(({ now }) => now.prior).filter(prior => prior && prior.recent && prior.parts).map(prior => ({ recent: prior.recent, parts: prior.parts }));
   const priorFunds = priorRanked.length ? new Map(slMixOf(priorRanked).funds) : null;
   const wasOf = (fund) => priorFunds ? priorFunds.get(fund) || 0 : null;
-  // While the market trades, the latest close is today's still to come, at the prices so far.
-  const live = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended).kind === 'live';
-  const close = live ? "today's close, at prices so far" : _miniCloseName(Date.parse(data.dates[data.dates.length - 1]), false);
+  // While the market trades, the latest close is today's still to come, at the prices so far; outside the session, with
+  // the next close at the extended-hours prints (provisionalSession), that close at those prices.
+  const live = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended).kind === 'live', session = provisionalSession();
+  const latest = Date.parse(data.dates[data.dates.length - 1]);
+  const close = session ? `${_miniCloseName(latest, false)}, at ${SESSION_PRICES[session]}` : live ? "today's close, at prices so far" : _miniCloseName(latest, false);
   const priorClose = _miniCloseName(Date.parse(data.dates[data.dates.length - 2]), false);
   // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own. Its card is HTML
   // (slOpenMixCard), so it has no data-tip of its own.
@@ -1744,14 +1747,16 @@ const slMixBar = (second) => `${SL_MIX_LABEL}<span class="sl-mix-funds">${second
 // names the close the prices stand at.
 const SL_LIVE_TEXT = {
   live: () => ['Live', 'Prices are live. What the strategies hold updates every minute.'],
-  extended: (state) => [state.words, `Showing ${state.words} prices. What the strategies hold stays at the last close.`],
+  extended: (state) => [state.words, provisionalSession()
+    ? `Showing ${state.words} prices. What the strategies hold is what they would hold if the next close came at these prices.`
+    : `Showing ${state.words} prices. What the strategies hold stays at the last close.`],
   stalled: () => ['Feed stalled', 'Live prices have not updated for over 5 minutes while the market is open.'],
   close: (state, close) => [close.replace(/^the /, ''), `Prices are from ${close}.`],
 };
 function slUpdateLive() {
   const el = document.getElementById('home-live');
   const state = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended);
-  const [words, title] = SL_LIVE_TEXT[state.kind](state, _miniCloseName(Date.parse(daily[daily.length - 1].date), false));
+  const [words, title] = SL_LIVE_TEXT[state.kind](state, _miniCloseName(Date.parse(latestRealRow().date), false));
   el.className = `sl-live is-${state.kind}`;
   el.title = title;
   el.innerHTML = `<i class="sl-live-dot"></i>${_escHtml(words)}`;

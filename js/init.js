@@ -47,9 +47,11 @@ window.addEventListener('storage', slStarsChangedElsewhere);
   }
   daily = buildDaily(QQQ_DAILY, TQQQ_DAILY, SPY_DAILY, QLD_DAILY, SSO_DAILY, SPXL_DAILY, SQQQ_DAILY, GLD_DAILY, SOXL_DAILY, SOXX_DAILY, SOXS_DAILY, PSQ_DAILY, QID_DAILY, BRKB_DAILY);
   // Today's live prices over the files' last row (or as a new row before the
-  // first refresh of the day); the Monday rule's highs and lows follow.
+  // first refresh of the day); the Monday rule's highs and lows follow. Outside
+  // the session, the next close at the funds' extended-hours prints after them
+  // (js/data.js applyLiveAndNextClose).
   const highLowRows = Object.fromEntries(HIGH_LOW_FUNDS.map((f, k) => [f, HIGH_LOW[k]]));
-  let live = applyLiveQuotes(daily, highLowRows, LIVE);
+  let live = applyLiveAndNextClose(daily, highLowRows, LIVE);
   if (live && live.skipped.length) console.warn('Live prices not applied to ' + live.skipped.map(s => s.fund.toUpperCase() + ' (' + s.why + ')').join(', '));
   // The time the prices stand at, for the header's note, other "as of" stamps
   // (a custom strategy's signal-metrics panel) and the signal chart's reading
@@ -111,12 +113,13 @@ window.addEventListener('storage', slStarsChangedElsewhere);
     let quotes;
     try { quotes = await loadLiveQuotes(); } catch (err) { console.error('Live prices unavailable:', err); return; }
     const before = { ...daily[daily.length - 1] };
-    const next = applyLiveQuotes(daily, highLowRows, quotes);
+    const next = applyLiveAndNextClose(daily, highLowRows, quotes);
     if (!next) return;
     const last = daily[daily.length - 1];
-    if (!next.appended && LIVE_FUNDS.every(f => last[f] === before[f])) {
-      // No close moved. A newer extended-hours print changes only the header,
-      // the price lines' rows and the end labels' badges: no run reads it.
+    if (last.date === before.date && !last.provisional === !before.provisional && LIVE_FUNDS.every(f => last[f] === before[f])) {
+      // No row moved: no new day, no close and no print the provisional row
+      // stands on. A newer extended-hours print with no fund moving changes only
+      // the header, the price lines' rows and the end labels' badges.
       if (JSON.stringify(next.extended) !== JSON.stringify(live.extended)) {
         live = next;
         showLive(live);
