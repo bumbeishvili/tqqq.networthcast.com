@@ -24,7 +24,7 @@
  *      2010-2025;
  *   5. the card: its name, the rules at the pick, the count of settings moved, its place among the 84-25 entries; and
  *      for #78 the lag rule's weeks hold SQQQ over Thursday and Friday, for #81 each move into QID comes at a close 25%
- *      under the 210-day moving average after 74 closes under it, for #82 the limit on the RSI's rise never acts, as
+ *      under the 208-day moving average after 74 closes under it, for #82 the limit on the RSI's rise never acts, as
  *      the cards say.
  *
  *   node tests/library-84-25-picks.cjs
@@ -64,11 +64,11 @@ const PICKS = [
       /still taken to the weekend, SQQQ over Thursday and Friday, when GLD’s return over 2 days is under QLD’s by more than 3\.5% at that close\./,
       /\n\nAs settings: every setting of 10-25 - Min - late-week SQQQ\.$/] },
   { n: 79, from: 41, name: '84-25 - Min - Overextension + crash exit', fromName: 'Median overextension with SQQQ and crash exit', fromCard: '10-25 - Min - Overextension + crash exit', tips: [],
-    moved: { window: 238, overPct: 54.5, park: 'psq', crashStat: 'sma', crashWindow: 90, exitPct: -7, crashAsset: 'gld', slopeGate: 87, belowGate: 4, splitDays: false },
-    map: '45.7%, 62.9%', before: '34.7%, 92.3%', lump: '44.5%, 62.9%', since2010: '57.8%, 62.9%',
+    moved: { window: 238, overPct: 54.5, park: 'psq', crashStat: 'median', crashWindow: 175, exitPct: -4.5, slopeGate: 48, belowGate: 1, splitDays: false },
+    map: '43.3%, 58.2%', before: '34.7%, 92.3%', lump: '42.1%, 58.2%', since2010: '56.9%, 54.2%',   // the pick of 3 December 2026
     rules: [/^Hold TQQQ\. When it closes 54\.5% above its 238-day median, switch to PSQ, and back to TQQQ on the first close under that line\./m,
-      /When TQQQ closes 7% under its 90-day moving average, after 4 closes in a row under that average and while the average rises less than 87% a year/,
-      /sell to GLD, and buy TQQQ back once the price recovers above that level\. Checked daily; a switch sells and buys at the same close\./,
+      /At the first close of TQQQ 4\.5% under its 175-day median, while that median rises less than 48% a year/,
+      /sell to cash, and buy TQQQ back once the price recovers above that level\. Checked daily; a switch sells and buys at the same close\./,
       /\n\nAs settings: every setting of 10-25 - Min - Overextension \+ crash exit\.$/] },
   // #80 at the user's next pick on the same map (29 November 2026: "set these as defaults"), 21 moved from its first:
   // 100.3%, 57.5% before (with "SOXL after no run-up", on since that morning), 96.8%, 61.1% once and 133.9%, 43.2% on
@@ -87,10 +87,10 @@ const PICKS = [
       /Hold SQQQ at most 18 days in a row, then cash\.\nSell a deep buy that falls 19%/, /\(NFCI\) is above 0\.15\./, /closes a Monday under the prior day's low/, /QLD is no more than 44\.5% above both its closes 175 and 325 trading days back/,
       /Big days: after TQQQ rises 14\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 20\.5% or more in a day, buy TQQQ and sell at the next close\.$/] },
   { n: 81, from: 44, name: '84-25 - NFCI, overextend, crash', fromName: '10-25 - NFCI, overextend, crash', tips: [],
-    moved: { window: 340, overPct: 74.5, park: 'psq', exitPct: -25, crashAsset: 'qid', slopeGate: 37, belowGate: 74, nfciTh: 0.26, splitDays: false },
-    map: '57.9%, 64.0%', before: '29.5%, 98.1%', lump: '57.3%, 64.1%', since2010: '60.0%, 62.9%',
-    rules: [/^Hold TQQQ\. While it closes more than 74\.5% above its 340-day median, hold PSQ instead/m,
-      /When TQQQ closes 25% under its 210-day moving average, after 74 closes in a row under that moving average and while the moving average rises less than 37% a year/,
+    moved: { window: 341, overPct: 73.5, park: 'psq', crashWindow: 208, exitPct: -25, crashAsset: 'qid', slopeGate: 48, belowGate: 74, nfciTh: 0.26, splitDays: false },
+    map: '58.1%, 64.0%', before: '29.5%, 98.1%', lump: '57.7%, 64.1%', since2010: '57.7%, 62.9%',   // the pick of 3 December 2026
+    rules: [/^Hold TQQQ\. While it closes more than 73\.5% above its 341-day median, hold PSQ instead/m,
+      /When TQQQ closes 25% under its 208-day moving average, after 74 closes in a row under that moving average and while the moving average rises less than 48% a year/,
       /switch to QID, and back to TQQQ once TQQQ closes above that level\. Checked daily; a switch between two funds sells and buys at one close\./,
       /when it crosses above \+0\.26, sell whatever is held to cash/, /The credit rule only ever sells, never buys\.$/] },
   // #48's Big days level moved to 5.3% on 3 December 2026; #82 names its own (`fromAt`: #48 as it stood).
@@ -103,19 +103,19 @@ const PICKS = [
       /the limit on it, under 105% a year, always holds/, /crosses above \+0\.22/, /TQQQ closes down on a Monday/,
       /Big days: after TQQQ rises 10\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 18\.5% or more in a day, buy SOXL and sell at the next close\.$/] },
   { n: 83, from: 45, name: '84-25 - Stretch buy-back', fromName: '10-25 - Stretch buy-back', tips: [],
-    moved: { window: 243, overPct: 54.5, park: 'psq', exitPct: 10, confirmDays: 9, dipReentry: 51, bbPct: -33, sliceStop: 7 },
-    map: '56.9%, 52.8%', before: '37.5%, 96.2%', lump: '55.3%, 55.8%', since2010: '89.2%, 45.3%',
-    rules: [/^Hold TQQQ\. When it closes 54\.5% above its median of the last 243 closes, switch to PSQ\./m,
-      /Sell line: 10% above the median\. The first close under it switches to GLD\. Buy back after 9 closes in a row above it\./,
-      /after 9 closes in a row above a line 51% of the way from the median down/, /Buy-back line: 33% below the median\./,
+    moved: { window: 243, overPct: 54.4, park: 'cash', exitPct: 9.8, confirmDays: 9, dipReentry: 58, bbPct: -32.9, sliceStop: 7, splitDays: true },   // the pick of 3 December 2026
+    map: '56.9%, 51.9%', before: '37.5%, 96.2%', lump: '55.2%, 51.9%', since2010: '77.6%, 51.9%',
+    rules: [/^Hold TQQQ\. When it closes 54\.4% above its median of the last 243 closes, switch to cash\./m,
+      /Sell line: 9\.8% above the median\. The first close under it switches to GLD\. Buy back after 9 closes in a row above it\./,
+      /after 9 closes in a row above a line 58% of the way from the median down/, /Buy-back line: 32\.9% below the median\./,
       /That buy is sold back to GLD if the price falls 7% under its buy price, and it can happen twice per sold-out stretch\./,
       /a close back under it sells everything to GLD/, /Every number above is a setting\.$/] },
   // #88 moved on 2 December 2026 (QLD, 3.5%, 0.1%); #108 was made from it at TQQQ, 2.5% and 0% (`fromAt`).
   { n: 108, from: 88, name: '84-25 - Bare Distance from the high', fromName: 'Bare Distance from the high', tips: [],
     fromAt: { signal: 'tqqq', outPct: 2.5, backPct: 0 },
-    moved: { signal: 'soxl', outPct: 39, window: 90, backPct: 19, park: 'gld' },
-    map: '32.8%, 54.4%', before: '25.9%, 99.5%', lump: '31.3%, 58.1%', since2010: '33.8%, 43.8%',
-    rules: [/Holds TQQQ while SOXL is within 39% of its highest close of the last 90 days\./, /GLD/, /19%/] },
+    moved: { fund: 'brkb', signal: 'brkb', outPct: 24.5, window: 150, backPct: 15.5 },   // the pick of 3 December 2026; SOXL while out is #88's own
+    map: '32.0%, 54.2%', before: '25.9%, 99.5%', lump: '32.1%, 54.2%', since2010: '22.2%, 43.8%',
+    rules: [/Holds BRKB while BRKB is within 24\.5% of its highest close of the last 150 days\./, /SOXL/, /15\.5%/] },
   // #95 moved on 2 December 2026 (cash, TQQQ, 17.2%); #109 was made from it at PSQ, SOXL and 17% (`fromAt`).
   { n: 109, from: 95, name: '84-25 - Bare Four-way rotation', fromName: 'Bare Four-way rotation', tips: [],
     fromAt: { hold2: 'psq', hold3: 'soxl', level: 17 },
@@ -250,14 +250,15 @@ for (const pick of PICKS) {
     full.length > 0 && full.every(k => shape(k) === '3SQQQ 4SQQQ 5QLD'), full.map(shape).filter(s => s !== '3SQQQ 4SQQQ 5QLD').join(', '));
 }
 
-// ---- #81's crash exit: each move into QID at a close 25% under TQQQ's 210-day moving average, the 74th or later in a
-// row under it (the average computed here from the prices, apart from the strategy's code) ----
+// ---- #81's crash exit: each move into QID at a close 25% under TQQQ's 208-day moving average (210 until the pick of
+// 3 December 2026), the 74th or later in a row under it (the average computed here from the prices, apart from the
+// strategy's code) ----
 {
-  const T = data.tqqq, average = i => T.slice(i - 209, i + 1).reduce((a, b) => a + b, 0) / 210;
+  const T = data.tqqq, average = i => T.slice(i - 207, i + 1).reduce((a, b) => a + b, 0) / 208;
   const closesUnder = i => { let count = 0; while (T[i - count] < average(i - count)) count++; return count; };
   const log = run(strategyOf(81)), moves = log.filter((row, k) => k > 0 && row.held === 'QID' && log[k - 1].held !== 'QID').map(row => dates.indexOf(row.date));
   const off = moves.filter(i => !(T[i] < 0.75 * average(i) && closesUnder(i) >= 74));
-  ck(`#81: each of its ${moves.length} moves into QID comes at a close 25% under the 210-day moving average, after 74 closes under it`, moves.length > 0 && off.length === 0, off.map(i => dates[i]).join(', '));
+  ck(`#81: each of its ${moves.length} moves into QID comes at a close 25% under the 208-day moving average, after 74 closes under it`, moves.length > 0 && off.length === 0, off.map(i => dates[i]).join(', '));
 }
 
 // ---- #80's floor, as its card words it: the re-entry 60% behind buys back inside the 108 days too ("At any time"), and

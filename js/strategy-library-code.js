@@ -6843,8 +6843,12 @@ CODE[134] = withDefaults(CODE[78], { name: "Min - late-week SOXS", defaults: {
 // GLD (cash), while that average rises less than 87% a year (20%) and after 4 closes in a row under it (10); a switch
 // at one close (over two days). With $80K and $3K a month on 1984-2025 45.7% a year, max drawdown 62.9% (34.7%, 92.3%
 // before; the map: 45.8%, 62.9% and 34.8%, 92.3%). #41's settings have no tips.
+// #79 at the user's next pick on the same map, 3 December 2026 ("set this two as default"), run at $100K once and 0.1% a
+// trade, shipped at 0.02%: the crash exit on the 175-day median (90-day moving average), 4.5% under it (7%), into cash
+// (GLD), while it rises less than 48% a year (87%), at the first close under (4). The map: 40.1% a year (41.8%), max
+// drawdown 58.6% (62.9%).
 CODE[79] = withDefaults(CODE[41], { name: "84-25 - Min - Overextension + crash exit", defaults: {
-  window: 238, overPct: 54.5, park: "psq", crashStat: "sma", crashWindow: 90, exitPct: -7, crashAsset: "gld", slopeGate: 87, belowGate: 4, splitDays: false } });
+  window: 238, overPct: 54.5, park: "psq", crashStat: "median", crashWindow: 175, exitPct: -4.5, crashAsset: "cash", slopeGate: 48, belowGate: 1, splitDays: false } });
 // #80: #50 at the user's pick on the map of Q1 1984 to Q4 2025 (28 November 2026: "do the same with this, new strategy
 // that starts with 80-25 instead of 10-25", read as 84-25 like the others). Nineteen moved: the lookback 557 days (553),
 // ±84 (66); the ceiling 106% (124%), SQQQ there with no limit (18), back at 31% (25%); the floor 12% (9%), back within 1
@@ -6885,16 +6889,23 @@ CODE[80] = withDefaults(CODE[50], { name: "84-25 - TQQQ-QQQ floor turns", defaul
 //   the buy-back line 33% under (34%), its slice sold 7% under its price (6.5%). 56.9% a year, max drawdown 52.8%
 //   (37.5%, 96.2%; the map: 57.0%, 52.6% and 37.9%, 96.1%: neither the start day nor the contribution day explains
 //   the drawdown's 0.2).
+// #81 at the user's next pick on the same map, 3 December 2026 ("set this two as default"), run at $100K once and 0.1% a
+// trade, shipped at 0.02%: the median over 341 closes (340), out over 73.5% (74.5%); the crash exit on the 208-day moving
+// average (210, #44's), while it rises less than 48% a year (37%). The map: 56.1% a year (55.6%), max drawdown 64.1%.
 CODE[81] = withDefaults(CODE[44], { name: "84-25 - NFCI, overextend, crash", defaults: {
-  window: 340, overPct: 74.5, park: "psq", exitPct: -25, crashAsset: "qid", slopeGate: 37, belowGate: 74, nfciTh: 0.26, splitDays: false } });
+  window: 341, overPct: 73.5, park: "psq", crashWindow: 208, exitPct: -25, crashAsset: "qid", slopeGate: 48, belowGate: 74, nfciTh: 0.26, splitDays: false } });
 // #82 at the user's next pick on the same map, 3 December 2026 ("set these defaults"), run at $100K once and 0.1% a trade,
 // shipped at 0.02%: out over 85% (80%) into BRKB (QID); the crash exit into BRKB (cash) after 17 closes under (22); the
 // credit veto 0.22 (0.24); Big days in after a 18.5% fall (23%). The map: 58.0% a year (60.8%), max drawdown 61.4%
 // (74.1%).
 CODE[82] = withDefaults(CODE[48], { name: "84-25 - Extend floor turn", defaults: {
   stat: "median", window: 214, overPct: 80, park: "brkb", crashStat: "rsi", crashWindow: 50, exitPct: 9, crashAsset: "brkb", belowGate: 17, nfciTh: 0.22, bigRise: 10.5, bigDrop: 18.5 } });
+// #83 at the user's next pick on the same map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a trade,
+// shipped at 0.02%: out over 54.4% (54.5%) into cash (PSQ); the sell line 9.8% over the median (10%); a correction's
+// re-entry line 58% of the way down (51%); the buy-back line 32.9% under (33%); a switch over two days (one close). The
+// map: 53.0% a year (52.4%), max drawdown 52.1% (56.2%).
 CODE[83] = withDefaults(CODE[45], { name: "84-25 - Stretch buy-back", defaults: {
-  window: 243, overPct: 54.5, park: "psq", exitPct: 10, confirmDays: 9, dipReentry: 51, bbPct: -33, sliceStop: 7 } });
+  window: 243, overPct: 54.4, park: "cash", exitPct: 9.8, confirmDays: 9, dipReentry: 58, bbPct: -32.9, sliceStop: 7, splitDays: true } });
 
 // ===== Bare test entries (#84-#107): the building blocks of 28 November 2026 =====
 // The user, on the sheet "TQQQ strategy building blocks (200)" (_raw/, the picks in
@@ -8485,8 +8496,11 @@ CODE[107] = withDefaults(CODE[107], { name: "Bare CUSUM", defaults: { signal: "t
 //   holding SOXX (SOXL) and QQQ's SPXL (SQQQ); the leader up more than −18.5% (17%), else SOXX (SOXL); checked at each
 //   week's last close (every close), a switch over two days (one close). The map: 39.3% a year, max drawdown 51.6%
 //   (30.0%, 99.8%).
+// #108 at the user's next pick on the same map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a
+// trade, shipped at 0.02%: BRKB held (TQQQ) and read (SOXL), out more than 24.5% (39%) under the high of the last 150
+// days (90), back within 15.5% (19%), SOXL while out (GLD). The map: 31.9% a year (30.9%), max drawdown 54.2% (58.6%).
 CODE[108] = withDefaults(CODE[88], { name: "84-25 - Bare Distance from the high", defaults: {
-  signal: "soxl", outPct: 39, window: 90, backPct: 19, park: "gld" } });
+  fund: "brkb", signal: "brkb", outPct: 24.5, window: 150, backPct: 15.5, park: "soxl" } });
 CODE[109] = withDefaults(CODE[95], { name: "84-25 - Bare Four-way rotation", defaults: {
   lookback: 210, sig1: "sso", sig2: "spy", hold2: "psq", sig3: "qld", hold3: "soxx", hold4: "spxl", level: -18.5, park: "soxx", when: "week", splitDays: true } });   // hold2 named since #95 moved it (2 December 2026)
 // #110: Bare IBS at the user's pick on the same map (the same day: "include this for 84-25"): SPY's day range (QQQ's),
