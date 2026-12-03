@@ -1159,6 +1159,16 @@ function slComplexityPct(s) {
   const c = slComplexity(s);
   return c ? `${Math.round(c.points / slComplexityScale().points * 100)}%` : '—';
 }
+// CAGR over max drawdown per complexity (the user, 2026-12-03: "I want to add a new metric - cagr/drawdown per
+// complexity", "so we can sort based on it"): a window's CAGR divided by its max drawdown, then by the entry's
+// complexity as a share of the most complex one's (its Complexity figure over 100). Example: 150% a year with a 40%
+// drawdown is 3.75; at a complexity of 25% that makes 15. null with no window, no drawdown or no complexity.
+function slReturnPerComplexity(s, cell) {
+  const c = slComplexity(s);
+  if (!c || !(c.points > 0) || !cell || !(cell.dd > 0)) return null;
+  return cell.cagr / cell.dd / (c.points / slComplexityScale().points);
+}
+const fmtPerComplexity = (x) => x.toFixed(Math.abs(x) < 10 ? 2 : 1);
 
 // Evaluate a library strategy's code and run it over [si, ei] at its defaults: its log.
 const slRunCode = (code, data, si, ei) => slRunCodeFull(code, data, si, ei).log;
@@ -2074,7 +2084,9 @@ function slFactLines(s, m) {
     if (!cell) return w.label + ': —';
     return w.label + ': ' + fmtPct(cell.cagr) + w.unit + (w.trades && cell.trades !== null ? ', ' + cell.trades.toLocaleString('en-US') + ' trades' : '');
   });
-  return [`Complexity: ${slComplexityPct(s)}, from ${c.settings} ${c.settings === 1 ? 'setting' : 'settings'} in use (100% = ${slComplexityScale().top.name})`].concat(returns);
+  const since2010 = m && m['2010'], per = slReturnPerComplexity(s, since2010);
+  const perLine = 'CAGR/drawdown per complexity, 2010–today: ' + (per === null ? '—' : `${fmtPerComplexity(per)} (CAGR/drawdown ${(since2010.cagr / since2010.dd).toFixed(2)})`);
+  return [`Complexity: ${slComplexityPct(s)}, from ${c.settings} ${c.settings === 1 ? 'setting' : 'settings'} in use (100% = ${slComplexityScale().top.name})`].concat(returns, [perLine]);
 }
 
 // One row per measure, one column per window, with a labelled first column.
@@ -2413,7 +2425,8 @@ let _slPage = 1, _slQuery = '';
 // list, not only of the cards on screen: the runs still missing are made when it is picked, and kept.
 // The trades are counted from 2010 (the user, 2026-11-24: "also one sort rule should be count of
 // transactions (from 2010 - today)"). The user, 2026-11-29: "remove last 12 months And add drawdown all and
-// drawdown 2010-today". A drawdown sort starts with the smallest fall.
+// drawdown 2010-today". A drawdown sort starts with the smallest fall. A sort with `of` orders by what it makes of the
+// entry and its window (slReturnPerComplexity), highest first.
 const SL_SORTS = [
   { key: 'library', label: 'Library order', first: 'asc' },
   { key: 'name', label: 'Name', first: 'asc' },
@@ -2424,6 +2437,7 @@ const SL_SORTS = [
   { key: 'dd2010', label: 'Drawdown, 2010–today', first: 'asc', window: '2010', field: 'dd' },
   { key: 'dd1953', label: 'Drawdown, all time', first: 'asc', window: '1953', field: 'dd' },
   { key: 'trades', label: 'Trades, 2010–today', first: 'asc', window: '2010', field: 'trades' },
+  { key: 'perComplexity2010', label: 'CAGR/drawdown per complexity, 2010–today', first: 'desc', window: '2010', of: slReturnPerComplexity },
 ];
 const SL_DIRECTIONS = { asc: '↑ Ascending', desc: '↓ Descending' };
 const SL_YIELD_MS = 25;   // a return sort's runs pause this often, so its count shows and the window responds
@@ -2446,7 +2460,8 @@ function slSortValue(st, s, sort) {
   if (sort.key === 'name') return s.name.toLowerCase();
   if (sort.key === 'complexity') { const c = slComplexity(s); return c ? c.points : null; }
   const m = strategyRunnable(s) ? slSortWindow(st, s, sort.window) : null;
-  return m ? m[sort.field] : null;
+  if (!m) return null;
+  return sort.of ? sort.of(s, m) : m[sort.field];
 }
 // The list in the picked order. Entries the sort has nothing for come last in either direction;
 // equal ones keep the library's order.
