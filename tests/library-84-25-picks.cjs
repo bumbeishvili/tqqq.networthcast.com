@@ -63,7 +63,9 @@ const PICKS = [
       /If QLD is not under Wednesday’s close at Friday’s close, it is bought back there/, /QQQ’s RSI over 6 days is at 38 or under/,
       /still taken to the weekend, SQQQ over Thursday and Friday, when GLD’s return over 2 days is under QLD’s by more than 3\.5% at that close\./,
       /\n\nAs settings: every setting of 10-25 - Min - late-week SQQQ\.$/] },
+  // #41 moved on 3 December 2026; #79 was made from it at 250 closes, 55%, SQQQ, the main median, 28%, cash, 10 closes (`fromAt`).
   { n: 79, from: 41, name: '84-25 - Min - Overextension + crash exit', fromName: 'Median overextension with SQQQ and crash exit', fromCard: '10-25 - Min - Overextension + crash exit', tips: [],
+    fromAt: { window: 250, overPct: 55, park: 'sqqq', crashWindow: 0, exitPct: -28, crashAsset: 'cash', belowGate: 10 },
     moved: { window: 238, overPct: 54.5, park: 'psq', crashStat: 'median', crashWindow: 175, exitPct: -4.5, slopeGate: 48, belowGate: 1, splitDays: false },
     map: '43.3%, 58.2%', before: '34.7%, 92.3%', lump: '42.1%, 58.2%', since2010: '56.9%, 54.2%',   // the pick of 3 December 2026
     rules: [/^Hold TQQQ\. When it closes 54\.5% above its 238-day median, switch to PSQ, and back to TQQQ on the first close under that line\./m,

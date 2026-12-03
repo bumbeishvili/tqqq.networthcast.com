@@ -6754,6 +6754,13 @@ const OVER_PARK_BASE = CODE[40];
 // 0.02% ("set this two as default"): the median over 233 closes (234), far above at 53.2% (53.5%); the map 82.2%, 81.3%
 // (81.9%, 81.3%).
 CODE[40] = withDefaults(OVER_PARK_BASE, { name: "10-25 - Min - Overextension park", defaults: { park: "soxs", window: 233, overPct: 53.2, splitDays: false } });
+// #41 at the user's pick on the map of 2010-2025, 3 December 2026 ("use these defaults"), fitted at a 0.1% trading cost
+// and shipped at 0.02%: the median over 251 closes (250), out over 55.5% (55%) into SOXS (SQQQ); the crash exit on a
+// 217-day median (the main one), 17.5% under it (28%), into QID (cash), after 56 closes in a row under it (10). The map
+// 93.1% a year, max drawdown 60.2% (80.5%, 60.2%). On 2010-2025 the crash exit acts once, April 2022 to January 2023.
+// #79 below names all seven itself. The code keeps its old name for saved copies.
+CODE[41] = withDefaults(CODE[41], { name: "Median overextension with SQQQ and crash exit", defaults: {
+  window: 251, overPct: 55.5, park: "soxs", crashWindow: 217, exitPct: -17.5, crashAsset: "qid", belowGate: 56 } });
 // #48 and #49 at the user's picks on the map of Q1 2010 to Q4 2025, renamed (28 November 2026: "set these two / first
 // one should be 10-25 extend floor turn / second one should be 10-25 extend buyback turn"; were "NFCI veto + Turnaround
 // Monday" and "Buy-back + Turnaround Monday"). Nothing is built from either code; the codes before (NFCI_TURN_BASE,
