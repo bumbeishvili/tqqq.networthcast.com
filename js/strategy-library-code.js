@@ -6731,8 +6731,12 @@ CODE[72] = withDefaults(MIN_LATE_WEEK_BASE, { name: MIN_LATE_WEEK, defaults: {
 // before (NFCI_VETO_BASE, which the tests also read) keeps the old name line. No setting's tip quotes a default.
 const NFCI_10_25 = "10-25 - NFCI, overextend, crash";   // was "NFCI veto" on the card until 27 November 2026
 const NFCI_VETO_BASE = CODE[44];
+// #44 since 3 December 2026: the user's next pick on the same map, fitted at a 0.1% trading cost and shipped at 0.02%
+// ("set these defaults"): the median over 242 closes (251), out over 54% (55.5%); the crash exit on TQQQ's 12-day RSI
+// (the 210-day moving average), under 36.25 (50 less 27.5%; was 6% over the average), into SOXL (SOXX), after 3 closes
+// in a row under 50 (2). The map 119.9% a year, max drawdown 61.1% (91.4%, 54.6%). #81 below pins the crash line it had.
 CODE[44] = withDefaults(NFCI_VETO_BASE, { name: NFCI_10_25, defaults: {
-  window: 251, overPct: 55.5, park: "soxs", crashStat: "sma", crashWindow: 210, exitPct: 6, crashAsset: "soxx", slopeGate: 96, belowGate: 2, nfciTh: 0.3 } });
+  window: 242, overPct: 54, park: "soxs", crashStat: "rsi", crashWindow: 12, exitPct: -27.5, crashAsset: "soxl", slopeGate: 96, belowGate: 3, nfciTh: 0.3 } });
 
 // #45 at the user's pick on the map of Q1 2010 to Q4 2025, renamed (27 November 2026: "put this as default", then "call
 // it 10-25 stretch buyback"; was "SQQQ stretch + buy-back" on the card). Nine settings
@@ -6903,6 +6907,7 @@ CODE[80] = withDefaults(CODE[50], { name: "84-25 - TQQQ-QQQ floor turns", defaul
 // trade, shipped at 0.02%: the median over 341 closes (340), out over 73.5% (74.5%); the crash exit on the 208-day moving
 // average (210, #44's), while it rises less than 48% a year (37%). The map: 56.1% a year (55.6%), max drawdown 64.1%.
 CODE[81] = withDefaults(CODE[44], { name: "84-25 - NFCI, overextend, crash", defaults: {
+  crashStat: "sma",   // #44's crash line when #81 was made from it; #44 moved to an RSI on 3 December 2026
   window: 341, overPct: 73.5, park: "psq", crashWindow: 208, exitPct: -25, crashAsset: "qid", slopeGate: 48, belowGate: 74, nfciTh: 0.26, splitDays: false } });
 // #82 at the user's next pick on the same map, 3 December 2026 ("set these defaults"), run at $100K once and 0.1% a trade,
 // shipped at 0.02%: out over 85% (80%) into BRKB (QID); the crash exit into BRKB (cash) after 17 closes under (22); the
@@ -9270,7 +9275,11 @@ const SMA_LIBRARY = {
   // from the explorer's row: fund sso, window 280, exitBuf 1.9, confirmBuy 3, confirmSell 10, rsiSellWindow 3, rsiSell 20,
   // rsiBuyWindow 22, rsiBuy 55, outAsset tqqq, easeIn 10, easeOut 5, brakeAsset tqqq, brakePct 55, brakeWindow 250. With
   // $80K and $3K a month 110.7% a year, max drawdown 49.0% (79.6%, 74.0% before; the map: 111.9%, 49.0% and 79.8%, 74.0%).
-  33: ["10-25 - SMA · max return", {"fund": "qid", "signal": "spy", "window": 360, "entryBuf": 5, "exitBuf": 14, "confirmBuy": 4, "confirmSell": 13, "settleDays": 5, "rsiSellWindow": 2, "rsiSell": 23, "rsiBuyWindow": 3, "rsiBuy": 24, "outAsset": "soxl", "cashRate": 0, "easeIn": 252, "easeOut": 0, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 41, "brakeWindow": 480}],
+  // #33 since 3 December 2026: the user's next pick on the same map, fitted at a 0.1% trading cost and shipped at 0.02%
+  // ("set these defaults"): fund sqqq (qid), signal spxl (spy), window 400 (360), entryBuf 10.7 (5), exitBuf 3 (14),
+  // rsiSell 21 (23), rsiBuyWindow 4 (3), rsiBuy 29.5 (24), easeIn 28 days (252), brakePct 28 (41), brakeWindow 330 (480),
+  // and cashRate 4 (0), the rate the user's copy was fitted with. The map 131.3% a year, max drawdown 73.4% (98.8%, 54.3%).
+  33: ["10-25 - SMA · max return", {"fund": "sqqq", "signal": "spxl", "window": 400, "entryBuf": 10.7, "exitBuf": 3, "confirmBuy": 4, "confirmSell": 13, "settleDays": 5, "rsiSellWindow": 2, "rsiSell": 21, "rsiBuyWindow": 4, "rsiBuy": 29.5, "outAsset": "soxl", "cashRate": 4, "easeIn": 28, "easeOut": 0, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 28, "brakeWindow": 330}],
   34: ["10-25 - SMA · min drawdown", {"fund": "tqqq", "signal": "qqq", "window": 30, "entryBuf": 0.1, "exitBuf": 3.5, "confirmBuy": 3, "confirmSell": 10, "settleDays": 1, "rsiSellWindow": 4, "rsiSell": 65, "rsiBuyWindow": 17, "rsiBuy": 65, "outAsset": "sso", "cashRate": 0, "easeIn": 7, "easeOut": 42, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 35, "brakeWindow": 270}],
   // #35 at the user's pick on the map of 1984-2025, 3 December 2026 ("set this as default", "you do what I say please",
   // then the next pick: "set these defaults"), run at $100K once and 0.1% a trade, shipped at 0.02% (the ones before in
@@ -9498,7 +9507,11 @@ const NINESIG_LIBRARY = {
   // the explorer's row: cashPct 90, parkAsset cash, fund tqqq, growth 130, crashDrop 5, crashWindow 24, spikeTarget 0,
   // spike 25, deploy 75, rebalancePoint 10 (a fit: false setting the user unticked under Freeze). With $80K and $3K a
   // month 75.4% a year, max drawdown 51.2% (54.2%, 69.9% before; the map: 75.9%, 51.0% and 54.6%, 69.9%).
-  27: ["10-25 - 9sig · max return", {"cashPct": 59, "parkAsset": "gld", "fund": "soxl", "cashRate": 4, "period": "monthly", "growth": 51, "crashDrop": 16, "crashWindow": 28, "spikeTarget": 1, "spike": 28, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 55, "targetBase": "holding"}],
+  // #27 since 3 December 2026: the user's next pick on the same map, fitted at a 0.1% trading cost and shipped at 0.02%
+  // ("set these defaults"): cashPct 97 (59), growth 52 (51), crashDrop 9 (16), spike 26 (28), rebalancePoint 85 (55),
+  // targetBase target (holding). The map said 76.6% a year: it read the monthly rows, whose last is 5 December 2025 at
+  // this pick. To 31 December it is 75.5%, max drawdown 52.3% (73.2%, 52.3%).
+  27: ["10-25 - 9sig · max return", {"cashPct": 97, "parkAsset": "gld", "fund": "soxl", "cashRate": 4, "period": "monthly", "growth": 52, "crashDrop": 9, "crashWindow": 28, "spikeTarget": 1, "spike": 26, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 85, "targetBase": "target"}],
   28: ["10-25 - 9sig · min drawdown", {"cashPct": 70, "parkAsset": "qld", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 12, "crashDrop": 25, "crashWindow": 21, "spikeTarget": 0, "spike": 100, "buyPower": 70, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 10, "targetBase": "holding"}],
   // #29 at the user's pick on the map of 1984-2025, 3 December 2026 ("set these two as defaults"), run at $100K once and
   // 0.1% a trade, shipped at 0.02%: 79% (0%) of the entry held as BRKB (cash), the target grown 33% a year (150%), the

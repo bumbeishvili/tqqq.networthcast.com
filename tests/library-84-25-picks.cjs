@@ -88,7 +88,10 @@ const PICKS = [
       /Deep buy: at 57% behind, buy TQQQ back\./, /more than 63\.5% above its 237-day median, hold SQQQ\./,
       /Hold SQQQ at most 18 days in a row, then cash\.\nSell a deep buy that falls 19%/, /\(NFCI\) is above 0\.15\./, /closes a Monday under the prior day's low/, /QLD is no more than 44\.5% above both its closes 175 and 325 trading days back/,
       /Big days: after TQQQ rises 14\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 20\.5% or more in a day, buy TQQQ and sell at the next close\.$/] },
+  // #44 moved on 3 December 2026; #81 was made from it at 251 closes, 55.5%, the 210-day moving average 6% over, SOXX,
+  // 2 closes (`fromAt`), and names the moving average itself.
   { n: 81, from: 44, name: '84-25 - NFCI, overextend, crash', fromName: '10-25 - NFCI, overextend, crash', tips: [],
+    fromAt: { window: 251, overPct: 55.5, crashStat: 'sma', crashWindow: 210, exitPct: 6, crashAsset: 'soxx', belowGate: 2 },
     moved: { window: 341, overPct: 73.5, park: 'psq', crashWindow: 208, exitPct: -25, crashAsset: 'qid', slopeGate: 48, belowGate: 74, nfciTh: 0.26, splitDays: false },
     map: '58.1%, 64.0%', before: '29.5%, 98.1%', lump: '57.7%, 64.1%', since2010: '57.7%, 62.9%',   // the pick of 3 December 2026
     rules: [/^Hold TQQQ\. While it closes more than 73\.5% above its 341-day median, hold PSQ instead/m,

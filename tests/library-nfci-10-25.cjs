@@ -24,7 +24,9 @@ const ck = (name, ok, detail) => {
   console.log('  FAIL  ' + name + (detail ? '   ' + detail : ''));
 };
 
-const MOVED = { window: 251, overPct: 55.5, park: 'soxs', crashStat: 'sma', crashWindow: 210, exitPct: 6, crashAsset: 'soxx', slopeGate: 96, belowGate: 2, nfciTh: 0.3 };
+// The pick since 3 December 2026 (the one of 27 November had 251 closes, 55.5%, the 210-day moving average 6% over, SOXX
+// and 2 closes).
+const MOVED = { window: 242, overPct: 54, park: 'soxs', crashStat: 'rsi', crashWindow: 12, exitPct: -27.5, crashAsset: 'soxl', slopeGate: 96, belowGate: 3, nfciTh: 0.3 };
 const WAS = { window: 250, overPct: 55, park: 'sqqq', crashStat: 'same', crashWindow: 0, exitPct: -28, crashAsset: 'cash', slopeGate: 20, belowGate: 10, nfciTh: 0.4 };
 const { dates } = data;
 const START = dates.findIndex(d => d >= '2010-01-04') - 1, END = dates.findIndex(d => d >= '2026-01-01') - 1;
@@ -61,7 +63,7 @@ const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.valu
   const years = (a, b) => (Date.parse(b) - Date.parse(a)) / (365.25 * 864e5);
   const lump = run(mine).log;
   const perYear = Math.pow(lump[lump.length - 1].value / lump[0].value, 1 / years(lump[0].date, lump[lump.length - 1].date)) - 1;
-  ck('$100K once: 93.8% a year, max drawdown 54.5%', (perYear * 100).toFixed(1) === '93.8' && (fallOf(lump) * 100).toFixed(1) === '54.5', `${(perYear * 100).toFixed(1)}%, ${(fallOf(lump) * 100).toFixed(1)}%`);
+  ck('$100K once: 126.1% a year, max drawdown 59.4%', (perYear * 100).toFixed(1) === '126.1' && (fallOf(lump) * 100).toFixed(1) === '59.4', `${(perYear * 100).toFixed(1)}%, ${(fallOf(lump) * 100).toFixed(1)}%`);
   const contributions = Object.fromEntries(dates.slice(START + 1, END + 1).filter((d, k, all) => k === 0 || all[k - 1].slice(0, 7) !== d.slice(0, 7)).map(d => [d, 3000]));
   // The map's rate is the chart's (cfgMoneyWeightedCAGR -> moneyWeightedCAGR in js/metrics.js): the strategy gets each $3K
   // at the month's first close, the rate counts it at the month's last (the page's monthlyData rows). Timed at the first
@@ -72,7 +74,7 @@ const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.valu
     const rate = moneyWeightedCAGR(80000, 3000, 0, dates[START], dates[END], years(dates[START], dates[END]), final, monthEnds, 80000 + 3000 * Object.keys(contributions).length);
     return `${rate.toFixed(1)}%, ${(fallOf(log) * 100).toFixed(1)}%`;
   };
-  ck('$80K and $3K a month: 94.2% a year money-weighted, max drawdown 54.5%', mapRate(mine) === '94.2%, 54.5%', mapRate(mine));
+  ck('$80K and $3K a month: 125.9% a year money-weighted, max drawdown 59.4%', mapRate(mine) === '125.9%, 59.4%', mapRate(mine));
   ck('the settings before: 82.8% a year, max drawdown 60.2%', mapRate(base) === '82.8%, 60.2%', mapRate(base));
 }
 
@@ -82,7 +84,9 @@ const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.valu
   const stretches = [];
   all.forEach((r, k) => { if (r.zone !== 'CREDIT VETO') return; if (k && all[k - 1].zone === 'CREDIT VETO') stretches[stretches.length - 1].to = r.date; else stretches.push({ from: r.date, to: r.date }); });
   const last = stretches[stretches.length - 1];
-  ck('from 1953 the credit rule fired 13 times, between 1971 and November 2007, the last 30 November to 20 December 2007', all[0].date.startsWith('1953') && stretches.length === 13 && stretches[0].from.startsWith('1971') && last.from === '2007-11-30' && last.to === '2007-12-20',
+  // The last stretch ran to 20 December 2007 at the pick of 27 November: the rule also lifts when the price rules buy back
+  // after their own crash exit, and the RSI crash exit since 3 December buys back later.
+  ck('from 1953 the credit rule fired 13 times, between 1971 and November 2007, the last 30 November 2007 to 11 January 2008', all[0].date.startsWith('1953') && stretches.length === 13 && stretches[0].from.startsWith('1971') && last.from === '2007-11-30' && last.to === '2008-01-11',
     `${all[0].date}: ${stretches.length} stretches, ${stretches.map(s => s.from + '→' + s.to).join(', ')}`);
 }
 
@@ -96,7 +100,7 @@ const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.valu
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
   const card = (n) => page.LIBRARY.find(e => e.n === n);
   ck('#44\'s card: the new name, the old ones kept for saved copies', card(44).name === '10-25 - NFCI, overextend, crash' && card(44).formerNames.includes('NFCI veto'), card(44).name);
-  ck('#44\'s card gives the pick\'s rules', /55\.5% above its median of the last 251 closes, hold SOXS/.test(card(44).rules) && /210-day moving average/.test(card(44).rules) && /\+0\.3/.test(card(44).rules) && !/SQQQ/.test(card(44).rules));
+  ck('#44\'s card gives the pick\'s rules', /54% above its median of the last 242 closes, hold SOXS/.test(card(44).rules) && /12-day RSI has closed under 50 for 3 days in a row and is under 36\.25 \(27\.5% under 50\), switch to SOXL/.test(card(44).rules) && /\+0\.3/.test(card(44).rules) && !/SQQQ/.test(card(44).rules));
 }
 
 console.log(failures ? `${failures} failure(s)` : 'library-nfci-10-25: all checks pass');
