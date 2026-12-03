@@ -167,6 +167,16 @@ const fundsOf = D => [D.fund.toUpperCase(), D.park.toUpperCase()];
   ck('#140: TQQQ exactly while turbulence is under 1.5', followsAll(t, r => r.reading < 1.5));
   ck('#142: TQQQ exactly while the surprise is under 1', followsAll(c, r => r.reading < 1));
 }
+{ // #140 and #142 with the credit spread on ("withRates"): a distance and a ratio of two, never under 0. With the Fed's
+  // rate in that setting, until 3 December 2026, a window in which the rate never moved read about −1e13 on the next Fed
+  // decision (normal from 25 days: 11 November and 20 December 2024, 19 September 2025, 18 September 2026).
+  for (const n of [140, 142]) {
+    const s = strategyOf(n), bad = [];
+    for (const window of [20, 25, 40, 90, 252, 504]) run(s, { withRates: true, window, smooth: 1 }, A, LAST).log.forEach(r => { if (r.reading !== null && !(r.reading >= 0 && r.reading < 1000)) bad.push(`${window} days, ${r.date}: ${r.reading}`); });
+    ck(`#${n} with the credit spread, normal from 20 to 504 days: every daily reading since 2010 from 0 to 1,000`, bad.length === 0, bad.slice(0, 3).join('; '));
+    ck(`#${n}: the credit setting reads the spread and not the Fed's rate`, settingsOf(s).find(p => p.id === 'withRates').text === 'With the credit spread too: {}.');
+  }
+}
 { // #141 two-state model: a chance, the holding follows it, and the fit grid does not move with the Entry.
   const log = logs[141];
   ck('#141: every reading is a chance between 0 and 1', log.every(r => r.reading === null || (r.reading >= 0 && r.reading <= 1)));

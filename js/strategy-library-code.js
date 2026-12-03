@@ -8702,9 +8702,14 @@ ${btMixLoop(`          slow: at === null ? null : retAt(at, SLOW) * 100, fast: a
 }`;
 
 // The day's unusualness across several funds (Kritzman and Li, FAJ 2010): each day's moves (log returns of prices,
-// changes of rates) against their means and covariance over the W days before it, as a Mahalanobis distance, and the
+// changes of a spread) against their means and covariance over the W days before it, as a Mahalanobis distance, and the
 // same with the correlations set to 0 (Kinlaw and Turkington, J. Asset Management 2014). Both are divided by the
-// number of series, so a typical day reads about 1. NaN until W full days of every series are there.
+// number of series, so a typical day reads about 1. NaN until W full days of every series are there, and on a day after
+// a window in which a series never moved: its variance is 0, so there is no normal to measure the day against.
+// That is counted exactly, move by move: the running sums leave a rounding remainder of about 1e-19 where the variance
+// is 0, which passed the singular check and read ±1e13 (the user, 3 December 2026, at turbulence with the Fed's rate
+// in: "what are those strange readings"; the Fed's rate stood still for every one of the 252 days before the cut of
+// September 2024).
 function btTurbulence(series, W, to) {
   const n = series.length, x = series.map(({ v, rate }) => {
     const out = new Float64Array(to + 1).fill(NaN);
@@ -8713,15 +8718,15 @@ function btTurbulence(series, W, to) {
   });
   const full = new Float64Array(to + 1).fill(NaN), diag = new Float64Array(to + 1).fill(NaN);
   const ok = (i) => { for (let k = 0; k < n; k++) if (!(x[k][i] === x[k][i])) return false; return true; };
-  const s1 = new Float64Array(n), s2 = new Float64Array(n * n);
+  const s1 = new Float64Array(n), s2 = new Float64Array(n * n), moved = new Int32Array(n);
   let count = 0;
-  const add = (i, sign) => { for (let a = 0; a < n; a++) { s1[a] += sign * x[a][i]; for (let b = 0; b < n; b++) s2[a * n + b] += sign * x[a][i] * x[b][i]; } count += sign; };
+  const add = (i, sign) => { for (let a = 0; a < n; a++) { s1[a] += sign * x[a][i]; if (x[a][i] !== 0) moved[a] += sign; for (let b = 0; b < n; b++) s2[a * n + b] += sign * x[a][i] * x[b][i]; } count += sign; };
   const m = new Float64Array(n * 2 * n), d = new Float64Array(n);
   for (let i = 1; i <= to; i++) {
     // The window: rows i − W to i − 1, every series there.
     if (i - 1 >= 1 && ok(i - 1)) add(i - 1, 1);
     if (i - 1 - W >= 1 && ok(i - 1 - W)) add(i - 1 - W, -1);
-    if (count !== W || !ok(i)) continue;
+    if (count !== W || !ok(i) || moved.some(k => k === 0)) continue;
     // The covariance, inverted by Gauss-Jordan on [C | I].
     for (let a = 0; a < n; a++) for (let b = 0; b < 2 * n; b++) m[a * 2 * n + b] = b < n ? (s2[a * n + b] - s1[a] * s1[b] / W) / (W - 1) : (b - n === a ? 1 : 0);
     let singular = false;
@@ -8740,17 +8745,20 @@ function btTurbulence(series, W, to) {
   }
   return { full, diag };
 }
-// The series a turbulence rule reads: the funds set, plus the Fed's rate and the Baa spread when that is on.
+// The series a turbulence rule reads: the funds set, plus the Baa credit spread when that is on. The Fed's rate was in it
+// too until 3 December 2026 (the user: "ok fix"): it moves only on decision days, so every decision after a still spell
+// read as off the scale (over 1,000 for the hike of September 2018 on a 40-day normal). The setting keeps its id,
+// "withRates", so saved copies and share links that turned it on still do.
 const BT_TURB_FUNDS = ["qqq", "spy", "soxx", "gld", "brkb"];
 const btTurbParams = (smoothDef) => [
-  btBool("withRates", "With rates and credit", "Yes: the day's change in the Fed's rate and in the Baa credit spread count too (the spread from 1986).\nNo: the five funds alone.", "With the Fed's rate and the credit spread too: {}.", false),
+  btBool("withRates", "With credit", "Yes: the day's change in the Baa credit spread counts too (from 1986).\nNo: the five funds alone.", "With the credit spread too: {}.", false),
   btNum("window", "Normal from (days)", "How many trading days back set what a normal day looks like.\n504 is two years.", "Normal is set by the last {} days,", 504, BT_DAYS.filter(d => d >= 20)),
   btNum("smooth", "Averaged over (days)", "The reading is the average of this many days.\n1: the day alone.", "and the reading averaged over {} days.", smoothDef, btSteps(1, 60, 1))];
 const BT_TURB_SETUP = `${bareFn(btTurbulence)}
-    const WITH_RATES = p.withRates === true, W = Math.max(20, Math.round(+p.window) || 504), M = Math.max(1, Math.round(+p.smooth) || 1);
-    const names = ${JSON.stringify(BT_TURB_FUNDS)}.concat(WITH_RATES ? ["shortRate", "baaSpread"] : []);
+    const WITH_CREDIT = p.withRates === true, W = Math.max(20, Math.round(+p.window) || 504), M = Math.max(1, Math.round(+p.smooth) || 1);
+    const names = ${JSON.stringify(BT_TURB_FUNDS)}.concat(WITH_CREDIT ? ["baaSpread"] : []);
     for (const k of names) if (!data[k]) throw new Error("The rule needs " + k + " (data." + k + ")");
-    const turb = btTurbulence(names.map(k => ({ v: data[k], rate: k === "shortRate" || k === "baaSpread" })), W, p.endIdx);
+    const turb = btTurbulence(names.map(k => ({ v: data[k], rate: k === "baaSpread" })), W, p.endIdx);
     // The average of the last M days of a daily series; NaN until all M are there. Summed day by day, not from running
     // totals: a near-singular window (reconstructed series moving in lockstep before 1994) reads astronomically high,
     // and a running total that carried it would lose every later day to rounding.
@@ -8773,7 +8781,7 @@ CODE[140] = bareReading({
     const levelAt = (i) => LEVEL;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r < LEVEL ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while the day\'s unusualness across " + names.map(k => k === "shortRate" ? "the Fed rate" : k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + ", averaged over " + M + " days, is under " + LEVEL + ".\\nA normal day reads about 1.\\nOtherwise hold " + OUT_NAME + "."',
+  tip: '"Hold " + FUND_NAME + " while the day\'s unusualness across " + names.map(k => k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + ", averaged over " + M + " days, is under " + LEVEL + ".\\nA normal day reads about 1.\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"turbulence is under " + LEVEL', outNote: '"turbulence is at or over " + LEVEL',
 });
 
@@ -8797,7 +8805,7 @@ CODE[142] = bareReading({
     const levelAt = (i) => LEVEL;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r < LEVEL ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while the correlation surprise across " + names.map(k => k === "shortRate" ? "the Fed rate" : k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + ", averaged over " + M + " days, is under " + LEVEL + ".\\nAbout 1 when they move together as usual.\\nOtherwise hold " + OUT_NAME + "."',
+  tip: '"Hold " + FUND_NAME + " while the correlation surprise across " + names.map(k => k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + ", averaged over " + M + " days, is under " + LEVEL + ".\\nAbout 1 when they move together as usual.\\nOtherwise hold " + OUT_NAME + "."',
   inNote: '"correlation surprise is under " + LEVEL', outNote: '"correlation surprise is at or over " + LEVEL',
 });
 
