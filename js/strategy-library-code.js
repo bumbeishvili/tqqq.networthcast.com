@@ -8983,7 +8983,9 @@ CODE[128] = withDefaults(CODE[118], { name: "84-25 - Bare Down-trend late week",
 // (TQQQ) for 3 sessions (5) after PSQ (QQQ) closed under its lowest close of the 2 (3) before it while over its 60-day
 // (200) average, QLD between trades (cash), one close (two); 31.9%, 56.8% (21.0%, 80.4%).
 CODE[129] = withDefaults(CODE[65], { name: "84-25 - Bare floor", defaults: { startAvgDays: 127, floorLead: -30, floorBackOver: 1, floorBackCloses: 2, reentryLead: -69, reentryCloses: 12, park: "psq", splitDays: false } });
-CODE[130] = withDefaults(CODE[117], { name: "84-25 - Bare Steady climb", defaults: { fund: "tqqq", hold: 10, signal: "sqqq", days: 5, riseMin: -0.5, riseMax: 7.5, rsiDays: 2, rsiMin: 77, rsiMax: 92, park: "gld", splitDays: true } });
+// #130 since the user's next pick on that map, 3 December 2026: SQQQ moving -0.3% (-0.5%) to 8% (7.5%) over the 5 days; the
+// map at $100K once and 0.1% a trade: 44.5% a year (43.3%), max drawdown 55.5% (60.5%).
+CODE[130] = withDefaults(CODE[117], { name: "84-25 - Bare Steady climb", defaults: { fund: "tqqq", hold: 10, signal: "sqqq", days: 5, riseMin: -0.3, riseMax: 8, rsiDays: 2, rsiMin: 77, rsiMax: 92, park: "gld", splitDays: true } });
 CODE[131] = withDefaults(CODE[125], { name: "84-25 - Bare Pullback in an up trend", defaults: { fund: "gld", hold: 3, signal: "psq", lowDays: 2, trendDays: 60, park: "qld", splitDays: false } });
 
 // ----- TQQQ's price on the charts of the renamed entries that lack it -----
@@ -9483,7 +9485,12 @@ const NINESIG_LIBRARY = {
   // month 75.4% a year, max drawdown 51.2% (54.2%, 69.9% before; the map: 75.9%, 51.0% and 54.6%, 69.9%).
   27: ["10-25 - 9sig · max return", {"cashPct": 59, "parkAsset": "gld", "fund": "soxl", "cashRate": 4, "period": "monthly", "growth": 51, "crashDrop": 16, "crashWindow": 28, "spikeTarget": 1, "spike": 28, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 55, "targetBase": "holding"}],
   28: ["10-25 - 9sig · min drawdown", {"cashPct": 70, "parkAsset": "qld", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 12, "crashDrop": 25, "crashWindow": 21, "spikeTarget": 0, "spike": 100, "buyPower": 70, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 10, "targetBase": "holding"}],
-  29: ["84-25 - 9sig", {"cashPct": 0, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 150, "crashDrop": 5, "crashWindow": 36, "spikeTarget": 0, "spike": 200, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 0, "targetBase": "holding"}],
+  // #29 at the user's pick on the map of 1984-2025, 3 December 2026 ("set these two as defaults"), run at $100K once and
+  // 0.1% a trade, shipped at 0.02%: 79% (0%) of the entry held as BRKB (cash), the target grown 33% a year (150%), the
+  // crash read on the high of the past 101 months (36), profits taken back down to 4% stock (0%) once gains hit 170%
+  // (200%), rebalanced 95% of the way through each year (0%). The map: 31.9% a year (15.7%), max drawdown 50.8% (85.5%);
+  // the map left the BRKB slice unrevalued between rebalances: revalued daily the fall is 60.3%, 2007-12-10 to 2009-03-09.
+  29: ["84-25 - 9sig", {"cashPct": 79, "parkAsset": "brkb", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 33, "crashDrop": 5, "crashWindow": 101, "spikeTarget": 4, "spike": 170, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 95, "targetBase": "holding"}],
   30: ["9sig · min drawdown 1990–2025", {"cashPct": 70, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "quarterly", "growth": 0.5, "crashDrop": 5, "crashWindow": 60, "spikeTarget": 0, "spike": 250, "buyPower": 70, "tradeCost": 0.02, "deploy": 50, "rebalancePoint": 30, "targetBase": "holding"}],
   31: ["9sig · max return 1953–2025", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "quarterly", "growth": 40, "crashDrop": 25, "crashWindow": 24, "spikeTarget": 0, "spike": 160, "buyPower": 85, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 30, "targetBase": "target"}],
   32: ["9sig · min drawdown 1953–2025", {"cashPct": 60, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 15, "crashDrop": 20, "crashWindow": 48, "spikeTarget": 25, "spike": 50, "buyPower": 50, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 15, "targetBase": "holding"}]

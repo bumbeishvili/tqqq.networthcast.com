@@ -153,9 +153,9 @@ const PICKS = [
     map: '37.6%, 80.2%', before: '28.7%, 100.0%', lump: '36.7%, 80.2%', since2010: '43.8%, 72.6%',
     rules: [/Holds TQQQ, and PSQ when TQQQ’s lead over QQQ falls more than 30% behind/, /after 12 closes in a row with the lead at −69% or more/, /within 20 days of the break, after 2 closes in a row at −29% or more/] },
   { n: 130, from: 117, name: '84-25 - Bare Steady climb', fromName: 'Bare Steady climb', tips: [],
-    moved: { fund: 'tqqq', hold: 10, signal: 'sqqq', days: 5, riseMin: -0.5, riseMax: 7.5, rsiDays: 2, rsiMin: 77, rsiMax: 92, park: 'gld', splitDays: true },
-    map: '49.5%, 52.3%', before: '37.7%, 100.0%', lump: '47.3%, 57.5%', since2010: '44.2%, 50.6%',
-    rules: [/Holds GLD, and TQQQ for 10 sessions after SQQQ moved between −0\.5% and \+7\.5% over 5 days with its 2-day RSI between 77 and 92/] },
+    moved: { fund: 'tqqq', hold: 10, signal: 'sqqq', days: 5, riseMin: -0.3, riseMax: 8, rsiDays: 2, rsiMin: 77, rsiMax: 92, park: 'gld', splitDays: true },
+    map: '50.5%, 54.9%', before: '37.7%, 100.0%', lump: '48.6%, 55.0%', since2010: '45.9%, 49.6%',   // the pick of 3 December 2026
+    rules: [/Holds GLD, and TQQQ for 10 sessions after SQQQ moved between −0\.3% and \+8% over 5 days with its 2-day RSI between 77 and 92/] },
   // #125 moved to its 2010-2025 pick the same night; "before" is #125 at that pick, #131's own settings unchanged.
   // #125 moved on 3 December 2026; #131 was made from it at 1 session, SPXL, 6 closes, no trend filter, TQQQ, two days (`fromAt`).
   { n: 131, from: 125, name: '84-25 - Bare Pullback in an up trend', fromName: 'Bare Pullback in an up trend', tips: [],
