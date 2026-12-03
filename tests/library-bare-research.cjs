@@ -21,6 +21,9 @@ const { data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.
 let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
 const NS = [135, 136, 137, 138, 139, 140, 141, 142, 143, 144];
+// #143 at the paper's settings, where its rule is checked against the paper's numbers (its defaults are the user's pick
+// since 3 December 2026).
+const PAPER_143 = { fund: 'tqqq', signal: 'soxx', versus: 'spy', lookback: 504, level: 100, accelDays: 126, accelPct: 20, volUp: true, backDrop: 40, backDays: 252, park: 'cash', splitDays: true };
 const { dates } = data, lastBefore = d => dates.findIndex(x => x >= d) - 1;
 const A = lastBefore('2010-01-01'), B = lastBefore('2026-01-01'), A94 = lastBefore('1994-06-01'), LAST = dates.length - 1;
 const run = (s, set = {}, a = A, b = B) => s.run(data, { ...defaultsOf(s), ...set, initial: 100000, contributions: {}, startIdx: a, endIdx: b, dailyDisplay: true });
@@ -72,9 +75,10 @@ for (const n of NS) {
     for (const v of order.slice(0, 12)) { if (JSON.stringify(run(st, { ...extra, [p.id]: v }, A94, LAST).log.map(r => [r.held, r.value])) !== base2) { moved = true; break; } }
     if (!moved) dead.push(p.id);
   }
-  // #143 holds TQQQ throughout at the paper's settings since 1994 but in 2026: its settings are read with the level at 50%.
+  // #143 held TQQQ throughout at the paper's settings since 1994 but in 2026: then its settings are read there with the
+  // level at 50%.
   if (n === 143 && dead.length) {
-    const st2 = strategyOf(143), alive = dead.filter(id => { const p = settingsOf(st2).find(q => q.id === id), D2 = { level: 50 }; const b = JSON.stringify(run(st2, D2, A94, LAST).log.map(r => [r.held, r.value]));
+    const st2 = strategyOf(143), alive = dead.filter(id => { const p = settingsOf(st2).find(q => q.id === id), D2 = { ...PAPER_143, level: 50 }; const b = JSON.stringify(run(st2, D2, A94, LAST).log.map(r => [r.held, r.value]));
       return p.options.map(optionValue).filter(v => String(v) !== String(defaultsOf(st2)[id])).slice(0, 12).some(v => JSON.stringify(run(st2, { ...D2, [id]: v }, A94, LAST).log.map(r => [r.held, r.value])) !== b); });
     ck(`#143: with the level at 50%, every setting moves the run`, alive.length === dead.length, dead.filter(id => !alive.includes(id)).join());
   } else ck(`#${n}: every setting Fit may move changes the run`, dead.length === 0, dead.join());
@@ -189,16 +193,22 @@ const turbulenceHere = (D) => {
   ckRuleBothWays(141, log, r => r.reading !== null && r.reading > P.level, ...fundsOf(P), `the calm chance is above ${P.level}`);
   ck('#141: calm and stormy both seen since 2010', log.some(r => r.reading > 0.9) && log.some(r => r.reading < 0.1));
 }
-{ // #143 bubble: the run-up from the prices; out only from a close where all three signs hold.
-  const s = strategyOf(143), x = S('soxx'), m = S('spy');
-  const log = run(s, { level: 50 }).log, runUp = i => ((x[i] / x[i - 504] - 1) - (m[i] / m[i - 504] - 1)) * 100;
-  ck('#143: the run-up over SPY on every row equals the one computed here (level 50%)', log.every(r => close(r.reading, runUp(dates.indexOf(r.date)), 1e-7)));
-  const outs = log.filter((r, k) => k > 0 && r.held === 'CASH' && log[k - 1].held === 'TQQQ');
-  const sd = (i, W) => { const r = []; for (let k = i - W + 1; k <= i; k++) r.push(logRet(x, k)); const mu = r.reduce((a, b) => a + b, 0) / W; return Math.sqrt(r.reduce((a, b) => a + (b - mu) ** 2, 0) / W); };
-  const firesAt = r => { const i = dates.indexOf(r.date); return runUp(i) > 50 && (x[i] / x[i - 126] - 1) * 100 > 20 && sd(i, 63) > sd(i, 252); };
-  ck(`#143: each of its ${outs.length} moves out comes at a close with all three signs (level 50%)`, outs.length > 0 && outs.every(firesAt), outs.filter(r => !firesAt(r)).map(r => r.date).join());
-  const y26 = run(s, {}, B, LAST).log, out26 = y26.find(r => r.held === 'CASH'), back = y26.find((r, k) => k > 0 && r.held === 'TQQQ' && y26[k - 1].held === 'CASH');
-  ck('#143: at the paper\'s settings, out on 26 May 2026 and back on 20 November 2026 (the card)', out26 && out26.date === '2026-05-26' && back && back.date === '2026-11-20', JSON.stringify([out26 && out26.date, back && back.date]));
+{ // #143 bubble: the run-up from the prices; out only from a close where the signs hold. At the paper's settings with the
+  // level at 50% (where it acts since 2010), then at its defaults.
+  const s = strategyOf(143), runUpOf = (P) => { const x = S(P.signal), m = S(P.versus); return i => ((x[i] / x[i - P.lookback] - 1) - (m[i] / m[i - P.lookback] - 1)) * 100; };
+  const sdOf = (px) => (i, W) => { const r = []; for (let k = i - W + 1; k <= i; k++) r.push(logRet(px, k)); const mu = r.reduce((a, b) => a + b, 0) / W; return Math.sqrt(r.reduce((a, b) => a + (b - mu) ** 2, 0) / W); };
+  // Out from a close where the run-up is over the level, the recent rise over its level, and (when counted) the swings rising.
+  const firesFor = (P) => { const x = S(P.signal), runUp = runUpOf(P), sd = sdOf(x);
+    return r => { const i = dates.indexOf(r.date); return runUp(i) > P.level && (x[i] / x[i - P.accelDays] - 1) * 100 > P.accelPct && (!P.volUp || sd(i, 63) > sd(i, 252)); }; };
+  const outsOf = (log, P) => log.filter((r, k) => k > 0 && r.held === P.park.toUpperCase() && log[k - 1].held === P.fund.toUpperCase());
+  const P50 = { ...PAPER_143, level: 50 }, log = run(s, P50).log, runUp = runUpOf(P50), fires = firesFor(P50), outs = outsOf(log, P50);
+  ck('#143: the run-up over SPY on every row equals the one computed here (paper, level 50%)', log.every(r => close(r.reading, runUp(dates.indexOf(r.date)), 1e-7)));
+  ck(`#143: each of its ${outs.length} moves out comes at a close with all three signs (paper, level 50%)`, outs.length > 0 && outs.every(fires), outs.filter(r => !fires(r)).map(r => r.date).join());
+  const y26 = run(s, PAPER_143, B, LAST).log, out26 = y26.find(r => r.held === 'CASH'), back = y26.find((r, k) => k > 0 && r.held === 'TQQQ' && y26[k - 1].held === 'CASH');
+  ck('#143: at the paper\'s settings, out on 26 May 2026 and back on 20 November 2026', out26 && out26.date === '2026-05-26' && back && back.date === '2026-11-20', JSON.stringify([out26 && out26.date, back && back.date]));
+  const D = defaultsOf(s), logD = logs[143], runUpD = runUpOf(D), firesD = firesFor(D), outsD = outsOf(logD, D);
+  ck(`#143 at its defaults: the run-up of ${D.signal.toUpperCase()} over ${D.versus.toUpperCase()}, ${D.lookback} days, on every row equals the one computed here`, logD.every(r => close(r.reading, runUpD(dates.indexOf(r.date)), 1e-7)));
+  ck(`#143 at its defaults: each of its ${outsD.length} moves out to ${D.park.toUpperCase()} comes at a close with the run-up over ${D.level}% and the ${D.accelDays}-day rise over ${D.accelPct}%`, outsD.length > 0 && outsD.every(firesD), outsD.filter(r => !firesD(r)).map(r => r.date).join());
 }
 { // #144 follow or fade, at its defaults: the signal's swing against its average, and the day's move.
   const D = defaultsOf(strategyOf(144)), q = S(D.signal), log = logs[144], W = D.volDays;

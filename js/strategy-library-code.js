@@ -8955,6 +8955,11 @@ ${BT_SUMS_SNIPPET}
   tip: '"Hold " + FUND_NAME + " until " + SIG_NAME + " has beaten " + VS_NAME + " by more than " + LEVEL + "% over " + L + " days and risen more than " + ACCEL + "% over " + AD + (VOL_UP ? ", with its swings rising" : "") + ".\\nThen hold " + OUT_NAME + " until it falls " + Math.round(DROP * 100) + "% from its high since" + (BACK_DAYS ? ", or for " + BACK_DAYS + " trading days" : "") + "."',
   inNote: '"no run-up out"', outNote: '"out after a run-up"',
 });
+// #143 since 4 December 2026: the user's copy at its map ("also set this as default"), twelve moved: SOXL held (TQQQ)
+// until TQQQ (SOXX) has beaten QQQ (SPY) by more than 145% (100%) over 600 days (504) and risen more than -5% (20%) over
+// 15 days (126), rising swings not counted (counted); back after a fall of 30% (40%) or 18 trading days (252); SOXS while
+// out (cash); a switch at one close (two days). The map at 0.1%: 147.1% a year, max drawdown 72.5% (40.0%, 81.7%).
+CODE[143] = withDefaults(CODE[143], { name: "Bare - Bubble run-up", defaults: { fund: "soxl", signal: "tqqq", versus: "qqq", lookback: 600, level: 145, accelDays: 15, accelPct: -5, volUp: false, backDrop: 30, backDays: 18, park: "soxs", splitDays: false } });
 
 // #144 Volatility follow or fade (LeBaron, J. Business 1992): when the signal swings more than its usual, the next day
 // tends to reverse its move; when it is calmer, to repeat it. At each close: in after a down day when swings are high
