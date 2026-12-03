@@ -6755,8 +6755,11 @@ CODE[40] = withDefaults(OVER_PARK_BASE, { name: "10-25 - Min - Overextension par
 //   under (34%), its slice sold 6% under its price (20%), two slices (one); Big days 8.5% up, 16.4% down (15%, 15%; 16.4
 //   lies between the options, as the map can pick); a switch at one close. 147.7% a year, max drawdown 40.9% (123.4%, 47.3%).
 const NFCI_TURN_BASE = CODE[48], BUY_BACK_TURN_BASE = CODE[49];
+// #48 at the user's next pick on that map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a trade,
+// shipped at the library's 0.02%: Big days out after a rise of 5.3% (5.5%). The map: 159.8% a year (158.4%), max
+// drawdown 55.8% (55.8%). #82 is built from #48 and names its own, so it keeps it.
 CODE[48] = withDefaults(NFCI_TURN_BASE, { name: "10-25 - Extend floor turn", defaults: {
-  asset: "soxl", stat: "sma", window: 70, overPct: 35, park: "soxs", crashStat: "median", crashWindow: 110, exitPct: 17.5, slopeGate: 105, belowGate: 14, bigRise: 5.5, bigDrop: 17, splitDays: false } });
+  asset: "soxl", stat: "sma", window: 70, overPct: 35, park: "soxs", crashStat: "median", crashWindow: 110, exitPct: 17.5, slopeGate: 105, belowGate: 14, bigRise: 5.3, bigDrop: 17, splitDays: false } });
 // #49 at the user's next pick on that map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a trade,
 // shipped at the library's 0.02%: out over 55.4% (55.5%), the buy-back line 34.6% under (35%), Big days 9.8% up (8.5%).
 // The map's measure: 142.3% a year (139.4%), max drawdown 42.2% (42.2%). #77 is built from #49 and names all three, so

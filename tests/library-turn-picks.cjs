@@ -38,10 +38,10 @@ const ck = (name, ok, detail) => {
 
 const PICKS = [
   { n: 48, name: '10-25 - Extend floor turn', former: 'NFCI veto + Turnaround Monday', base: 'NFCI_TURN_BASE',
-    moved: { asset: 'soxl', stat: 'sma', window: 70, overPct: 35, park: 'soxs', crashStat: 'median', crashWindow: 110, exitPct: 17.5, slopeGate: 105, belowGate: 14, bigRise: 5.5, bigDrop: 17, splitDays: false },
-    map: '170.5%, 55.5%', before: '100.3%, 58.0%', lump: '168.5%, 55.5%',
+    moved: { asset: 'soxl', stat: 'sma', window: 70, overPct: 35, park: 'soxs', crashStat: 'median', crashWindow: 110, exitPct: 17.5, slopeGate: 105, belowGate: 14, bigRise: 5.3, bigDrop: 17, splitDays: false },   // Big days 5.3% (5.5%) since 3 December 2026
+    map: '171.9%, 55.5%', before: '100.3%, 58.0%', lump: '170.2%, 55.5%',
     rules: [/^Hold SOXL\. While it closes more than 35% above its 70-day moving average, hold SOXS instead/, /110-day median 14 days in a row while that median rises less than 105% a year/, /more than 17\.5% above the median/, /\+0\.4/,
-      /Big days: after TQQQ rises 5\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 17% or more in a day, buy SOXL and sell at the next close\.$/] },
+      /Big days: after TQQQ rises 5\.3% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 17% or more in a day, buy SOXL and sell at the next close\.$/] },
   { n: 49, name: '10-25 - Extend buy-back turn', former: 'Buy-back + Turnaround Monday', base: 'BUY_BACK_TURN_BASE',
     // Since 3 December 2026 the user's next pick: out over 55.4% (55.5%), the buy-back line at -34.6% (-35%), Big days 9.8% up (8.5%).
     moved: { window: 252, overPct: 55.4, park: 'soxs', exitPct: -1.5, confirmDays: 11, dipReentry: 77, bbPct: -34.6, sliceStop: 6, sliceCap: 2, bigRise: 9.8, bigDrop: 16.4, splitDays: false },

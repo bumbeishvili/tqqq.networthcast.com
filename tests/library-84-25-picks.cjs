@@ -93,7 +93,9 @@ const PICKS = [
       /When TQQQ closes 25% under its 210-day moving average, after 74 closes in a row under that moving average and while the moving average rises less than 37% a year/,
       /switch to QID, and back to TQQQ once TQQQ closes above that level\. Checked daily; a switch between two funds sells and buys at one close\./,
       /when it crosses above \+0\.26, sell whatever is held to cash/, /The credit rule only ever sells, never buys\.$/] },
+  // #48's Big days level moved to 5.3% on 3 December 2026; #82 names its own (`fromAt`: #48 as it stood).
   { n: 82, from: 48, name: '84-25 - Extend floor turn', fromName: '10-25 - Extend floor turn', tips: [],
+    fromAt: { bigRise: 5.5 },
     moved: { stat: 'median', window: 214, overPct: 85, park: 'qid', crashStat: 'rsi', crashWindow: 50, exitPct: 9, belowGate: 22, nfciTh: 0.24, bigRise: 10.5, bigDrop: 23 },
     map: '70.7%, 65.3%', before: '61.3%, 97.3%', lump: '65.0%, 71.9%', since2010: '76.3%, 59.8%',
     rules: [/^Hold SOXL\. While it closes more than 85% above its 214-day median, hold QID instead/m,
