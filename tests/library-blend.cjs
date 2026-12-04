@@ -4,6 +4,9 @@
  *   2. The history against a second, step-by-step reckoning of the rule on the fixture's six members.
  *   3. The entry holds the blend's parts after every close, and its value compounds as they do.
  *   4. It says what is wrong without the history, or with one for other dates.
+ *   5. Blend of the starred strategies.
+ *   6. Blend of the Bare strategies: their rule's score on a made-up fund, the weekly picks and the parts between them
+ *      step by step, the entry holding them, and what it says without them.
  *
  *   node tests/library-blend.cjs
  */
@@ -159,6 +162,68 @@ const N = CODE.BLEND_LIBRARY_NUMBER, entry = strategyOf(N);
   const none = { ...data, blend: { ...series, starred: B.blendSeries([], data) } };
   ck('starred, none starred: it stops and says to star some', /no strategy is starred/.test(message(none)), message(none));
   ck('starred, not built: it stops and says to reprocess', /starred strategies is not built/.test(message(data)) && /Reprocess/.test(message(data)), message(data));
+}
+
+// ---- 6. Blend of the Bare strategies ----
+// The user, 4 December 2026: "one thing I want to blend are bare strategies", then of the rule found for them: "I like
+// this, let's use it". The page makes data.blend.bare from the Bare members' tracks by their own rule
+// (js/strategy-blend.js bareBlendFiller); here the fixture's four Bare members, two at a time so the ranking chooses.
+{
+  const bareMembers = members.filter(m => B.isBareBlendMember(m.name)), TOP = 2, DAYS = B.BARE_BLEND_DAYS;
+  ck('the fixture has four Bare members (by their code names), and the rule is the top 20 over 21 closes', bareMembers.length === 4 && B.BARE_BLEND_TOP === 20 && DAYS === 21, bareMembers.map(m => m.name).join(', '));
+  // A known answer: a fund that rises 1% on even closes and falls 0.5% on odd ones, held all window: its mean daily log
+  // growth less the cash rate's, over the deviation of its down days (the up days counting as zero).
+  {
+    const T = 60, dates = Array.from({ length: T }, (_, i) => new Date(Date.UTC(2000, 0, 3) + i * 864e5).toISOString().slice(0, 10));
+    const px = [100]; for (let i = 1; i < T; i++) px.push(px[i - 1] * (i % 2 ? 1.01 : 0.995));
+    const track = B.blendTrack([{ date: dates[0], h: { fund: 1 }, cash: 0 }], 4, { dates, fund: px }), t = T - 1;
+    const logs = []; for (let i = t - DAYS; i < t; i++) logs.push(Math.log(px[i + 1] / px[i]));
+    const want = (logs.reduce((a, x) => a + x, 0) / DAYS - Math.log(1.04) / 252) / Math.sqrt(logs.reduce((a, x) => a + (x < 0 ? x * x : 0), 0) / DAYS);
+    ck('a fund held all window: its score is (mean daily log return less the cash rate\'s) / deviation of the down days', near(B.bareBlendScore(track, t), want, 1e-12), `${B.bareBlendScore(track, t)} vs ${want}`);
+    const cash = B.blendTrack([{ date: dates[0], h: {}, cash: 1000 }], 4, { dates, fund: px });
+    ck('a strategy in cash scores 0', Math.abs(B.bareBlendScore(cash, t)) < 1e-9, B.bareBlendScore(cash, t));
+  }
+  // Step by step: at the first close of each week the best TOP by that score, in equal parts; between those closes each
+  // part grows with its strategy's daily growth; the blend's parts are the members' parts times theirs.
+  const bare = B.bareBlendSeries(bareMembers, data, { top: TOP });
+  const score = (m, t) => { const k = t - m.track.from; if (k - DAYS < 0 || !m.track.known[k]) return null; let s = 0, d = 0;
+    for (let j = k - DAYS; j < k; j++) { if (m.track.bad[j + 1] - m.track.bad[j]) return null; s += m.track.lg[j]; if (m.track.lg[j] < 0) d += m.track.lg[j] ** 2; }
+    return (s / DAYS - m.track.cashLog) / Math.sqrt(Math.max(d / DAYS, 1e-12)); };
+  const weekOf = (iso) => { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  let w = null, pickGaps = 0, picks = 0, worst = 0;
+  for (let t = 0; t < data.dates.length; t++) {
+    let ranked = null;
+    if (!w || (t > 0 && weekOf(data.dates[t]) !== weekOf(data.dates[t - 1]))) {
+      const scored = bareMembers.map((m, i) => [i, score(m, t)]).filter(([, s]) => s !== null);
+      if (scored.length) { ranked = scored.sort((a, b) => b[1] - a[1]).slice(0, TOP); w = bareMembers.map(() => 0); ranked.forEach(([i]) => { w[i] = 1 / ranked.length; }); }
+    }
+    if (!ranked && !w) { if (bare.known[t]) pickGaps++; continue; }
+    if (!ranked) { let s = 0; w = w.map((v, i) => { const g = v * Math.exp(bareMembers[i].track.lg[t - 1]); s += g; return g; }).map(v => v / s); }
+    if (ranked) { picks++; if (ranked.map(([i]) => bareMembers[i].n).sort().join() !== bare.picks[t].map(([n]) => n).sort().join()) pickGaps++; }
+    for (const f of bare.funds) worst = Math.max(worst, Math.abs(bareMembers.reduce((a, m, i) => a + w[i] * (m.track.part[f] ? m.track.part[f][t] : 0), 0) - bare.parts[f][t]));
+  }
+  ck(`Bare: the top ${TOP} at the first close of each week and the parts between, step by step (${picks} weekly picks)`, picks > 100 && pickGaps === 0 && worst < 1e-12, `${pickGaps} picks differ; largest gap in a part ${worst}`);
+  // The entry with Blend of the Bare strategies holds that blend's parts after every close.
+  const withBare = { ...data, blend: { ...series, bare: Object.assign(bare, { wait: 'a month' }) } };
+  const first = bare.known.indexOf(1), start = Math.max(0, first - 30), end = data.dates.length - 1;
+  const p = { ...defaultsOf(entry), members: 'bare', tradeCost: 0, cashRate: 0, initial: 10000, monthly: 0, annualRaise: 0, contributions: {}, startIdx: start, endIdx: end, entryDate: data.dates[start], exitDate: data.dates[end] };
+  const res = entry.run(withBare, p);
+  let off = 0;
+  res.holdings.forEach((h, k) => {
+    const t = start + k;
+    if (!bare.known[t]) return;
+    const value = Object.entries(h.h).reduce((a, [f, sh]) => a + sh * data[f][t], h.cash);
+    for (const f of new Set([...bare.funds, ...Object.keys(h.h)])) off = Math.max(off, Math.abs((h.h[f] || 0) * data[f][t] / value - (bare.parts[f] ? bare.parts[f][t] : 0)));
+  });
+  ck('Bare: after every close it holds the Bare blend\'s parts', off < 1e-9, 'largest gap ' + off);
+  const notes = res.log.map(r => r.note || '');
+  ck('Bare: before the blend it waits a month, and its notes name only Bare strategies', notes.some(n => /needs a month of its strategies' history/.test(n))
+    && notes.filter(n => /follows /.test(n)).every(n => n.replace(/^.*follows /, '').split(', ').every(x => /^Bare /.test(x))), notes.find(n => /follows /.test(n)));
+  ck('Bare: the setting offers it', strategyOf(N).params.find(sp => sp.id === 'members').options.some(o => o.value === 'bare' && o.label === 'the Bare strategies'));
+  const message = (d, q = p) => { try { entry.run(d, q); return ''; } catch (e) { return e.message; } };
+  ck('Bare, not built: it stops and says to reprocess', /Bare strategies is not built/.test(message(data)) && /Reprocess/.test(message(data)), message(data));
+  ck('Bare, none ran: it stops and says so', /no Bare strategy ran/.test(message({ ...data, blend: { ...series, bare: B.bareBlendSeries([], data) } })));
+  ck('Blend of, no such choice: it stops and names it', /Blend of: no such choice, some/.test(message(withBare, { ...p, members: 'some' })), message(withBare, { ...p, members: 'some' }));
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : 'library blend: all checks passed');

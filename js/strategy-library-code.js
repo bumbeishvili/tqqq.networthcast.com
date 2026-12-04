@@ -9860,20 +9860,24 @@ function withCostAndCash(code, name) {
 // that added into the platform"): every strategy, or only the ones starred in the library on this browser. The page
 // builds that blend too, from the same runs, and hands it over as data.blend.starred (the same shape); it builds it
 // again when a star changes. The stars stay in the browser, so a share link follows the stars of whoever opens it.
+// Or the Bare strategies (the user, 4 December 2026: "one thing I want to blend are bare strategies", then of the rule
+// found for them: "I like this, let's use it"), by their own rule (js/strategy-blend.js bareBlendFiller): data.blend.bare.
 const BLEND_LIBRARY_NUMBER = 132;
 CODE[BLEND_LIBRARY_NUMBER] = `{
   name: "Strategy blend",
   params: [
-${btParam("members", "Blend of", "Every strategy: all the library shows. Starred: only the ones you starred (★) in the library, on this browser.\nExample: 2 starred. Each of the three lists then has both, so each is half the blend.\nA share link uses the stars of whoever opens it.", "Blend of {}.", "all", [{ value: "all", label: "every strategy" }, { value: "starred", label: "the starred strategies" }], { fit: false })}
+${btParam("members", "Blend of", "Every strategy: all the library shows. Starred: only the ones you starred (★) in the library, on this browser.\nExample: 2 starred. Each of the three lists then has both, so each is half the blend.\nA share link uses the stars of whoever opens it.\nThe Bare strategies: the ones whose names start with Bare, by their own rule. At the first close of each week the 20 with the best last 21 closes, return above cash per swing of the down days, take equal parts; in between each part grows with its strategy.", "Blend of {}.", "all", [{ value: "all", label: "every strategy" }, { value: "starred", label: "the starred strategies" }, { value: "bare", label: "the Bare strategies" }], { fit: false })}
     ${mixCostParams("Yearly rate earned on the part of the money the blend keeps in cash.", null)}
   ],
   run(data, p) {
     const all = data.blend;
     if (!all) throw new Error("Strategy blend: the history of the strategies it follows is not built yet. The page builds it by itself, in about 5 seconds, while a copy of it is on the page or the strategy library is open. Reprocess on its library card builds it again.");
     if (all.length !== data.dates.length) throw new Error("Strategy blend: its history has " + all.length + " closes and the data " + data.dates.length + ". Press Reprocess on the Strategy blend card in the strategy library.");
-    const B = p.members === "starred" ? all.starred : all;
-    if (!B) throw new Error("Strategy blend: the blend of the starred strategies is not built yet. Press Reprocess on the Strategy blend card in the strategy library.");
-    if (!Object.keys(B.names).length) throw new Error("Strategy blend: no strategy is starred in the strategy library on this browser. Star some with ☆ on their cards, or set Blend of to every strategy.");
+    if (!["all", "starred", "bare"].includes(p.members)) throw new Error("Strategy blend: Blend of: no such choice, " + p.members);
+    const B = p.members === "starred" ? all.starred : p.members === "bare" ? all.bare : all;
+    if (!B) throw new Error("Strategy blend: the blend of the " + (p.members === "bare" ? "Bare" : "starred") + " strategies is not built yet. Press Reprocess on the Strategy blend card in the strategy library.");
+    if (!Object.keys(B.names).length) throw new Error(p.members === "bare" ? "Strategy blend: no Bare strategy ran. Press Reprocess on the Strategy blend card in the strategy library."
+      : "Strategy blend: no strategy is starred in the strategy library on this browser. Star some with ☆ on their cards, or set Blend of to every strategy.");
     const log = [];
 ${MIX_BOOKS_SNIPPET}
     const pct = (x) => (x * 100).toFixed(1) + "%";
@@ -9900,7 +9904,7 @@ ${MIX_BOOKS_SNIPPET}
       for (const f of Object.keys(target)) used[f] = Math.max(used[f] || 0, target[f]);
       const mv = moveTo(target, i, false, false);
       fee += mv.fee;
-      const why = picks !== lastPicks ? (picks ? "the blend now follows " + picks : "no blend yet: it needs two years of its strategies' history") : "";
+      const why = picks !== lastPicks ? (picks ? "the blend now follows " + picks : "no blend yet: it needs " + (B.wait || "two years") + " of its strategies' history") : "";
       if (mv.sold.length || mv.bought.length) {
         action = i === p.startIdx ? "start" : funds === lastFunds ? "rebalance" : verbOf(mv);
         const moved = (mv.sold.length ? "Sold " + names(mv.sold) : "") + (mv.sold.length && mv.bought.length ? ", bought " : mv.bought.length ? "Bought " : "") + (mv.bought.length ? names(mv.bought) : "");

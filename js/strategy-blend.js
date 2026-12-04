@@ -32,13 +32,14 @@ function blendHoldingParts(end, data, idx = data.dates.length - 1) {
 // A strategy's track over the closes `from` to the last of `data`, from its holdings through time (`controls`,
 // [{ date, h, cash }], the last one on or before a close standing at it) and its cash interest (percent a year):
 // its holdings parts at each close (`part[fund][k]`, `known[k]`, for close from + k) and prefix sums of its daily log
-// growth from each close to the next at those parts, cash at its interest (`s1`, `s2`), with a count of the closes
-// whose growth is unknown (`bad`: no parts there, or growth not above zero).
+// growth from each close to the next at those parts, cash at its interest (`s1`, `s2`; and `lg`, that growth itself,
+// 0 where unknown, for the Bare blend), with a count of the closes whose growth is unknown (`bad`: no parts there, or
+// growth not above zero).
 function blendTrack(controls, cashRate, data, from = 0) {
   const T = data.dates.length, n = T - from;
   const funds = [...new Set(controls.flatMap(c => Object.keys(c.h).filter(f => c.h[f] > 0)))];
   const part = Object.fromEntries(funds.map(f => [f, new Float64Array(n)]));
-  const known = new Uint8Array(n), s1 = new Float64Array(n + 1), s2 = new Float64Array(n + 1), bad = new Int32Array(n + 1);
+  const known = new Uint8Array(n), s1 = new Float64Array(n + 1), s2 = new Float64Array(n + 1), lg = new Float64Array(n), bad = new Int32Array(n + 1);
   const cashDay = Math.pow(1 + cashRate / 100, 1 / 252);
   let ci = -1;
   for (let k = 0; k < n; k++) {
@@ -52,9 +53,9 @@ function blendTrack(controls, cashRate, data, from = 0) {
       if (t + 1 < T) g = parts.reduce((sum, [f, p]) => sum + p * (f === 'cash' ? cashDay : data[f][t + 1] / data[f][t]), 0);
     }
     const ok = g > 0 && isFinite(g), x = ok ? Math.log(g) : 0;
-    s1[k + 1] = s1[k] + x; s2[k + 1] = s2[k] + x * x; bad[k + 1] = bad[k] + (ok ? 0 : 1);
+    s1[k + 1] = s1[k] + x; s2[k + 1] = s2[k] + x * x; lg[k] = x; bad[k + 1] = bad[k] + (ok ? 0 : 1);
   }
-  return { from, funds, part, known, s1, s2, bad, cashLog: Math.log(1 + cashRate / 100) / 252 };
+  return { from, funds, part, known, s1, s2, lg, bad, cashLog: Math.log(1 + cashRate / 100) / 252 };
 }
 
 // A track's window of L closes to close t: { ret, score }, its return and its score; null when its parts at t or its
@@ -122,6 +123,63 @@ function blendSeriesFill(series, strategies, from, to) {
 }
 const blendSeries = (strategies, data) => blendSeriesFill(blendSeriesStart(strategies, data), strategies, 0, data.dates.length);
 
+// ---- The Bare blend ----
+// The strategies whose names start with "Bare", blended by a rule of their own (the user, 4 December 2026: "one thing I
+// want to blend are bare strategies", then of the rule a search found for them: "I like this, let's use it"). At the
+// first close of each week the 20 with the best score over the last 21 closes take equal parts; between those closes
+// each part grows with its strategy. The score: the mean daily log growth above the strategy's own cash interest, over
+// the deviation of its down days (the days above zero count as zero). Of 2,019 rules tried on these strategies
+// (scratchpad bareblend/, 4 December 2026), it beat their equal blend on return and drawdown in both halves of
+// 2010-2025 and in 2026, and in each era since 1957: 78.8% a year with a 37.3% drawdown over 2010-2025, against 76.2%
+// and 39.0% in equal parts. Before 2010 every blend of them fell more than 90% (2000-2009).
+const BARE_BLEND_DAYS = 21, BARE_BLEND_TOP = 20;
+const isBareBlendMember = (name) => /^Bare /.test(name);
+// A track's score over the L closes to close t, null where its parts at t or its growth on a close of the window is
+// unknown. Summed close by close, not from the running sums: two strategies that held the same over the window then
+// score exactly the same, and a tie goes to the library's order (running sums left noise that split about 1% of such
+// ties, found 4 December 2026).
+function bareBlendScore(track, t, L = BARE_BLEND_DAYS) {
+  const k = t - track.from;
+  if (k - L < 0 || k >= track.known.length || !track.known[k] || track.bad[k] - track.bad[k - L] > 0) return null;
+  let sum = 0, down = 0;
+  for (let j = k - L; j < k; j++) { const x = track.lg[j]; sum += x; if (x < 0) down += x * x; }
+  return (sum / L - track.cashLog) / Math.sqrt(Math.max(down / L, BLEND_MIN_VARIANCE));
+}
+// The Monday of a date's week.
+const blendWeekOf = (iso) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+// A filler of the Bare blend's series (blendSeriesStart's shape) over closes `from` to `to` (not included), as
+// blendSeriesFill fills the other: it keeps each member's part from one stretch of closes to the next. `picks` at a
+// close are the members as last picked, each with its equal part then, so the list changes only when they change.
+function bareBlendFiller(dates, { days = BARE_BLEND_DAYS, top = BARE_BLEND_TOP } = {}) {
+  let weights = null, picks = null;
+  const rank = (strategies, t) => {
+    const scored = strategies.map((s, i) => [i, bareBlendScore(s.track, t, days)]).filter(([, score]) => score !== null);
+    if (!scored.length) return null;
+    const best = scored.sort((a, b) => b[1] - a[1]).slice(0, top);   // Array sort is stable: a tie goes to the library's order
+    const w = new Float64Array(strategies.length);
+    for (const [i] of best) w[i] = 1 / best.length;
+    return { w, picks: best.map(([i]) => [strategies[i].n, 1 / best.length]) };
+  };
+  return (series, strategies, from, to) => {
+    for (let t = from; t < to; t++) {
+      const ranked = !weights || (t > 0 && blendWeekOf(dates[t]) !== blendWeekOf(dates[t - 1])) ? rank(strategies, t) : null;
+      if (ranked) ({ w: weights, picks } = ranked);
+      else if (!weights) continue;   // no member scored yet: no blend
+      else {
+        // Each part grows with its strategy from the close before.
+        let sum = 0;
+        strategies.forEach((s, i) => { if (weights[i] > 0) { weights[i] *= Math.exp(s.track.lg[t - 1 - s.track.from]); sum += weights[i]; } });
+        for (let i = 0; i < weights.length; i++) weights[i] /= sum;
+      }
+      series.known[t] = 1;
+      strategies.forEach((s, i) => { if (weights[i] > 0) for (const f of s.track.funds) series.parts[f][t] += weights[i] * s.track.part[f][t]; });
+      series.picks[t] = picks;
+    }
+    return series;
+  };
+}
+const bareBlendSeries = (strategies, data, options) => bareBlendFiller(data.dates, options)(blendSeriesStart(strategies, data), strategies, 0, data.dates.length);
+
 // ---- The built history on this page (the browser; js/strategy-library.js builds it) ----
 // { series (blendSeries' result plus builtAt, the time it was built, leftOut, the strategies that failed to run, and
 //   starred, the same for the starred strategies alone, with the library numbers it took as members),
@@ -138,5 +196,6 @@ function blendDataFor(dates) {
 const codeReadsBlend = (code) => /\bdata\.blend\b/.test(code || '');
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { BLEND_WINDOWS, BLEND_TOP, BLEND_MIN_VARIANCE, blendHoldingParts, blendTrack, blendWindowAt, blendWindowsAt, blendShares, blendSeriesStart, blendSeriesFill, blendSeries, blendDataFor, codeReadsBlend };
+  module.exports = { BLEND_WINDOWS, BLEND_TOP, BLEND_MIN_VARIANCE, blendHoldingParts, blendTrack, blendWindowAt, blendWindowsAt, blendShares, blendSeriesStart, blendSeriesFill, blendSeries,
+    BARE_BLEND_DAYS, BARE_BLEND_TOP, isBareBlendMember, bareBlendScore, blendWeekOf, bareBlendFiller, bareBlendSeries, blendDataFor, codeReadsBlend };
 }

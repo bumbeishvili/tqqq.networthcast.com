@@ -25,7 +25,7 @@ const STRATEGY_LIBRARY = [
   // different and I am ok to have a button to click to reprocess". `blend`: never one of the strategies it ranks
   // (slBlendMembers), and its card carries the Reprocess button (slBlendCardHtml).
   { n: 132, name: 'Strategy blend', tag: 'app', runnable: true, blend: true,
-    rules: 'Holds what the library\u2019s best strategies hold: the header\u2019s Strategy blend at every close.\nRank: every other strategy in the library, over the last 1, 1.5 and 2 years, by its return above its cash interest divided by how much it swings day to day.\nPicks: the top 5 of each list. Each list is a third of the money, split evenly between its 5.\nTrades: at each close it moves to what its picks hold after that close, sells and buys at that close.\nBlend of: every strategy, or only the ones you starred, on this browser.\nHistory: one run of each strategy over all the data, built on this page. Reprocess builds it again with the latest prices.',
+    rules: 'Holds what the library\u2019s best strategies hold: the header\u2019s Strategy blend at every close.\nRank: every other strategy in the library, over the last 1, 1.5 and 2 years, by its return above its cash interest divided by how much it swings day to day.\nPicks: the top 5 of each list. Each list is a third of the money, split evenly between its 5.\nTrades: at each close it moves to what its picks hold after that close, sells and buys at that close.\nBlend of: every strategy, only the ones you starred on this browser, or the Bare strategies. The Bare ones go by their own rule: at the first close of each week the 20 with the best last 21 closes, return above cash per swing of the down days, in equal parts.\nHistory: one run of each strategy over all the data, built on this page. Reprocess builds it again with the latest prices.',
     here: '\u2014', reported: 'Tested on 1 December 2026 from the 1983 close, growth of $1, cash at the Fed rate, 0.02% per trade: 1984\u20132025 113.0% a year, max drawdown 39%; 1984\u20131999 98.4%; 2000\u20132009 69.9%; 2010\u20132025 163.3%. Without the twenty 84-25 entries, fit on those years: 75.5% and 85%; 2000\u20132009 15.9%. The rule the header used before (the top 5 by return over 2, 4 and 8 weeks): 62.0%, 95%; 2000\u20132009 \u221214.8%' },
   { n: 1, name: 'Faber 10-month timing', formerNames: ['Faber 10-month / 200-day Timing Model'], tag: 'foundation', runnable: true,
     hidden: true,   // the user, 2026-11-27: "remove this too"; off the catalog, kept in the list so saved copies and share links still resolve
@@ -2219,8 +2219,13 @@ function buildBlendSeries() {
     const starredMembers = members.filter(s => slStars().has(s.n));
     const starredTracks = new Map(strategies.filter(x => slStars().has(x.n)).map(x => [x.n, x]));
     const starred = await slBlendFrom([...starredTracks.values()], data, pause);
+    // The Bare strategies' blend, by its own rule (js/strategy-blend.js bareBlendFiller), from the same runs.
+    const bareTracks = strategies.filter(x => isBareBlendMember(x.name));
+    const bare = await slBlendFrom(bareTracks, data, pause, () => false, bareBlendFiller(data.dates));
     const builtAt = Date.now();
-    _blendBuilt = { series: Object.assign(series, { builtAt, leftOut, starred: Object.assign(starred, { builtAt, members: starredMembers.map(s => s.n), leftOut: leftOut.filter(name => starredMembers.some(s => s.name === name)) }) }),
+    _blendBuilt = { series: Object.assign(series, { builtAt, leftOut,
+      starred: Object.assign(starred, { builtAt, members: starredMembers.map(s => s.n), leftOut: leftOut.filter(name => starredMembers.some(s => s.name === name)) }),
+      bare: Object.assign(bare, { builtAt, members: bareTracks.map(x => x.n), leftOut: leftOut.filter(isBareBlendMember), wait: 'a month' }) }),
       version, data, span: [si, ei], starredTracks };
   })().catch((e) => { _slBlendError = (e && e.message) || String(e); console.error('Strategy blend: the history failed to build —', e); })
     .finally(() => {
@@ -2231,13 +2236,14 @@ function buildBlendSeries() {
   return job.promise;
 }
 // The blend at every close from strategies' tracks (js/strategy-blend.js), SL_BLEND_STRETCH closes at a time with
-// `pause()` between; null once `stale()` says a newer build took its place.
-async function slBlendFrom(strategies, data, pause, stale = () => false) {
+// `pause()` between; null once `stale()` says a newer build took its place. `fill`: the rule (the Bare blend's has
+// its own, bareBlendFiller).
+async function slBlendFrom(strategies, data, pause, stale = () => false, fill = blendSeriesFill) {
   const series = blendSeriesStart(strategies, data);
   for (let t = 0; t < series.length; t += SL_BLEND_STRETCH) {
     await pause();
     if (stale()) return null;
-    blendSeriesFill(series, strategies, t, Math.min(t + SL_BLEND_STRETCH, series.length));
+    fill(series, strategies, t, Math.min(t + SL_BLEND_STRETCH, series.length));
   }
   return series;
 }
@@ -2322,8 +2328,8 @@ function slBlendStatusText() {
   const time = new Date(built.builtAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const moved = _blendBuilt.version !== _customDataVersion ? ' Prices have moved since.' : '';
   const left = built.leftOut.length ? ` Failed to run: ${built.leftOut.join(', ')}.` : '';
-  const starred = Object.keys(built.starred.names).length;
-  return `Built at ${time} from ${Object.keys(built.names).length} strategies (${starred} starred), to ${close}.${moved}${left}`;
+  const starred = Object.keys(built.starred.names).length, bare = Object.keys(built.bare.names).length;
+  return `Built at ${time} from ${Object.keys(built.names).length} strategies (${starred} starred, ${bare} Bare), to ${close}.${moved}${left}`;
 }
 function slShowBlendStatus() {
   const text = slBlendStatusText();
