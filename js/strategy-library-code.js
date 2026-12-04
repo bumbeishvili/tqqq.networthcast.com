@@ -10024,6 +10024,10 @@ const TEST_721_PICKS = {
   // held TQQQ (SOXL), Short window 5 (550), Long window 750 (440), Is under 1.62 (1), Held while out SOXS (GLD), One
   // trade per day No (Yes).
   170: { fund: "tqqq", shortDays: 5, longDays: 750, level: 1.62, park: "soxs", splitDays: false },
+  // 5 December 2026, the scheduled map run, 188,614 tried in 30 min, stopped at its 30-minute budget: 90.6% (51.3%),
+  // 69.9% (86.9%): Signal fund BRKB (SOXX), Over 5 (27), First level 46% (37.8%), Second level 74% (41%), Above the
+  // second level SOXL (SOXX), Checked every close (each week's last close), One trade per day No (Yes).
+  171: { signal: "brkb", window: 5, level1: 46, level2: 74, fundHigh: "soxl", when: "day", splitDays: false },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
