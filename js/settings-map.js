@@ -929,6 +929,10 @@ function mapDetailHtml(map) {
       : best ? `Not the best: $1 ends at ${mapMoneyText(mapDotValue(dot))}, the best's at ${mapMoneyText(mapDotValue(best))}.` : '',
     dot.flat ? mapWorstText(job, dot) : (picked || dot === best) && map.run ? `Testing it with each setting ${MAP_NEAR_PCT}% off…` : ''].filter(Boolean);
   const changed = fitFreezeChanged(settings, choices);
+  // A section shown only while a setting holds (#145's market states), and the settings in it, are listed while they show now or at this dot.
+  const cfg = savedConfigs.find(c => c.id === map.key), schema = cfg ? getCustomSchema(cfg) : [];
+  const nowValues = Object.fromEntries(schema.filter(sp => sp && sp.id != null).map(sp => [sp.id, fitStored(customParamValue(cfg, sp))]));
+  const shownAt = (sp) => fitShownWith(schema, sp, nowValues) || (!!dot && fitShownWith(schema, sp, Object.assign({}, nowValues, dot.values)));
   // A dot other than the settings now: each number with the one now struck through before it, as its settings are
   // below (the user, 2026-11-27: "can you also do a strikethrough from current/now variant for cagr and max drawdown?").
   const now = dot && dot.differs ? mapNowDot(map) : null;
@@ -941,7 +945,7 @@ function mapDetailHtml(map) {
     // 2026-11-27: "make sure name is also displayed just above freeze, so I can easliy copu paste").
     + `<div class="map-name">${_escHtml(fitKeyName(map.key))}</div>`
     + `<div class="map-strategy"><div class="map-freeze-head"><b>Freeze</b>${mapTipIcon(MAP_FREEZE_TIP)}<span class="fit-freeze-notice">${fitFreezeNotice(changed)}</span></div>`
-    + buildFitStrategyHtml(map.key, value) + '</div>';
+    + buildFitStrategyHtml(map.key, value, shownAt) + '</div>';
 }
 // The frozen settings or the years changed: the map is worked out again for the settings that are
 // free now, on the years picked now. The user (2026-11-25): "I want freeze component to also

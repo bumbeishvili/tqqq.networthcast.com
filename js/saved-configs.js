@@ -3553,10 +3553,13 @@ function buildCustomControlsHtml(cfg, schema) {
     // { section: "Label" } entries (no id) group the params under sub-headers
     // so a long settings list reads in blocks instead of one flat scan.
     // An optional `tip` becomes the shared ⓘ hover tooltip at the end of the line.
+    // A section with `when` shows only while it holds, as a setting's does (#145's market states: a state's sections
+    // while that state is on; its settings carry the same `when`).
     const tip = sp.tip != null && String(sp.tip).trim() ? `<span class="info-icon" tabindex="0" data-tip="${_escHtml(String(sp.tip))}">ⓘ</span>` : '';
     if (sp.id == null) {
       if (!sp.section) return '';
       section = sp;
+      if (!customParamShown(cfg, schema, sp)) return '';
       return `<div class="custom-param-group${off.has(sp) ? ' off' : ''}">${_escHtml(sp.section)}${tip ? ' ' + tip : ''}</div>`;
     }
     if (!customParamShown(cfg, schema, sp)) return '';
@@ -3838,9 +3841,9 @@ function fitFreezeLines(key) {
   }
   const cfg = savedConfigs.find(c => c.id === key), schema = cfg ? getCustomSchema(cfg) : [];
   return schema.filter(sp => sp && (sp.id != null || sp.section)).map((sp) => {
-    if (sp.id == null) return { heading: String(sp.section) };
+    if (sp.id == null) return { heading: String(sp.section), sp };
     const sentence = customParamSentence(sp), at = sentence.indexOf('{}');
-    return { parts: [sentence.slice(0, at), { id: sp.id, value: customOptionLabel(sp, customParamValue(cfg, sp)) }, sentence.slice(at + 2)] };
+    return { parts: [sentence.slice(0, at), { id: sp.id, value: customOptionLabel(sp, customParamValue(cfg, sp)) }, sentence.slice(at + 2)], sp };
   });
 }
 // The pieces of a panel's sentence, read off its markup (an .adaptive-line of index.html): the text
@@ -4723,7 +4726,10 @@ const fitKeyName = (key) => fitIsPanel(key) ? BASE_LABELS[key.slice(6)] : savedC
 // valueHtml(slot) written where a setting's value sits (slot: { id, value }, the value as its
 // dropdown reads). The map's column puts a tick box there, and for a dot that changes it the old
 // value struck through with the new one beside it (js/settings-map.js).
-function buildFitStrategyHtml(key, valueHtml) {
+// shownAt(sp): whether a section with `when` is listed, with the settings under it (a market state that is off is
+// left out unless the map's dot turns it on); inside such a section a setting with `when` is listed by it too, as the
+// panel shows it (a state's RSI level only while it reads the RSI). Everything is listed by default.
+function buildFitStrategyHtml(key, valueHtml, shownAt = () => true) {
   // A sentence's pieces in a row. Text that touches a value ("RSI(" before it; "-day", "'s", a comma
   // or a full stop after it) is written with the value, so a line never breaks between the two.
   const sentence = (parts) => {
@@ -4741,7 +4747,10 @@ function buildFitStrategyHtml(key, valueHtml) {
       return `<span class="fit-freeze-glued">${_escHtml(before)}${valueHtml(piece)}${_escHtml(after)}</span>`;
     }).join('');
   };
+  let listed = true, conditional = false;   // whether the section the lines sit under is listed, and has `when`
   return fitFreezeLines(key).map((line) => {
+    if (line.heading != null) { conditional = !!line.sp.when; listed = !conditional || shownAt(line.sp); }
+    if (!listed || (line.heading == null && conditional && line.sp.when && !shownAt(line.sp))) return '';
     if (line.heading != null) return `<div class="fit-freeze-section">${_escHtml(line.heading)}</div>`;
     const tag = line.block ? 'div' : 'span';
     return `<${tag} class="fit-freeze-line">${sentence(line.parts)}</${tag}>`;

@@ -5466,6 +5466,10 @@ const BARE_PARK_BETWEEN_TRADES = { label: "Held between trades", tip: "What the 
 // `fundSaid` is the traded fund's name as that source writes it inside a text (bareStrategy).
 const bareTripsDefaultSrc = (fundSaid) => '{ up: buys, word: buys ? "up" : "down", label: buys ? "Trades this run" : "Times out this run", lastLabel: buys ? "Trades, last year" : "Times out, last year",'
   + ' tip: (buys ? "Each buy and the sale after it is one trade" : "Each sale and the buy after it is one time out") + ".\\nSecond line: the share of them where ' + fundSaid + ' " + (buys ? "rose" : "fell") + " between the two closes, and its average move, before costs." }';
+// A rule whose funds change from close to close (#145's market states) gives, as source: `destOf`, what to hold from
+// close i (in place of the fund while in, the out holding otherwise); `awayOf`, whether a round trip is open after it;
+// and `splitAlways`, so the two-day switch shows whatever the out holding is (a switch can come between two states'
+// funds). Unset, each leaves the skeleton's text as it was.
 function bareStrategy(spec) {
   const part = (text) => text.replace(/\n+$/, '');   // a spec part, without the line break it may end with
   // A rule whose fund is a setting (spec.fund, with a "fund" setting among its params) trades that fund in
@@ -5475,7 +5479,7 @@ function bareStrategy(spec) {
   const parkParam = !spec.park ? '' : `    { id: "park", label: "${spec.park.label}", tip: "${spec.park.tip}", text: "${spec.park.text}", default: "${spec.park.default || 'cash'}", options:
       ${JSON.stringify([{ value: "cash", label: "cash" }].concat(bareFundOptions(spec.fund ? BARE_FUNDS : BARE_PARK_FUNDS)))} },
 `;
-  const splitParam = !(spec.park || spec.out) ? '' : `    { id: "splitDays", label: "One trade per day", tip: "Yes: a switch between ${spec.fund ? 'two funds' : 'TQQQ and the other fund'} sells today and buys tomorrow.\\nNo: both at one close.", text: "Spread a switch between two funds over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${spec.splitDefault === false ? 'false' : 'true'},${spec.out ? '' : ' when: { park: ' + JSON.stringify(BARE_PARK_FUNDS) + ' },'} options: [
+  const splitParam = !(spec.park || spec.out) ? '' : `    { id: "splitDays", label: "One trade per day", tip: "Yes: a switch between ${spec.fund ? 'two funds' : 'TQQQ and the other fund'} sells today and buys tomorrow.\\nNo: both at one close.", text: "Spread a switch between two funds over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${spec.splitDefault === false ? 'false' : 'true'},${spec.out || spec.splitAlways ? '' : ' when: { park: ' + JSON.stringify(BARE_PARK_FUNDS) + ' },'} options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
 `;
   return `{
@@ -5527,7 +5531,7 @@ ${SELL_HELD_TO_COVER}
 ${part(spec.rule)}
       // What to hold from this close: TQQQ while the rule is in, the out holding otherwise. A
       // switch between two funds rests a day in cash: the sale today, the purchase at the next close.
-      const dest = want === "tqqq" ? ${fundId} : OUT;
+      const dest = ${spec.destOf || `want === "tqqq" ? ${fundId} : OUT`};
       const twoDays = SPLIT && dest !== held && held !== "cash" && dest !== "cash";
       const target = twoDays ? "cash" : dest;
       if (target !== held && (target === "cash" || priceOf(target, i) > 0)) {
@@ -5547,7 +5551,7 @@ ${part(spec.rule)}
       if (i === p.startIdx) { action = "start"; note = (held === "cash" ? "In cash" : "Holding " + nameOf(held)) + " at the entry: " + why; }
       // A round trip: for a rule that buys, a stretch in TQQQ; for a rule that sells, a stretch out
       // of it. It opens at the close TQQQ is bought (or sold) and ends at the close it is sold (or bought back).
-      const away = (held === ${fundId}) === (REST_HOLD === "cash");
+      const away = ${spec.awayOf || `(held === ${fundId}) === (REST_HOLD === "cash")`};
       if (away && !tripPx) tripPx = tripPrice(i);
       else if (!away && tripPx) { trips.push({ end: i, move: tripPrice(i) / tripPx - 1 }); tripPx = 0; }
       const px = priceOf(held, i), stockVal = shares * px;
@@ -9032,77 +9036,196 @@ const BT_MONTH_SPANS = [{ value: 0, label: "off" }].concat(
   btSteps(1, 15, 1).map(k => ({ value: k, label: k === 1 ? "first trading day" : "first " + k + " trading days" })),
   btSteps(1, 15, 1).map(k => ({ value: -k, label: k === 1 ? "last trading day" : "last " + k + " trading days" })));
 const BT_CHECK_WEEKDAYS = [{ value: "off", label: "off" }].concat(BT_SESSION_SETS.filter(o => o.value !== "12345"));
-const BT_WHEN_LINE = { when: { lineRule: ["over", "under"] } };
-const btSection = (name, tip) => `    { section: ${JSON.stringify(name)}, tip: ${JSON.stringify(tip)} },`;
-CODE[145] = bareReading({
+// A settings section; `when` hides it, as a setting's `when` does.
+const btSection = (name, tip, when) => `    { section: ${JSON.stringify(name)}, tip: ${JSON.stringify(tip)}${when ? `, when: ${JSON.stringify(when)}` : ""} },`;
+// Market states (the user, 4 December 2026: "one period is if we are in under median price, do this, if we are above it
+// do this, if rsi is under that, do that etc", then "I want strategy to be able to put out up to 5 market state and do
+// thing based on that"): up to four states, each a reading of a fund against a level with a full set of settings of its
+// own. At each close the first state whose reading holds acts, State 1 first; when none holds, the default settings at
+// the top act. So the five cover every close. Every state is off by default, which is the strategy as it was.
+const DP_READS = [{ value: "off", label: "off" }, { value: "median", label: "close vs median line" }, { value: "mean", label: "close vs average line" },
+  { value: "rsi", label: "RSI" }, { value: "return", label: "return" }];
+const DP_READS_ON = DP_READS.map(o => o.value).filter(v => v !== "off");
+const DP_STATES = [1, 2, 3, 4];
+// The checks of a block of settings: the default one (`pre` "") or a state's ("s1" to "s4", its sections headed by the
+// state's name and shown, with its settings, only while the state is on: `on`).
+const dpChecks = (pre, head, on) => {
+  const when = (more = {}) => {
+    const all = { ...(on || {}), ...Object.fromEntries(Object.entries(more).map(([id, values]) => [pre + id, values])) };
+    return Object.keys(all).length ? { when: all } : {};
+  };
+  const section = (name, tip) => btSection(head ? head + " · " + name.toLowerCase() : name, tip, on);
+  const lineOn = { lineRule: ["over", "under"] };
+  return [
+    section("Line check", "Today's close against its median or average of the last days, in percent.\nExample: close under −5% against its 20-day median: more than 5% under it.\noff: not checked."),
+    btParam(pre + "lineRule", "Line check", "", "{}", "under", BT_LINE_SIDES, when()),
+    btParam(pre + "lineLevel", "Line level (%)", "", "{} against its", -5, BT_LINE_LEVELS, { unit: "%", ...when(lineOn) }),
+    btParam(pre + "lineDays", "Line over (days)", "", "{}-day", 20, BT_DAYS, when(lineOn)),
+    btParam(pre + "stat", "Line", "", "{}.", "median", [{ value: "mean", label: "average" }, { value: "median", label: "median" }], when(lineOn)),
+    section("Day moves", "Each close's move from the close before.\nToday: the close that buys; then the five closes before it, the latest first.\nBig: a move of the size below or more; small: less.\noff: not checked."),
+    ...BT_MOVE_SLOTS.map(slot => btParam(pre + slot.id, slot.label, "", slot.text, slot.id === "move0" ? "down" : "off", BT_DAY_MOVES, when())),
+    btParam(pre + "bigMove", "Big move from (%)", "", "Big: a move of {} or more.", 3, BT_BIG_MOVES, { unit: "%", ...when() }),
+    section("Day of the month", "Where today falls in its month, in trading days.\noff: any day."),
+    btParam(pre + "monthDays", "Day of the month", "", "{}", 0, BT_MONTH_SPANS, when()),
+    section("Weekday", "Today's weekday.\noff: any weekday."),
+    btParam(pre + "weekday", "Weekday", "", "{}", "off", BT_CHECK_WEEKDAYS, when())];
+};
+// A state: its reading (off, or a line, the RSI or the return of a fund over some days) under or over a level, then
+// what it holds and its checks, as the default settings have them.
+const dpState = (k) => {
+  const c = "c" + k, s = "s" + k, on = { [c]: DP_READS_ON }, shown = { when: on };
+  return [
+    btSection("State " + k, (k === 1 ? "A market state with settings of its own.\n" : "") + "At each close the states are checked in order, State 1 first. The first whose reading holds acts with the settings under it; when none holds, the settings at the top act.\noff: not used."),
+    btParam(c, "Reading", "", "{}", "off", DP_READS),
+    btSection("State " + k + " · reading", "Close vs median or average line: the close against its line over those days, in percent; −5% is 5% under it.\nRSI: 0 to 100 over those days.\nReturn: the change over those days, in percent.", on),
+    btParam(c + "Fund", "Fund read", "", "Read on {}", "tqqq", BT_FUND_OPTIONS, shown),
+    btParam(c + "Days", "Over (days)", "", "over {} days;", 200, BT_DAYS, shown),
+    btParam(c + "Side", "Under or over", "", "acts when {}", "under", [{ value: "under", label: "under" }, { value: "over", label: "over" }], shown),
+    btParam(c + "Level", "Level (%)", "", "{}.", 0, BT_LINE_LEVELS, { unit: "%", when: { [c]: ["median", "mean", "return"] } }),
+    btParam(c + "Rsi", "RSI level", "", "{}.", 30, btSteps(1, 99, 1), { when: { [c]: ["rsi"] } }),
+    btSection("State " + k + " · trade", "What this state holds, and the fund its checks read.", on),
+    btParam(s + "fund", "Fund held", "The fund held while the rule is in.", "Hold {}", "tqqq", BT_FUND_OPTIONS, shown),
+    btParam(s + "hold", "For", "How many sessions the fund is held after the close that buys. Another such close in that time extends it.", "for {}", 1, BT_SESSIONS, shown),
+    btParam(s + "signal", "Signal fund", "The fund every check of this state reads.", "after a {} close that passes every check that is on.", "tqqq", BT_FUND_OPTIONS, shown),
+    btParam(s + "park", BARE_PARK_BETWEEN_TRADES.label, BARE_PARK_BETWEEN_TRADES.tip, BARE_PARK_BETWEEN_TRADES.text, "cash", BT_OUT_OPTIONS, shown),
+    ...dpChecks(s, "State " + k, on)];
+};
+CODE[145] = bareStrategy({
   name: BT + "Day pattern",
+  fund: true,
   params: [btFundParam("Hold {}"),
     btChoice("hold", "For", "How many sessions the fund is held after the close that buys. Another such close in that time extends it.", "for {}", 1, BT_SESSIONS),
-    btSignalParam("after a {} close that passes every check that is on.", "tqqq", BT_FUND_OPTIONS, "The fund every check reads.")],
-  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"', splitDefault: false,
-  after: [
-    btSection("Line check", "Today's close against its median or average of the last days, in percent.\nExample: close under −5% against its 20-day median: more than 5% under it.\noff: not checked."),
-    btParam("lineRule", "Line check", "", "{}", "under", BT_LINE_SIDES),
-    btParam("lineLevel", "Line level (%)", "", "{} against its", -5, BT_LINE_LEVELS, { unit: "%", ...BT_WHEN_LINE }),
-    btParam("lineDays", "Line over (days)", "", "{}-day", 20, BT_DAYS, BT_WHEN_LINE),
-    btParam("stat", "Line", "", "{}.", "median", [{ value: "mean", label: "average" }, { value: "median", label: "median" }], BT_WHEN_LINE),
-    btSection("Day moves", "Each close's move from the close before.\nToday: the close that buys; then the five closes before it, the latest first.\nBig: a move of the size below or more; small: less.\noff: not checked."),
-    ...BT_MOVE_SLOTS.map(slot => btParam(slot.id, slot.label, "", slot.text, slot.id === "move0" ? "down" : "off", BT_DAY_MOVES)),
-    btNum("bigMove", "Big move from (%)", "", "Big: a move of {} or more.", 3, BT_BIG_MOVES, "%"),
-    btSection("Day of the month", "Where today falls in its month, in trading days.\noff: any day."),
-    btParam("monthDays", "Day of the month", "", "{}", 0, BT_MONTH_SPANS),
-    btSection("Weekday", "Today's weekday.\noff: any weekday."),
-    btParam("weekday", "Weekday", "", "{}", "off", BT_CHECK_WEEKDAYS)].join("\n"),
-  unit: "%", icon: "calendar",
-  panel: '"Day pattern, " + SIG_NAME', readLabel: 'SIG_NAME + " day move"',
-  column: ["Day move", "The signal fund's move at the close, in percent from the close before."],
-  lines: '(LINE_ON ? [{ key: "vsLine", label: LINE_LABEL, unit: "%", group: LINE_LABEL }, { key: "lineLevel", label: "Line level", unit: "%", group: LINE_LABEL }] : [])'
-    + '.concat(USES_BIG ? [{ key: "bigUp", label: "Big up from", unit: "%" }, { key: "bigDown", label: "Big down from", unit: "%" }] : [])',
-  row: `          ...(LINE_ON ? { vsLine: vsAt(i), lineLevel: LEVEL } : {}),
-          ...(USES_BIG ? { bigUp: BIG, bigDown: -BIG } : {}),`,
-  setup: `${bareFn(rollingMedian)}
+    btSignalParam("after a {} close that passes every check that is on.", "tqqq", BT_FUND_OPTIONS, "The fund every check reads.")].join("\n"),
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"', splitDefault: false, splitAlways: true,
+  after: dpChecks("", "", null).concat(...DP_STATES.map(dpState)).join("\n"),
+  columns: `    { key: "reading", label: "Day move", tip: "The move at the close of the fund the acting settings read, in percent from the close before." },
+    { key: "state", label: "State", tip: "Which market state acted at the close: 1 to 4, or 0 for the default settings.\\nBlank while every state is off." },`,
+  panel: 'PANEL_NAME',
+  setup: `${BT_TEXT_SNIPPET}
+${bareFn(rollingMedian)}
+${WILDER_RSI_SNIPPET}
 ${BT_CALENDAR_SNIPPET}
 ${BT_MONTH_PLACE_SNIPPET}
-    const HOLD = Math.max(1, Math.round(+p.hold) || 1);
-    // The line check: today's close against the signal's median or average of the last W closes, over or under LEVEL percent.
-    const LINE = p.lineRule, LINE_ON = LINE !== "off";
-    if (!["off", "over", "under"].includes(LINE)) throw new Error("Line check: no such choice, " + p.lineRule);
-    const W = Math.max(2, Math.round(+p.lineDays) || 20), MEDIAN = p.stat === "median", STAT_NAME = MEDIAN ? "median" : "average", LEVEL = +p.lineLevel || 0;
-    const LINE_LABEL = SIG_NAME + " vs its " + W + "-day " + STAT_NAME;
+    // A price series' line over W closes: its median or its average.
+    const lineOf = (S, W, MEDIAN) => {
 ${BT_LINE_SNIPPET}
-    const vsAt = (i) => (line[i] > 0 && S[i] > 0 ? (S[i] / line[i] - 1) * 100 : null);
-    const lineOk = (i) => { if (!LINE_ON) return true; const v = vsAt(i); return v !== null && (LINE === "over" ? v > LEVEL : v < LEVEL); };
-    // The day moves: today's and the five before it, each in percent from the close before; big is BIG or more either way.
-    const BIG = +p.bigMove || 0, SLOTS = ${JSON.stringify(BT_MOVE_SLOTS.map(({ id, label, words }) => ({ id, label, words })))};
-    const MOVES = SLOTS.map(slot => p[slot.id]);
-    const MOVE_TESTS = { up: (r) => r > 0, down: (r) => r < 0, bigUp: (r) => r >= BIG, smallUp: (r) => r > 0 && r < BIG, bigDown: (r) => r <= -BIG, smallDown: (r) => r < 0 && r > -BIG };
-    const badMove = MOVES.findIndex(m => m !== "off" && !MOVE_TESTS[m]);
-    if (badMove >= 0) throw new Error(SLOTS[badMove].label + ": no such choice, " + MOVES[badMove]);
-    const USES_BIG = MOVES.some(m => m !== "off" && m !== "up" && m !== "down");
-    const moveAt = (i) => (i > 0 && S[i] > 0 && S[i - 1] > 0 ? (S[i] / S[i - 1] - 1) * 100 : null);
-    const movesOk = (i) => MOVES.every((m, k) => { if (m === "off") return true; const r = i - k >= 0 ? moveAt(i - k) : null; return r !== null && MOVE_TESTS[m](r); });
-    // Today's place in its month: in its first MD trading days, or its last -MD (0: off).
-    const MD = Math.round(+p.monthDays) || 0, MONTH_NAME = ${JSON.stringify(Object.fromEntries(BT_MONTH_SPANS.map(o => [o.value, o.label])))}[MD];
-    if (!MONTH_NAME) throw new Error("Day of the month: no such choice, " + p.monthDays);
-    const monthOk = (i) => MD === 0 || (MD > 0 ? fromStart[i] <= MD : fromEnd[i] >= MD);
-    // Today's weekday: one of a set (1 Monday to 5 Friday), or off.
-    const WEEKDAY_NAME = ${JSON.stringify(Object.fromEntries(BT_CHECK_WEEKDAYS.map(o => [o.value, o.label])))}[String(p.weekday)];
-    if (!WEEKDAY_NAME) throw new Error("Weekday: no such choice, " + p.weekday);
-    const DAYS = String(p.weekday) === "off" ? null : String(p.weekday).split("").map(Number);
-    const weekdayOk = (i) => !DAYS || DAYS.includes(weekdayOf(dates[i]));
-    // A close that passes every check that is on buys; the fund is held for HOLD sessions from it.
-    const passAt = new Uint8Array(p.endIdx + 1), inAt = new Uint8Array(p.endIdx + 1);
-    for (let i = 0; i <= p.endIdx; i++) passAt[i] = lineOk(i) && movesOk(i) && monthOk(i) && weekdayOk(i) ? 1 : 0;
-    for (let i = 0; i <= p.endIdx; i++) for (let k = 0; k < HOLD && i - k >= 0; k++) if (passAt[i - k]) { inAt[i] = 1; break; }
-    const readingAt = (i) => moveAt(i);
-    const levelAt = (i) => null;
-    // The checks that are on, in words, for the card's tip.
-    const MOVE_WORDS = { up: "up", down: "down", bigUp: "up " + BIG + "% or more", smallUp: "up less than " + BIG + "%", bigDown: "down " + BIG + "% or more", smallDown: "down less than " + BIG + "%" };
-    const moveList = MOVES.map((m, k) => (m === "off" ? null : SLOTS[k].words + " " + MOVE_WORDS[m])).filter(Boolean);
-    const CHECKS = [].concat(LINE_ON ? [SIG_NAME + " closes " + LINE + " " + pctText(LEVEL) + " against its " + W + "-day " + STAT_NAME] : [],
-      moveList.length ? [SIG_NAME + "'s moves: " + moveList.join(", ")] : [], MD ? ["in the month's " + MONTH_NAME] : [], DAYS ? ["on " + WEEKDAY_NAME] : []);`,
-  tip: '"Hold " + FUND_NAME + " for " + HOLD + (HOLD === 1 ? " session" : " sessions") + " after a close where " + (CHECKS.length ? CHECKS.join("; ") : "nothing is checked, so every close") + ".\\nBetween trades hold " + OUT_NAME + "."',
-  inNote: '"a close passed every check within the last " + HOLD + (HOLD === 1 ? " session" : " sessions")', outNote: '"no close passed every check"',
+      return line;
+    };
+    const SLOTS = ${JSON.stringify(BT_MOVE_SLOTS.map(({ id, label, words }) => ({ id, label, words })))};
+    const MONTH_NAMES = ${JSON.stringify(Object.fromEntries(BT_MONTH_SPANS.map(o => [o.value, o.label])))};
+    const WEEKDAY_NAMES = ${JSON.stringify(Object.fromEntries(BT_CHECK_WEEKDAYS.map(o => [o.value, o.label])))};
+    // A block of settings, the default one (pre "") or a state's ("s1" to "s4"): the closes that pass its checks, what it
+    // holds, and its readings for the chart. An error names the setting, after the state's name.
+    const blockOf = (pre, head) => {
+      const v = (id) => p[pre + id], said = (label) => (head ? head + " · " : "") + label;
+      const SIG = v("signal") || "tqqq", S = data[SIG], SIG_NAME = SIG.toUpperCase();
+      const FUND = v("fund") || "tqqq", PARK = v("park") || "cash";
+      for (const id of [SIG, FUND, PARK]) if (id !== "cash" && !data[id]) throw new Error((head ? head + ": n" : "N") + "o prices for " + id.toUpperCase() + " (data." + id + ")");
+      const HOLD = Math.max(1, Math.round(+v("hold")) || 1);
+      // The line check: today's close against the signal's median or average of the last W closes, over or under LEVEL percent.
+      const LINE = v("lineRule"), LINE_ON = LINE !== "off";
+      if (!["off", "over", "under"].includes(LINE)) throw new Error(said("Line check") + ": no such choice, " + LINE);
+      const W = Math.max(2, Math.round(+v("lineDays")) || 20), MEDIAN = v("stat") === "median", STAT_NAME = MEDIAN ? "median" : "average", LEVEL = +v("lineLevel") || 0;
+      const LINE_LABEL = SIG_NAME + " vs its " + W + "-day " + STAT_NAME, line = LINE_ON ? lineOf(S, W, MEDIAN) : null;
+      const vsAt = (i) => (line && line[i] > 0 && S[i] > 0 ? (S[i] / line[i] - 1) * 100 : null);
+      const lineOk = (i) => { if (!LINE_ON) return true; const r = vsAt(i); return r !== null && (LINE === "over" ? r > LEVEL : r < LEVEL); };
+      // The day moves: today's and the five before it, each in percent from the close before; big is BIG or more either way.
+      const BIG = +v("bigMove") || 0, MOVES = SLOTS.map(slot => v(slot.id));
+      const MOVE_TESTS = { up: (r) => r > 0, down: (r) => r < 0, bigUp: (r) => r >= BIG, smallUp: (r) => r > 0 && r < BIG, bigDown: (r) => r <= -BIG, smallDown: (r) => r < 0 && r > -BIG };
+      const badMove = MOVES.findIndex(m => m !== "off" && !MOVE_TESTS[m]);
+      if (badMove >= 0) throw new Error(said(SLOTS[badMove].label) + ": no such choice, " + MOVES[badMove]);
+      const USES_BIG = MOVES.some(m => m !== "off" && m !== "up" && m !== "down");
+      const moveAt = (i) => (i > 0 && S[i] > 0 && S[i - 1] > 0 ? (S[i] / S[i - 1] - 1) * 100 : null);
+      const movesOk = (i) => MOVES.every((m, k) => { if (m === "off") return true; const r = i - k >= 0 ? moveAt(i - k) : null; return r !== null && MOVE_TESTS[m](r); });
+      // Today's place in its month: in its first MD trading days, or its last -MD (0: off).
+      const MD = Math.round(+v("monthDays")) || 0, MONTH_NAME = MONTH_NAMES[MD];
+      if (!MONTH_NAME) throw new Error(said("Day of the month") + ": no such choice, " + v("monthDays"));
+      const monthOk = (i) => MD === 0 || (MD > 0 ? fromStart[i] <= MD : fromEnd[i] >= MD);
+      // Today's weekday: one of a set (1 Monday to 5 Friday), or off.
+      const WEEKDAY_NAME = WEEKDAY_NAMES[String(v("weekday"))];
+      if (!WEEKDAY_NAME) throw new Error(said("Weekday") + ": no such choice, " + v("weekday"));
+      const DAYS = String(v("weekday")) === "off" ? null : String(v("weekday")).split("").map(Number);
+      const weekdayOk = (i) => !DAYS || DAYS.includes(weekdayOf(dates[i]));
+      const pass = new Uint8Array(p.endIdx + 1);
+      for (let i = 0; i <= p.endIdx; i++) pass[i] = lineOk(i) && movesOk(i) && monthOk(i) && weekdayOk(i) ? 1 : 0;
+      // Its checks in words, for the card.
+      const MOVE_WORDS = { up: "up", down: "down", bigUp: "up " + BIG + "% or more", smallUp: "up less than " + BIG + "%", bigDown: "down " + BIG + "% or more", smallDown: "down less than " + BIG + "%" };
+      const moveList = MOVES.map((m, k) => (m === "off" ? null : SLOTS[k].words + " " + MOVE_WORDS[m])).filter(Boolean);
+      const CHECKS = [].concat(LINE_ON ? [SIG_NAME + " closes " + LINE + " " + pctText(LEVEL) + " against its " + W + "-day " + STAT_NAME] : [],
+        moveList.length ? [SIG_NAME + "'s moves: " + moveList.join(", ")] : [], MD ? ["in the month's " + MONTH_NAME] : [], DAYS ? ["on " + WEEKDAY_NAME] : []);
+      const rule = "Hold " + nameOf(FUND) + " for " + HOLD + (HOLD === 1 ? " session" : " sessions") + " after a close where " + (CHECKS.length ? CHECKS.join("; ") : "nothing is checked, so every close") + ".\\nBetween trades hold " + nameOf(PARK) + ".";
+      return { pass, HOLD, FUND, PARK, SIG_NAME, moveAt, vsAt, LINE_ON, LEVEL, LINE_LABEL, USES_BIG, BIG, rule };
+    };
+    // The market states that are on: each one's reading at every close, and whether it holds there.
+    const READ_WORDS = { median: "median", mean: "average", rsi: "RSI", return: "return" };
+    const STATES = [1, 2, 3, 4].map((k) => {
+      const c = "c" + k, READ = p[c] || "off";
+      if (READ === "off") return null;
+      if (!READ_WORDS[READ]) throw new Error("State " + k + ": no such choice, " + READ);
+      const SIG = p[c + "Fund"] || "tqqq", S = data[SIG], SIG_NAME = SIG.toUpperCase();
+      if (!S) throw new Error("State " + k + ": no prices for " + SIG_NAME + " (data." + SIG + ")");
+      const N = Math.max(2, Math.round(+p[c + "Days"]) || 200), SIDE = p[c + "Side"], RSI = READ === "rsi";
+      if (SIDE !== "under" && SIDE !== "over") throw new Error("State " + k + " · Under or over: no such choice, " + SIDE);
+      const LEVEL = RSI ? +p[c + "Rsi"] : +p[c + "Level"] || 0;
+      const reading = new Float64Array(p.endIdx + 1).fill(NaN);
+      if (RSI) reading.set(wilderRsi(S, N, p.endIdx));
+      else if (READ === "return") { for (let i = N; i <= p.endIdx; i++) if (S[i] > 0 && S[i - N] > 0) reading[i] = (S[i] / S[i - N] - 1) * 100; }
+      else { const line = lineOf(S, N, READ === "median"); for (let i = 0; i <= p.endIdx; i++) if (line[i] > 0 && S[i] > 0) reading[i] = (S[i] / line[i] - 1) * 100; }
+      const holdsAt = (i) => reading[i] === reading[i] && (SIDE === "under" ? reading[i] < LEVEL : reading[i] > LEVEL);
+      const label = RSI ? SIG_NAME + " RSI(" + N + ")" : READ === "return" ? SIG_NAME + " " + N + "-day return" : SIG_NAME + " vs its " + N + "-day " + READ_WORDS[READ];
+      const words = label + " " + SIDE + " " + (RSI ? String(LEVEL) : pctText(LEVEL));
+      return { k, label, words, LEVEL, unit: RSI ? "num" : "%", reading, holdsAt, block: blockOf("s" + k, "State " + k) };
+    }).filter(Boolean);
+    const ANY_STATE = STATES.length > 0;
+    const blocks = Object.assign({ 0: blockOf("", "") }, ...STATES.map(st => ({ [st.k]: st.block })));
+    // The state acting at each close, and whether its settings have it in a trade there: one of its own last
+    // sessions passed its checks.
+    const stateAt = new Uint8Array(p.endIdx + 1), inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) {
+      const st = STATES.find(s => s.holdsAt(i)), b = blocks[st ? st.k : 0];
+      stateAt[i] = st ? st.k : 0;
+      for (let k = 0; k < b.HOLD && i - k >= 0; k++) if (b.pass[i - k]) { inAt[i] = 1; break; }
+    }
+    // A round trip's move: the chained daily moves of the fund the acting settings trade.
+    const tradeIdx = new Float64Array(p.endIdx + 1).fill(1);
+    for (let i = 1; i <= p.endIdx; i++) { const f = blocks[stateAt[i - 1]].FUND, a = priceOf(f, i - 1), z = priceOf(f, i); tradeIdx[i] = tradeIdx[i - 1] * (a > 0 && z > 0 ? z / a : 1); }
+    const SIGNALS = [...new Set(Object.values(blocks).map(b => b.SIG_NAME))];
+    const PANEL_NAME = "Day pattern" + (SIGNALS.length === 1 ? ", " + SIGNALS[0] : "");
+    const stateName = (s) => (s ? "State " + s : "Default");`,
+  rule: `      const s = stateAt[i], b = blocks[s];
+      const want = inAt[i] ? "tqqq" : "cash";
+      const crossed = i > 0 && inAt[i] !== inAt[i - 1];
+      const why = (ANY_STATE ? stateName(s) + ". " : "") + (crossed ? (inAt[i] ? "Back in: " : "Out: ") : "") + b.SIG_NAME + " day move " + pctText(b.moveAt(i));`,
+  destOf: 'want === "tqqq" ? blocks[stateAt[i]].FUND : blocks[stateAt[i]].PARK',
+  awayOf: 'want === "tqqq" && held === blocks[stateAt[i]].FUND',
+  trips: { price: "tradeIdx[i]", up: true, word: "up", label: "Trades this run", lastLabel: "Trades, last year",
+    tip: "Each buy and the sale after it is one trade.\nSecond line: the share of them where the fund held for the trade rose between the two closes, and its average move, before costs." },
+  row: `          reading: blocks[stateAt[i]].moveAt(i),
+          ...(ANY_STATE ? { state: stateAt[i] } : {}),
+          ...(blocks[stateAt[i]].LINE_ON ? { vsLine: blocks[stateAt[i]].vsAt(i), lineLevel: blocks[stateAt[i]].LEVEL } : {}),
+          ...(blocks[stateAt[i]].USES_BIG ? { bigUp: blocks[stateAt[i]].BIG, bigDown: -blocks[stateAt[i]].BIG } : {}),
+          ...Object.assign({}, ...STATES.map(st => ({ ["c" + st.k + "Reading"]: st.reading[i] === st.reading[i] ? st.reading[i] : null, ["c" + st.k + "Level"]: st.LEVEL }))),`,
+  dashboard: `    const sNow = stateAt[p.endIdx], bNow = blocks[sNow], inNow = inAt[p.endIdx] === 1, moveNow = pctText(bNow.moveAt(p.endIdx));
+    const all = Object.values(blocks), lineLabels = [...new Set(all.filter(b => b.LINE_ON).map(b => b.LINE_LABEL))];
+    const lineName = lineLabels.length === 1 ? lineLabels[0] : "Close vs the acting line";
+    const lines = [{ key: "reading", label: SIGNALS.length === 1 ? SIGNALS[0] + " day move" : "Day move of the acting signal", unit: "%" }]
+      .concat(lineLabels.length ? [{ key: "vsLine", label: lineName, unit: "%", group: lineName }, { key: "lineLevel", label: "Line level", unit: "%", group: lineName }] : [],
+        all.some(b => b.USES_BIG) ? [{ key: "bigUp", label: "Big up from", unit: "%" }, { key: "bigDown", label: "Big down from", unit: "%" }] : [],
+        ANY_STATE ? [{ key: "state", label: "State acting (0: default)", unit: "num", group: "Market state", tall: false, linear: true }] : [],
+        ...STATES.map(st => [{ key: "c" + st.k + "Reading", label: "State " + st.k + ": " + st.label, unit: st.unit, group: "State " + st.k, tall: false },
+          { key: "c" + st.k + "Level", label: "State " + st.k + " level", unit: st.unit, group: "State " + st.k, tall: false }]));
+    // The closes each state acted on from the Entry, for the card's tip.
+    const closes = {};
+    for (let i = p.startIdx; i <= p.endIdx; i++) closes[stateAt[i]] = (closes[stateAt[i]] || 0) + 1;
+    const span = p.endIdx - p.startIdx + 1;
+    const statesSaid = ANY_STATE ? "\\nCloses since Entry: " + [0].concat(STATES.map(st => st.k)).map(s => stateName(s) + " " + (closes[s] || 0) + " (" + Math.round(100 * (closes[s] || 0) / span) + "%)").join(", ") + "." : "";
+    const card = { label: RULE_PANEL, icon: "calendar", tone: inNow ? "good" : "",
+      value: ANY_STATE ? stateName(sNow) : moveNow,
+      sub: ANY_STATE ? (inNow ? "in, " : "out, ") + moveNow + " today" : (inNow ? "in, " + nameOf(bNow.FUND) : "out, " + nameOf(bNow.PARK)),
+      tip: (ANY_STATE ? (sNow ? "State " + sNow + " acts: " + STATES.find(st => st.k === sNow).words : "No state holds: the default settings act") + ".\\n" : "") + bNow.rule + statesSaid };
+    const decision = { action: inNow ? "Hold " + nameOf(bNow.FUND) : bNow.PARK === "cash" ? "Stay in cash" : "Hold " + nameOf(bNow.PARK), tone: inNow ? "good" : "",
+      note: (ANY_STATE ? stateName(sNow) + ": " : "") + (inNow ? "a close passed every check within the last " + bNow.HOLD + (bNow.HOLD === 1 ? " session" : " sessions") : "no close passed every check"),
+      reasons: [{ name: RULE_PANEL, val: moveNow, tag: inNow ? "in · " + nameOf(bNow.FUND) : nameOf(bNow.PARK), lean: inNow ? "buy" : bNow.PARK === "cash" ? "cash" : "out" }] };`,
 });
 
 // #108 and #109: Bare Distance from the high and Bare Four-way rotation at the user's picks on the map of Q1 1984 to Q4

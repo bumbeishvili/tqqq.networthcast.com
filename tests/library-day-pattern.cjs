@@ -44,7 +44,8 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-libra
 const card = page.LIBRARY.find(e => e.n === N);
 ck('#145: card "Bare test - Day pattern", tag bare, runnable, shown', !!card && card.name === 'Bare test - Day pattern' && st.name === card.name && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
 ck('#145: every default is one of its options', params.every(p => p.options.some(o => optionValue(o) === D[p.id])), params.filter(p => !p.options.some(o => optionValue(o) === D[p.id])).map(p => p.id).join());
-const CHECK_IDS = ['lineRule', ...SLOTS, 'monthDays', 'weekday'];
+const STATES = [1, 2, 3, 4];
+const CHECK_IDS = ['lineRule', ...SLOTS, 'monthDays', 'weekday'].concat(...STATES.map(k => ['c' + k].concat(['lineRule', ...SLOTS, 'monthDays', 'weekday'].map(id => 's' + k + id))));
 ck('#145: each check has an "off" choice', CHECK_IDS.every(id => params.find(p => p.id === id).options.some(o => optionLabel(o) === 'off')), CHECK_IDS.filter(id => !params.find(p => p.id === id).options.some(o => optionLabel(o) === 'off')).join());
 ck('#145: the line\'s level, days and kind show only while the line check is on', ['lineLevel', 'lineDays', 'stat'].every(id => JSON.stringify(params.find(p => p.id === id).when) === '{"lineRule":["over","under"]}'));
 ck('#145: cash interest and trading cost, fit: false; one close by default', ['cashRate', 'tradeCost'].every(id => params.find(p => p.id === id && p.fit === false)) && D.splitDays === false, JSON.stringify({ split: D.splitDays }));
@@ -69,7 +70,13 @@ ck('#145: cash interest and trading cost, fit: false; one close by default', ['c
   const dead = [];
   for (const p of params.filter(p => !['cashRate', 'tradeCost'].includes(p.id))) {
     // The size of a big move counts only with a slot on big or small; one trade per day only for a switch between two funds.
-    const mode = p.id === 'bigMove' ? { move0: 'bigDown' } : p.id === 'splitDays' ? { park: 'qqq' } : {};
+    // A state's settings act only while it is on: its reading set to TQQQ's 200-day median (on about a third of closes
+    // since 2010), or its RSI for the RSI level. At its defaults a state holds what the default settings hold, so it
+    // holds SOXL here to tell the two apart.
+    const k = (/^[cs](\d)/.exec(p.id) || [])[1];
+    const state = !k ? {} : Object.assign(p.id !== 'c' + k ? { ['c' + k]: p.id === `c${k}Rsi` ? 'rsi' : 'median' } : {}, p.id === `c${k}Rsi` ? { [`c${k}Days`]: 14 } : {},
+      p.id !== `s${k}fund` ? { [`s${k}fund`]: 'soxl' } : {});
+    const mode = Object.assign(state, p.id === 'bigMove' ? { move0: 'bigDown' } : p.id === `s${k}bigMove` ? { [`s${k}move0`]: 'bigDown' } : p.id === 'splitDays' ? { park: 'qqq' } : {});
     const against = run(mode, { to: Z }).log;
     const others = p.options.map(optionValue).filter(v => v !== D[p.id]);
     if (!others.some(v => !sameRows(run({ ...mode, [p.id]: v }, { to: Z }).log, against))) dead.push(p.id);
@@ -131,10 +138,62 @@ checkSessions('#145, all four: QQQ under its 10-day median, today down, the day 
 }
 
 // ---- 7. A choice that is not an option ----
-for (const [id, v, want] of [['lineRule', 'sideways', /^Line check: no such choice, sideways$/], ['move3', 'flat', /^Move 3 days before: no such choice, flat$/],
-  ['monthDays', 40, /^Day of the month: no such choice, 40$/], ['weekday', '67', /^Weekday: no such choice, 67$/]]) {
-  let message = ''; try { run({ [id]: v }); } catch (e) { message = e.message; }
+for (const [id, v, want, on = {}] of [['lineRule', 'sideways', /^Line check: no such choice, sideways$/], ['move3', 'flat', /^Move 3 days before: no such choice, flat$/],
+  ['monthDays', 40, /^Day of the month: no such choice, 40$/], ['weekday', '67', /^Weekday: no such choice, 67$/],
+  ['c1', 'foo', /^State 1: no such choice, foo$/], ['c3Side', 'sideways', /^State 3 · Under or over: no such choice, sideways$/, { c3: 'median' }],
+  ['s2move3', 'flat', /^State 2 · Move 3 days before: no such choice, flat$/, { c2: 'rsi' }], ['s4weekday', '67', /^State 4 · Weekday: no such choice, 67$/, { c4: 'return' }]]) {
+  let message = ''; try { run({ ...on, [id]: v }); } catch (e) { message = e.message; }
   ck(`#145: ${id} ${JSON.stringify(v)} stops the run, naming the setting`, want.test(message), message);
+}
+
+// ---- 8. Market states (the user, 4 December 2026: "if we are in under median price, do this, if we are above it do this,
+// if rsi is under that, do that etc", "up to 5 market state") ----
+{
+  // Each state's sections and settings show only while it is on; its reading's switch always shows.
+  const schema = st.params, onWhen = (k) => JSON.stringify(['median', 'mean', 'rsi', 'return']);
+  const sectionsOk = STATES.every(k => schema.filter(sp => sp.section && sp.section.startsWith(`State ${k} · `)).every(sp => sp.when && JSON.stringify(sp.when[`c${k}`]) === onWhen(k))
+    && schema.filter(sp => sp.section && sp.section.startsWith(`State ${k} · `)).length === 6 && schema.some(sp => sp.section === `State ${k}` && !sp.when));
+  const paramsOk = STATES.every(k => params.filter(p => new RegExp(`^(c${k}.|s${k})`).test(p.id)).every(p => p.when && p.when[`c${k}`]) && !params.find(p => p.id === 'c' + k).when);
+  ck('#145: four states, each with six sections and its settings shown only while it is on', sectionsOk && paramsOk);
+  // While every state is off, their settings change nothing.
+  const moved = Object.assign({}, ...STATES.map(k => ({ [`s${k}fund`]: 'soxl', [`s${k}hold`]: 5, [`s${k}lineRule`]: 'off', [`s${k}move0`]: 'up', [`s${k}park`]: 'gld', [`c${k}Days`]: 20, [`c${k}Level`]: 10 })));
+  ck('#145: with every state off, the states\' settings change nothing', sameRows(run(moved, { to: Z }).log, run({}, { to: Z }).log));
+}
+{
+  // State 1, TQQQ under its 200-day median: SOXL for the session after a TQQQ down close. Otherwise the defaults: TQQQ for
+  // the session after a close more than 5% under the 20-day median and down. Cash between trades either way.
+  const h = heldAfter(run({ c1: 'median', c1Days: 200, s1fund: 'soxl', s1lineRule: 'off' }).log), wrong = [], seen = { SOXL: 0, TQQQ: 0 };
+  for (let i = A; i <= NOW; i++) {
+    const want = P[i] < median(P, i, 200) ? (move(P, i) < 0 ? 'SOXL' : 'CASH') : ((P[i] / median(P, i, 20) - 1) * 100 < -5 && move(P, i) < 0 ? 'TQQQ' : 'CASH');
+    if (want !== 'CASH') seen[want]++;
+    if (h.get(dates[i]) !== want) wrong.push(`${dates[i]} ${h.get(dates[i])} not ${want}`);
+  }
+  ck(`#145, State 1 under TQQQ's 200-day median, the defaults otherwise (${seen.SOXL} closes in SOXL, ${seen.TQQQ} in TQQQ)`, wrong.length === 0 && seen.SOXL > 0 && seen.TQQQ > 0, wrong.slice(0, 4).join(', '));
+}
+{
+  // The first state that holds acts: State 1, QQQ's 14-day RSI under 30: TQQQ; State 2, QQQ's 20-day return over 5%: SQQQ;
+  // State 3, TQQQ more than 3% over its 50-day average: QLD; otherwise GLD. Every check off, so each holds its fund throughout.
+  const rsi = (Px, n) => { const out = new Array(T).fill(NaN); let g = 0, l = 0, c = 0;
+    for (let i = 1; i < T; i++) { if (!(Px[i] > 0 && Px[i - 1] > 0)) continue; const ch = Px[i] - Px[i - 1], u = ch > 0 ? ch : 0, dn = ch < 0 ? -ch : 0;
+      if (c < n) { g += u; l += dn; c++; if (c === n) { g /= n; l /= n; } } else { g = (g * (n - 1) + u) / n; l = (l * (n - 1) + dn) / n; }
+      if (c >= n) out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } return out; };
+  const r14 = rsi(Q, 14), blockOff = (pre, fund) => ({ [pre + 'fund']: fund, [pre + 'lineRule']: 'off', [pre + 'move0']: 'off' });
+  const settings = { ...blockOff('', 'gld'), c1: 'rsi', c1Fund: 'qqq', c1Days: 14, c1Rsi: 30, ...blockOff('s1', 'tqqq'), c2: 'return', c2Fund: 'qqq', c2Days: 20, c2Side: 'over', c2Level: 5, ...blockOff('s2', 'sqqq'),
+    c3: 'mean', c3Days: 50, c3Side: 'over', c3Level: 3, ...blockOff('s3', 'qld') };
+  const h = heldAfter(run(settings).log), wrong = [], seen = {};
+  for (let i = A; i <= NOW; i++) {
+    const want = r14[i] < 30 ? 'TQQQ' : (Q[i] / Q[i - 20] - 1) * 100 > 5 ? 'SQQQ' : (P[i] / average(P, i, 50) - 1) * 100 > 3 ? 'QLD' : 'GLD';
+    seen[want] = (seen[want] || 0) + 1;
+    if (h.get(dates[i]) !== want) wrong.push(`${dates[i]} ${h.get(dates[i])} not ${want}`);
+  }
+  ck(`#145, three states in order (RSI, return, average line) and the default: ${JSON.stringify(seen)}`, wrong.length === 0 && Object.keys(seen).length === 4, wrong.slice(0, 4).join(', '));
+  // The log names the state that acted, and the card today's.
+  const log = run(settings).log, r = run(settings);
+  ck('#145: each row names the state that acted', log.every(row => [0, 1, 2, 3].includes(row.state)) && log.some(row => row.state === 1) && log.some(row => row.state === 0));
+  ck('#145: the card names today\'s state', /^(State [1-3]|Default)$/.test(r.signals.cards[0].value) && /Closes since Entry: Default \d+/.test(r.signals.cards[0].tip), JSON.stringify(r.signals.cards[0]));
+  // An Entry in the middle holds what the run from 2010 holds.
+  const mid = at('2018-03-15'), all = heldAfter(log), part = run(settings, { from: mid }).log, off = part.filter(row => all.get(row.date) !== row.held);
+  ck('#145, with states: an Entry on 15 March 2018 holds what the run from 2010 holds', off.length === 0, off.slice(0, 3).map(row => row.date).join(', '));
 }
 
 console.log(failures ? `${failures} failure(s)` : 'library-day-pattern: all checks pass');
