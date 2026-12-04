@@ -10005,6 +10005,17 @@ const TEST_721_PICKS = {
   // 60.8% (56.6%), 49.6% (96.0%): TQQQ (SOXS) while SOXX's (BRKB's) steadiness over 48 days (50) is above -1.3 (3.2),
   // the whole gain as before, PSQ (SOXL) while out, a switch over two days (one close).
   166: { fund: "tqqq", signal: "soxx", window: 48, level: -1.3, lessCash: false, park: "psq", splitDays: true },
+  // 5 December 2026, "set these two as default": 70.8% (43.1%), 69.9% (81.8%): TQQQ held (SOXS) while GLD’s (BRKB’s)
+  // return over the last 65 days (46) is above −7.5% (8.5%) and more than 44% (38%) of those days were up days, SOXS
+  // (SOXL) while out, a switch over two days (one close).
+  167: { fund: "tqqq", signal: "gld", window: 65, level: -7.5, upShare: 44, park: "soxs", splitDays: true },
+  // 5 December 2026, "set these two as default": 55.0% (42.7%), 47.8% (95.0%): GLD held (SOXL) while SOXX’s (TQQQ’s)
+  // return over the last 45 days (4) is under −4.5% (−7.6%); TQQQ otherwise and a switch over two days as before.
+  169: { fund: "gld", signal: "soxx", days: 45, level: -4.5 },
+  // 5 December 2026, the scheduled map run, 15,212 tried in 1 min, the map done: 38.9% (29.9%), 36.5% (94.2%): Fund
+  // held TQQQ (GLD), Out while the spread is above its own average (a level), The average over 190 (50), Held while out
+  // GLD (TQQQ).
+  176: { fund: "tqqq", mode: "average", avgDays: 190, park: "gld" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
