@@ -1011,6 +1011,20 @@ STRATEGY_LIBRARY.push({ n: 112, name: 'Bare SOXL for a day after SPY run-ups', t
   here: '—',
   reported: 'Your request (29 November 2026), from Bare SOXL, cash after SPY run-ups, to cut the drawdown of long SOXL stays: SOXL for one close after each switch into it, then cash until SPY runs up and the switch comes again. A setting holds it longer, up to a number of closes; the rule’s own switch out comes first. $100K once, Q1 2010 to Q4 2025, by how long it holds SOXL: 1 close 7.9% a year, max drawdown 28.7% (70 buys); up to 2 closes 14.2%, 24.4%; up to 3 closes 18.4%, 35.1%; up to 5 closes 23.9%, 28.3%; up to 10 closes 15.6%, 49.7%; while the rule says so (Bare SOXL, cash after SPY run-ups) 80.7%, 73.7%. January to 27 November 2026: +44.9%, one buy, on 20 November, and SOXL rose 39.9% at the next close.' });
 
+// The 7-21 test copies (the user, 4 December 2026: "can you copy all of current bare strategues and call them 7-21 test
+// bare and their name, just copy at this point, I intend to optimize thm for 7-21 period to see if they have better
+// edges than 10-25"; js/strategy-library-code.js lists them): each with its original's card, to be fitted on 2007-2021.
+// `blendOut`: they stay out of the blends, where until fitted each would double its original.
+if (typeof window !== 'undefined' && window.STRATEGY_CODE_COPIES) {
+  const { first, prefix, copies } = window.STRATEGY_CODE_COPIES;
+  STRATEGY_LIBRARY.push(...copies.map(([n, rest], k) => {
+    const original = STRATEGY_LIBRARY.find(s => s.n === n);
+    if (!original) throw new Error('7-21 test copies: no card #' + n);
+    return { n: first + k, name: prefix + rest, tag: original.tag, runnable: true, blendOut: true, rules: original.rules, here: '\u2014',
+      reported: `A copy of ${original.name} (#${n}) with its settings of 4 December 2026, for a fit on 2007\u20132021 to set against the 10-25 fits. Until then it holds what ${original.name} holds, and it stays out of the Strategy blend.` };
+  }));
+}
+
 // Library order keeps each family of names together (the user, 2026-11-27: "in library order make sure that all
 // 10-25 84-25 min and bare strategies are together"). Each run of prefixes is one block, standing where the first
 // of its members stood, its members in that order of prefixes and otherwise as they were: the Bare entries; then
@@ -1588,7 +1602,7 @@ function refreshLibraryNowLines() {
 
 const SL_MIX_SHOWN = 4;   // funds on the bar (the user: "display 4 holdings"); the ⓘ has the rest
 // The strategies the blend ranks: the library's shown code entries but the blend itself.
-const slBlendMembers = () => STRATEGY_LIBRARY.filter(s => !s.hidden && !s.blend && strategyHasCode(s.n));
+const slBlendMembers = () => STRATEGY_LIBRARY.filter(s => !s.hidden && !s.blend && !s.blendOut && strategyHasCode(s.n));
 // A run's holdings through time, [{ date, h, cash }]: the daily holdings list a multi-fund strategy returns, else each
 // log row read as runEndHoldings reads a run's last. A row it cannot read is passed over, so the holdings before it
 // stand until the next one.

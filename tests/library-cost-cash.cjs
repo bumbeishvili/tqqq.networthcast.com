@@ -47,7 +47,11 @@ for (const n of ids) {
 
 // ---- 2 and 3. The entries given them ----
 const added = Object.keys(COST_CASH_BASE).map(Number);
-ck('withCostAndCash gave them to the 18 entries written without', added.length === 18, added.join(', '));
+// The 7-21 test copies (4 December 2026) carry their originals' code: those of the 18 are given them as well.
+const T721 = CODE.TEST_721, originalOf = (n) => (n >= T721.first && n < T721.first + T721.copies.length ? T721.copies[n - T721.first][0] : null);
+const originals = added.filter(n => originalOf(n) === null), copies = added.filter(n => originalOf(n) !== null);
+const copiesOfThem = T721.copies.map(([o], k) => [o, T721.first + k]).filter(([o]) => originals.includes(o)).map(([, n]) => n);
+ck('withCostAndCash gave them to the 18 entries written without, and to their 7-21 test copies', originals.length === 18 && copies.join() === copiesOfThem.join(), added.join(', '));
 for (const n of added) {
   const was = strategy(COST_CASH_BASE[n]), now = strategyOf(n), free = { tradeCost: 0, cashRate: 0 }, d = defaultsOf(now);
   ck(`#${n} defaults: 4% interest, 0.02% cost`, d.cashRate === 4 && d.tradeCost === 0.02, `${d.cashRate}%, ${d.tradeCost}%`);
@@ -76,8 +80,8 @@ for (const n of added) {
   const page = { console, window: {}, document: stub, localStorage: stub, setTimeout: () => 0 };
   vm.createContext(page);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.RESULTS = COST_CASH_RESULTS; this.LIBRARY = STRATEGY_LIBRARY;', page);
-  ck('a card number for each entry given them', Object.keys(page.RESULTS).map(Number).sort((a, b) => a - b).join() === added.slice().sort((a, b) => a - b).join(), Object.keys(page.RESULTS).join());
-  for (const n of added) {
+  ck('a card number for each entry given them (the copies\' cards say they copy)', Object.keys(page.RESULTS).map(Number).sort((a, b) => a - b).join() === originals.slice().sort((a, b) => a - b).join(), Object.keys(page.RESULTS).join());
+  for (const n of originals) {
     const log = run(strategyOf(n)), yrs = (Date.parse(log.at(-1).date) - Date.parse(log[0].date)) / (365.25 * 864e5);
     let peak = 0, fall = 0; log.forEach(r => { peak = Math.max(peak, r.value); fall = Math.max(fall, 1 - r.value / peak); });
     const cagr = +((Math.pow(log.at(-1).value / log[0].value, 1 / yrs) - 1) * 100).toFixed(1), dd = Math.round(fall * 100), [saidCagr, saidDd] = page.RESULTS[n] || [];

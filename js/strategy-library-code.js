@@ -9930,6 +9930,34 @@ ${END_ROW_ACTION}
   }
 }`;
 
+// ===== The 7-21 test copies (the user, 4 December 2026: "can you copy all of current bare strategues and call them 7-21
+// test bare and their name, just copy at this point, I intend to optimize thm for 7-21 period to see if they have
+// better edges than 10-25") =====
+// Each Bare entry the library showed that day, its code and settings as they stood, under a number of its own from
+// TEST_721_FIRST in this order, named TEST_721_PREFIX and the rest of its name. [original's number, the rest].
+const TEST_721_FIRST = 146, TEST_721_PREFIX = "7-21 test bare - ";
+const TEST_721_COPIES = [
+  [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
+  [20, "Volatility targeting"], [26, "Overextension"], [55, "Seasonal"], [56, "Donchian breakout"],
+  [57, "Turnaround day"], [58, "Credit stress switch"], [59, "Month-end dip"], [60, "Big days"],
+  [61, "Below-median switch"], [64, "Ceiling"], [65, "Floor"], [66, "Deep buy"], [68, "RSI overheat"], [70, "MACD"],
+  [84, "Return switch"], [85, "Run-up switch"], [86, "Risk-adjusted return switch"], [87, "Steady-climb switch"],
+  [88, "Distance from the high"], [89, "Short-term reversal"], [91, "Volatility trend"], [92, "Volatility ladder"],
+  [93, "Drift against drag"], [94, "Autocorrelation regime"], [95, "Four-way rotation"], [96, "Credit change"],
+  [97, "Credit spread"], [98, "Short rate"], [99, "IBS"], [100, "CPPI"], [101, "ADX"], [102, "Efficiency ratio"],
+  [103, "Parabolic SAR"], [104, "Days since the high"], [105, "Worst day"], [106, "Two-fund ratio switch"],
+  [107, "CUSUM"], [115, "Expiry day"], [116, "Strong Friday"], [117, "Steady climb"], [118, "Down-trend late week"],
+  [120, "Bollinger dip-buy"], [121, "Weekly reversal"], [122, "IBS and RSI dip"], [123, "Williams %R dip"],
+  [124, "Rubber band"], [125, "Pullback in an up trend"], [135, "Downside volatility"], [136, "Fed-cycle weeks"],
+  [137, "Fed direction"], [138, "Fed rate against its average"], [139, "Momentum turning points"],
+  [140, "Market turbulence"], [141, "Two-state regime"], [142, "Correlation surprise"], [143, "Bubble run-up"],
+  [144, "Volatility follow or fade"], [145, "Day pattern"]];
+TEST_721_COPIES.forEach(([original, rest], k) => {
+  if (!CODE[original]) throw new Error("7-21 test copies: #" + original + " has no code");
+  if (CODE[TEST_721_FIRST + k]) throw new Error("7-21 test copies: #" + (TEST_721_FIRST + k) + " is taken");
+  CODE[TEST_721_FIRST + k] = withDefaults(CODE[original], { name: TEST_721_PREFIX + rest, defaults: {} });
+});
+
 // Each entry's text before it, for the tests: a saved copy older than the cost has this text, and at a cost of 0
 // and no interest the entry must trade as it does.
 const COST_CASH_BASE = {};
@@ -9940,13 +9968,17 @@ for (const n of Object.keys(CODE)) {
 }
 
 // Browser global + Node export.
-if (typeof window !== 'undefined') window.STRATEGY_CODE = CODE;
+if (typeof window !== 'undefined') {
+  window.STRATEGY_CODE = CODE;
+  window.STRATEGY_CODE_COPIES = { first: TEST_721_FIRST, prefix: TEST_721_PREFIX, copies: TEST_721_COPIES };   // the 7-21 test copies' cards (js/strategy-library.js)
+}
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = CODE;
   // Reachable from tests without becoming a strategy key.
   Object.defineProperty(module.exports, 'upgradeWithdrawalHandling', { value: upgradeWithdrawalHandling });
   Object.defineProperty(module.exports, 'withCostAndCash', { value: withCostAndCash });
   Object.defineProperty(module.exports, 'COST_CASH_BASE', { value: COST_CASH_BASE });
+  Object.defineProperty(module.exports, 'TEST_721', { value: { first: TEST_721_FIRST, prefix: TEST_721_PREFIX, copies: TEST_721_COPIES } });
   Object.defineProperty(module.exports, 'LATE_WEEK_OVER_BASE', { value: LATE_WEEK_OVER_BASE });
   Object.defineProperty(module.exports, 'MIN_LATE_WEEK_BASE', { value: MIN_LATE_WEEK_BASE });
   Object.defineProperty(module.exports, 'NFCI_VETO_BASE', { value: NFCI_VETO_BASE });

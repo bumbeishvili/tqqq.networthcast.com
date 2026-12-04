@@ -170,7 +170,9 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
   // (#95 and #85 at other defaults, 2026-11-29), and #112 and #113 (#85 again). #132, the Strategy blend (2026-12-01),
   // keeps the same books. #133, 68-25 - SOXL, TQQQ, QQQ (2026-12-01), is #74's code at other defaults. #139, Bare test -
   // Momentum turning points (2026-12-03), is on the mixed-fund books.
-  const ADDED_AFTER_RULE = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132, 133, 139];
+  // The 7-21 test copies (4 December 2026) of any of these carry the same code.
+  const AFTER = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132, 133, 139], T721 = CODE.TEST_721;
+  const ADDED_AFTER_RULE = AFTER.concat(T721.copies.map(([o], k) => [o, T721.first + k]).filter(([o]) => AFTER.includes(o)).map(([, n]) => n));
   strategyIds.filter(n => !ADDED_AFTER_RULE.includes(n)).forEach(n => {
     const lib = COST_CASH_BASE[n] || CODE[n];
     const preRule = lib.replace(WITHDRAWAL_BLOCK, '');
