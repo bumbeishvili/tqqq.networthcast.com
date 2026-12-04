@@ -9974,6 +9974,16 @@ const TEST_721_PICKS = {
   156: { dipDay: 10, dipUnder: 10, dipUnderMax: 41.5, dipSellDay: 4, park: "gld", splitDays: false },
   // 52.3% (45.1%), 88.0% (90.1%): out for a day after a rise of 8.2% (5%) or more.
   157: { bigRise: 8.2 },
+  // "set these three as defaults", the same day (the maps' first lines cut off again: their terms here).
+  // 47.5% (43.8%), 62.5% (95.5%): TQQQ's 360-day (7) median, out under a level 0.5% (-8.2%) from it, only while the
+  // median rises less than 0% a year (off), after 2 (1) closes in a row under it, GLD (SOXL) while out.
+  158: { window: 360, exitPct: 0.5, slopeGate: 0, belowGate: 2, park: "gld" },
+  // 83.2% (71.4%), 95.1% (95.1%): 602 trading days (582), the start averaged over ±103 days (97), aside at a 93% (89%)
+  // lead, back at 92% (87%).
+  159: { lookbackDays: 602, startAvgDays: 103, topLead: 93, backLead: 92 },
+  // 50.8% (50.6%), 42.8% (96.3%): 400 trading days (252), ±34 (51), the floor at 29% (5%), back within 20 days at 0 (2)
+  // points over it for 1 close (4), back at -70% (-66%) for 6 closes (4), GLD (SOXL), a switch at one close (two days).
+  160: { lookbackDays: 400, startAvgDays: 34, floorLead: 29, floorBackOver: 0, floorBackCloses: 1, reentryLead: -70, reentryCloses: 6, park: "gld", splitDays: false },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
