@@ -10020,6 +10020,10 @@ const TEST_721_PICKS = {
   // fund SOXX (QLD), Out beyond 15% (3.5%), The high of 70 (2), Back within 8% (0.1%), Held while out GLD (SOXL), One
   // trade per day No (Yes).
   168: { signal: "soxx", outPct: 15, window: 70, backPct: 8, park: "gld", splitDays: false },
+  // 5 December 2026, the scheduled map run, 146,586 tried in 8 min, the map done: 80.4% (28.1%), 59.4% (98.3%): Fund
+  // held TQQQ (SOXL), Short window 5 (550), Long window 750 (440), Is under 1.62 (1), Held while out SOXS (GLD), One
+  // trade per day No (Yes).
+  170: { fund: "tqqq", shortDays: 5, longDays: 750, level: 1.62, park: "soxs", splitDays: false },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
