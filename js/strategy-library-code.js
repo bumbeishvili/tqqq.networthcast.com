@@ -9015,75 +9015,81 @@ ${BT_SUMS_SNIPPET}
 // while out (cash). The map's measure: 50.8% a year, max drawdown 56.2% (6.2%, 70.9%).
 CODE[144] = withDefaults(CODE[144], { name: "Bare - Volatility follow or fade", defaults: { signal: "spy", volDays: 7, avgDays: 90, park: "soxl" } });
 
-// ===== #145 "Bare test - Day pattern": market states (the user, 4 December 2026). It began as a rule of day checks
-// ("Look for the past #X period of #fund, if #X days #median/average is #more/less than #x percent and past day return
-// was #big/small #positive/negative ... current date is #first part of month/last part of month etc today is
-// #day/fri,thur etc"), then gained market states ("if we are in under median price, do this, if we are above it do
-// this, if rsi is under that, do that etc", "up to 5 market state"), read as If / Else if / Otherwise; then the checks
-// went ("can we just keep dynamic state and just keep otherwise and that's it", "like line check, day moves, day of the
-// month etc, can go", "keep executions and costs").
-// Up to four states. A state has one condition, or two with "+ and": a fund against its median or average line, its
-// RSI or its return over some days, under or over a level; and the fund (or cash) it holds. At each close the first
-// state whose conditions hold acts, State 1 first; when none holds, Otherwise acts. A state acts once its conditions
-// have held a number of closes in a row; until then the state before it carries on. "+ state" adds the next state; ×
-// takes one out and moves the ones after it up a slot; the eye switches one off and keeps its settings. With no state
-// added it holds Otherwise's fund on every close.
+// ===== #145 "Bare test - Day pattern": a builder of market states (the user, 4 December 2026). It began as a rule of
+// day checks ("Look for the past #X period of #fund, if #X days #median/average is #more/less than #x percent and past
+// day return was #big/small #positive/negative ... current date is #first part of month/last part of month etc today is
+// #day/fri,thur etc"), gained market states ("if we are in under median price, do this, if we are above it do this, if
+// rsi is under that, do that etc", "up to 5 market state") read as If / Else if / Otherwise, lost the checks outside
+// them ("just keep dynamic state and just keep otherwise and that's it", "keep executions and costs"), and took them
+// back inside the states ("make it possible to add as many ands as possible, also don't remove days ... I want very
+// flexible strategy builder", "dont remvoe days months etc, but they should be part of states now").
+// Up to four states. A state is up to eight conditions, all of which must hold ("+ and" adds one, its × takes it out),
+// and the fund (or cash) it holds at the closes they do. A condition is one of: a fund's close against its median or
+// average line, its RSI or its return over some days, or one day's move, under or over a level; the weekday; the
+// place in the month. At each close the first state whose conditions hold acts, State 1 first; when none holds,
+// Otherwise holds its fund. "+ state" adds the next state; × takes one out and moves the ones after it up; the eye
+// switches one off and keeps its settings. With no state added it holds Otherwise's fund on every close.
 // A settings section; `when` hides it, as a setting's `when` does; `more` gives its other fields (a mark, a note, buttons).
 const btSection = (name, tip, when, more = {}) => `    { section: ${JSON.stringify(name)}, tip: ${JSON.stringify(tip)}${when ? `, when: ${JSON.stringify(when)}` : ""}${Object.entries(more).map(([key, value]) => `, ${key}: ${JSON.stringify(value)}`).join("")} },`;
 // A button among the settings (customActionButtonHtml, js/saved-configs.js).
 const btButton = (fields) => `    ${JSON.stringify(fields)},`;
 const BT_LINE_LEVELS = btSweep(btSteps(-80, -32, 2), btSteps(-30, 30, 0.5), btSteps(32, 80, 2));
-const DP_READS = [{ value: "median", label: "vs its median line" }, { value: "mean", label: "vs its average line" },
-  { value: "rsi", label: "RSI" }, { value: "return", label: "return" }];
+// A condition's kinds: the ones read on a fund over some days, the day move read on one day, and the calendar ones.
+const DP_KINDS = [{ value: "median", label: "price vs median line" }, { value: "mean", label: "price vs average line" }, { value: "rsi", label: "RSI" },
+  { value: "return", label: "return" }, { value: "move", label: "day move" }, { value: "weekday", label: "weekday" }, { value: "month", label: "day of the month" }];
+const DP_OVER_DAYS = ["median", "mean", "rsi", "return"], DP_ON_FUND = DP_OVER_DAYS.concat("move"), DP_IN_PERCENT = ["median", "mean", "return", "move"];
 const DP_SIDES = [{ value: "under", label: "under" }, { value: "over", label: "over" }];
 const DP_YES_NO = [{ value: false, label: "no" }, { value: true, label: "yes" }];
-const DP_STATES = [1, 2, 3, 4];
-const DP_STATE_CLOSES = btSteps(1, 10, 1).map(v => ({ value: v, label: v === 1 ? "1 close" : v + " closes" }));
-// A state's settings in its slot, in one order for every slot: what × moves up a slot, and puts back to the defaults in
-// the last.
-const dpSlotIds = (k) => ["c" + k + "On", "c" + k + "Hide", "a" + k + "On"]
-  .concat(...["c", "a"].map(c => ["", "Fund", "Days", "Side", "Level", "Rsi"].map(x => c + k + x)), ["s" + k + "fund"]);
-// A condition (c: "c1" a state's own, "a1" the second one "+ and" adds): a fund's reading over some days, under or over
-// a level. `lead` opens its sentence.
-const dpCondition = (c, lead, when, kind, days, extra = {}) => [
-  btParam(c + "Fund", "Fund read", "", lead + " {}", "qqq", BT_FUND_OPTIONS, { when, ...extra }),
-  btParam(c, "Reading", "", "{}", kind, DP_READS, { when }),
-  btParam(c + "Days", "Over (days)", "", "over {} days", days, BT_DAYS, { when }),
-  btParam(c + "Side", "Under or over", "", "is {}", "under", DP_SIDES, { when }),
-  btParam(c + "Level", "Level (%)", "", "{}.", 0, BT_LINE_LEVELS, { unit: "%", when: { ...when, [c]: ["median", "mean", "return"] } }),
-  btParam(c + "Rsi", "RSI level", "", "{}.", 30, btSteps(1, 99, 1), { when: { ...when, [c]: ["rsi"] } })];
-// A state: its section (its strip colour, its closes and trades, the eye and ×), its conditions, the fund it holds, and
-// the button that adds the next state.
+const DP_MOVE_DAYS = btSteps(0, 10, 1).map(d => ({ value: d, label: d === 0 ? "today" : d === 1 ? "the day before" : d + " days before" }));
+const DP_WEEKDAYS = BT_SESSION_SETS.filter(o => o.value !== "12345");
+const DP_MONTH_SPANS = btSteps(1, 15, 1).map(k => ({ value: k, label: k === 1 ? "first trading day" : "first " + k + " trading days" }))
+  .concat(btSteps(1, 15, 1).map(k => ({ value: -k, label: k === 1 ? "last trading day" : "last " + k + " trading days" })));
+const DP_STATES = [1, 2, 3, 4], DP_CONDITIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+// A condition's settings: its slot ("s1c2": State 1's second condition) followed by each field ("" the kind).
+const DP_CONDITION_FIELDS = ["", "Fund", "Days", "Day", "Side", "Level", "Rsi", "Weekday", "Month"];
+// A state's settings: its slot ("s1") followed by each field; the first condition is always there, the others added.
+const DP_STATE_FIELDS = ["On", "Hide", "fund"].concat(...DP_CONDITIONS.map(j => (j > 1 ? ["c" + j + "On"] : []).concat(DP_CONDITION_FIELDS.map(f => "c" + j + f))));
+// A condition: its kind, then what that kind reads. `lead` opens its sentence ("If", "Else if", "and").
+const dpCondition = (c, lead, when, kind, extra = {}) => {
+  const of = (kinds) => ({ when: { ...when, [c]: kinds } });
+  return [
+    btParam(c, "Condition", "", lead + " {}", kind, DP_KINDS, { when, ...extra }),
+    btParam(c + "Fund", "Fund read", "", "of {}", "qqq", BT_FUND_OPTIONS, of(DP_ON_FUND)),
+    btParam(c + "Days", "Over (days)", "", "over {} days", kind === "median" ? 200 : 14, BT_DAYS, of(DP_OVER_DAYS)),
+    btParam(c + "Day", "Which day", "", "{}", 0, DP_MOVE_DAYS, of(["move"])),
+    btParam(c + "Side", "Under or over", "", "is {}", "under", DP_SIDES, of(DP_ON_FUND)),
+    btParam(c + "Level", "Level (%)", "", "{}.", 0, BT_LINE_LEVELS, { unit: "%", ...of(DP_IN_PERCENT) }),
+    btParam(c + "Rsi", "RSI level", "", "{}.", 30, btSteps(1, 99, 1), of(["rsi"])),
+    btParam(c + "Weekday", "Weekday", "", "is {}.", "1", DP_WEEKDAYS, of(["weekday"])),
+    btParam(c + "Month", "Day of the month", "", "is in the {}.", 3, DP_MONTH_SPANS, of(["month"]))];
+};
+// A state: its section (its strip colour, its closes and trades, the eye and ×), its conditions, each after the first
+// with a ×, "+ and" after the last, the fund it holds, and the button that adds the next state.
 const dpState = (k) => {
-  const c = "c" + k, a = "a" + k, on = { [c + "On"]: [true] }, andOn = { ...on, [a + "On"]: [true] };
-  // ×: each state after it moves up a slot; the last slot goes back to its defaults.
-  const remove = {};
-  for (let j = k; j < DP_STATES.length; j++) dpSlotIds(j).forEach((id, x) => { remove[id] = "@" + dpSlotIds(j + 1)[x]; });
-  dpSlotIds(DP_STATES.length).forEach(id => { remove[id] = null; });
+  const s = "s" + k, on = { [s + "On"]: [true] }, slot = (j) => s + "c" + j, added = (j) => (j === 1 ? on : { ...on, [slot(j) + "On"]: [true] });
   return [
     btSection("State " + k, "", on, { mark: k, note: "state" + k, actions: [
-      { icon: "eye", toggle: c + "Hide", title: ["Switch this state off, keeping its settings", "Switch this state back on"], ph: "market-state-eye" },
-      { label: "×", title: "Remove this state", set: remove, ph: "market-state-remove" }] }),
-    btParam(c + "On", "State " + k + " added", "", "{}", false, DP_YES_NO, { control: "none", fit: false }),
-    btParam(c + "Hide", "State " + k + " switched off", "", "{}", false, DP_YES_NO, { control: "none", fit: false }),
-    btParam(a + "On", "State " + k + " second condition", "", "{}", false, DP_YES_NO, { control: "none", fit: false }),
-    ...dpCondition(c, k === 1 ? "If" : "Else if", on, "median", 200),
-    btButton({ button: "+ and", title: "Add a second condition", set: { [a + "On"]: true }, when: { ...on, [a + "On"]: [false] }, ph: "market-state-and" }),
-    ...dpCondition(a, "and", andOn, "rsi", 14, { newLine: true }),
-    btButton({ button: "×", title: "Remove the second condition", set: Object.fromEntries(dpSlotIds(k).filter(id => id.startsWith(a)).map(id => [id, null])), when: andOn, ph: "market-state-and-remove" }),
-    btParam("s" + k + "fund", "Fund held", "What this state holds while it acts.", "Then hold {}.", "tqqq", BT_OUT_OPTIONS, { when: on, newLine: true }),
-    ...(k < DP_STATES.length ? [btButton({ button: "+ state", title: "Add a state", set: { ["c" + (k + 1) + "On"]: true }, when: { ...on, ["c" + (k + 1) + "On"]: [false] }, newLine: true, ph: "market-state-add" })] : [])];
+      { icon: "eye", toggle: s + "Hide", title: ["Switch this state off, keeping its settings", "Switch this state back on"], ph: "market-state-eye" },
+      { label: "×", title: "Remove this state", shift: { slots: DP_STATES.filter(j => j >= k).map(j => "s" + j), fields: DP_STATE_FIELDS }, ph: "market-state-remove" }] }),
+    btParam(s + "On", "State " + k + " added", "", "{}", false, DP_YES_NO, { control: "none", fit: false }),
+    btParam(s + "Hide", "State " + k + " switched off", "", "{}", false, DP_YES_NO, { control: "none", fit: false }),
+    ...[].concat(...DP_CONDITIONS.map(j => [].concat(
+      j > 1 ? [btParam(slot(j) + "On", "State " + k + " condition " + j + " added", "", "{}", false, DP_YES_NO, { control: "none", fit: false })] : [],
+      dpCondition(slot(j), j > 1 ? "and" : k === 1 ? "If" : "Else if", added(j), j > 1 ? "move" : "median", j > 1 ? { newLine: true } : {}),
+      j > 1 ? [btButton({ button: "×", title: "Remove this condition", shift: { slots: DP_CONDITIONS.filter(i => i >= j).map(slot), fields: ["On"].concat(DP_CONDITION_FIELDS) }, when: added(j), ph: "market-state-condition-remove" })] : [],
+      j < DP_CONDITIONS.length ? [btButton({ button: "+ and", title: "Add a condition", set: { [slot(j + 1) + "On"]: true }, when: { ...added(j), [slot(j + 1) + "On"]: [false] }, ph: "market-state-and" })] : []))),
+    btParam(s + "fund", "Fund held", "What this state holds at the closes its conditions hold.", "Then hold {}.", "tqqq", BT_OUT_OPTIONS, { when: on, newLine: true }),
+    ...(k < DP_STATES.length ? [btButton({ button: "+ state", title: "Add a state", set: { ["s" + (k + 1) + "On"]: true }, when: { ...on, ["s" + (k + 1) + "On"]: [false] }, newLine: true, ph: "market-state-add" })] : [])];
 };
 CODE[145] = bareStrategy({
   name: BT + "Day pattern",
   fund: true, fundCash: true,
   params: [
-    btSection("Market states", "Each close is in one state: the first whose conditions hold, State 1 first; when none holds, Otherwise.\nA state acts once its conditions have held the closes in a row set here.\nBeside each state: its closes and trades from Entry; its colour marks it on the strip under the main chart.\nThe eye switches a state off and keeps its settings; × removes it."),
-    btParam("stateCloses", "Closes in a row", "How many closes in a row a state's conditions must hold before it acts.\nUntil then the state before it carries on.", "A state acts after {} in a row.", 2, DP_STATE_CLOSES, { when: { c1On: [true] } }),
-    btButton({ button: "+ state", title: "Add a state", set: { c1On: true }, when: { c1On: [false] }, ph: "market-state-add" }),
+    btSection("Market states", "Each close is in one state: the first whose conditions all hold, State 1 first; when none holds, Otherwise.\nA condition: a fund's price against its median or average line, its RSI or its return over some days, or one day's move, under or over a level; the weekday; the place in the month.\nBeside each state: its closes and trades from Entry; its colour marks it on the strip under the main chart.\nThe eye switches a state off and keeps its settings; × removes it."),
+    btButton({ button: "+ state", title: "Add a state", set: { s1On: true }, when: { s1On: [false] }, ph: "market-state-add" }),
     ...[].concat(...DP_STATES.map(dpState)),
-    btSection("Otherwise", "When no state's conditions hold.", { c1On: [true] }, { mark: 0, note: "state0" }),
-    btSection("Fund", "", { c1On: [false] }),
+    btSection("Otherwise", "When no state's conditions hold.", { s1On: [true] }, { mark: 0, note: "state0" }),
+    btSection("Fund", "", { s1On: [false] }),
     btParam("fund", "Fund held", "What is held while no state's conditions hold.", "Hold {}.", "tqqq", BT_OUT_OPTIONS)].join("\n"),
   out: '"cash"', rest: '"cash"', splitDefault: false, splitAlways: true,
   columns: `    { key: "state", label: "State", tip: "Which market state acted at the close: 1 to 4, or 0 for Otherwise.\\nBlank while no state is added." },`,
@@ -9091,53 +9097,71 @@ CODE[145] = bareStrategy({
   setup: `${BT_TEXT_SNIPPET}
 ${bareFn(rollingMedian)}
 ${WILDER_RSI_SNIPPET}
+${BT_CALENDAR_SNIPPET}
+${BT_MONTH_PLACE_SNIPPET}
     // A price series' line over W closes: its median or its average.
     const lineOf = (S, W, MEDIAN) => {
 ${BT_LINE_SNIPPET}
       return line;
     };
-    // A state's condition ("c1" its own, "a1" its second): a fund's reading over N days, under or over a level; the
-    // reading at every close, and whether the condition holds there.
-    const READ_WORDS = { median: "median", mean: "average", rsi: "RSI", return: "return" };
+    const KIND_WORDS = { median: "median", mean: "average", rsi: "RSI", return: "return", move: "move", weekday: "weekday", month: "day of the month" };
+    const MOVE_DAYS = ${JSON.stringify(Object.fromEntries(DP_MOVE_DAYS.map(o => [o.value, o.label])))};
+    const WEEKDAY_NAMES = ${JSON.stringify(Object.fromEntries(DP_WEEKDAYS.map(o => [o.value, o.label])))};
+    const MONTH_NAMES = ${JSON.stringify(Object.fromEntries(DP_MONTH_SPANS.map(o => [o.value, o.label])))};
+    // A condition (c: "s1c2", State 1's second): whether it holds at each close, in words, and for the ones read on a
+    // fund its reading and level for the chart. An error names the setting, after the state and the condition.
     const conditionOf = (c, head) => {
-      const READ = p[c];
-      if (!READ_WORDS[READ]) throw new Error(head + " · Reading: no such choice, " + READ);
+      const KIND = p[c], said = (label) => head + " · " + label;
+      if (!KIND_WORDS[KIND]) throw new Error(said("Condition") + ": no such choice, " + KIND);
+      if (KIND === "weekday") {
+        const NAME = WEEKDAY_NAMES[String(p[c + "Weekday"])];
+        if (!NAME) throw new Error(said("Weekday") + ": no such choice, " + p[c + "Weekday"]);
+        const DAYS = String(p[c + "Weekday"]).split("").map(Number);
+        return { words: "on " + NAME, holdsAt: (i) => DAYS.includes(weekdayOf(dates[i])) };
+      }
+      if (KIND === "month") {
+        const MD = Math.round(+p[c + "Month"]), NAME = MONTH_NAMES[MD];
+        if (!NAME) throw new Error(said("Day of the month") + ": no such choice, " + p[c + "Month"]);
+        return { words: "in the month's " + NAME, holdsAt: (i) => (MD > 0 ? fromStart[i] <= MD : fromEnd[i] >= MD) };
+      }
       const F = p[c + "Fund"] || "qqq", FS = data[F], F_NAME = F.toUpperCase();
-      if (!FS) throw new Error(head + ": no prices for " + F_NAME + " (data." + F + ")");
-      const N = Math.max(2, Math.round(+p[c + "Days"]) || 200), SIDE = p[c + "Side"], RSI = READ === "rsi";
-      if (SIDE !== "under" && SIDE !== "over") throw new Error(head + " · Under or over: no such choice, " + SIDE);
+      if (!FS) throw new Error(said("Fund read") + ": no prices for " + F_NAME + " (data." + F + ")");
+      const SIDE = p[c + "Side"], RSI = KIND === "rsi";
+      if (SIDE !== "under" && SIDE !== "over") throw new Error(said("Under or over") + ": no such choice, " + SIDE);
       const LEVEL = RSI ? +p[c + "Rsi"] : +p[c + "Level"] || 0;
       const reading = new Float64Array(p.endIdx + 1).fill(NaN);
-      if (RSI) reading.set(wilderRsi(FS, N, p.endIdx));
-      else if (READ === "return") { for (let i = N; i <= p.endIdx; i++) if (FS[i] > 0 && FS[i - N] > 0) reading[i] = (FS[i] / FS[i - N] - 1) * 100; }
-      else { const ln = lineOf(FS, N, READ === "median"); for (let i = 0; i <= p.endIdx; i++) if (ln[i] > 0 && FS[i] > 0) reading[i] = (FS[i] / ln[i] - 1) * 100; }
-      const holdsAt = (i) => reading[i] === reading[i] && (SIDE === "under" ? reading[i] < LEVEL : reading[i] > LEVEL);
-      const label = RSI ? F_NAME + " RSI(" + N + ")" : READ === "return" ? F_NAME + " " + N + "-day return" : F_NAME + " vs its " + N + "-day " + READ_WORDS[READ];
-      return { label, words: label + " " + SIDE + " " + (RSI ? String(LEVEL) : pctText(LEVEL)), LEVEL, unit: RSI ? "num" : "%", reading, holdsAt };
+      let label;
+      if (KIND === "move") {
+        const D = Math.round(+p[c + "Day"]);
+        if (!MOVE_DAYS[D]) throw new Error(said("Which day") + ": no such choice, " + p[c + "Day"]);
+        for (let i = D + 1; i <= p.endIdx; i++) if (FS[i - D] > 0 && FS[i - D - 1] > 0) reading[i] = (FS[i - D] / FS[i - D - 1] - 1) * 100;
+        label = F_NAME + "'s move " + MOVE_DAYS[D];
+      } else {
+        const N = Math.max(2, Math.round(+p[c + "Days"]) || 200);
+        if (RSI) reading.set(wilderRsi(FS, N, p.endIdx));
+        else if (KIND === "return") { for (let i = N; i <= p.endIdx; i++) if (FS[i] > 0 && FS[i - N] > 0) reading[i] = (FS[i] / FS[i - N] - 1) * 100; }
+        else { const ln = lineOf(FS, N, KIND === "median"); for (let i = 0; i <= p.endIdx; i++) if (ln[i] > 0 && FS[i] > 0) reading[i] = (FS[i] / ln[i] - 1) * 100; }
+        label = RSI ? F_NAME + " RSI(" + N + ")" : KIND === "return" ? F_NAME + " " + N + "-day return" : F_NAME + " vs its " + N + "-day " + KIND_WORDS[KIND];
+      }
+      return { label, words: label + " " + SIDE + " " + (RSI ? String(LEVEL) : pctText(LEVEL)), LEVEL, unit: RSI ? "num" : "%", reading,
+        holdsAt: (i) => reading[i] === reading[i] && (SIDE === "under" ? reading[i] < LEVEL : reading[i] > LEVEL) };
     };
     // The states added, in order: their conditions, the fund each holds, and whether its eye has it switched off.
-    const STATES = [1, 2, 3, 4].filter(k => p["c" + k + "On"] === true).map((k) => {
-      const head = "State " + k, first = conditionOf("c" + k, head), second = p["a" + k + "On"] === true ? conditionOf("a" + k, head + " · and") : null;
-      const HELD = p["s" + k + "fund"] || "tqqq";
+    const STATES = [1, 2, 3, 4].filter(k => p["s" + k + "On"] === true).map((k) => {
+      const head = "State " + k, HELD = p["s" + k + "fund"] || "tqqq";
+      const conditions = [1, 2, 3, 4, 5, 6, 7, 8].filter(j => j === 1 || p["s" + k + "c" + j + "On"] === true)
+        .map(j => Object.assign(conditionOf("s" + k + "c" + j, head + " · condition " + j), { id: "s" + k + "c" + j }));
       if (HELD !== "cash" && !data[HELD]) throw new Error(head + " · Fund held: no prices for " + HELD.toUpperCase() + " (data." + HELD + ")");
-      return { k, first, second, off: p["c" + k + "Hide"] === true, holdsAt: (i) => first.holdsAt(i) && (!second || second.holdsAt(i)),
-        words: first.words + (second ? " and " + second.words : ""), HELD };
+      return { k, conditions, off: p["s" + k + "Hide"] === true, holdsAt: (i) => conditions.every(cond => cond.holdsAt(i)),
+        words: conditions.map(cond => cond.words).join(" and "), HELD };
     });
     const ANY_STATE = STATES.length > 0, ACTING = STATES.filter(st => !st.off);
+    const READINGS = [].concat(...STATES.map(st => st.conditions.filter(cond => cond.reading).map(cond => Object.assign({ k: st.k }, cond))));
     // What each state holds while it acts; Otherwise (0) the fund setting.
     const heldBy = Object.assign({ 0: FUND }, ...STATES.map(st => ({ [st.k]: st.HELD })));
-    // The state acting at each close: the first whose conditions hold (0: none, Otherwise), once that has held CLOSES
-    // closes in a row; until then the state before carries on.
-    const CLOSES = Math.round(+p.stateCloses);
-    if (!(CLOSES >= 1 && CLOSES <= 10)) throw new Error("Closes in a row: no such choice, " + p.stateCloses);
+    // The state acting at each close: the first whose conditions all hold; 0 (Otherwise) when none does.
     const stateAt = new Uint8Array(p.endIdx + 1);
-    let found = -1, streak = 0;   // the state whose conditions hold, and for how many closes in a row
-    for (let i = 0; i <= p.endIdx; i++) {
-      const st = ACTING.find(s => s.holdsAt(i)), now = st ? st.k : 0;
-      streak = now === found ? streak + 1 : 1;
-      found = now;
-      stateAt[i] = i === 0 || streak >= CLOSES ? now : stateAt[i - 1];
-    }
+    for (let i = 0; i <= p.endIdx; i++) { const st = ACTING.find(s => s.holdsAt(i)); stateAt[i] = st ? st.k : 0; }
     // A stay in a state's move: the chained daily moves of the funds held.
     const tradeIdx = new Float64Array(p.endIdx + 1).fill(1);
     for (let i = 1; i <= p.endIdx; i++) { const f = heldBy[stateAt[i - 1]], a = priceOf(f, i - 1), z = priceOf(f, i); tradeIdx[i] = tradeIdx[i - 1] * (a > 0 && z > 0 ? z / a : 1); }
@@ -9151,14 +9175,13 @@ ${BT_LINE_SNIPPET}
   trips: { price: "tradeIdx[i]", up: true, word: "up", label: "Stays in a state", lastLabel: "Stays, last year",
     tip: "Each stay in a market state, from the close it starts to the close Otherwise acts again, is one.\nSecond line: the share of them where the funds held rose over the stay, and its average move, before costs." },
   row: `          ...(ANY_STATE ? { state: stateAt[i] } : {}),
-          ...Object.assign({}, ...STATES.map(st => Object.assign({ ["c" + st.k + "Reading"]: st.first.reading[i] === st.first.reading[i] ? st.first.reading[i] : null, ["c" + st.k + "Level"]: st.first.LEVEL },
-            st.second ? { ["a" + st.k + "Reading"]: st.second.reading[i] === st.second.reading[i] ? st.second.reading[i] : null, ["a" + st.k + "Level"]: st.second.LEVEL } : {}))),`,
+          ...Object.assign({}, ...READINGS.map(cond => ({ [cond.id + "Reading"]: cond.reading[i] === cond.reading[i] ? cond.reading[i] : null, [cond.id + "Level"]: cond.LEVEL }))),`,
   dashboard: `    const sNow = stateAt[p.endIdx], holdingNow = heldBy[sNow];
-    const conditionLines = (st, cond, c, name) => [{ key: c + st.k + "Reading", label: "State " + st.k + name + ": " + cond.label, unit: cond.unit, group: "State " + st.k, tall: false },
-      { key: c + st.k + "Level", label: "State " + st.k + name + " level", unit: cond.unit, group: "State " + st.k, tall: false }];
-    // The state acting in the rule's panel, where the trades are marked; then each state's readings.
+    // The state acting in the rule's panel, where the trades are marked; then each reading against its level, in its
+    // state's panel.
     const lines = ANY_STATE ? [{ key: "state", label: "State acting (0: Otherwise)", unit: "num", linear: true }]
-      .concat(...STATES.map(st => conditionLines(st, st.first, "c", "").concat(st.second ? conditionLines(st, st.second, "a", " and") : []))) : [];
+      .concat(...READINGS.map(cond => [{ key: cond.id + "Reading", label: "State " + cond.k + ": " + cond.label, unit: cond.unit, group: "State " + cond.k, tall: false },
+        { key: cond.id + "Level", label: "State " + cond.k + ": " + cond.label + " level", unit: cond.unit, group: "State " + cond.k, tall: false }])) : [];
     // Each state's closes and trades from the Entry: beside its name in Settings, and in the card's tip. A trade is a
     // close where the fund held changes to a state's fund.
     const closes = {}, bought = {};

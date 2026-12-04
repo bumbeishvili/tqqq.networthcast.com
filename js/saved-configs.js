@@ -3577,8 +3577,15 @@ function customSectionHidden(cfg, schema, section) {
 //   a section's actions: [{ icon: "eye", toggle: id, title: [shown, hidden] }, { label: "×", title, set }]
 //                                                      buttons at the end of the section's name.
 // `set` gives settings new values: a value, "@otherId" for that setting's value as it is now (read before any is
-// written, so states can move up a slot), or null for the default. `toggle` flips a true/false setting (the eye).
+// written, so states can move up a slot), or null for the default. `shift: { slots, fields }` is such a `set` for a
+// list of slots (setting ids are a slot followed by a field): each slot takes the next one's values and the last
+// goes back to its defaults, so × takes one out of the middle. `toggle` flips a true/false setting (the eye).
 // `ph` names the button for the analytics.
+function customShiftSet({ slots, fields }) {
+  const set = {};
+  slots.forEach((slot, i) => fields.forEach((field) => { set[slot + field] = i + 1 < slots.length ? '@' + slots[i + 1] + field : null; }));
+  return set;
+}
 function customActionButtonHtml(cfg, schema, act, index, k) {
   const at = `data-cp-cfg="${_escHtml(cfg.id)}" data-cp-act="${index}"${k == null ? '' : ` data-cp-act-k="${k}"`}${act.ph ? ` data-ph-capture-attribute-action="${_escHtml(act.ph)}"` : ''}`;
   if (act.icon === 'eye') {
@@ -3597,7 +3604,7 @@ function applyCustomAction(cfg, schema, act) {
     if (!sp) throw new Error('Settings button: no setting ' + act.toggle + ' to switch');
     params[act.toggle] = customParamValue(cfg, sp) !== true;
   } else {
-    const next = Object.entries(act.set || {}).map(([id, value]) => {
+    const next = Object.entries(act.shift ? customShiftSet(act.shift) : act.set || {}).map(([id, value]) => {
       const target = specOf(id), from = typeof value === 'string' && value.startsWith('@') ? specOf(value.slice(1)) : null;
       if (!target || (typeof value === 'string' && value.startsWith('@') && !from)) throw new Error('Settings button: no setting ' + (target ? value.slice(1) : id));
       const v = from ? customParamValue(cfg, from) : value;

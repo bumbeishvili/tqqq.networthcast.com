@@ -984,13 +984,13 @@ STRATEGY_LIBRARY.push(...[
 ].map(card => bareTestCard({ pickPrefix: BARE_RESEARCH_PICK_PREFIX, ...card })));
 // #145 "Bare test - Day pattern" (the user, 4 December 2026: "let's put following strategy in ... include off switches so
 // they can be taken off at will ... so I can check and fit to see if it has any edge"; then market states, and then "just
-// keep dynamic state and just keep otherwise and that's it"; the #145 section of js/strategy-library-code.js). No state
-// is added until the user adds and fits them.
+// keep dynamic state and just keep otherwise and that's it", then "I want very flexible strategy builder" with the day
+// checks inside the states; the #145 section of js/strategy-library-code.js). No state is added until the user adds them.
 STRATEGY_LIBRARY.push(bareTestCard({ n: 145, name: 'Day pattern', pickPrefix: BARE_RESEARCH_PICK_PREFIX, through: '3 December',
-  intro: 'Bare test (4 December 2026): market states, each holding its own fund, with none added until you add and fit them on 2010–2025.',
+  intro: 'Bare test (4 December 2026): a builder of market states, each holding its own fund, with none added until you add and fit them on 2010–2025.',
   numbers: ['40.0', 81.7, 0, 'in TQQQ on every close', '+2.4%'],
-  rules: 'Holds TQQQ on every close.\nMarket states: none added. Each one you add holds its own fund while its conditions hold; when none holds, Otherwise holds TQQQ.\nSwitch: sell and buy at the same close.',
-  settings: 'up to four market states read as If, Else if and Otherwise: each one or two conditions (a fund against its median or average line, its RSI or its return over 2 to 750 days, under or over a level) and the fund or cash it holds; how many closes in a row a state’s conditions must hold before it acts (1 to 10); the fund or cash held otherwise; one trade per day, cash interest and trading cost.',
+  rules: 'Holds TQQQ on every close.\nMarket states: none added. Each one you add holds its own fund at the closes where all its conditions hold; when none holds, Otherwise holds TQQQ.\nSwitch: sell and buy at the same close.',
+  settings: 'up to four market states read as If, Else if and Otherwise, each up to eight conditions that must all hold and the fund or cash it holds; a condition is a fund’s price against its median or average line, its RSI or its return over 2 to 750 days, or one day’s move (today to 10 days before), under or over a level; the weekday; or the first or last 1 to 15 trading days of the month; the fund or cash held otherwise; one trade per day, cash interest and trading cost.',
   switchNote: 'A switch between two funds is made at one close.',
   source: 'With no state added it is buy and hold of the fund it holds.' }));
 // #111: Bare SOXL, out after SPY run-ups with only SOXL and cash (the user, 29 November 2026: "I want just cash and
