@@ -64,11 +64,17 @@
   .choice-pop.months .choice-buttons{display:grid;grid-template-columns:repeat(6,auto)}
   .choice-pop.months .choice-buttons button:nth-child(7){border-left:0}
   .choice-pop.months .choice-buttons button:nth-child(n+7){border-top:1px solid var(--border2)}
-  .line-add,.line-remove,.cond-remove,.choice-any,.filters-reset{font:600 12.5px var(--sans);color:var(--muted);background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:3px 9px;cursor:pointer}
-  .line-add:hover,.line-remove:hover,.cond-remove:hover,.choice-any:hover,.filters-reset:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
+  .line-add,.line-remove,.cond-remove,.line-eye,.cond-eye,.choice-any,.filters-reset{font:600 12.5px var(--sans);color:var(--muted);background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:3px 9px;cursor:pointer}
+  .line-add:hover,.line-remove:hover,.cond-remove:hover,.line-eye:hover,.cond-eye:hover,.choice-any:hover,.filters-reset:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
   .choice-any{white-space:nowrap}
-  .choice-any[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
-  .line-remove[hidden]{display:none}
+  .choice-any[aria-pressed="true"],.line-eye[aria-pressed="true"],.cond-eye[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+  .line-remove[hidden],.line-eye[hidden]{display:none}
+  /* The eye beside a line's or a condition's ×: a drawing from images/icons/ shown through a mask, so it wears the
+     button's colour; struck through while the line or condition is hidden, which greys it. */
+  .line-eye,.cond-eye{padding:3px 7px}
+  .eye-icon{display:block;width:1.2em;height:1.2em;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat;--icon:url("../images/icons/eye.svg")}
+  [aria-pressed="true"] > .eye-icon{--icon:url("../images/icons/eye-off.svg")}
+  .filter-line.is-off > :not(.line-eye):not(.line-remove),.line-condition.is-off > :not(.cond-eye):not(.cond-remove){opacity:.4}
   .filters-reset{margin-left:auto}   /* the row's right end */
   .filters-reset:disabled{opacity:.45;cursor:default}
   /* Metric filters: one block per day statistic, each a labelled brushable
@@ -332,7 +338,8 @@
 Example: Keep Mondays in February from the 7th to the 31st, or Fridays in November from the 20th to the 25th.
 Price vs mean, price vs median, price change and RSI are read at the close before the day.
 The Fri before is the latest Friday in the 7 days before; a holiday there leaves the day out.
-From the 25th to the 5th keeps the turn of each month.">ⓘ</span>
+From the 25th to the 5th keeps the turn of each month.
+The eye hides a line or a condition without taking it out.">ⓘ</span>
         </div>
         <div class="choice-pop" id="choice-pop" role="group" hidden>
           <div class="choice-buttons day-pick"></div>
@@ -2270,7 +2277,10 @@ const showFilterCount = (count) => {
 // day), its months (none: every month), its dates of the month, and each of
 // its conditions ("+ and"). A day is kept when any line keeps it ("+ or"). A
 // line that narrows nothing yet is left out of that, so a line just added does
-// not undo the others. The lines took the place of the month dropdown, the
+// not undo the others. The eye beside a line's or a condition's × hides it (the
+// user, 2026-12-04: "add an eye icon so I can hide conditions and filters on the
+// side"): it stays on screen, greyed and kept with the lines, and filters
+// nothing until shown again. The lines took the place of the month dropdown, the
 // dates, the weekday buttons and the rows of trend and days-before rules,
 // which all had to hold together (2026-11-25 to 2026-12-02); a first visit
 // since carries what those had saved into the first line.
@@ -2383,8 +2393,19 @@ const blankLine = () => ({ weekdays: [], months: [], from: 1, to: 31, conditions
 const validPicks = (picks, count) => Array.isArray(picks) && picks.every(k => Number.isInteger(k) && k >= 0 && k < count);
 const validLine = line => !!line && validPicks(line.weekdays, WEEKDAYS.length) && validPicks(line.months, 12)
   && MONTH_DATES.includes(line.from) && MONTH_DATES.includes(line.to) && Array.isArray(line.conditions);
-const lineNarrows = line => Object.keys(LINE_CHOICES).some(field => choiceNarrows(LINE_CHOICES[field], line[field]))
-  || line.from !== 1 || line.to !== 31 || line.conditions.length > 0;
+const lineChoicesNarrow = line => Object.keys(LINE_CHOICES).some(field => choiceNarrows(LINE_CHOICES[field], line[field]))
+  || line.from !== 1 || line.to !== 31;
+// What the line holds, hidden or not: a line holding nothing has no eye and, alone, no ×.
+const lineNarrows = line => lineChoicesNarrow(line) || line.conditions.length > 0;
+// What the line filters by: nothing while it is hidden, and none of its hidden conditions.
+const lineFilters = line => !line.off && (lineChoicesNarrow(line) || line.conditions.some(cond => !cond.off));
+// The eye button of a line or a condition: its drawing, then its words and state ("Hide this line" while shown,
+// "Show this condition" while hidden; pressed while hidden).
+const addEyeIcon = button => button.append('span').attr('class', 'eye-icon').attr('aria-hidden', 'true');
+function showEye(buttons, what) {
+  const words = item => `${item.off ? 'Show' : 'Hide'} this ${what}`;
+  buttons.attr('aria-pressed', item => String(!!item.off)).attr('aria-label', words).attr('title', words);
+}
 const FILTER_LINES_STORAGE_KEY = 'tqqq-intraday-filter-lines';
 // The lines as kept: the valid ones, each with its valid conditions. A first visit since the lines came: what the
 // filters before them had saved, as one line.
@@ -2434,7 +2455,7 @@ function setupFilterLines(allDays, onChange) {
     return earlier >= 0 && TREND_RULE_SIDES[cond.side].holds(dayChange(allDays[earlier], DAY_MEASURE_BY_ID[cond.measure]), cond.value);
   };
   const lineHolds = (line, day) => Object.keys(LINE_CHOICES).every(field => !choiceNarrows(LINE_CHOICES[field], line[field]) || line[field].includes(LINE_CHOICES[field].of(day.date)))
-    && dateInRange(line, day.date.getDate()) && line.conditions.every(cond => conditionHolds(cond, place.get(day.id)));
+    && dateInRange(line, day.date.getDate()) && line.conditions.every(cond => cond.off || conditionHolds(cond, place.get(day.id)));
   const save = () => { try { localStorage.setItem(FILTER_LINES_STORAGE_KEY, JSON.stringify(state.lines)); } catch { /* storage unavailable */ } };
   const changed = () => { save(); draw(false); onChange(); };
   const lineOf = element => d3.select(element.closest('.filter-line')).datum();
@@ -2481,6 +2502,7 @@ function setupFilterLines(allDays, onChange) {
       line.append('select').attr('class', 'line-to').attr('aria-label', 'To the date');
       line.append('span').attr('class', 'line-conditions');
       line.append('button').attr('type', 'button').attr('class', 'line-add').text('+ and').attr('title', 'Add a condition to this line');
+      line.append('button').attr('type', 'button').attr('class', 'line-eye').call(addEyeIcon);
       line.append('button').attr('type', 'button').attr('class', 'line-remove').attr('aria-label', 'Remove this line').text('×');
       return line;
     });
@@ -2499,6 +2521,9 @@ function setupFilterLines(allDays, onChange) {
         .property('value', line => line[end]).on('change', function () { lineOf(this)[end] = +this.value; changed(); });
     }
     lines.select('.line-add').on('click', function () { const line = lineOf(this); line.conditions = line.conditions.concat(newCondition(CONDITION_DEFAULT)); changed(); });
+    lines.classed('is-off', line => !!line.off && lineNarrows(line));   // greyed only while its eye shows
+    lines.select('.line-eye').property('hidden', line => !lineNarrows(line)).call(showEye, 'line')
+      .on('click', function () { const line = lineOf(this); line.off = !line.off; changed(); });
     lines.select('.line-remove').property('hidden', line => state.lines.length === 1 && !lineNarrows(line)).on('click', function () {
       closePop(false);
       const line = lineOf(this);
@@ -2520,14 +2545,16 @@ function setupFilterLines(allDays, onChange) {
       cond.append('select').attr('class', 'cond-side').attr('aria-label', 'More or less').call(select => fillRuleOptions(select, TREND_RULE_SIDES));
       cond.append('input').attr('class', 'cond-value').attr('type', 'number').attr('step', 'any').attr('aria-label', 'Value');
       cond.append('span').attr('class', 'cond-unit');
+      cond.append('button').attr('type', 'button').attr('class', 'cond-eye').call(addEyeIcon);
       cond.append('button').attr('type', 'button').attr('class', 'cond-remove').attr('aria-label', 'Remove this condition').text('×');
       return cond;
     });
-    conditions.classed('is-reading', conditionIsReading);
+    conditions.classed('is-reading', conditionIsReading).classed('is-off', cond => !!cond.off);
+    conditions.select('.cond-eye').call(showEye, 'condition').on('click', function (event, cond) { cond.off = !cond.off; changed(); });
     // Another reading starts at its own usual days and value; a reading for an earlier day, or the other way, starts afresh.
     conditions.select('.cond-what').property('value', cond => cond.what).on('change', function (event, cond) {
       const line = lineOf(this), what = this.value;
-      const next = conditionIsReading({ what }) || conditionIsReading(cond) ? newCondition(what, cond.side) : { ...cond, what };
+      const next = conditionIsReading({ what }) || conditionIsReading(cond) ? { ...newCondition(what, cond.side), off: !!cond.off } : { ...cond, what };
       line.conditions = line.conditions.map(other => (other === cond ? next : other));
       changed();
     });
@@ -2547,10 +2574,10 @@ function setupFilterLines(allDays, onChange) {
   const reset = () => { closePop(false); state.lines = [blankLine()]; save(); draw(false); };
   return {
     filter: (days) => {
-      const narrowing = state.lines.filter(lineNarrows);
+      const narrowing = state.lines.filter(lineFilters);
       return narrowing.length ? days.filter(day => narrowing.some(line => lineHolds(line, day))) : days;
     },
-    active: () => state.lines.filter(lineNarrows).length,
+    active: () => state.lines.filter(lineFilters).length,
     reset,
   };
 }
