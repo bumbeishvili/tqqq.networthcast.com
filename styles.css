@@ -912,12 +912,13 @@
   .sl-mix-fund .sl-mix-day { margin-left: -2px; }
   .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
   /* The flag after the label (js/strategy-library.js slMixFlagHtml): the blend's change at the coming close and new
-     settings in amber, a change already made grey, the next change ahead in the accent. It opens the ⓘ's card. */
+     settings in amber, a change already made grey, the next change ahead in the accent. A click opens the blend's
+     window, as the ⓘ's does. */
   .sl-mix-flag {
     font-size: calc(11px * var(--ui-scale));
     font-weight: 600;
     white-space: nowrap;
-    cursor: default;
+    cursor: pointer;
     outline: none;
     color: var(--accent-text);
   }
@@ -925,26 +926,18 @@
   .sl-mix-flag.is-done { color: var(--text-muted); }
   .sl-mix-flag:focus-visible { text-decoration: underline; }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
-  /* The mix's ⓘ card (js/strategy-library.js slOpenMixCard): two short lines, the funds, then a table of the
-     strategies in the mix. Placed by the script (position: fixed); taller than the room it has, it scrolls. */
+  .sl-mix-info { cursor: pointer; }
+  /* The blend's window (js/strategy-library.js slOpenMixCard), opened by a click on the ⓘ or the flag: what changes,
+     two short lines, the funds, then a table of the strategies in the mix. Its body (.sl-mix-card) scrolls. */
+  .fit-window.sl-mix-window { width: min(600px, calc(100vw - 24px)); }
+  .sl-mix-window .fit-window-head .modal-close { margin-left: auto; }
   .sl-mix-card {
-    position: fixed;
-    z-index: 10000;
-    width: max-content;
-    max-width: min(560px, calc(100vw - 16px));
-    overflow-y: auto;
-    padding: 10px 12px;
-    background: var(--surface2);
+    padding-bottom: 12px;
     color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    box-shadow: var(--shadow-md);
     font-size: calc(11.5px * var(--ui-scale));
     line-height: 1.45;
     overscroll-behavior: contain;
-    outline: none;
   }
-  .sl-mix-card[hidden] { display: none; }
   .sl-mix-card p { margin: 0 0 6px; max-width: 62ch; }
   .sl-mix-card-note { color: var(--text-muted); }
   .sl-mix-card-rule { padding-left: 8px; border-left: 2px solid var(--accent); }   /* the ranking rule, the card's one line to read */
@@ -957,11 +950,9 @@
   .sl-mix-changes li { margin: 0 0 2px; }
   .sl-mix-changes li ul { margin: 2px 0 4px; }
   /* With changes to show (js/strategy-library.js slMixCardHtml): what changes beside what the blend holds on a wide
-     window, so the whole card fits the screen; stacked, changes first, on a narrow one. */
+     window, in a window wide enough for both; stacked, changes first, on a narrow one. */
   .sl-mix-card-cols { display: grid; gap: 4px 18px; }
-  @media (min-width: 601px) {
-    .sl-mix-card:has(> .sl-mix-card-cols) { width: min(1080px, calc(100vw - 16px)); max-width: none; }
-  }
+  .fit-window.sl-mix-window:has(.sl-mix-card-cols) { width: min(1080px, calc(100vw - 24px)); }
   @media (min-width: 1000px) {
     .sl-mix-card-cols { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
     .sl-mix-card-col:first-child { padding-right: 18px; border-right: 1px solid var(--border); }
@@ -4426,8 +4417,9 @@
      the icon's getBoundingClientRect) so it escapes the strategy-panel-body's
      overflow:auto clipping — otherwise tooltips near the body's top edge
      render behind the panel header. */
-  .info-icon[data-tip]:hover::after,
-  .info-icon[data-tip]:focus::after,
+  /* The blend's flag (.sl-mix-flag) wears it too: "Click to open additional details". */
+  :is(.info-icon, .sl-mix-flag)[data-tip]:hover::after,
+  :is(.info-icon, .sl-mix-flag)[data-tip]:focus::after,
   .info-tip-measure {
     content: attr(data-tip);
     position: fixed;
@@ -4476,8 +4468,8 @@
   }
   /* With no room above the icon the tooltip hangs below it (positionInfoTip
      sets data-tip-below and puts --tip-top at the icon's bottom edge). */
-  .info-icon[data-tip-below][data-tip]:hover::after,
-  .info-icon[data-tip-below][data-tip]:focus::after {
+  :is(.info-icon, .sl-mix-flag)[data-tip-below][data-tip]:hover::after,
+  :is(.info-icon, .sl-mix-flag)[data-tip-below][data-tip]:focus::after {
     transform: translate(-50%, 0);
   }
 

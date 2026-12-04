@@ -1728,9 +1728,9 @@ function slMixMarkup(rows, data) {
   const settings = priorMix ? [slSettingsChange(priorDate, priorMix.funds, priorMix.inMix)] : [];
   if (!pending) settings.push(slSettingsChange(latestDate, funds, inMix));
   const changes = { nowItems, coming, settings: settings.filter(Boolean), pending, close };
-  // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own. Its card is HTML
-  // (slOpenMixCard), so it has no data-tip of its own.
-  const icon = '<span class="info-icon sl-mix-info" tabindex="0" role="button" aria-label="How the mix is made" data-ph-capture-attribute-action="home-mix-info">ⓘ</span>';
+  // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own. A click opens the blend's
+  // window (slOpenMixCard); a hover only says so.
+  const icon = `<span class="info-icon sl-mix-info" tabindex="0" role="button" aria-label="How the mix is made" data-tip="${SL_MIX_OPEN_TIP}" data-ph-capture-attribute-action="home-mix-info">ⓘ</span>`;
   // After them, on the bar and in the card, the funds held after the close before and not now, faded: "13→0% QLD"
   // (the user, 2026-12-02: "let's also display gon values"), so the shares then add up. One under half a percent then
   // would read "0%" and is left out.
@@ -1940,9 +1940,9 @@ function slChangesHtml({ nowItems, coming, settings, pending, close }) {
   return html ? `<div class="sl-mix-changes">${html}</div>` : '';
 }
 // The bar's flag on the label's line ([kind, words] or null for none): the blend's change at the latest close (still
-// to come, or made), new settings, else its next change ahead. Hovered or focused, it opens the card as the ⓘ does.
+// to come, or made), new settings, else its next change ahead. A click opens the blend's window as the ⓘ does.
 const slMixFlagHtml = (flag) => flag
-  ? `<span class="sl-mix-flag is-${flag[0]}" tabindex="0" role="button" aria-label="${_escHtml(flag[1])}: what changes in the blend" data-ph-capture-attribute-action="home-mix-flag">${_escHtml(flag[1])}</span>`
+  ? `<span class="sl-mix-flag is-${flag[0]}" tabindex="0" role="button" aria-label="${_escHtml(flag[1])}: what changes in the blend" data-tip="${SL_MIX_OPEN_TIP}" data-ph-capture-attribute-action="home-mix-flag">${_escHtml(flag[1])}</span>`
   : '';
 // The blend of `ranked` ({ parts, recent }, in the library's order; each gets its `share` and `topIn`, the windows
 // whose top it made): `inMix`, the ones with a share, largest first, and `funds`, [[fund, part]] of the blend, largest
@@ -2019,79 +2019,67 @@ function slMixCardHtml(inMix, funds, wasOf, count, close, priorClose, data, left
   // narrow one.
   return changesHtml ? `<div class="sl-mix-card-cols"><div class="sl-mix-card-col">${changesHtml}</div><div class="sl-mix-card-col">${held}</div></div>` : held;
 }
-// The card, one for the page, made on first use and placed under the ⓘ (above it when there is more room there),
-// inside the window; taller than the room there, it scrolls. It shows while the ⓘ is hovered or focused (a tap
-// focuses it on a touch screen) and goes when the pointer leaves an unfocused ⓘ, the focus leaves the ⓘ and the card,
-// a press lands outside both, or on Escape.
+// The blend's window (the user, 4 December 2026: "can this just be modal, which will open when clicked and on hover just
+// say click to open additional details"). A click, or Enter or Space, on the ⓘ or the bar's flag opens it; a hover or
+// the focus shows only that tip (data-tip, the page's ⓘ tooltip). One for the page, made on first use. Made again while
+// the window is open, the bar puts its new figures in it in place (slRefreshMixCard). It closes on ×, a click beside it,
+// or Escape; opened from the keyboard, the focus goes back to what opened it.
 let _slMixCardHtml = '';
-const SL_MIX_CARD_GAP = 6, SL_MIX_CARD_EDGE = 8;   // px from the ⓘ, and from the window's edges
-// What opens the card: the ⓘ, or the bar's flag (slMixFlagHtml). The one that opened it last places it again when the
-// bar is made again (slRefreshMixCard) and keeps the focus then (slShowMix).
+const SL_MIX_OPEN_TIP = 'Click to open additional details';
+// What opens the window: the ⓘ, or the bar's flag (slMixFlagHtml).
 const SL_MIX_OPENERS = '.sl-mix-info, .sl-mix-flag';
-let _slMixCardOpener = '.sl-mix-info';
-function slMixCardEl() {
-  let card = document.getElementById('sl-mix-card');
-  if (!card) {
-    card = document.createElement('div');
-    card.id = 'sl-mix-card';
-    card.className = 'sl-mix-card';
-    card.setAttribute('role', 'tooltip');
-    card.tabIndex = -1;   // a tap inside takes the focus from the ⓘ without closing it
-    card.hidden = true;
-    document.body.appendChild(card);
+let _slMixCardOpener = '.sl-mix-info', _slMixByKey = false;
+function slMixModalEl() {
+  let modal = document.getElementById('sl-mix-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'sl-mix-modal';
+    modal.className = 'modal';
+    modal.hidden = true;
+    modal.innerHTML = '<div class="modal-backdrop" data-mix-close></div>'
+      + '<div class="modal-content fit-window sl-mix-window" role="dialog" aria-modal="true" aria-labelledby="sl-mix-title">'
+      + '<div class="fit-window-head"><h3 id="sl-mix-title">Strategy blend</h3><button type="button" class="modal-close" data-mix-close aria-label="Close">×</button></div>'
+      + '<div class="fit-window-body sl-mix-card" id="sl-mix-card"></div></div>';
+    modal.addEventListener('click', (e) => { if (e.target.closest('[data-mix-close]')) slCloseMixCard(); });
+    document.body.appendChild(modal);
   }
-  return card;
+  return modal;
 }
-function slOpenMixCard(icon) {
-  _slMixCardOpener = icon.classList.contains('sl-mix-flag') ? '.sl-mix-flag' : '.sl-mix-info';
-  const card = slMixCardEl();
-  card.innerHTML = _slMixCardHtml;
-  card.style.maxHeight = '';
-  card.hidden = false;
-  const r = icon.getBoundingClientRect(), height = card.offsetHeight;
-  const below = innerHeight - r.bottom - SL_MIX_CARD_GAP - SL_MIX_CARD_EDGE, above = r.top - SL_MIX_CARD_GAP - SL_MIX_CARD_EDGE;
-  if (height <= below || height <= above) {
-    const down = height <= below;
-    card.style.top = `${down ? r.bottom + SL_MIX_CARD_GAP : r.top - SL_MIX_CARD_GAP - height}px`;
-  } else {
-    // Taller than the room on either side of the ⓘ: moved up over it just enough to fit the window, or from the
-    // window's top with all its height on a short screen (it scrolls there), so none of it is cut by the window's edge.
-    const room = innerHeight - 2 * SL_MIX_CARD_EDGE;
-    card.style.maxHeight = `${room}px`;
-    card.style.top = `${Math.max(SL_MIX_CARD_EDGE, Math.min(r.bottom + SL_MIX_CARD_GAP, innerHeight - SL_MIX_CARD_EDGE - height))}px`;
-  }
-  card.style.left = `${Math.max(SL_MIX_CARD_EDGE, Math.min(innerWidth - SL_MIX_CARD_EDGE - card.offsetWidth, r.left + r.width / 2 - card.offsetWidth / 2))}px`;
-  icon.setAttribute('aria-describedby', card.id);
+const slMixOpen = () => { const modal = document.getElementById('sl-mix-modal'); return !!modal && !modal.hidden; };
+function slOpenMixCard(opener, byKey = false) {
+  _slMixCardOpener = opener.classList.contains('sl-mix-flag') ? '.sl-mix-flag' : '.sl-mix-info';
+  _slMixByKey = byKey;
+  const modal = slMixModalEl(), body = modal.querySelector('#sl-mix-card');
+  body.innerHTML = _slMixCardHtml;
+  modal.hidden = false;
+  body.scrollTop = 0;
+  document.body.classList.add('modal-open');
+  // The focus moves into the window, so the opener's tip, shown while it has the focus, does not sit over it.
+  modal.querySelector('.modal-close').focus({ preventScroll: true });
 }
 function slCloseMixCard() {
-  const card = document.getElementById('sl-mix-card');
-  if (card) card.hidden = true;
-  for (const icon of document.querySelectorAll(`:is(${SL_MIX_OPENERS})[aria-describedby]`)) icon.removeAttribute('aria-describedby');
+  if (!slMixOpen()) return;
+  document.getElementById('sl-mix-modal').hidden = true;
+  document.body.classList.remove('modal-open');
+  const opener = document.querySelector(`#home-mix ${_slMixCardOpener}`);
+  if (_slMixByKey && opener) opener.focus({ preventScroll: true });
 }
-// The bar was made again while its card is open: the card follows the new ⓘ (or flag) with the new figures.
+// The bar was made again while the window is open: the new figures go in, where the reader had scrolled to.
 function slRefreshMixCard() {
-  const card = document.getElementById('sl-mix-card');
-  const icon = document.querySelector(`#home-mix ${_slMixCardOpener}`) || document.querySelector('#home-mix .sl-mix-info');
-  if (!card || card.hidden) return;
-  if (icon && _slMixCardHtml) slOpenMixCard(icon);
-  else slCloseMixCard();
+  if (!slMixOpen()) return;
+  const body = document.getElementById('sl-mix-card'), top = body.scrollTop;
+  body.innerHTML = _slMixCardHtml;
+  body.scrollTop = top;
 }
-const slMixIconOf = (node) => node && node.closest ? node.closest(SL_MIX_OPENERS) : null;
-const slInMixCard = (node) => !!(node && node.closest && node.closest('#sl-mix-card'));
-document.addEventListener('mouseover', (e) => { const icon = slMixIconOf(e.target); if (icon) slOpenMixCard(icon); });
-document.addEventListener('mouseout', (e) => {
-  const icon = slMixIconOf(e.target);
-  if (icon && !icon.contains(e.relatedTarget) && !slInMixCard(e.relatedTarget) && document.activeElement !== icon) slCloseMixCard();
-});
-document.addEventListener('focusin', (e) => { const icon = slMixIconOf(e.target); if (icon) slOpenMixCard(icon); });
-// A focus lost because the bar was made again (slShowMix) is not the reader leaving the ⓘ, nor one that moves between
-// the ⓘ and its card.
-document.addEventListener('focusout', (e) => {
-  if (!(slMixIconOf(e.target) || slInMixCard(e.target)) || _slMixReplacing || !e.target.isConnected) return;
-  if (!slMixIconOf(e.relatedTarget) && !slInMixCard(e.relatedTarget)) slCloseMixCard();
-});
-document.addEventListener('pointerdown', (e) => { if (!slMixIconOf(e.target) && !slInMixCard(e.target)) slCloseMixCard(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') slCloseMixCard(); });
+const slMixIconOf = (node) => (node && node.closest ? node.closest(SL_MIX_OPENERS) : null);
+document.addEventListener('click', (e) => { const opener = slMixIconOf(e.target); if (opener) slOpenMixCard(opener); });
+// Enter or Space on a focused opener opens the window. Escape closes it alone: the key stops here, so a panel under it
+// stays open.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && slMixOpen()) { e.stopPropagation(); slCloseMixCard(); return; }
+  const opener = (e.key === 'Enter' || e.key === ' ') && slMixIconOf(e.target);
+  if (opener) { e.preventDefault(); slOpenMixCard(opener, true); }
+}, true);
 // The user, the same day: "add, currently hold and live pulsing button", "let's call it current holding mix", "Call it
 // strategies currently in", then, with the blend, "can you also make this two lines, and display 4 holdings" and "say
 // strategy blend".
@@ -2166,17 +2154,14 @@ async function slUpdateMix() {
   _slMixMade = { version: _slMixVersion, rows };
   slShowMix(body, slMixMarkup(rows, data));
 }
-// The bar's new markup, and its card's. A focused ⓘ (a tapped one, on a touch screen) is replaced by one that keeps
-// the focus, so its open card stays open with the new figures; removing it is not the reader leaving it.
-let _slMixReplacing = false;
+// The bar's new markup, and its window's. A focused ⓘ or flag (where a keyboard reader is) is replaced by one that keeps
+// the focus.
 function slShowMix(body, { bar, card }) {
-  const hadFocus = !!slMixIconOf(document.activeElement);
+  const focused = slMixIconOf(document.activeElement);
   _slMixCardHtml = card;
-  _slMixReplacing = true;
   body.innerHTML = bar;
-  _slMixReplacing = false;
-  const icon = body.querySelector(_slMixCardOpener) || body.querySelector('.sl-mix-info');
-  if (hadFocus && icon) icon.focus({ preventScroll: true });
+  const again = focused && body.querySelector(focused.classList.contains('sl-mix-flag') ? '.sl-mix-flag' : '.sl-mix-info');
+  if (again) again.focus({ preventScroll: true });
   slRefreshMixCard();
 }
 // Everything that follows live prices and prints (js/init.js, each minute one moved): the open library's cards and
