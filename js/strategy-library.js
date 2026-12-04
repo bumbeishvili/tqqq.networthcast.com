@@ -1898,27 +1898,27 @@ function slSettingsChange(date, funds, inMix) {
   const moved = [...new Set(kept.funds.concat(funds).map(([fund]) => fund))].some(fund => slWholePct(slPartOf(kept.funds, fund)) !== slWholePct(slPartOf(funds, fund)));
   return changed.length && moved ? { date, seenAt: kept.seenAt, before: kept.funds, after: funds, changed } : null;
 }
-// That change in words: "After the 2 Dec close the blend held 33% SQQQ, … when you first saw it (3 Dec, 06:12). New
-// settings for A, B and 2 more since then make it 47% SQQQ, …".
+// That change in words: "New settings for A, B and 2 more. After the 2 Dec close: 47% SQQQ, …; on 4 Dec, 05:00 it
+// showed 33% SQQQ, …".
 function slSettingsHtml(change) {
   const names = change.changed.map(n => _escHtml((STRATEGY_LIBRARY.find(e => e.n === n) || { name: '#' + n }).name));
   const who = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : slAndList(names);
-  return `After ${_miniCloseName(Date.parse(change.date), false)} the blend held ${slMixFundsHtml(change.before)} when you first saw it (${localDayTime(new Date(change.seenAt))}). New settings for ${who} since then make it ${slMixFundsHtml(change.after)}.`;
+  return `<b>New settings</b> for ${who}. After ${_miniCloseName(Date.parse(change.date), false)}: ${slMixFundsHtml(change.after)}; on ${localDayTime(new Date(change.seenAt))} it showed ${slMixFundsHtml(change.before)}.`;
 }
-// The card's top: what changes at the latest close and why, what comes at the closes ahead if prices stay where they
-// are, and what new settings changed.
+// The card's top: what changes at the latest close and why, what comes at the closes ahead at about today's prices,
+// and what new settings changed. A part with nothing to say is left out.
 function slChangesHtml({ nowItems, coming, settings, pending, close }) {
   const list = (items) => `<ul>${items.map(item => `<li>${item}</li>`).join('')}</ul>`;
-  const now =nowItems.length ? `<p class="sl-mix-change-head">${pending ? 'Changes at' : 'Changed at'} ${close}:</p>${list(nowItems)}`
-    : `<p class="sl-mix-change-head">${pending ? `Nothing changes at ${close}.` : `Nothing changed at ${close}.`}</p>`;
-  // "Mon 7 Dec close, the blend then 67% TQQQ, …:", "Fri 11 Dec close, if prices rise, the blend then …:".
-  const groupHead = (g) => `<b>${slCloseWords(g.date)}${g.path ? `, ${SL_AHEAD_IF[g.path]}` : ''}</b>${g.funds ? `, the blend then ${slMixFundsHtml(g.funds)}` : ''}:`;
+  const now = nowItems.length ? `<p class="sl-mix-change-head">${pending ? 'Changes at' : 'Changed at'} ${close}:</p>${list(nowItems)}` : '';
+  // "Mon 7 Dec close, then 67% TQQQ, …:", "Fri 11 Dec close, if prices rise, then …:".
+  const groupHead = (g) => `<b>${slCloseWords(g.date)}${g.path ? `, ${SL_AHEAD_IF[g.path]}` : ''}</b>${g.funds ? `, then ${slMixFundsHtml(g.funds)}` : ''}:`;
   const ahead = coming.groups.length
-    ? `<p class="sl-mix-change-head">Coming, if prices stay near where they are:</p><ul>${coming.groups.map(g => `<li>${groupHead(g)}${list(g.items)}</li>`).join('')}</ul>`
-    : `<p class="sl-mix-change-head">No switch in the next ${SL_AHEAD_CLOSES} market days if prices stay near where they are.</p>`;
-  const failed = coming.failed.length ? `<p class="sl-mix-card-note">${_escHtml(slAndList(coming.failed))}: could not run over the days ahead.</p>` : '';
-  const changedSettings = settings.map(change => `<p class="sl-mix-change-head is-settings"><b>Settings changed.</b> ${slSettingsHtml(change)}</p>`).join('');
-  return `<div class="sl-mix-changes">${changedSettings}${now}${ahead}${failed}</div>`;
+    ? `<p class="sl-mix-change-head">Coming, at about today's prices:</p><ul>${coming.groups.map(g => `<li>${groupHead(g)}${list(g.items)}</li>`).join('')}</ul>`
+    : '';
+  const failed = coming.failed.length ? `<p class="sl-mix-card-note">${_escHtml(slAndList(coming.failed))}: the run ahead failed.</p>` : '';
+  const changedSettings = settings.map(change => `<p class="sl-mix-change-head is-settings">${slSettingsHtml(change)}</p>`).join('');
+  const html = changedSettings + now + ahead + failed;
+  return html ? `<div class="sl-mix-changes">${html}</div>` : '';
 }
 // The bar's flag on the label's line ([kind, words] or null for none): the blend's change at the latest close (still
 // to come, or made), new settings, else its next change ahead. Hovered or focused, it opens the card as the ⓘ does.
