@@ -3,7 +3,7 @@
  * under median price, do this, if we are above it do this, if rsi is under that, do that etc", "up to 5 market state",
  * read as If / Else if / Otherwise; "just keep dynamic state and just keep otherwise", "keep executions and costs";
  * "make it possible to add as many ands as possible ... I want very flexible strategy builder", "dont remvoe days
- * months etc, but they should be part of states now"; the #145 section of js/strategy-library-code.js). Pure Node, on
+ * months etc, but they should be part of states now", "I want to have or options too not only and"; the #145 section of js/strategy-library-code.js). Pure Node, on
  * the repo's own price history. Checks:
  *   1. the card: "Bare test - Day pattern", tag bare, runnable, shown; every default is one of its options; its settings
  *      are the states', Otherwise's fund and Execution & costs; cash interest and trading cost are fit: false; a switch
@@ -11,10 +11,10 @@
  *   2. the card's numbers: $100K once Q1 2010 to Q4 2025 (a year, max drawdown, trades), 2026 to its close;
  *   3. every setting but the costs changes the run when moved to some other option;
  *   4. with no state added it holds Otherwise's fund on every close, with no trade;
- *   5. the states' sections, buttons and settings: the eye, × moving the states after it up, "+ and" and each
+ *   5. the states' sections, buttons and settings: the eye, × moving the states after it up, "+ and", "+ or" and each
  *      condition's ×, "+ state";
  *   6. what each close holds, worked out here from the dates and prices alone: one state; three states in order; the
- *      eye; two conditions; the calendar and day-move conditions; three down days in a row is #126 at its textbook
+ *      eye; two conditions; "or" groups; the calendar and day-move conditions; three down days in a row is #126 at its textbook
  *      settings, row for row; the log, the card, the notes beside each state and the main chart's strip; an Entry in
  *      the middle;
  *   7. a choice that is not an option stops the run, naming the setting.
@@ -106,14 +106,17 @@ for (const fund of ['tqqq', 'soxl', 'cash']) {
   const stateShiftOk = STATES.every(k => { const shift = sectionOf(k).actions[1].shift, mine = params.filter(p => p.id.startsWith('s1')).map(p => p.id.slice(2)).sort();
     return JSON.stringify(shift.slots) === JSON.stringify(STATES.filter(j => j >= k).map(j => 's' + j)) && JSON.stringify([...shift.fields].sort()) === JSON.stringify(mine); });
   const addStateOk = STATES.every(k => buttons.some(b => b.button === '+ state' && JSON.stringify(b.set) === `{"s${k}On":true}` && JSON.stringify(b.when[`s${k}On`]) === '[false]'));
-  // "+ and" adds the next condition after the last; a condition's × moves the ones after it up, all its settings.
-  const andOk = STATES.every(k => CONDITIONS.slice(1).every(j => buttons.some(b => b.button === '+ and' && JSON.stringify(b.set) === `{"s${k}c${j}On":true}`
-    && JSON.stringify(b.when[`s${k}c${j}On`]) === '[false]' && (j === 2 || JSON.stringify(b.when[`s${k}c${j - 1}On`]) === '[true]'))));
+  // "+ and" and "+ or" add the next condition after the last, with that joiner; a condition's × moves the ones after it
+  // up, all its settings.
+  const andOk = STATES.every(k => CONDITIONS.slice(1).every(j => ['and', 'or'].every(join => buttons.some(b => b.button === '+ ' + join && JSON.stringify(b.set) === `{"s${k}c${j}On":true,"s${k}c${j}Join":"${join}"}`
+    && JSON.stringify(b.when[`s${k}c${j}On`]) === '[false]' && (j === 2 || JSON.stringify(b.when[`s${k}c${j - 1}On`]) === '[true]')))));
+  const joinOk = STATES.every(k => CONDITIONS.slice(1).every(j => { const p = params.find(x => x.id === `s${k}c${j}Join`); return p && D[p.id] === 'and' && p.newLine === true; }))
+    && STATES.every(k => !params.find(x => x.id === `s${k}c1Join`));
   const fieldsOf = (c) => params.filter(p => p.id.startsWith(c)).map(p => p.id.slice(c.length)).sort();
   const removeOk = STATES.every(k => CONDITIONS.slice(1).every(j => buttons.some(b => b.button === '×' && JSON.stringify(b.shift.slots) === JSON.stringify(CONDITIONS.filter(i => i >= j).map(i => `s${k}c${i}`))
     && JSON.stringify([...b.shift.fields].sort()) === JSON.stringify(fieldsOf(`s${k}c${j}`)))));
-  ck('#145: four states of eight conditions: sections, eye, ×, "+ state", "+ and" and each condition\'s ×; settings shown only while added',
-    sectionsOk && flagsOk && shownOk && stateShiftOk && addStateOk && andOk && removeOk, JSON.stringify({ sectionsOk, flagsOk, shownOk, stateShiftOk, addStateOk, andOk, removeOk }));
+  ck('#145: four states of eight conditions: sections, eye, ×, "+ state", "+ and", "+ or", the joiners and each condition\'s ×; settings shown only while added',
+    sectionsOk && flagsOk && shownOk && stateShiftOk && addStateOk && andOk && joinOk && removeOk, JSON.stringify({ sectionsOk, flagsOk, shownOk, stateShiftOk, addStateOk, andOk, joinOk, removeOk }));
   ck('#145: "Otherwise" heads its fund once a state is added, "Fund" before', JSON.stringify(schema.find(sp => sp.section === 'Otherwise').when) === '{"s1On":[true]}'
     && JSON.stringify(schema.find(sp => sp.section === 'Fund').when) === '{"s1On":[false]}');
   // With no state added, the states' settings change nothing.
@@ -176,6 +179,15 @@ expect('#145, State 1 under TQQQ\'s 200-day median holds SOXL, Otherwise TQQQ', 
 // "+ and": State 1 holds while QQQ is under its 200-day median and its 14-day RSI is under 40: SQQQ; Otherwise GLD.
 expect('#145, a state with two conditions (QQQ under its 200-day median and its RSI under 40)', { fund: 'gld', s1On: true, s1c2On: true, s1c2: 'rsi', s1c2Rsi: 40, s1fund: 'sqqq' },
   i => (Q[i] < median(Q, i, 200) && r14[i] < 40 ? 'SQQQ' : 'GLD'));
+// "or": State 1 holds while QQQ is under its 200-day median and its 14-day RSI is under 40, or on Fridays: SQQQ;
+// Otherwise GLD. "and" binds first.
+expect('#145, a state with an "or" group ((QQQ under its 200-day median and its RSI under 40) or a Friday)',
+  { fund: 'gld', s1On: true, s1c2On: true, s1c2: 'rsi', s1c2Rsi: 40, s1c3On: true, s1c3Join: 'or', s1c3: 'weekday', s1c3Weekday: '5', s1fund: 'sqqq' },
+  i => ((Q[i] < median(Q, i, 200) && r14[i] < 40) || weekday(dates[i]) === 5 ? 'SQQQ' : 'GLD'));
+{
+  const r = run({ s1On: true, s1c2On: true, s1c2: 'rsi', s1c3On: true, s1c3Join: 'or', s1c3: 'weekday', s1c3Weekday: '5' });
+  ck('#145: the strip names a state\'s conditions with their joiners', r.strip.names[1] === 'State 1: QQQ vs its 200-day median under +0.0% and QQQ RSI(14) under 30 or on Friday', r.strip.names[1]);
+}
 // The calendar and a day's move: State 1 on Mondays in the month's first 3 trading days, after TQQQ rose more than 1%
 // two days before: SOXL; State 2 in the month's last 2 trading days, on Thursdays or Fridays: QLD; Otherwise TQQQ.
 expect('#145, conditions on the weekday, the place in the month and a day\'s move',
@@ -194,6 +206,7 @@ expect('#145, conditions on the weekday, the place in the month and a day\'s mov
 for (const [id, v, want, on = {}] of [['s1c1', 'foo', /^State 1 · condition 1 · Condition: no such choice, foo$/, { s1On: true }],
   ['s3c1Side', 'sideways', /^State 3 · condition 1 · Under or over: no such choice, sideways$/, { s3On: true }],
   ['s2c2Day', 11, /^State 2 · condition 2 · Which day: no such choice, 11$/, { s2On: true, s2c2On: true }],
+  ['s2c3Join', 'xor', /^State 2 · condition 3 · And or or: no such choice, xor$/, { s2On: true, s2c3On: true }],
   ['s1c3Weekday', '67', /^State 1 · condition 3 · Weekday: no such choice, 67$/, { s1On: true, s1c3On: true, s1c3: 'weekday' }],
   ['s4c1Month', 40, /^State 4 · condition 1 · Day of the month: no such choice, 40$/, { s4On: true, s4c1: 'month' }],
   ['s2c1Fund', 'xyz', /^State 2 · condition 1 · Fund read: no prices for XYZ \(data\.xyz\)$/, { s2On: true }],

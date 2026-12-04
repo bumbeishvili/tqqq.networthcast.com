@@ -9023,8 +9023,9 @@ CODE[144] = withDefaults(CODE[144], { name: "Bare - Volatility follow or fade", 
 // them ("just keep dynamic state and just keep otherwise and that's it", "keep executions and costs"), and took them
 // back inside the states ("make it possible to add as many ands as possible, also don't remove days ... I want very
 // flexible strategy builder", "dont remvoe days months etc, but they should be part of states now").
-// Up to four states. A state is up to eight conditions, all of which must hold ("+ and" adds one, its × takes it out),
-// and the fund (or cash) it holds at the closes they do. A condition is one of: a fund's close against its median or
+// Up to four states. A state is up to eight conditions joined by "and" or "or" ("+ and" and "+ or" add one, its × takes
+// it out; the user, the same day: "I want to have or options too not only and"), and the fund (or cash) it holds at the
+// closes they hold. "and" binds first: A and B or C is (A and B) or C. A condition is one of: a fund's close against its median or
 // average line, its RSI or its return over some days, or one day's move, under or over a level; the weekday; the
 // place in the month. At each close the first state whose conditions hold acts, State 1 first; when none holds,
 // Otherwise holds its fund. "+ state" adds the next state; × takes one out and moves the ones after it up; the eye
@@ -9040,6 +9041,7 @@ const DP_KINDS = [{ value: "median", label: "price vs median line" }, { value: "
 const DP_OVER_DAYS = ["median", "mean", "rsi", "return"], DP_ON_FUND = DP_OVER_DAYS.concat("move"), DP_IN_PERCENT = ["median", "mean", "return", "move"];
 const DP_SIDES = [{ value: "under", label: "under" }, { value: "over", label: "over" }];
 const DP_YES_NO = [{ value: false, label: "no" }, { value: true, label: "yes" }];
+const DP_JOINS = [{ value: "and", label: "and" }, { value: "or", label: "or" }];
 const DP_MOVE_DAYS = btSteps(0, 10, 1).map(d => ({ value: d, label: d === 0 ? "today" : d === 1 ? "the day before" : d + " days before" }));
 const DP_WEEKDAYS = BT_SESSION_SETS.filter(o => o.value !== "12345");
 const DP_MONTH_SPANS = btSteps(1, 15, 1).map(k => ({ value: k, label: k === 1 ? "first trading day" : "first " + k + " trading days" }))
@@ -9047,13 +9049,16 @@ const DP_MONTH_SPANS = btSteps(1, 15, 1).map(k => ({ value: k, label: k === 1 ? 
 const DP_STATES = [1, 2, 3, 4], DP_CONDITIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 // A condition's settings: its slot ("s1c2": State 1's second condition) followed by each field ("" the kind).
 const DP_CONDITION_FIELDS = ["", "Fund", "Days", "Day", "Side", "Level", "Rsi", "Weekday", "Month"];
-// A state's settings: its slot ("s1") followed by each field; the first condition is always there, the others added.
-const DP_STATE_FIELDS = ["On", "Hide", "fund"].concat(...DP_CONDITIONS.map(j => (j > 1 ? ["c" + j + "On"] : []).concat(DP_CONDITION_FIELDS.map(f => "c" + j + f))));
-// A condition: its kind, then what that kind reads. `lead` opens its sentence ("If", "Else if", "and").
-const dpCondition = (c, lead, when, kind, extra = {}) => {
+// A state's settings: its slot ("s1") followed by each field; the first condition is always there, the others added,
+// each with its joiner.
+const DP_ADDED_FIELDS = ["On", "Join"];
+const DP_STATE_FIELDS = ["On", "Hide", "fund"].concat(...DP_CONDITIONS.map(j => (j > 1 ? DP_ADDED_FIELDS : []).concat(DP_CONDITION_FIELDS).map(f => "c" + j + f)));
+// A condition: its kind, then what that kind reads. The first opens with `lead` ("If", "Else if"); an added one with
+// its joiner, "and" or "or", on a line of its own.
+const dpCondition = (c, lead, when, kind) => {
   const of = (kinds) => ({ when: { ...when, [c]: kinds } });
-  return [
-    btParam(c, "Condition", "", lead + " {}", kind, DP_KINDS, { when, ...extra }),
+  return [].concat(lead ? [] : [btParam(c + "Join", "And or or", "and: this one must hold too.\nor: it starts another group; the state holds when any group does.", "{}", "and", DP_JOINS, { when, newLine: true })], [
+    btParam(c, "Condition", "", (lead ? lead + " " : "") + "{}", kind, DP_KINDS, { when }),
     btParam(c + "Fund", "Fund read", "", "of {}", "qqq", BT_FUND_OPTIONS, of(DP_ON_FUND)),
     btParam(c + "Days", "Over (days)", "", "over {} days", kind === "median" ? 200 : 14, BT_DAYS, of(DP_OVER_DAYS)),
     btParam(c + "Day", "Which day", "", "{}", 0, DP_MOVE_DAYS, of(["move"])),
@@ -9061,10 +9066,10 @@ const dpCondition = (c, lead, when, kind, extra = {}) => {
     btParam(c + "Level", "Level (%)", "", "{}.", 0, BT_LINE_LEVELS, { unit: "%", ...of(DP_IN_PERCENT) }),
     btParam(c + "Rsi", "RSI level", "", "{}.", 30, btSteps(1, 99, 1), of(["rsi"])),
     btParam(c + "Weekday", "Weekday", "", "is {}.", "1", DP_WEEKDAYS, of(["weekday"])),
-    btParam(c + "Month", "Day of the month", "", "is in the {}.", 3, DP_MONTH_SPANS, of(["month"]))];
+    btParam(c + "Month", "Day of the month", "", "is in the {}.", 3, DP_MONTH_SPANS, of(["month"]))]);
 };
 // A state: its section (its strip colour, its closes and trades, the eye and ×), its conditions, each after the first
-// with a ×, "+ and" after the last, the fund it holds, and the button that adds the next state.
+// with a ×, "+ and" and "+ or" after the last, the fund it holds, and the button that adds the next state.
 const dpState = (k) => {
   const s = "s" + k, on = { [s + "On"]: [true] }, slot = (j) => s + "c" + j, added = (j) => (j === 1 ? on : { ...on, [slot(j) + "On"]: [true] });
   return [
@@ -9075,9 +9080,10 @@ const dpState = (k) => {
     btParam(s + "Hide", "State " + k + " switched off", "", "{}", false, DP_YES_NO, { control: "none", fit: false }),
     ...[].concat(...DP_CONDITIONS.map(j => [].concat(
       j > 1 ? [btParam(slot(j) + "On", "State " + k + " condition " + j + " added", "", "{}", false, DP_YES_NO, { control: "none", fit: false })] : [],
-      dpCondition(slot(j), j > 1 ? "and" : k === 1 ? "If" : "Else if", added(j), j > 1 ? "move" : "median", j > 1 ? { newLine: true } : {}),
-      j > 1 ? [btButton({ button: "×", title: "Remove this condition", shift: { slots: DP_CONDITIONS.filter(i => i >= j).map(slot), fields: ["On"].concat(DP_CONDITION_FIELDS) }, when: added(j), ph: "market-state-condition-remove" })] : [],
-      j < DP_CONDITIONS.length ? [btButton({ button: "+ and", title: "Add a condition", set: { [slot(j + 1) + "On"]: true }, when: { ...added(j), [slot(j + 1) + "On"]: [false] }, ph: "market-state-and" })] : []))),
+      dpCondition(slot(j), j > 1 ? "" : k === 1 ? "If" : "Else if", added(j), j > 1 ? "move" : "median"),
+      j > 1 ? [btButton({ button: "×", title: "Remove this condition", shift: { slots: DP_CONDITIONS.filter(i => i >= j).map(slot), fields: DP_ADDED_FIELDS.concat(DP_CONDITION_FIELDS) }, when: added(j), ph: "market-state-condition-remove" })] : [],
+      j < DP_CONDITIONS.length ? ["and", "or"].map(join => btButton({ button: "+ " + join, title: join === "and" ? "Add a condition that must hold too" : "Add a condition that starts another group",
+        set: { [slot(j + 1) + "On"]: true, [slot(j + 1) + "Join"]: join }, when: { ...added(j), [slot(j + 1) + "On"]: [false] }, ph: "market-state-" + join })) : []))),
     btParam(s + "fund", "Fund held", "What this state holds at the closes its conditions hold.", "Then hold {}.", "tqqq", BT_OUT_OPTIONS, { when: on, newLine: true }),
     ...(k < DP_STATES.length ? [btButton({ button: "+ state", title: "Add a state", set: { ["s" + (k + 1) + "On"]: true }, when: { ...on, ["s" + (k + 1) + "On"]: [false] }, newLine: true, ph: "market-state-add" })] : [])];
 };
@@ -9085,7 +9091,7 @@ CODE[145] = bareStrategy({
   name: BT + "Day pattern",
   fund: true, fundCash: true,
   params: [
-    btSection("Market states", "Each close is in one state: the first whose conditions all hold, State 1 first; when none holds, Otherwise.\nA condition: a fund's price against its median or average line, its RSI or its return over some days, or one day's move, under or over a level; the weekday; the place in the month.\nBeside each state: its closes and trades from Entry; its colour marks it on the strip under the main chart.\nThe eye switches a state off and keeps its settings; × removes it."),
+    btSection("Market states", "Each close is in one state: the first whose conditions hold, State 1 first; when none holds, Otherwise.\nConditions joined by and must all hold; or starts another group, and a state holds when any of its groups does: A and B or C is (A and B) or C.\nA condition: a fund's price against its median or average line, its RSI or its return over some days, or one day's move, under or over a level; the weekday; the place in the month.\nBeside each state: its closes and trades from Entry; its colour marks it on the strip under the main chart.\nThe eye switches a state off and keeps its settings; × removes it."),
     btButton({ button: "+ state", title: "Add a state", set: { s1On: true }, when: { s1On: [false] }, ph: "market-state-add" }),
     ...[].concat(...DP_STATES.map(dpState)),
     btSection("Otherwise", "When no state's conditions hold.", { s1On: [true] }, { mark: 0, note: "state0" }),
@@ -9149,11 +9155,16 @@ ${BT_LINE_SNIPPET}
     // The states added, in order: their conditions, the fund each holds, and whether its eye has it switched off.
     const STATES = [1, 2, 3, 4].filter(k => p["s" + k + "On"] === true).map((k) => {
       const head = "State " + k, HELD = p["s" + k + "fund"] || "tqqq";
-      const conditions = [1, 2, 3, 4, 5, 6, 7, 8].filter(j => j === 1 || p["s" + k + "c" + j + "On"] === true)
-        .map(j => Object.assign(conditionOf("s" + k + "c" + j, head + " · condition " + j), { id: "s" + k + "c" + j }));
+      const conditions = [1, 2, 3, 4, 5, 6, 7, 8].filter(j => j === 1 || p["s" + k + "c" + j + "On"] === true).map((j) => {
+        const id = "s" + k + "c" + j, join = j === 1 ? "and" : p[id + "Join"];
+        if (join !== "and" && join !== "or") throw new Error(head + " · condition " + j + " · And or or: no such choice, " + join);
+        return Object.assign(conditionOf(id, head + " · condition " + j), { id, join });
+      });
+      // "and" binds first: each "or" starts a group, and the state holds where every condition of some group does.
+      const groups = conditions.reduce((list, cond) => { if (cond.join === "or") list.push([cond]); else list[list.length - 1].push(cond); return list; }, [[]]);
       if (HELD !== "cash" && !data[HELD]) throw new Error(head + " · Fund held: no prices for " + HELD.toUpperCase() + " (data." + HELD + ")");
-      return { k, conditions, off: p["s" + k + "Hide"] === true, holdsAt: (i) => conditions.every(cond => cond.holdsAt(i)),
-        words: conditions.map(cond => cond.words).join(" and "), HELD };
+      return { k, conditions, off: p["s" + k + "Hide"] === true, holdsAt: (i) => groups.some(group => group.every(cond => cond.holdsAt(i))),
+        words: conditions.map((cond, x) => (x ? cond.join + " " : "") + cond.words).join(" "), HELD };
     });
     const ANY_STATE = STATES.length > 0, ACTING = STATES.filter(st => !st.off);
     const READINGS = [].concat(...STATES.map(st => st.conditions.filter(cond => cond.reading).map(cond => Object.assign({ k: st.k }, cond))));
