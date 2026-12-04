@@ -911,6 +911,19 @@
   .sl-mix-day { position: relative; top: 0.25em; margin-left: 3px; font-size: calc(9px * var(--ui-scale)); white-space: nowrap; }
   .sl-mix-fund .sl-mix-day { margin-left: -2px; }
   .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
+  /* The flag after the label (js/strategy-library.js slMixFlagHtml): the blend's change at the coming close and new
+     settings in amber, a change already made grey, the next change ahead in the accent. It opens the ⓘ's card. */
+  .sl-mix-flag {
+    font-size: calc(11px * var(--ui-scale));
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: default;
+    outline: none;
+    color: var(--accent-text);
+  }
+  .sl-mix-flag.is-now { color: var(--orange-text); }
+  .sl-mix-flag.is-done { color: var(--text-muted); }
+  .sl-mix-flag:focus-visible { text-decoration: underline; }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
   /* The mix's ⓘ card (js/strategy-library.js slOpenMixCard): two short lines, the funds, then a table of the
      strategies in the mix. Placed by the script (position: fixed); taller than the room it has, it scrolls. */
@@ -935,6 +948,15 @@
   .sl-mix-card p { margin: 0 0 6px; max-width: 62ch; }
   .sl-mix-card-note { color: var(--text-muted); }
   .sl-mix-card-rule { padding-left: 8px; border-left: 2px solid var(--accent); }   /* the ranking rule, the card's one line to read */
+  /* What changes, why and when (js/strategy-library.js slChangesHtml): at the latest close, at the closes ahead, and
+     through new settings, before the rule. */
+  .sl-mix-changes { margin: 0 0 8px; }
+  .sl-mix-changes p.sl-mix-change-head { margin: 0 0 2px; font-weight: 600; }
+  .sl-mix-changes p.sl-mix-change-head.is-settings { font-weight: 400; color: var(--orange-text); }
+  .sl-mix-changes ul { margin: 0 0 6px; padding-left: 16px; max-width: 62ch; }
+  .sl-mix-changes li { margin: 0 0 2px; }
+  .sl-mix-changes li ul { margin: 2px 0 4px; }
+  .sl-mix-since { margin-left: 5px; font-size: calc(10px * var(--ui-scale)); color: var(--text-muted); white-space: nowrap; }
   .sl-mix-card-funds { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 10px; font-size: calc(12.5px * var(--ui-scale)); }
   .sl-mix-card-funds b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
   .sl-mix-card-table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }

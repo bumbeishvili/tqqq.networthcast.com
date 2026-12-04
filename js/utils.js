@@ -81,6 +81,8 @@ function qLabel(dateStr) {
 // in late September). Works the same way for weekly/monthly/yearly: end
 // of one period → "first day of the next".
 const _LOG_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+// A moment as the header's data time says it, in the viewer's zone: "30 Nov, 17:31".
+const localDayTime = (d) => `${d.getDate()} ${_LOG_MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 // The key that turns a wheel into a zoom and a drag into a pan on the charts
 // (js/signal-chart.js, js/chart.js): ⌘ on a Mac, Ctrl elsewhere. A trackpad

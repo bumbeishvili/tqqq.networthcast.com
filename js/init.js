@@ -66,13 +66,12 @@ window.addEventListener('storage', slStarsChangedElsewhere);
     const wrap = document.getElementById('data-through');
     const el = document.getElementById('data-fetched-at');
     if (!wrap || !el) return;
-    const pad2 = (n) => n < 10 ? '0' + n : '' + n;
     // The time alone, in the viewer's zone: "Data 30 Nov, 17:31". The words
     // "last fetched" and the session after it ("(pre-market)", "(live)") went at
     // the user's word (2026-11-30, "remove these two"); the header's live dot
     // beside the strategy blend names the session (js/strategy-library.js
     // slUpdateLive).
-    el.textContent = d.getDate() + ' ' + _LOG_MONTHS[d.getMonth()] + ', ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    el.textContent = localDayTime(d);
     wrap.removeAttribute('hidden');
   };
   // The live state the header and the signal chart's price lines read: the
