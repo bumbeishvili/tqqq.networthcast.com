@@ -9993,6 +9993,18 @@ const TEST_721_PICKS = {
   162: { rsiDays: 25, oh: 80, cool: 26, park: "soxs" },
   // 29.5% (27.7%), 36.5% (73.3%): QQQ's MACD (10, 13, 23) (4, 40, 14), GLD (BRKB) otherwise.
   163: { fastDays: 10, slowDays: 13, signalDays: 23, park: "gld" },
+  // "set these defaults", 5 December 2026.
+  // 59.2% (37.4%), 51.3% (73.1%): TQQQ (SQQQ) while SOXX's (BRKB's) return over 160 days (38) is above -1% (5.9%) plus
+  // the Fed rate over those days (not added), GLD (TQQQ) while out, a switch over two days as before.
+  164: { fund: "tqqq", signal: "soxx", lookback: 160, level: -1, hurdle: true, park: "gld", splitDays: true },
+  // 87.5% (57.4%), 54.8% (98.4%): TQQQ's (SOXX's) close against 11 (2) past closes from 42 (294) to 440 trading days
+  // back, more than 26% (21.2%) above; SOXS (TQQQ) for each one beaten, TQQQ (SQQQ) when above only some, SOXL when above
+  // none for up to 2 closes after each switch into it (as long as the rule says so), then cash; checked at each week's
+  // last close (every close); a switch over two days (one close). The map was at 94% when the user picked.
+  165: { signal: "tqqq", count: 11, shortest: 42, longest: 440, level: 26, fund: "soxs", park: "soxl", parkCloses: 2, mixed: "tqqq", when: "week", splitDays: true },
+  // 60.8% (56.6%), 49.6% (96.0%): TQQQ (SOXS) while SOXX's (BRKB's) steadiness over 48 days (50) is above -1.3 (3.2),
+  // the whole gain as before, PSQ (SOXL) while out, a switch over two days (one close).
+  166: { fund: "tqqq", signal: "soxx", window: 48, level: -1.3, lessCash: false, park: "psq", splitDays: true },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
