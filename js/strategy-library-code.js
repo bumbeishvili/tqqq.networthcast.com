@@ -9957,6 +9957,23 @@ const TEST_721_PICKS = {
   150: { target: 29 },
   // 36.6% (55.5%), 62.7% (95.1%): SOXX (TQQQ) as the main fund, overextended 12% (54%) above its 70-day (240) median.
   151: { asset: "soxx", threshold: 12, window: 70 },
+  // "set this as default", the same day (the maps' first lines were cut off in the screenshot; these are their terms here).
+  // 34.1% (24.4%), 60.5% (56.0%): April (July) to August (July).
+  152: { startMonth: 4, endMonth: 8 },
+  // At 0.02%, as that map ran: 44.9% (26.1%), 60.9% (65.4%): above the highest close of 15 days (19), a stop 8.5 (4)
+  // average moves over 80 days (5).
+  153: { entryDays: 15, atrMult: 8.5, atrDays: 80 },
+  // 39.9% (38.3%), 55.9% (71.7%): a Friday close under the prior close, selling over it (the prior day's low, over its high).
+  154: { tmLevels: "close" },
+  // "set these new ones as default", the same day.
+  // 51.1% (25.5%), 69.9% (95.7%): out while the NFCI is above 0.412 (-0.76), into GLD (SPXL). The NFCI has not been
+  // above 0.412 since 2010: from then on it holds TQQQ.
+  155: { nfciVeto: 0.412, park: "gld" },
+  // 33.4% (27.3%), 36.2% (70.7%): the 10th (6th) to last trading day, 10% (5%) to 41.5% (68%) under the 1-year high,
+  // out at the next month's 4th (3rd) trading day, GLD (SOXX) between, a switch at one close (two days).
+  156: { dipDay: 10, dipUnder: 10, dipUnderMax: 41.5, dipSellDay: 4, park: "gld", splitDays: false },
+  // 52.3% (45.1%), 88.0% (90.1%): out for a day after a rise of 8.2% (5%) or more.
+  157: { bigRise: 8.2 },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
