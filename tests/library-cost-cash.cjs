@@ -54,7 +54,9 @@ const copiesOfThem = T721.copies.map(([o], k) => [o, T721.first + k]).filter(([o
 ck('withCostAndCash gave them to the 18 entries written without, and to their 7-21 test copies', originals.length === 18 && copies.join() === copiesOfThem.join(), added.join(', '));
 for (const n of added) {
   const was = strategy(COST_CASH_BASE[n]), now = strategyOf(n), free = { tradeCost: 0, cashRate: 0 }, d = defaultsOf(now);
-  ck(`#${n} defaults: 4% interest, 0.02% cost`, d.cashRate === 4 && d.tradeCost === 0.02, `${d.cashRate}%, ${d.tradeCost}%`);
+  // A 7-21 copy not yet fitted trades at its own cost until it is (T721.cost).
+  const cost = originalOf(n) !== null && !T721.picks[n] ? T721.cost : 0.02;
+  ck(`#${n} defaults: 4% interest, ${cost}% cost`, d.cashRate === 4 && d.tradeCost === cost, `${d.cashRate}%, ${d.tradeCost}%`);
   ck(`#${n} at cost 0 and no interest trades as before: lump sum`, sameRows(run(now, free), run(was)));
   ck(`#${n} at cost 0 and no interest trades as before: contributions and a withdrawal`, sameRows(run(now, free, withMoney), run(was, {}, withMoney)));
   const log = run(now);

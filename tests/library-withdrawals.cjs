@@ -172,13 +172,15 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
   // Momentum turning points (2026-12-03), is on the mixed-fund books.
   // The 7-21 test copies (4 December 2026) of any of these carry the same code.
   const AFTER = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132, 133, 139], T721 = CODE.TEST_721;
+  // A 7-21 copy not yet fitted gets its own cost after withCostAndCash (T721.withCost).
+  const costed = (n, code) => (n >= T721.first && n < T721.first + T721.copies.length && !T721.picks[n] ? T721.withCost(code) : code);
   const ADDED_AFTER_RULE = AFTER.concat(T721.copies.map(([o], k) => [o, T721.first + k]).filter(([o]) => AFTER.includes(o)).map(([, n]) => n));
   strategyIds.filter(n => !ADDED_AFTER_RULE.includes(n)).forEach(n => {
     const lib = COST_CASH_BASE[n] || CODE[n];
     const preRule = lib.replace(WITHDRAWAL_BLOCK, '');
     ck(`#${n} the library text contains the withdrawal block once`, preRule !== lib && !WITHDRAWAL_BLOCK.test(preRule));
     ck(`#${n} a pre-rule copy upgrades to exactly the library text (before the cost, and with it the entry as it is)`,
-      upgradeWithdrawalHandling(preRule) === lib && (!COST_CASH_BASE[n] || withCostAndCash(lib, '#' + n) === CODE[n]));
+      upgradeWithdrawalHandling(preRule) === lib && (!COST_CASH_BASE[n] || costed(n, withCostAndCash(lib, '#' + n)) === CODE[n]));
     ck(`#${n} current text is left alone`, upgradeWithdrawalHandling(CODE[n]) === CODE[n] && upgradeWithdrawalHandling(lib) === lib);
     ck(`#${n} re-wrapping moves the money line across several lines`, !rewrapped(preRule).includes('cash += amt; contributed = amt;'));
     const reflowed = upgradeWithdrawalHandling(rewrapped(preRule));

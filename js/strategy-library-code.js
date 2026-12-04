@@ -3969,8 +3969,9 @@ function editSetting(t, id, who, edit) {
   const next = t.indexOf('{ id: "', at + 1), end = next < 0 ? t.length : next;   // this setting's text runs to the next one's
   return t.slice(0, at) + edit(t.slice(at, end)) + t.slice(end);
 }
+// spec.name renames it; without one it keeps its name.
 function withDefaults(base, spec) {
-  let t = base.replace(/^(\s*name:\s*)"[^"]+"/m, (m, pre) => `${pre}"${spec.name}"`);
+  let t = spec.name ? base.replace(/^(\s*name:\s*)"[^"]+"/m, (m, pre) => `${pre}"${spec.name}"`) : base;
   for (const [id, value] of Object.entries(spec.defaults)) {
     t = editSetting(t, id, `withDefaults(${spec.name})`, (entry) => {
       const m = /, default: ([^,}]+)/.exec(entry);
@@ -9935,7 +9936,28 @@ ${END_ROW_ACTION}
 // better edges than 10-25") =====
 // Each Bare entry the library showed that day, its code and settings as they stood, under a number of its own from
 // TEST_721_FIRST in this order, named TEST_721_PREFIX and the rest of its name. [original's number, the rest].
-const TEST_721_FIRST = 146, TEST_721_PREFIX = "7-21 test bare - ";
+// Until fitted a copy trades at TEST_721_COST (the user, the same day: "can you set 0.1% for transaction cost for each
+// of them by defaylt and when I fit/optimize you can set 0.02 as well as remvoe test from their name"). A fitted one
+// (TEST_721_PICKS: the user's pick on its map of Q1 2007 to Q4 2021, $100K once, at 0.1% a trade) takes those settings,
+// the library's 0.02% and the name TEST_721_FITTED_PREFIX and the rest.
+const TEST_721_FIRST = 146, TEST_721_PREFIX = "7-21 test bare - ", TEST_721_FITTED_PREFIX = "7-21 bare - ", TEST_721_COST = 0.1;
+const TEST_721_PICKS = {
+  // "set this three as default", 4 December 2026. Each map's numbers at 0.1%, the copy's before in brackets:
+  // 33.3% a year (32.1%), max drawdown 28.6% (96.4%): 81 trading days (250), TQQQ when SPY did better (BRKB), QQQ when
+  // QQQ did (TQQQ), cash when the better one earned less than cash (SOXL).
+  146: { lookback: 81, spFund: "tqqq", nqFund: "qqq", park: "cash" },
+  // 42.6% (45.6%), 45.2% (54.9%): SPY (SOXX) against its 199-day (276) median (moving average).
+  147: { signal: "spy", window: 199, stat: "median" },
+  // 18.1% (18.7%), 44.7% (47.8%): a trailing stop 11.5% (15%) under TQQQ's high since the buy.
+  148: { trail: 11.5 },
+  // "set these three as defaults", the same day.
+  // 44.1% (38.7%), 69.9% (69.9%): QQQ's 98-day (73) and 396-day (335) averages (medians).
+  149: { fast: 98, slow: 396, stat: "sma" },
+  // 28.6% (37.4%), 53.6% (74.5%): sized to swing about 29% (47.5%) a year.
+  150: { target: 29 },
+  // 36.6% (55.5%), 62.7% (95.1%): SOXX (TQQQ) as the main fund, overextended 12% (54%) above its 70-day (240) median.
+  151: { asset: "soxx", threshold: 12, window: 70 },
+};
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
   [20, "Volatility targeting"], [26, "Overextension"], [55, "Seasonal"], [56, "Donchian breakout"],
@@ -9953,10 +9975,15 @@ const TEST_721_COPIES = [
   [140, "Market turbulence"], [141, "Two-state regime"], [142, "Correlation surprise"], [143, "Bubble run-up"],
   [144, "Volatility follow or fade"], [145, "Day pattern"]];
 TEST_721_COPIES.forEach(([original, rest], k) => {
+  const n = TEST_721_FIRST + k, pick = TEST_721_PICKS[n];
   if (!CODE[original]) throw new Error("7-21 test copies: #" + original + " has no code");
-  if (CODE[TEST_721_FIRST + k]) throw new Error("7-21 test copies: #" + (TEST_721_FIRST + k) + " is taken");
-  CODE[TEST_721_FIRST + k] = withDefaults(CODE[original], { name: TEST_721_PREFIX + rest, defaults: {} });
+  if (CODE[n]) throw new Error("7-21 test copies: #" + n + " is taken");
+  CODE[n] = withDefaults(CODE[original], { name: (pick ? TEST_721_FITTED_PREFIX : TEST_721_PREFIX) + rest, defaults: pick || {} });
 });
+if (Object.keys(TEST_721_PICKS).some(n => !(n - TEST_721_FIRST >= 0 && n - TEST_721_FIRST < TEST_721_COPIES.length))) throw new Error("7-21 test copies: a pick for a number that is no copy");
+// The cost of the ones not fitted, once every entry has its cost setting (withCostAndCash below gives it to the
+// entries written without).
+const test721Cost = (code) => withDefaults(code, { defaults: { tradeCost: TEST_721_COST } });
 
 // Each entry's text before it, for the tests: a saved copy older than the cost has this text, and at a cost of 0
 // and no interest the entry must trade as it does.
@@ -9966,11 +9993,12 @@ for (const n of Object.keys(CODE)) {
   COST_CASH_BASE[n] = CODE[n];
   CODE[n] = withCostAndCash(CODE[n], "#" + n);
 }
+TEST_721_COPIES.forEach((copy, k) => { const n = TEST_721_FIRST + k; if (!TEST_721_PICKS[n]) CODE[n] = test721Cost(CODE[n]); });
 
 // Browser global + Node export.
 if (typeof window !== 'undefined') {
   window.STRATEGY_CODE = CODE;
-  window.STRATEGY_CODE_COPIES = { first: TEST_721_FIRST, prefix: TEST_721_PREFIX, copies: TEST_721_COPIES };   // the 7-21 test copies' cards (js/strategy-library.js)
+  window.STRATEGY_CODE_COPIES = { first: TEST_721_FIRST, prefix: TEST_721_PREFIX, fittedPrefix: TEST_721_FITTED_PREFIX, copies: TEST_721_COPIES, fitted: Object.keys(TEST_721_PICKS).map(Number), cost: TEST_721_COST };   // the 7-21 copies' cards (js/strategy-library.js)
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = CODE;
@@ -9978,7 +10006,7 @@ if (typeof module !== 'undefined' && module.exports) {
   Object.defineProperty(module.exports, 'upgradeWithdrawalHandling', { value: upgradeWithdrawalHandling });
   Object.defineProperty(module.exports, 'withCostAndCash', { value: withCostAndCash });
   Object.defineProperty(module.exports, 'COST_CASH_BASE', { value: COST_CASH_BASE });
-  Object.defineProperty(module.exports, 'TEST_721', { value: { first: TEST_721_FIRST, prefix: TEST_721_PREFIX, copies: TEST_721_COPIES } });
+  Object.defineProperty(module.exports, 'TEST_721', { value: { first: TEST_721_FIRST, prefix: TEST_721_PREFIX, fittedPrefix: TEST_721_FITTED_PREFIX, copies: TEST_721_COPIES, picks: TEST_721_PICKS, cost: TEST_721_COST, withCost: test721Cost } });
   Object.defineProperty(module.exports, 'LATE_WEEK_OVER_BASE', { value: LATE_WEEK_OVER_BASE });
   Object.defineProperty(module.exports, 'MIN_LATE_WEEK_BASE', { value: MIN_LATE_WEEK_BASE });
   Object.defineProperty(module.exports, 'NFCI_VETO_BASE', { value: NFCI_VETO_BASE });

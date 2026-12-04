@@ -73,9 +73,12 @@ function rememberSavedBase(list) {
 function mergeSavedConfigs(mine, theirs) {
   const base = _savedBase.texts, mineIds = new Set(mine.map(c => c.id)), theirsById = new Map(theirs.map(c => [c.id, c]));
   const kept = mine.flatMap((cfg) => {
-    if (base.get(cfg.id) !== savedConfigText(cfg)) return [cfg];   // changed or added here
+    const text = savedConfigText(cfg);
+    if (base.get(cfg.id) !== text) return [cfg];   // changed or added here
     const stored = theirsById.get(cfg.id);
-    return stored ? [stored] : [];                                  // unchanged here: the store's, or deleted elsewhere
+    // Unchanged here: the store's, when another window changed it (the same as here: this window's own object, so a
+    // save swaps nothing that something still holds, as an open map's Use did: 4 December 2026); or deleted elsewhere.
+    return stored ? [savedConfigText(stored) === text ? cfg : stored] : [];
   });
   const merged = kept.concat(theirs.filter(c => !mineIds.has(c.id) && !base.has(c.id)));
   const movedHere = mine.map(c => c.id).filter(id => base.has(id)).join() !== _savedBase.ids.filter(id => mineIds.has(id)).join();
@@ -4679,9 +4682,12 @@ function customFitJob(cfg, ctx, free) {
     space: params.map(sp => ({ ...customSettingSpace(schema, sp), label: fitLabel(schema, sp),
       between: v => fitBetween(sp, v), text: v => customOptionLabel(sp, v), number: numberOf(sp) })),
     cagrOf: f => cfgMoneyWeightedCAGR(ctx, f),
+    // On the strategy as the page has it now: another window's change swaps its object while a search or a map is open.
     apply: (values, changed) => {
-      cfg.params = cfg.params || {};
-      changed.forEach(s => { cfg.params[s.id] = values[s.id]; });
+      const now = savedConfigs.find(c => c.id === cfg.id);
+      if (!now) throw new Error('Fit: the strategy ' + cfg.name + ' is no longer saved');
+      now.params = now.params || {};
+      changed.forEach(s => { now.params[s.id] = values[s.id]; });
       persistSavedConfigs();
     },
     start: () => {
