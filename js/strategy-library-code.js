@@ -9984,6 +9984,15 @@ const TEST_721_PICKS = {
   // 50.8% (50.6%), 42.8% (96.3%): 400 trading days (252), ±34 (51), the floor at 29% (5%), back within 20 days at 0 (2)
   // points over it for 1 close (4), back at -70% (-66%) for 6 closes (4), GLD (SOXL), a switch at one close (two days).
   160: { lookbackDays: 400, startAvgDays: 34, floorLead: 29, floorBackOver: 0, floorBackCloses: 1, reentryLead: -70, reentryCloses: 6, park: "gld", splitDays: false },
+  // "st these defaults", the same day.
+  // 32.7% (42.1%), 53.1% (95.1%): 1,008 trading days (260), the deep buy at a -85% (-26.5%) lead, out at 52% (76%), QQQ
+  // (SQQQ) between, a switch over two days (one close).
+  161: { lookbackDays: 1008, deepLead: -85, reentryLead: 52, park: "qqq", splitDays: true },
+  // 58.9% (39.0%), 72.3% (95.1%): QQQ's RSI over 25 days (6), out at 80 (92), back under 26 (23), SOXS (QQQ). The map: a
+  // setting 10% off at worst -62.9% a year, a 100% drawdown. From 2010 that RSI has not reached 80: it holds TQQQ.
+  162: { rsiDays: 25, oh: 80, cool: 26, park: "soxs" },
+  // 29.5% (27.7%), 36.5% (73.3%): QQQ's MACD (10, 13, 23) (4, 40, 14), GLD (BRKB) otherwise.
+  163: { fastDays: 10, slowDays: 13, signalDays: 23, park: "gld" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
