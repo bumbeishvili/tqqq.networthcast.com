@@ -648,13 +648,14 @@ const BARE_TEST_SWITCH = 'A switch between two funds sells at one close and buys
 // `intro` in place of `row` and `evidence`: a rule from this library's own studies (#115 on), not from the sheet.
 // `hidden`: off the catalog, kept in the list so saved copies and share links still resolve.
 // `through`: the last day of the 2026 figure, 27 November unless the card says otherwise.
-// `pickPrefix`: what the name starts with once fitted, "Bare " unless the block gives another (#135-#144: "Bare - ").
-const bareTestCard = ({ n, name, was, rules, settings, row, evidence, intro, numbers: [cagr, dd, trades, held, y2026], source, pick, hidden, through = '27 November', pickPrefix = 'Bare ' }) => {
+// `pickPrefix`: what the name starts with once fitted, "Bare " unless the block gives another (#135-#145: "Bare - ").
+// `switchNote`: how a switch between two funds is made at the defaults, the two-day switch unless the card says otherwise.
+const bareTestCard = ({ n, name, was, rules, settings, row, evidence, intro, numbers: [cagr, dd, trades, held, y2026], source, pick, hidden, through = '27 November', pickPrefix = 'Bare ', switchNote = BARE_TEST_SWITCH }) => {
   const formerly = [].concat(was || []);
   return {
   n, name: (pick ? pickPrefix : 'Bare test - ') + name, ...(pick ? { formerNames: ['Bare test - ' + (formerly[0] || name)].concat(formerly.map(w => pickPrefix + w)) } : {}), tag: 'bare', runnable: true,
   ...(hidden ? { hidden: true } : {}),
-  rules: (pick ? pick.rules : rules) + '\n\nAs settings: ' + settings + (pick ? '' : ' ' + BARE_TEST_SWITCH),
+  rules: (pick ? pick.rules : rules) + '\n\nAs settings: ' + settings + (pick ? '' : ' ' + switchNote),
   here: '—',
   reported: pick ? pick.reported : `${intro || `Bare test: row ${row} of the building-blocks sheet (28 November 2026), ${evidence} evidence there, at its textbook settings until you fit it on 2010–2025.`} Q1 2010 to Q4 2025, $100K once: ${cagr}% a year, max drawdown ${dd}%; ${held}, ${trades} trades. January to ${through} 2026: ${y2026}. ${source}`,
   };
@@ -981,6 +982,16 @@ STRATEGY_LIBRARY.push(...[
     pick: { rules: 'Holds TQQQ or SOXL by SPY’s day. When SPY’s 7-day swing is above its 90-day average: TQQQ after a down day, SOXL after an up day (fade). When below: TQQQ after an up day, SOXL after a down day (follow).\nChecked: daily; a flat day keeps what it held.\nSwitch: sell at one close, buy at the next.',
       reported: 'Since 3 December 2026 the defaults are your pick on the map of 2010–2025 fitted at a 0.1% trading cost and kept at 0.02% here, four settings moved (the paper’s in brackets): SPY’s day (QQQ’s), its 7-day swing (20) against its 90-day average (252), SOXL while out (cash). Your map at 0.1%: 50.8% a year, max drawdown 56.2% (6.2%, 70.9%); with one setting 10% off, at worst 24.7% and 77.8%. Q1 2010 to Q4 2025, $100K once: 72.4% a year, max drawdown 51.2%, 10 July to 5 August 2024 (17.2%, 64.4%); 2010–17 42.1% (1.8%), 2018–25 110.9% (35.0%); 2,674 trades (1,986), about 167 a year, so the cost moves it a lot: 72.4% at 0.02% a trade, 50.8% at 0.1%; TQQQ on 1,476 of 4,025 closes, SOXL on 1,212, cash on 1,337, the close between a sale and the next purchase. January to 3 December 2026: +144.0% (−14.8%), with a 60.4% fall. Before that, the paper’s settings: LeBaron (J. Business 1992). Daily index moves repeat when swings are low and reverse when they are high.' } },
 ].map(card => bareTestCard({ pickPrefix: BARE_RESEARCH_PICK_PREFIX, ...card })));
+// #145 "Bare test - Day pattern" (the user, 4 December 2026: "let's put following strategy in ... include off switches so
+// they can be taken off at will ... so I can check and fit to see if it has any edge"; the #145 section of
+// js/strategy-library-code.js). At starting settings until the user fits it; named "Bare - Day pattern" once fitted.
+STRATEGY_LIBRARY.push(bareTestCard({ n: 145, name: 'Day pattern', pickPrefix: BARE_RESEARCH_PICK_PREFIX, through: '3 December',
+  intro: 'Bare test (4 December 2026): your rule, each check with an off choice, at starting settings until you fit it on 2010–2025.',
+  numbers: [20.9, 36.7, 556, 'in TQQQ on 12% of closes, cash the rest', '+27.2%'],
+  rules: 'Holds cash, and TQQQ for one session after a TQQQ close that passes every check that is on.\nLine check: the close more than 5% under its 20-day median.\nDay moves: today down; the five closes before it off.\nDay of the month: off. Weekday: off.\nSell: at the next session’s close, unless that close passes too.\nSwitch: sell and buy at the same close.',
+  settings: 'the fund held, how many sessions (1 to 10), the fund the checks read; the line check (off, close over, close under), its level (−80% to +80%), its days (2 to 750) and median or average; the move of today and of each of the five closes before it (off, up, down, big up, small up, big down, small down) and the size of a big move (0.25% to 10%); the day of the month (off, the first or the last 1 to 15 trading days); the weekday (off, one of the five, or a set such as Thursday and Friday); the fund held between trades, one trade per day, cash interest and trading cost.',
+  switchNote: 'A switch between two funds is made at one close.',
+  source: 'With every check off it holds the fund on every close (TQQQ: 40.0% a year, max drawdown 81.7%). With three down days in a row and the rest off it is the textbook Down days in a row (19.9%, 34.9%).' }));
 // #111: Bare SOXL, out after SPY run-ups with only SOXL and cash (the user, 29 November 2026: "I want just cash and
 // soxl buy and out from the next day, no waiting ... create and I'll test"). Its code is #85's at other defaults.
 // Hidden at the user's word, 29 November 2026: "remove both of them from library now, keep old ones". Its code stays,

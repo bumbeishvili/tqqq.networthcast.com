@@ -7035,6 +7035,7 @@ function bareReading(spec) {
     fund: true,
     params: spec.params.join("\n"),
     park: spec.park || btParkOut(),
+    after: spec.after,
     splitDefault: spec.splitDefault,
     columns: `    { key: "reading", label: ${JSON.stringify(spec.column[0])}, tip: ${JSON.stringify(spec.column[1])} },`
       + (spec.levelColumn ? `\n    { key: "level", label: ${JSON.stringify(spec.levelColumn[0])}, tip: ${JSON.stringify(spec.levelColumn[1])} },` : ""),
@@ -7699,6 +7700,11 @@ ${BT_RETURN_SNIPPET}
 
 // #118 Down-trend late week (the weekday study of 23 November 2026): TQQQ, and cash for Thursday and Friday sessions when
 // TQQQ closed under its 50-day average the close before.
+// The signal's line over W closes, its median or its average (MEDIAN), for every row to the Exit: NaN until W closes exist.
+// Needs W, MEDIAN, S and rollingMedian in scope (#118, #145).
+const BT_LINE_SNIPPET = `    const line = new Float64Array(p.endIdx + 1).fill(NaN);
+    if (MEDIAN) line.set(rollingMedian(S, W, 0, p.endIdx));
+    else { let sum = 0, n = 0; for (let i = 0; i <= p.endIdx; i++) { if (S[i] > 0) { sum += S[i]; n++; } if (i - W >= 0 && S[i - W] > 0) { sum -= S[i - W]; n--; } if (i >= W - 1 && n === W) line[i] = sum / W; } }`;
 const BT_SESSION_SETS = [["45", "Thursday and Friday"], ["4", "Thursday"], ["5", "Friday"], ["345", "Wednesday to Friday"], ["451", "Thursday to Monday"], ["51", "Friday and Monday"],
   ["1", "Monday"], ["2", "Tuesday"], ["3", "Wednesday"], ["12345", "every weekday"]].map(([value, label]) => ({ value, label }));
 CODE[118] = bareReading({
@@ -7717,9 +7723,7 @@ ${BT_CALENDAR_SNIPPET}
     const W = Math.max(2, Math.round(+p.days) || 50), MEDIAN = p.stat === "median", STAT_NAME = MEDIAN ? "median" : "average";
     const SET = String(p.sessions).split("").map(Number);
     if (!SET.length || SET.some(d => !(d >= 1 && d <= 5))) throw new Error("Out on: no such choice, " + p.sessions);
-    const line = new Float64Array(p.endIdx + 1).fill(NaN);
-    if (MEDIAN) line.set(rollingMedian(S, W, 0, p.endIdx));
-    else { let sum = 0, n = 0; for (let i = 0; i <= p.endIdx; i++) { if (S[i] > 0) { sum += S[i]; n++; } if (i - W >= 0 && S[i - W] > 0) { sum -= S[i - W]; n--; } if (i >= W - 1 && n === W) line[i] = sum / W; } }
+${BT_LINE_SNIPPET}
     const readingAt = (i) => (line[i] > 0 && S[i] > 0 ? (S[i] / line[i] - 1) * 100 : null);
     const levelAt = (i) => 0;
     const inAt = new Uint8Array(p.endIdx + 1).fill(1);
@@ -7731,6 +7735,14 @@ ${BT_CALENDAR_SNIPPET}
 // #119 First trading day (the calendar study, 11 November 2026): cash, and TQQQ for the first session of each month.
 // The start day can count from the month's end (the last day, the 2nd to last ...), a turn-of-the-month window; a session's
 // place from the month's end counts the rows after it, and after the data's last row the month's remaining weekdays.
+// A session's place in its month, as source after BT_CALENDAR_SNIPPET (#119, #145).
+const BT_MONTH_PLACE_SNIPPET = `    // A session's place in its month from the start (1 = first) and from the end (-1 = last), for every row and the
+    // session after the last; past that the month's remaining weekdays stand in for its sessions.
+    const M = dates.length, fromStart = new Int32Array(M + 1), fromEnd = new Int32Array(M + 1);
+    for (let s = 0; s <= M; s++) fromStart[s] = s > 0 && sessionDate(s - 1).slice(0, 7) === sessionDate(s).slice(0, 7) ? fromStart[s - 1] + 1 : 1;
+    const weekdaysLeftAfter = (iso) => { const d = new Date(iso + "T12:00:00Z"), m = d.getUTCMonth(); let k = 0; for (;;) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCMonth() !== m) return k; if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) k++; } };
+    for (let s = M; s >= 0; s--) { const iso = sessionDate(s);
+      fromEnd[s] = s < M && sessionDate(s + 1).slice(0, 7) === iso.slice(0, 7) ? fromEnd[s + 1] - 1 : (s < M ? -1 : -1 - weekdaysLeftAfter(iso)); }`;
 const BT_MONTH_DAYS = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5].map(v => ({ value: v, label: v === -1 ? "last" : v < 0 ? ["", "", "2nd", "3rd", "4th", "5th"][-v] + " to last" : ["", "1st", "2nd", "3rd", "4th", "5th"][v] }));
 CODE[119] = bareReading({
   name: BT + "First trading day",
@@ -7745,13 +7757,7 @@ CODE[119] = bareReading({
     const LEN = Math.max(1, Math.round(+p.len) || 1), START = Math.round(+p.start);
     if (!(START >= 1 && START <= 5) && !(START <= -1 && START >= -5)) throw new Error("From the: no such choice, " + p.start);
     const START_NAME = ${JSON.stringify(Object.fromEntries(BT_MONTH_DAYS.map(o => [o.value, o.label])))}[START];
-    // A session's place in its month from the start (1 = first) and from the end (-1 = last), for every row and the
-    // session after the last; past that the month's remaining weekdays stand in for its sessions.
-    const M = dates.length, fromStart = new Int32Array(M + 1), fromEnd = new Int32Array(M + 1);
-    for (let s = 0; s <= M; s++) fromStart[s] = s > 0 && sessionDate(s - 1).slice(0, 7) === sessionDate(s).slice(0, 7) ? fromStart[s - 1] + 1 : 1;
-    const weekdaysLeftAfter = (iso) => { const d = new Date(iso + "T12:00:00Z"), m = d.getUTCMonth(); let k = 0; for (;;) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCMonth() !== m) return k; if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) k++; } };
-    for (let s = M; s >= 0; s--) { const iso = sessionDate(s);
-      fromEnd[s] = s < M && sessionDate(s + 1).slice(0, 7) === iso.slice(0, 7) ? fromEnd[s + 1] - 1 : (s < M ? -1 : -1 - weekdaysLeftAfter(iso)); }
+${BT_MONTH_PLACE_SNIPPET}
     const startsAt = (s) => (START > 0 ? fromStart[s] === START : fromEnd[s] === START);
     const readingAt = (i) => fromStart[i + 1];
     const levelAt = (i) => null;
@@ -9003,6 +9009,101 @@ ${BT_SUMS_SNIPPET}
 // ("set this as default"), four moved: SPY's day (QQQ's), its 7-day swing (20) against its 90-day average (252), SOXL
 // while out (cash). The map's measure: 50.8% a year, max drawdown 56.2% (6.2%, 70.9%).
 CODE[144] = withDefaults(CODE[144], { name: "Bare - Volatility follow or fade", defaults: { signal: "spy", volDays: 7, avgDays: 90, park: "soxl" } });
+
+// ===== #145 "Bare test - Day pattern" (the user, 4 December 2026: "Look for the past #X period of #fund, if #X days
+// #median/average is #more/less than #x percent and past day return was #big/small #positive/negative and the return of
+// day before was #big/small #positive/negative ... (should have past 5 days) and current date is #first part of
+// month/last part of month etc today is #day/fri,thur etc. And include off switches so they can be taken off at will ...
+// so I can check and fit to see if it has any edge"). Holds the fund for a number of sessions after a close of the signal
+// fund that passes every check that is on; the fund set between trades the rest of the time. Four checks, each with an
+// off choice and a section of its own: today's close against its median or average; the moves of today and the five
+// closes before it, each up, down, big or small; today's place in its month; today's weekday. "Today" is the close that
+// buys: every check is read there. With every check off it holds the fund on every close.
+const BT_LINE_SIDES = [{ value: "off", label: "off" }, { value: "over", label: "close over" }, { value: "under", label: "close under" }];
+const BT_LINE_LEVELS = btSweep(btSteps(-80, -32, 2), btSteps(-30, 30, 0.5), btSteps(32, 80, 2));
+const BT_DAY_MOVES = [["off", "off"], ["up", "up"], ["down", "down"], ["bigUp", "big up"], ["smallUp", "small up"], ["bigDown", "big down"], ["smallDown", "small down"]]
+  .map(([value, label]) => ({ value, label }));
+const BT_BIG_MOVES = btSweep(btSteps(0.25, 3, 0.25), btSteps(3.5, 10, 0.5));
+// Today and the five closes before it: each one's setting, its name, and how its sentence reads in the run of six.
+const BT_MOVE_SLOTS = [0, 1, 2, 3, 4, 5].map(k => ({ id: "move" + k, label: k === 0 ? "Today's move" : "Move " + k + (k === 1 ? " day" : " days") + " before",
+  words: k === 0 ? "today" : k === 1 ? "the day before" : k + " days before", text: k === 0 ? "Today {}," : k === 1 ? "then {}," : k === 5 ? "{}." : "{}," }));
+// Today's place in its month: the first or the last trading days, counted as the month's sessions (0: off).
+const BT_MONTH_SPANS = [{ value: 0, label: "off" }].concat(
+  btSteps(1, 15, 1).map(k => ({ value: k, label: k === 1 ? "first trading day" : "first " + k + " trading days" })),
+  btSteps(1, 15, 1).map(k => ({ value: -k, label: k === 1 ? "last trading day" : "last " + k + " trading days" })));
+const BT_CHECK_WEEKDAYS = [{ value: "off", label: "off" }].concat(BT_SESSION_SETS.filter(o => o.value !== "12345"));
+const BT_WHEN_LINE = { when: { lineRule: ["over", "under"] } };
+const btSection = (name, tip) => `    { section: ${JSON.stringify(name)}, tip: ${JSON.stringify(tip)} },`;
+CODE[145] = bareReading({
+  name: BT + "Day pattern",
+  params: [btFundParam("Hold {}"),
+    btChoice("hold", "For", "How many sessions the fund is held after the close that buys. Another such close in that time extends it.", "for {}", 1, BT_SESSIONS),
+    btSignalParam("after a {} close that passes every check that is on.", "tqqq", BT_FUND_OPTIONS, "The fund every check reads.")],
+  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"', splitDefault: false,
+  after: [
+    btSection("Line check", "Today's close against its median or average of the last days, in percent.\nExample: close under −5% against its 20-day median: more than 5% under it.\noff: not checked."),
+    btParam("lineRule", "Line check", "", "{}", "under", BT_LINE_SIDES),
+    btParam("lineLevel", "Line level (%)", "", "{} against its", -5, BT_LINE_LEVELS, { unit: "%", ...BT_WHEN_LINE }),
+    btParam("lineDays", "Line over (days)", "", "{}-day", 20, BT_DAYS, BT_WHEN_LINE),
+    btParam("stat", "Line", "", "{}.", "median", [{ value: "mean", label: "average" }, { value: "median", label: "median" }], BT_WHEN_LINE),
+    btSection("Day moves", "Each close's move from the close before.\nToday: the close that buys; then the five closes before it, the latest first.\nBig: a move of the size below or more; small: less.\noff: not checked."),
+    ...BT_MOVE_SLOTS.map(slot => btParam(slot.id, slot.label, "", slot.text, slot.id === "move0" ? "down" : "off", BT_DAY_MOVES)),
+    btNum("bigMove", "Big move from (%)", "", "Big: a move of {} or more.", 3, BT_BIG_MOVES, "%"),
+    btSection("Day of the month", "Where today falls in its month, in trading days.\noff: any day."),
+    btParam("monthDays", "Day of the month", "", "{}", 0, BT_MONTH_SPANS),
+    btSection("Weekday", "Today's weekday.\noff: any weekday."),
+    btParam("weekday", "Weekday", "", "{}", "off", BT_CHECK_WEEKDAYS)].join("\n"),
+  unit: "%", icon: "calendar",
+  panel: '"Day pattern, " + SIG_NAME', readLabel: 'SIG_NAME + " day move"',
+  column: ["Day move", "The signal fund's move at the close, in percent from the close before."],
+  lines: '(LINE_ON ? [{ key: "vsLine", label: LINE_LABEL, unit: "%", group: LINE_LABEL }, { key: "lineLevel", label: "Line level", unit: "%", group: LINE_LABEL }] : [])'
+    + '.concat(USES_BIG ? [{ key: "bigUp", label: "Big up from", unit: "%" }, { key: "bigDown", label: "Big down from", unit: "%" }] : [])',
+  row: `          ...(LINE_ON ? { vsLine: vsAt(i), lineLevel: LEVEL } : {}),
+          ...(USES_BIG ? { bigUp: BIG, bigDown: -BIG } : {}),`,
+  setup: `${bareFn(rollingMedian)}
+${BT_CALENDAR_SNIPPET}
+${BT_MONTH_PLACE_SNIPPET}
+    const HOLD = Math.max(1, Math.round(+p.hold) || 1);
+    // The line check: today's close against the signal's median or average of the last W closes, over or under LEVEL percent.
+    const LINE = p.lineRule, LINE_ON = LINE !== "off";
+    if (!["off", "over", "under"].includes(LINE)) throw new Error("Line check: no such choice, " + p.lineRule);
+    const W = Math.max(2, Math.round(+p.lineDays) || 20), MEDIAN = p.stat === "median", STAT_NAME = MEDIAN ? "median" : "average", LEVEL = +p.lineLevel || 0;
+    const LINE_LABEL = SIG_NAME + " vs its " + W + "-day " + STAT_NAME;
+${BT_LINE_SNIPPET}
+    const vsAt = (i) => (line[i] > 0 && S[i] > 0 ? (S[i] / line[i] - 1) * 100 : null);
+    const lineOk = (i) => { if (!LINE_ON) return true; const v = vsAt(i); return v !== null && (LINE === "over" ? v > LEVEL : v < LEVEL); };
+    // The day moves: today's and the five before it, each in percent from the close before; big is BIG or more either way.
+    const BIG = +p.bigMove || 0, SLOTS = ${JSON.stringify(BT_MOVE_SLOTS.map(({ id, label, words }) => ({ id, label, words })))};
+    const MOVES = SLOTS.map(slot => p[slot.id]);
+    const MOVE_TESTS = { up: (r) => r > 0, down: (r) => r < 0, bigUp: (r) => r >= BIG, smallUp: (r) => r > 0 && r < BIG, bigDown: (r) => r <= -BIG, smallDown: (r) => r < 0 && r > -BIG };
+    const badMove = MOVES.findIndex(m => m !== "off" && !MOVE_TESTS[m]);
+    if (badMove >= 0) throw new Error(SLOTS[badMove].label + ": no such choice, " + MOVES[badMove]);
+    const USES_BIG = MOVES.some(m => m !== "off" && m !== "up" && m !== "down");
+    const moveAt = (i) => (i > 0 && S[i] > 0 && S[i - 1] > 0 ? (S[i] / S[i - 1] - 1) * 100 : null);
+    const movesOk = (i) => MOVES.every((m, k) => { if (m === "off") return true; const r = i - k >= 0 ? moveAt(i - k) : null; return r !== null && MOVE_TESTS[m](r); });
+    // Today's place in its month: in its first MD trading days, or its last -MD (0: off).
+    const MD = Math.round(+p.monthDays) || 0, MONTH_NAME = ${JSON.stringify(Object.fromEntries(BT_MONTH_SPANS.map(o => [o.value, o.label])))}[MD];
+    if (!MONTH_NAME) throw new Error("Day of the month: no such choice, " + p.monthDays);
+    const monthOk = (i) => MD === 0 || (MD > 0 ? fromStart[i] <= MD : fromEnd[i] >= MD);
+    // Today's weekday: one of a set (1 Monday to 5 Friday), or off.
+    const WEEKDAY_NAME = ${JSON.stringify(Object.fromEntries(BT_CHECK_WEEKDAYS.map(o => [o.value, o.label])))}[String(p.weekday)];
+    if (!WEEKDAY_NAME) throw new Error("Weekday: no such choice, " + p.weekday);
+    const DAYS = String(p.weekday) === "off" ? null : String(p.weekday).split("").map(Number);
+    const weekdayOk = (i) => !DAYS || DAYS.includes(weekdayOf(dates[i]));
+    // A close that passes every check that is on buys; the fund is held for HOLD sessions from it.
+    const passAt = new Uint8Array(p.endIdx + 1), inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0; i <= p.endIdx; i++) passAt[i] = lineOk(i) && movesOk(i) && monthOk(i) && weekdayOk(i) ? 1 : 0;
+    for (let i = 0; i <= p.endIdx; i++) for (let k = 0; k < HOLD && i - k >= 0; k++) if (passAt[i - k]) { inAt[i] = 1; break; }
+    const readingAt = (i) => moveAt(i);
+    const levelAt = (i) => null;
+    // The checks that are on, in words, for the card's tip.
+    const MOVE_WORDS = { up: "up", down: "down", bigUp: "up " + BIG + "% or more", smallUp: "up less than " + BIG + "%", bigDown: "down " + BIG + "% or more", smallDown: "down less than " + BIG + "%" };
+    const moveList = MOVES.map((m, k) => (m === "off" ? null : SLOTS[k].words + " " + MOVE_WORDS[m])).filter(Boolean);
+    const CHECKS = [].concat(LINE_ON ? [SIG_NAME + " closes " + LINE + " " + pctText(LEVEL) + " against its " + W + "-day " + STAT_NAME] : [],
+      moveList.length ? [SIG_NAME + "'s moves: " + moveList.join(", ")] : [], MD ? ["in the month's " + MONTH_NAME] : [], DAYS ? ["on " + WEEKDAY_NAME] : []);`,
+  tip: '"Hold " + FUND_NAME + " for " + HOLD + (HOLD === 1 ? " session" : " sessions") + " after a close where " + (CHECKS.length ? CHECKS.join("; ") : "nothing is checked, so every close") + ".\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"a close passed every check within the last " + HOLD + (HOLD === 1 ? " session" : " sessions")', outNote: '"no close passed every check"',
+});
 
 // #108 and #109: Bare Distance from the high and Bare Four-way rotation at the user's picks on the map of Q1 1984 to Q4
 // 2025, each a strategy of its own (29 November 2026: "Put this as a new strategy and call it 84-25 bare distance from
