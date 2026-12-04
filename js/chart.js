@@ -161,7 +161,7 @@ function showSmaMarkerTooltip(m) {
   const lineTip = document.getElementById('custom-tooltip');
   if (lineTip) lineTip.style.display = 'none';
   const rect = chart.canvas.getBoundingClientRect();
-  tt.innerHTML = (m.kind === 'custom') ? customMarkerTooltipHtml(m) : smaMarkerTooltipHtml(m);
+  tt.innerHTML = m.kind === 'strip' ? m.html : (m.kind === 'custom') ? customMarkerTooltipHtml(m) : smaMarkerTooltipHtml(m);
   tt.style.display = 'block';
   // Position above the marker, clamped to the viewport.
   const tw = tt.offsetWidth || 180, th = tt.offsetHeight || 80;
@@ -185,6 +185,11 @@ function handleSmaMarkerHover(e) {
     const d = Math.hypot(mx - m.x, my - m.y);
     if (d < best) { best = d; hit = m; }
   }
+  // Off the markers, a piece of a code strategy's strip names its state (a few pixels' slack above and below).
+  if (!hit) {
+    const seg = _customStripSegs.find(s => mx >= s.x0 && mx <= s.x1 && my >= s.y0 - 4 && my <= s.y1 + 4);
+    if (seg) hit = { kind: 'strip', key: 'strip:' + seg.x0, x: mx, y: seg.y0, html: seg.html };
+  }
   const newKey = hit ? hit.key : null;
   if (newKey !== _smaHoverKey) {
     _smaHoverKey = newKey;
@@ -207,6 +212,48 @@ const ASSET_STROKE = {
   tqqq: '#0040ff', qqq: '#ff8c00', spy: '#a020f0', qld: '#00b3e6',
   sso: '#ff1493', spxl: '#6d4c2f', sqqq: '#000000', gld: '#a68f00', soxl: '#00998a', soxx: '#8079d0', soxs: '#1b2a6b', psq: '#480000', qid: '#740490', brkb: '#e090b8', cash: '#5a6472',
 };
+// A code strategy's strip under the plot, while its panel is open (its run's `strip`: the log column it
+// reads and a name for each value): which of its market states each close was in (#145; the user, 2026-12-04: "a thin
+// coloured strip under the main chart shows which state each close was in"). Value 0, no state, is grey; the others
+// take these colours in order, as the marks beside the states' names in its Settings do. Hovering a piece names it.
+const CUSTOM_STRIP_COLORS = ['#b8bdc9', '#e4572e', '#2e86de', '#8e44ad', '#16a085', '#d4a017', '#c2185b'];
+const CUSTOM_STRIP_HEIGHT = 6;
+// It sits in a gap under the plot, past the axis's tick marks: the dates move down by its height while it shows.
+const customStripShows = () => !!(window._openCustomCfgId && (window._customStrips || {})[window._openCustomCfgId]);
+const customStripPadding = () => 3 + (customStripShows() ? CUSTOM_STRIP_HEIGHT + 3 : 0);
+let _customStripSegs = [];   // the strip's pieces on screen, for the hover: { x0, x1, y0, y1, html }
+function drawCustomStrip(c, cfgId) {
+  _customStripSegs = [];
+  const strip = (window._customStrips || {})[cfgId];
+  if (!strip) return;
+  // The daily run where it is in (the signal chart's), else the display log's rows.
+  const detail = (window._customDetailLogs || {})[cfgId];
+  const rows = ((detail && detail.log && detail.log.length) ? detail.log : ((window._customLogs || {})[cfgId] || []))
+    .filter(r => r.date != null && r[strip.key] != null);
+  const labs = c.data.labels;
+  if (!rows.length || !labs || !labs.length) return;
+  // Runs of one value, each from its first close to the next run's first close.
+  const runs = [];
+  for (const r of rows) {
+    const v = String(r[strip.key]), last = runs[runs.length - 1];
+    if (last && last.v === v) last.to = r.date;
+    else runs.push({ v, from: r.date, to: r.date });
+  }
+  const area = c.chartArea, cx = c.ctx, y0 = area.bottom + (c.scales.x.options.grid.tickLength || 0) + 1, first = labs[0], end = labs[labs.length - 1];
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  runs.forEach((run, k) => {
+    const until = k + 1 < runs.length ? runs[k + 1].from : run.to;
+    if (until < first || run.from > end) return;
+    const x0 = Math.max(area.left, chartXForDate(c, run.from)), x1 = Math.min(area.right, chartXForDate(c, until));
+    if (x1 - x0 < 0.5) return;
+    const n = Number(run.v);
+    cx.fillStyle = CUSTOM_STRIP_COLORS[Number.isInteger(n) && n >= 0 ? n % CUSTOM_STRIP_COLORS.length : 0];
+    cx.fillRect(x0, y0, x1 - x0, CUSTOM_STRIP_HEIGHT);
+    const name = strip.names[run.v] != null ? strip.names[run.v] : run.v;
+    _customStripSegs.push({ x0, x1, y0, y1: y0 + CUSTOM_STRIP_HEIGHT,
+      html: `<b>${esc(name)}</b><br>${esc(fmtDayMonthYear(run.from))}${run.to !== run.from ? ' to ' + esc(fmtDayMonthYear(run.to)) : ''}` });
+  });
+}
 // 'TQQQ' / 'tqqq+cash' / 'TQQQ+CASH' → the first known ticker's stroke.
 function assetStrokeFor(held) {
   if (held == null || held === '') return null;
@@ -3047,6 +3094,7 @@ function render() {
     // 1 are raised to 1 (clampChartMin) so zeros still plot on log instead of being
     // dropped (log of 0 is undefined) — the dynamic min then includes them.
     chart.options.scales.y.min = logScale ? undefined : 0;
+    chart.options.scales.x.ticks.padding = customStripPadding();
     clampChartMin(chart);
     applyPanelEmphasis(false); // keep the open panel's line emphasized across re-renders
     renderChartZoomUi();
@@ -3679,9 +3727,12 @@ function render() {
     id: 'customMarkers',
     afterDatasetsDraw(c) {
       const cfgId = window._openCustomCfgId;
-      if (!cfgId) return;
+      if (!cfgId) { _customStripSegs = []; return; }
       const TARGET = activePanelDatasetIdx();
-      if (TARGET < 0 || !c.isDatasetVisible || !c.isDatasetVisible(TARGET)) return;
+      if (TARGET < 0 || !c.isDatasetVisible || !c.isDatasetVisible(TARGET)) { _customStripSegs = []; return; }
+      c.ctx.save();
+      drawCustomStrip(c, cfgId);
+      c.ctx.restore();
       const log = (window._customLogs || {})[cfgId] || [];
       const labs = c.data.labels;
       if (!log.length || !labs || !labs.length) return;
@@ -4148,6 +4199,7 @@ function render() {
             // height ate into the LOG toggle's fixed bottom-left position
             // (they sit only a few px apart — see .chart-log-toggle CSS).
             maxTicksLimit: window.innerWidth <= 600 ? 6 : 10,
+            padding: customStripPadding(),   // room for a code strategy's strip (drawCustomStrip)
             // Year and month; a window under about a year (a zoom, or a short
             // Entry → Exit) gets whole dates, since its weekly ticks would
             // repeat months.

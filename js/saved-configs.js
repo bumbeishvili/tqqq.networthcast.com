@@ -240,7 +240,10 @@ function customDetailLog(cfg) {
     if (!slot || slot.sig !== sig) return;   // superseded by a newer signature
     slot.log = (!err && msg && Array.isArray(msg.log)) ? msg.log : [];
     slot.holdings = (!err && msg && Array.isArray(msg.holdings)) ? msg.holdings : null;
-    if (window._openCustomCfgId === cfg.id) _miniChartRerender();
+    if (window._openCustomCfgId !== cfg.id) return;
+    _miniChartRerender();
+    // The main chart's strip reads this daily run too (drawCustomStrip).
+    if (window._customStrips[cfg.id] && typeof chart !== 'undefined' && chart && chart.draw) chart.draw();
   });
   return carried;
 }
@@ -1350,6 +1353,20 @@ function customWorkerMain() {
   function readExplain(raw) {
     return typeof raw === 'string' && raw.trim() ? raw.slice(0, 8000) : null;
   }
+  // Short lines a strategy shows beside its settings, by name ({ key: text }; a section's `note` names one).
+  function readNotes(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var out = {}, n = 0, key;
+    for (key in raw) if (n < 50 && typeof raw[key] === 'string' && raw[key].trim()) { out[String(key).slice(0, 40)] = raw[key].slice(0, 200); n++; }
+    return n ? out : null;
+  }
+  // A strip along the main chart's foot: the log column it reads ({ key }) and a name for each value ({ names }).
+  function readStrip(raw) {
+    if (!raw || typeof raw.key !== 'string' || !raw.names || typeof raw.names !== 'object') return null;
+    var names = {}, n = 0, v;
+    for (v in raw.names) if (n < 12 && typeof raw.names[v] === 'string') { names[String(v)] = raw.names[v].slice(0, 160); n++; }
+    return n ? { key: raw.key.slice(0, 40), names: names } : null;
+  }
   function readLines(raw) {
     if (!Array.isArray(raw)) return null;
     var out = [], perGroup = {}, groups = 0;
@@ -1525,6 +1542,8 @@ function customWorkerMain() {
               lines: readLines(res && res.lines) || readLines(mod.lines),
               series: readSeries(res && res.series) || readSeries(mod.series),
               explain: readExplain(res && res.explain),
+              notes: readNotes(res && res.notes),
+              strip: readStrip(res && res.strip),
               // "own": the strategy brings its own money (see ownMoneyCtx).
               money: mod.money === 'own' ? 'own' : null,
               totalContributed: (res && typeof res.totalContributed === 'number') ? res.totalContributed : null };
@@ -1543,6 +1562,8 @@ window._customColumns = window._customColumns || {}; // cfgId -> [{ key, label, 
 window._customLines = window._customLines || {};     // cfgId -> [{ key, label }] auxiliary chart lines the strategy declared
 window._customSeries = window._customSeries || {};   // cfgId -> [{ key, label, dash }] its dollar lines for the main chart (readSeries)
 window._customExplain = window._customExplain || {}; // cfgId -> its explanation text (readExplain)
+window._customNotes = window._customNotes || {};     // cfgId -> { key: text } shown beside its settings (readNotes)
+window._customStrips = window._customStrips || {};   // cfgId -> { key, names }: the main chart's strip (readStrip)
 window._customSignals = window._customSignals || {}; // cfgId -> { cards, decision } live signal dashboard
 window._customResults = window._customResults || {}; // cfgId -> { sig, log, schema, name, error, totalContributed, endHoldings }
 window._customYesterdayResults = window._customYesterdayResults || {}; // cfgId -> { sig, value, error } — day-over-day change badge, see scheduleCustomYesterdayRun
@@ -1831,6 +1852,7 @@ function onCustomWorkerMessage(e) {
   window._customResults[pend.cfgId] = {
     sig: pend.sig, log: msg.log || [], schema: msg.schema || [], holdingsDD: msg.holdingsDD || null, endHoldings: msg.endHoldings || null, holdings: msg.holdings || null,
     columns: msg.columns || null, signals: msg.signals || null, lines: msg.lines || null, series: msg.series || null, explain: msg.explain || null,
+    notes: msg.notes || null, strip: msg.strip || null,
     name: msg.name || null, error: msg.error || null, money: msg.money || null,
     totalContributed: (typeof msg.totalContributed === 'number') ? msg.totalContributed : null,
   };
@@ -1840,6 +1862,8 @@ function onCustomWorkerMessage(e) {
   window._customLines[pend.cfgId] = msg.lines || null;
   window._customSeries[pend.cfgId] = msg.series || null;
   window._customExplain[pend.cfgId] = msg.explain || null;
+  window._customNotes[pend.cfgId] = msg.notes || null;
+  window._customStrips[pend.cfgId] = msg.strip || null;
   // Adopt the name the strategy's own code declares (`name: "…"`) — but only
   // while the config still wears its auto-generated "Custom strategy" placeholder,
   // so a name the user typed themselves is never overwritten.
@@ -1962,6 +1986,8 @@ function computeCustomSeries(cfg, ctx) {
     window._customLines[cfg.id] = cached.lines || null;
     window._customSeries[cfg.id] = cached.series || null;
     window._customExplain[cfg.id] = cached.explain || null;
+    window._customNotes[cfg.id] = cached.notes || null;
+    window._customStrips[cfg.id] = cached.strip || null;
     // Today's line is settled — safe to also fetch yesterday's for the
     // day-over-day change badge (endLabelPlugin), sequenced behind it.
     scheduleCustomYesterdayRun(cfg, ctx);
@@ -3539,42 +3565,93 @@ function customOffSections(cfg, schema) {
     return list;
   }, []);
   const isOff = (sp) => { const value = fitOffValue(sp); return value !== undefined && String(fitStored(customParamValue(cfg, sp))) === String(value); };
-  return new Set(sections.filter(s => s.settings.length && s.settings.every(isOff)).map(s => s.section));
+  return new Set(sections.filter(s => (s.settings.length && s.settings.every(isOff)) || customSectionHidden(cfg, schema, s.section)).map(s => s.section));
+}
+// A section hidden by its eye (an action { toggle: id }): that setting is true. It stays on screen, dimmed.
+function customSectionHidden(cfg, schema, section) {
+  return (section.actions || []).some(act => act.toggle && customParamValue(cfg, schema.find(s => s && s.id === act.toggle) || { id: act.toggle, default: false }) === true);
+}
+// The buttons a code strategy's settings can carry besides its dropdowns (the user, 2026-12-04, of #145's market
+// states: "If / Else if / Otherwise", a state added with "+ state", a condition with "+ and", each with an eye and a ×):
+//   { button: "+ state", title, set, when, newLine }   a button among the settings, shown while its `when` holds;
+//   a section's actions: [{ icon: "eye", toggle: id, title: [shown, hidden] }, { label: "×", title, set }]
+//                                                      buttons at the end of the section's name.
+// `set` gives settings new values: a value, "@otherId" for that setting's value as it is now (read before any is
+// written, so states can move up a slot), or null for the default. `toggle` flips a true/false setting (the eye).
+// `ph` names the button for the analytics.
+function customActionButtonHtml(cfg, schema, act, index, k) {
+  const at = `data-cp-cfg="${_escHtml(cfg.id)}" data-cp-act="${index}"${k == null ? '' : ` data-cp-act-k="${k}"`}${act.ph ? ` data-ph-capture-attribute-action="${_escHtml(act.ph)}"` : ''}`;
+  if (act.icon === 'eye') {
+    const hidden = customParamValue(cfg, schema.find(s => s && s.id === act.toggle) || { id: act.toggle, default: false }) === true;
+    const title = [].concat(act.title || ['Hide', 'Show'])[hidden ? 1 : 0];
+    return `<button type="button" class="cp-act cp-eye" ${at} aria-pressed="${hidden}" aria-label="${_escHtml(title)}" title="${_escHtml(title)}"><span class="cp-eye-icon" aria-hidden="true"></span></button>`;
+  }
+  const label = act.button || act.label;
+  return `<button type="button" class="cp-act${act.button ? ' cp-act-add' : ''}" ${at}${act.title ? ` title="${_escHtml(act.title)}" aria-label="${_escHtml(act.title)}"` : ''}>${_escHtml(label)}</button>`;
+}
+function applyCustomAction(cfg, schema, act) {
+  const params = cfg.params = cfg.params || {};
+  const specOf = (id) => schema.find(s => s && s.id === id);
+  if (act.toggle) {
+    const sp = specOf(act.toggle);
+    if (!sp) throw new Error('Settings button: no setting ' + act.toggle + ' to switch');
+    params[act.toggle] = customParamValue(cfg, sp) !== true;
+  } else {
+    const next = Object.entries(act.set || {}).map(([id, value]) => {
+      const target = specOf(id), from = typeof value === 'string' && value.startsWith('@') ? specOf(value.slice(1)) : null;
+      if (!target || (typeof value === 'string' && value.startsWith('@') && !from)) throw new Error('Settings button: no setting ' + (target ? value.slice(1) : id));
+      const v = from ? customParamValue(cfg, from) : value;
+      return [id, v === null || String(v) === String(coerceCustomVal(target, target.default)) ? null : v];
+    });
+    for (const [id, v] of next) { if (v === null) delete params[id]; else params[id] = typeof v === 'boolean' ? v : String(v); }
+  }
+  dropSpentFitNote(cfg.id);
+  persistSavedConfigs();
+  if (typeof render === 'function') render();
 }
 // Each param reads as a sentence with its bar-preview dropdown inline, like
 // the 9sig panel, and a section's sentences run on as one paragraph; the popup runs the strategy once per option (in the
 // sandbox) and shows each option's final value as a proportional bar.
 function buildCustomControlsHtml(cfg, schema) {
   if (!schema || !schema.length) return '';
-  const off = customOffSections(cfg, schema);
+  const off = customOffSections(cfg, schema), notes = (window._customNotes || {})[cfg.id] || {};
   let section = null;   // the section the settings being written sit under
-  const rows = schema.map(sp => {
+  const rows = schema.map((sp, index) => {
     if (!sp) return '';
     // { section: "Label" } entries (no id) group the params under sub-headers
     // so a long settings list reads in blocks instead of one flat scan.
     // An optional `tip` becomes the shared ⓘ hover tooltip at the end of the line.
-    // A section with `when` shows only while it holds, as a setting's does (#145's market states: a state's sections
-    // while that state is on; its settings carry the same `when`).
+    // A section with `when` shows only while it holds, as a setting's does (#145's market states: a state's section
+    // while that state is on; its settings carry the same `when`). Its `note` names a line of the run's `notes`,
+    // shown after its name (a state's closes and trades); `mark` a colour of the main chart's strip (CUSTOM_STRIP_COLORS).
+    // `newLine` starts an entry on a line of its own; `control: "none"` keeps a setting off the screen (an eye's).
     const tip = sp.tip != null && String(sp.tip).trim() ? `<span class="info-icon" tabindex="0" data-tip="${_escHtml(String(sp.tip))}">ⓘ</span>` : '';
+    const br = sp.newLine ? '<br class="cp-break">' : '';
+    if (sp.button) return customParamShown(cfg, schema, sp) ? br + customActionButtonHtml(cfg, schema, sp, index) : '';
     if (sp.id == null) {
       if (!sp.section) return '';
       section = sp;
       if (!customParamShown(cfg, schema, sp)) return '';
-      return `<div class="custom-param-group${off.has(sp) ? ' off' : ''}">${_escHtml(sp.section)}${tip ? ' ' + tip : ''}</div>`;
+      const mark = sp.mark != null && typeof CUSTOM_STRIP_COLORS !== 'undefined' ? `<span class="cp-mark" style="background:${CUSTOM_STRIP_COLORS[sp.mark % CUSTOM_STRIP_COLORS.length]}"></span>` : '';
+      const note = sp.note && notes[sp.note] ? `<span class="cp-head-note">${_escHtml(notes[sp.note])}</span>` : '';
+      const acts = (sp.actions || []).map((act, k) => customActionButtonHtml(cfg, schema, act, index, k)).join('');
+      const name = `${_escHtml(sp.section)}${tip ? ' ' + tip : ''}`;
+      if (!mark && !note && !acts) return `<div class="custom-param-group${off.has(sp) ? ' off' : ''}">${name}</div>`;
+      return `<div class="custom-param-group${off.has(sp) ? ' off' : ''}${acts ? ' has-acts' : ''}"><span class="cp-head-name">${mark}${name}</span>${note}${acts ? `<span class="cp-head-acts">${acts}</span>` : ''}</div>`;
     }
-    if (!customParamShown(cfg, schema, sp)) return '';
+    if (sp.control === 'none' || !customParamShown(cfg, schema, sp)) return '';
     const line = 'custom-param-line' + (off.has(section) ? ' off' : '');
     const sentence = customParamSentence(sp), at = sentence.indexOf('{}');
     const before = sentence.slice(0, at), after = sentence.slice(at + 2);
     const curLabel = _escHtml(customOptionLabel(sp, customParamValue(cfg, sp)));
     const dropdown = `<button type="button" class="pdrop-trigger inline-select cp-trigger" data-cp-cfg="${_escHtml(cfg.id)}" data-cp-id="${_escHtml(sp.id)}" aria-label="${_escHtml(sp.label || sp.id)}">`
       + `<span class="pdrop-trigger-label">${curLabel}</span><span class="pdrop-caret">▾</span></button>`;
-    if (!tip) return `<span class="${line}">${_escHtml(before)}${dropdown}${_escHtml(after)}</span>`;
+    if (!tip) return `${br}<span class="${line}">${_escHtml(before)}${dropdown}${_escHtml(after)}</span>`;
     // The ⓘ stays on the line of the sentence's last word (or of the dropdown,
     // when only punctuation follows it) instead of wrapping onto a line alone.
     const cut = after.lastIndexOf(' ');
     const tail = (cut >= 0 ? _escHtml(after.slice(cut + 1)) : dropdown + _escHtml(after)) + ' ' + tip;
-    return `<span class="${line}">${_escHtml(before)}${cut >= 0 ? dropdown + _escHtml(after.slice(0, cut + 1)) : ''}<span class="cp-tail">${tail}</span></span>`;
+    return `${br}<span class="${line}">${_escHtml(before)}${cut >= 0 ? dropdown + _escHtml(after.slice(0, cut + 1)) : ''}<span class="cp-tail">${tail}</span></span>`;
   }).join(' ');
   return `<div class="custom-params">${rows}</div>`;
 }
@@ -3820,7 +3897,7 @@ function fitSettings(key) {
       .map(s => ({ id: s.id, frozenByDefault: !s.fit }));
   }
   const cfg = savedConfigs.find(c => c.id === key), schema = cfg ? getCustomSchema(cfg) : [];
-  return schema.filter(sp => sp && sp.id != null && customParamOptions(sp).length > 1)
+  return schema.filter(sp => sp && sp.id != null && sp.control !== 'none' && customParamOptions(sp).length > 1)
     .map(sp => ({ id: sp.id, frozenByDefault: sp.fit === false }));
 }
 // The strategy as the Freeze list shows it, the way its Settings read: section names ({ heading })
@@ -3840,7 +3917,7 @@ function fitFreezeLines(key) {
       .map(line => ({ block: true, parts: fitLineParts(line) }));
   }
   const cfg = savedConfigs.find(c => c.id === key), schema = cfg ? getCustomSchema(cfg) : [];
-  return schema.filter(sp => sp && (sp.id != null || sp.section)).map((sp) => {
+  return schema.filter(sp => sp && ((sp.id != null && sp.control !== 'none') || sp.section)).map((sp) => {
     if (sp.id == null) return { heading: String(sp.section), sp };
     const sentence = customParamSentence(sp), at = sentence.indexOf('{}');
     return { parts: [sentence.slice(0, at), { id: sp.id, value: customOptionLabel(sp, customParamValue(cfg, sp)) }, sentence.slice(at + 2)], sp };
@@ -4726,9 +4803,9 @@ const fitKeyName = (key) => fitIsPanel(key) ? BASE_LABELS[key.slice(6)] : savedC
 // valueHtml(slot) written where a setting's value sits (slot: { id, value }, the value as its
 // dropdown reads). The map's column puts a tick box there, and for a dot that changes it the old
 // value struck through with the new one beside it (js/settings-map.js).
-// shownAt(sp): whether a section with `when` is listed, with the settings under it (a market state that is off is
-// left out unless the map's dot turns it on); inside such a section a setting with `when` is listed by it too, as the
-// panel shows it (a state's RSI level only while it reads the RSI). Everything is listed by default.
+// shownAt(sp): whether a section with `when` is listed (a market state not added is left out unless the map's dot adds
+// it); inside such a section a setting with `when` is listed by it too, as the panel shows it (a state's RSI level only
+// while it reads the RSI). Everything is listed by default.
 function buildFitStrategyHtml(key, valueHtml, shownAt = () => true) {
   // A sentence's pieces in a row. Text that touches a value ("RSI(" before it; "-day", "'s", a comma
   // or a full stop after it) is written with the value, so a line never breaks between the two.
@@ -4747,11 +4824,15 @@ function buildFitStrategyHtml(key, valueHtml, shownAt = () => true) {
       return `<span class="fit-freeze-glued">${_escHtml(before)}${valueHtml(piece)}${_escHtml(after)}</span>`;
     }).join('');
   };
-  let listed = true, conditional = false;   // whether the section the lines sit under is listed, and has `when`
+  // A heading with `when` is listed while it holds; under one, a setting with `when` too, and one without always, as
+  // the panel shows them (#145: "Otherwise" and "Trade" head the same settings, one or the other shown).
+  let conditional = false;   // whether the section the lines sit under has `when`
   return fitFreezeLines(key).map((line) => {
-    if (line.heading != null) { conditional = !!line.sp.when; listed = !conditional || shownAt(line.sp); }
-    if (!listed || (line.heading == null && conditional && line.sp.when && !shownAt(line.sp))) return '';
-    if (line.heading != null) return `<div class="fit-freeze-section">${_escHtml(line.heading)}</div>`;
+    if (line.heading != null) {
+      conditional = !!line.sp.when;
+      return conditional && !shownAt(line.sp) ? '' : `<div class="fit-freeze-section">${_escHtml(line.heading)}</div>`;
+    }
+    if (conditional && line.sp.when && !shownAt(line.sp)) return '';
     const tag = line.block ? 'div' : 'span';
     return `<${tag} class="fit-freeze-line">${sentence(line.parts)}</${tag}>`;
   }).join(' ');
@@ -5022,6 +5103,10 @@ function renderCustomPanelBody(cfgId) {
   // wrong defaults, so the main 9sig line stops resetting correctly.
   if (typeof detachLiveControls === 'function') detachLiveControls();
   const _scrollTop = body.scrollTop;
+  // A settings button or dropdown with the focus keeps it through the redraw (an eye pressed from the keyboard: the
+  // run it starts draws the panel again when it comes back).
+  const focused = document.activeElement && body.contains(document.activeElement) ? document.activeElement : null;
+  const focusKey = focused && ['data-cp-act', 'data-cp-act-k', 'data-cp-id'].filter(a => focused.hasAttribute(a)).map(a => `[${a}="${CSS.escape(focused.getAttribute(a))}"]`).join('');
   const err = (window._customErrors || {})[cfgId];
 
   let html = '';
@@ -5096,6 +5181,10 @@ function renderCustomPanelBody(cfgId) {
 
   body.innerHTML = html;
   body.scrollTop = _scrollTop;
+  if (focusKey) {
+    const again = body.querySelector(focusKey + (focused.hasAttribute('data-cp-act-k') ? '' : ':not([data-cp-act-k])'));
+    if (again) again.focus({ preventScroll: true });
+  }
   // Width changes (open transition, drag-resize) re-render the signal chart
   // so its text descale always matches the real width — see _miniChartResizeObs.
   if (_miniChartResizeObs && !body._miniObserved) {
@@ -5229,6 +5318,16 @@ document.addEventListener('click', (e) => {
     }
     if (tgt.closest('#line-color-pop')) return; // click inside popup (hex field, etc.)
     closeColorPopup(true); // click anywhere outside → cancel + revert
+    return;
+  }
+  // A button among a code strategy's settings, or at the end of a section's name (customActionButtonHtml).
+  const cpAct = tgt.closest('[data-cp-act]');
+  if (cpAct) {
+    const cfg = savedConfigs.find(c => c.id === cpAct.getAttribute('data-cp-cfg')), schema = cfg ? getCustomSchema(cfg) : [];
+    const entry = schema[+cpAct.getAttribute('data-cp-act')], k = cpAct.getAttribute('data-cp-act-k');
+    const act = entry && (k == null ? entry : (entry.actions || [])[+k]);
+    // The panel is drawn again; a button with the focus keeps it there (renderCustomPanelBody).
+    if (cfg && act) applyCustomAction(cfg, schema, act);
     return;
   }
   // Bar-preview dropdown for a custom param.

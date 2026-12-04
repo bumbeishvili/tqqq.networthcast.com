@@ -1397,7 +1397,7 @@ function cfgParamPillsHtml(cfg) {
     // until then there's nothing to render and the bar shows "no parameters".
     const schema = (typeof getCustomSchema === 'function') ? getCustomSchema(cfg) : [];
     return schema.map(sp => {
-      if (!sp || sp.id == null) return '';
+      if (!sp || sp.id == null || sp.control === 'none') return '';
       const cur = customParamValue(cfg, sp);
       const opts = customParamOptions(sp).map(o =>
         `<option value="${escA(o.value)}"${String(o.value) === String(cur) ? ' selected' : ''}>${escA(o.label)}</option>`
