@@ -10016,6 +10016,10 @@ const TEST_721_PICKS = {
   // held TQQQ (GLD), Out while the spread is above its own average (a level), The average over 190 (50), Held while out
   // GLD (TQQQ).
   176: { fund: "tqqq", mode: "average", avgDays: 190, park: "gld" },
+  // 5 December 2026, the scheduled map run, 122,007 tried in 5 min, the map done: 56.8% (31.2%), 49.4% (96.6%): Signal
+  // fund SOXX (QLD), Out beyond 15% (3.5%), The high of 70 (2), Back within 8% (0.1%), Held while out GLD (SOXL), One
+  // trade per day No (Yes).
+  168: { signal: "soxx", outPct: 15, window: 70, backPct: 8, park: "gld", splitDays: false },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
