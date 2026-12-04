@@ -956,6 +956,16 @@
   .sl-mix-changes ul { margin: 0 0 6px; padding-left: 16px; max-width: 62ch; }
   .sl-mix-changes li { margin: 0 0 2px; }
   .sl-mix-changes li ul { margin: 2px 0 4px; }
+  /* With changes to show (js/strategy-library.js slMixCardHtml): what changes beside what the blend holds on a wide
+     window, so the whole card fits the screen; stacked, changes first, on a narrow one. */
+  .sl-mix-card-cols { display: grid; gap: 4px 18px; }
+  @media (min-width: 601px) {
+    .sl-mix-card:has(> .sl-mix-card-cols) { width: min(1080px, calc(100vw - 16px)); max-width: none; }
+  }
+  @media (min-width: 1000px) {
+    .sl-mix-card-cols { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+    .sl-mix-card-col:first-child { padding-right: 18px; border-right: 1px solid var(--border); }
+  }
   .sl-mix-since { margin-left: 5px; font-size: calc(10px * var(--ui-scale)); color: var(--text-muted); white-space: nowrap; }
   .sl-mix-card-funds { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 10px; font-size: calc(12.5px * var(--ui-scale)); }
   .sl-mix-card-funds b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }

@@ -1739,9 +1739,9 @@ function slMixMarkup(rows, data) {
 // react on time"): each strategy in it then or now whose funds change there, with its trade's reason, and each whose
 // share moves, with the top lists it made or left. Items of markup, [] for none.
 function slChangesAt(rows, shareWas, priorTopIn) {
-  const items = [];
+  const switches = rows.filter(r => r.priorParts && slFundSet(r.priorParts) !== slFundSet(r.parts)).map(r => ({ name: r.s.name, from: r.priorParts, to: r.parts, why: r.why }));
+  const items = slSwitchItems(switches);
   for (const r of rows) {
-    if (r.priorParts && slFundSet(r.priorParts) !== slFundSet(r.parts)) items.push(slSwitchItem(r.s.name, r.priorParts, r.parts, r.why));
     const was = shareWas(r);
     if (was === null || slWholePct(was) === slWholePct(r.share)) continue;
     const before = priorTopIn.get(r.s.n) || new Set();
@@ -1752,8 +1752,15 @@ function slChangesAt(rows, shareWas, priorTopIn) {
   }
   return items;
 }
-// A switch as the card lists it: "<b>name</b>: TQQQ → SQQQ. The week's SQQQ days in a down trend."
-const slSwitchItem = (name, from, to, why) => `<b>${_escHtml(name)}</b>: ${slPartsHtml(from)} → ${slPartsHtml(to)}${why ? `. ${_escHtml(why.replace(/\.$/, ''))}` : ''}.`;
+// Switches ([{ name, from, to, why }]) as the card lists them, one line for each move with its reason, the strategies
+// making it named on it: "SQQQ → TQQQ: <b>A</b>, <b>B</b>. The week's days in SQQQ are over." (the user, 2026-12-04, of
+// the card that ran off the screen: "it's not fully visible").
+function slSwitchItems(switches) {
+  return d3.groups(switches, x => `${slPartsWords(x.from)}→${slPartsWords(x.to)}|${x.why}`).map(([, same]) => {
+    const { from, to, why } = same[0];
+    return `${slPartsHtml(from)} → ${slPartsHtml(to)}: ${same.map(x => `<b>${_escHtml(x.name)}</b>`).join(', ')}${why ? `. ${_escHtml(why.replace(/\.$/, ''))}` : ''}.`;
+  });
+}
 // A close of the days ahead by its weekday: "Mon 7 Dec close".
 const SL_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const slCloseWords = (date) => `${SL_WEEKDAYS[new Date(Date.parse(date)).getUTCDay()]} ${_miniDayMonth(Date.parse(date))} close`;
@@ -1835,25 +1842,26 @@ function slComingChanges(inMix) {
   const partsOn = (m, path, date) => { const done = m.ahead[path].filter(x => x.date <= date); return done.length ? done[done.length - 1].to : m.r.parts; };
   const blendOn = (path, date) => d3.sort(d3.rollups(known.flatMap(m => partsOn(m, path, date).map(([fund, part]) => ({ fund, part: part * m.r.share }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
   const groups = new Map();
-  const add = (date, path, item) => {
+  const add = (date, path, x, name) => {
     const key = `${date}|${path}`;
-    if (!groups.has(key)) groups.set(key, { date, path, items: [] });
-    groups.get(key).items.push(item);
+    if (!groups.has(key)) groups.set(key, { date, path, switches: [] });
+    groups.get(key).switches.push({ name, from: x.from, to: x.to, why: x.why });
   };
   // A switch is the same on both paths when it comes at the same close into the same funds.
   const keyOf = (x) => `${x.date}|${slFundSet(x.to)}`;
   for (const m of known) {
     const down = new Set(m.ahead.down.map(keyOf)), up = new Set(m.ahead.up.map(keyOf));
-    for (const x of m.ahead.up) add(x.date, down.has(keyOf(x)) ? '' : 'up', slSwitchItem(m.r.s.name, x.from, x.to, x.why));
-    for (const x of m.ahead.down) if (!up.has(keyOf(x))) add(x.date, 'down', slSwitchItem(m.r.s.name, x.from, x.to, x.why));
+    for (const x of m.ahead.up) add(x.date, down.has(keyOf(x)) ? '' : 'up', x, m.r.s.name);
+    for (const x of m.ahead.down) if (!up.has(keyOf(x))) add(x.date, 'down', x, m.r.s.name);
   }
   const PATH_ORDER = { '': 0, up: 1, down: 2 };
   return {
     failed: moves.filter(m => !m.ahead).map(m => m.r.s.name),
-    groups: d3.sort([...groups.values()], g => g.date, g => PATH_ORDER[g.path]).map(g => {
-      if (g.path) return { ...g, funds: blendOn(g.path, g.date) };
-      const up = blendOn('up', g.date), down = blendOn('down', g.date);
-      return { ...g, funds: slMixFundsHtml(up) === slMixFundsHtml(down) ? up : null };
+    groups: d3.sort([...groups.values()], g => g.date, g => PATH_ORDER[g.path]).map(({ date, path, switches }) => {
+      const items = slSwitchItems(switches);
+      if (path) return { date, path, items, funds: blendOn(path, date) };
+      const up = blendOn('up', date), down = blendOn('down', date);
+      return { date, path, items, funds: slMixFundsHtml(up) === slMixFundsHtml(down) ? up : null };
     }),
   };
 }
@@ -1989,12 +1997,16 @@ function slMixCardHtml(inMix, funds, wasOf, count, close, priorClose, data, left
     + `${BLEND_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.recent[closes].ret)}</td>`).join('')}</tr>`).join('');
   // Short, the rule first (the user, 2026-12-01: "that note was buried into text slop, make sure very short brief,
   // but still impactful text is written"; the left-out line went the same day: "this does not help").
-  return `<p>What the best of the library's ${count} strategies hold after ${close}.</p>${changesHtml}`
+  const held = `<p>What the best of the library's ${count} strategies hold after ${close}.</p>`
     + `<p class="sl-mix-card-rule"><b>Ranked by steady gains:</b> the most return for the least daily swing, over the last ${slAndList(years)} years. A steady +90% can beat a bumpy +150%.</p>`
     + `<p class="sl-mix-card-note">Top ${BLEND_TOP} of each list. Each list is 1/${BLEND_WINDOWS.length} of the blend, so ${slWholePct(1 / BLEND_TOP)} for a strategy on all three. Faded: missed that list's top ${BLEND_TOP}.</p>`
     + `<p class="sl-mix-card-note">Complexity: 100% = ${_escHtml(slComplexityScale().top.name)}. Returns leave out deposits. Cash earns each strategy's own interest.${slShareNote(funds, wasOf, close, priorClose, left)}${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
     + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span${part > 0 ? '' : ' class="sl-mix-gone"'}>${slShareHtml(part, wasOf(fund))} ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`).join('')}</div>`
     + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${years.map(y => `<th class="num">${y} yr</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+  // With changes to show, two columns on a wide window (styles.css): what changes beside what the blend holds, so the
+  // card stays within the screen (the user, 2026-12-04: "it's not fully visible"); one column, changes first, on a
+  // narrow one.
+  return changesHtml ? `<div class="sl-mix-card-cols"><div class="sl-mix-card-col">${changesHtml}</div><div class="sl-mix-card-col">${held}</div></div>` : held;
 }
 // The card, one for the page, made on first use and placed under the ⓘ (above it when there is more room there),
 // inside the window; taller than the room there, it scrolls. It shows while the ⓘ is hovered or focused (a tap
@@ -2025,11 +2037,18 @@ function slOpenMixCard(icon) {
   card.innerHTML = _slMixCardHtml;
   card.style.maxHeight = '';
   card.hidden = false;
-  const r = icon.getBoundingClientRect();
+  const r = icon.getBoundingClientRect(), height = card.offsetHeight;
   const below = innerHeight - r.bottom - SL_MIX_CARD_GAP - SL_MIX_CARD_EDGE, above = r.top - SL_MIX_CARD_GAP - SL_MIX_CARD_EDGE;
-  const down = card.offsetHeight <= below || below >= above;
-  card.style.maxHeight = `${down ? below : above}px`;
-  card.style.top = `${down ? r.bottom + SL_MIX_CARD_GAP : r.top - SL_MIX_CARD_GAP - card.offsetHeight}px`;
+  if (height <= below || height <= above) {
+    const down = height <= below;
+    card.style.top = `${down ? r.bottom + SL_MIX_CARD_GAP : r.top - SL_MIX_CARD_GAP - height}px`;
+  } else {
+    // Taller than the room on either side of the ⓘ: moved up over it just enough to fit the window, or from the
+    // window's top with all its height on a short screen (it scrolls there), so none of it is cut by the window's edge.
+    const room = innerHeight - 2 * SL_MIX_CARD_EDGE;
+    card.style.maxHeight = `${room}px`;
+    card.style.top = `${Math.max(SL_MIX_CARD_EDGE, Math.min(r.bottom + SL_MIX_CARD_GAP, innerHeight - SL_MIX_CARD_EDGE - height))}px`;
+  }
   card.style.left = `${Math.max(SL_MIX_CARD_EDGE, Math.min(innerWidth - SL_MIX_CARD_EDGE - card.offsetWidth, r.left + r.width / 2 - card.offsetWidth / 2))}px`;
   icon.setAttribute('aria-describedby', card.id);
 }
