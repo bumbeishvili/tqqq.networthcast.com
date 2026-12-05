@@ -10325,6 +10325,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 109,066 tried in 8 min, the map done: 54.4% (36.5%), 52.9% (96.3%): Signal
   // fund BRKB (SOXX), Under the band by 1 (0.5), Band over 2 (3), Held between trades cash (TQQQ).
   253: { signal: "brkb", deviations: 1, window: 2, park: "cash" },
+  // 5 December 2026, the scheduled map run, 47,358 tried in 2 min, the map done: 32.6% (33.1%), 60.9% (89.7%): Fund
+  // held SQQQ (SOXL), For the next month (week), Signal fund QQQ (TQQQ), By more than 11.5% (9.2%).
+  254: { fund: "sqqq", period: "month", signal: "qqq", by: 11.5 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
