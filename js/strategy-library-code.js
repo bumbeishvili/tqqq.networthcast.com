@@ -10183,6 +10183,9 @@ const TEST_721_COPIES = [
 // 2006 to Q4 2025, $100K once, at 0.1% a trade) takes those settings, the library's 0.02% and TEST_625_FITTED_PREFIX.
 const TEST_625_FIRST = 208, TEST_625_PREFIX = "6-25 test bare - ", TEST_625_FITTED_PREFIX = "6-25 bare - ", TEST_625_COST = 0.1;
 const TEST_625_PICKS = {
+  // 5 December 2026, the scheduled map run, 26,400 tried in 1 min, the map done: 34.9% (33.1%), 51.7% (96.4%): Lookback
+  // 66 (250), When SPY leads TQQQ (BRKB), When QQQ leads QLD (TQQQ), Held when out GLD (SOXL).
+  208: { lookback: 66, spFund: "tqqq", nqFund: "qld", park: "gld" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
