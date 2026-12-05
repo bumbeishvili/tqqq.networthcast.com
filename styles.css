@@ -878,8 +878,8 @@
   @media (max-width: 780px) {
     .strategy-library-header .sl-pager { order: 3; flex: 1 1 100%; }
   }
-  /* The strategy blend in the page's header (js/strategy-library.js slUpdateMix): the live dot and the label on one
-     line, the four largest funds held now with their share and the ⓘ on the next, what changes on a third. */
+  /* The strategy blend in the page's header (js/strategy-library.js slUpdateMix): the live dot, the label and its ⓘ on
+     one line, then the blend the day before, now and the day after, each day's words beside its four largest funds. */
   .sl-mix {
     flex: 1 1 auto;
     min-width: 0;
@@ -899,8 +899,18 @@
     text-transform: uppercase;
     color: var(--text-muted);
   }
-  /* The second line: the funds (or the count while the first mix is made), under the live dot and the label. */
-  .sl-mix-funds { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
+  /* Under the live dot and the label: the three days (slMixDaysHtml), the words right-aligned in a column of their own,
+     or the count while the first mix is made. On a phone each day's words go above its funds. */
+  .sl-mix-funds { flex: 1 1 100%; display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 3px 10px; }
+  .sl-mix-when { justify-self: end; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); white-space: nowrap; }
+  .sl-mix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+  .sl-mix-row.is-before { opacity: 0.7; }
+  .sl-mix-count, .sl-mix-none { grid-column: 1 / -1; }
+  @media (max-width: 600px) {
+    .sl-mix-funds { grid-template-columns: auto; row-gap: 0; }
+    .sl-mix-when { justify-self: center; margin-top: 4px; }
+    .sl-mix-row { justify-content: center; }
+  }
   .sl-mix-fund { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .sl-fund { font-weight: 600; color: var(--text-muted); }   /* a fund's name; its colour comes inline (slFundHtml), cash keeps this grey */
   .sl-mix-fund b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
@@ -910,22 +920,11 @@
      the line's baseline, as a card's (.sc-day). On the bar it sits 3px after the name (the fund's 5px gap less 2). */
   .sl-mix-day { position: relative; top: 0.25em; margin-left: 3px; font-size: calc(9px * var(--ui-scale)); white-space: nowrap; }
   .sl-mix-fund .sl-mix-day { margin-left: -2px; }
-  .sl-mix-count, .sl-mix-none, .sl-mix-lead { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
-  .sl-mix-lead { white-space: nowrap; }   /* "Holds now", before the funds */
-  /* The line under the funds (js/strategy-library.js slMixFlagHtml): the blend at the coming close and new settings in
-     amber, the blend before a close just made grey, the next change ahead in the accent. A click opens the blend's
-     window, as the ⓘ's does. */
-  .sl-mix-flag {
-    flex: 1 1 100%;
-    text-align: center;
-    font-size: calc(11px * var(--ui-scale));
-    font-weight: 600;
-    cursor: pointer;
-    outline: none;
-    color: var(--accent-text);
-  }
-  .sl-mix-flag.is-now { color: var(--orange-text); }
-  .sl-mix-flag.is-done { color: var(--text-muted); }
+  .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
+  /* The day after's words: in amber when its funds differ from now's. A click opens the blend's window, as the ⓘ's
+     does. */
+  .sl-mix-flag { cursor: pointer; outline: none; }
+  .sl-mix-flag.is-now { color: var(--orange-text); font-weight: 600; }
   .sl-mix-flag:focus-visible { text-decoration: underline; }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
   .sl-mix-info { cursor: pointer; }
