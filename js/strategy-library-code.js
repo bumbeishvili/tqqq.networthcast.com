@@ -10296,6 +10296,10 @@ const TEST_625_PICKS = {
   // held TQQQ (GLD), Signal fund SOXX (SPXL), The high of 115 (all days so far), Is at most 110 (85), Held while out
   // GLD (TQQQ), One trade per day No (Yes).
   245: { fund: "tqqq", signal: "soxx", window: 115, age: 110, park: "gld", splitDays: false },
+  // 5 December 2026, the scheduled map run, 75,328 tried in 4 min, the map done: 39.8% (36.0%), 49.0% (75.3%): Fund
+  // held GLD (TQQQ), Signal fund SOXS (SOXL), Over 400 (18), Is below -29.5% (-13%), Held while out SOXL (GLD), One
+  // trade per day Yes (No).
+  246: { fund: "gld", signal: "soxs", window: 400, fall: -29.5, park: "soxl", splitDays: true },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
