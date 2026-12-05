@@ -10195,6 +10195,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 17,537 tried in 0 min, the map done: 24.4% (32.3%), 49.2% (74.5%): Target
   // vol 26% (47.5%).
   212: { target: 26 },
+  // 5 December 2026, the scheduled map run, 34,715 tried in 1 min, the map done: 33.1% (48.4%), 62.7% (95.1%): Fund
+  // traded SOXX (TQQQ), Sell when above line 10% (54%), Center line Moving average (Median), Window 60 (240).
+  213: { asset: "soxx", threshold: 10, stat: "sma", window: 60 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
