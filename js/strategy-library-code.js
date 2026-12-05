@@ -10215,6 +10215,9 @@ const TEST_625_PICKS = {
   // trading day 5th to last (6th to last), Under the 1-year high by at least 6.5% (5%), But less than 48% (68%), Held
   // between trades GLD (SOXX), One trade per day No (Yes).
   218: { dipDay: 5, dipUnder: 6.5, dipUnderMax: 48, park: "gld", splitDays: false },
+  // 5 December 2026, the scheduled map run, 75 tried in 0 min, the map done: 15.4% (33.7%), 52.9% (90.1%): Between big
+  // days cash (TQQQ), Buy for a day after a fall of 5% (15%).
+  219: { rest: "cash", bigDrop: 5 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
