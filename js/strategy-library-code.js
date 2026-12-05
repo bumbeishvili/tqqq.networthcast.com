@@ -10229,6 +10229,9 @@ const TEST_625_PICKS = {
   // 1008 (260), Deep buy at lead ≤ -85% (-26.5%), Back at lead ≥ 52% (76%), Held between trades QQQ (SQQQ), One trade
   // per day Yes (No).
   223: { lookbackDays: 1008, deepLead: -85, reentryLead: 52, park: "qqq", splitDays: true },
+  // 5 December 2026, the scheduled map run, 35,148 tried in 1 min, the map done: 38.3% (31.7%), 51.2% (95.1%): RSI over
+  // 2 (6), Leave at RSI 54 (92), Back at RSI 29 (23), Held while out GLD (QQQ).
+  224: { rsiDays: 2, oh: 54, cool: 29, park: "gld" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
