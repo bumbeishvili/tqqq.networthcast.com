@@ -10336,6 +10336,10 @@ const TEST_625_PICKS = {
   // fund SPY (QQQ), %R over 2 (15), Under -88 (-51), Until a %R over -5 (-75), Held between trades GLD (TQQQ), One
   // trade per day No (Yes).
   256: { signal: "spy", days: 2, buyUnder: -88, sellOver: -5, park: "gld", splitDays: false },
+  // 5 December 2026, the scheduled map run, 143,088 tried in 12 min, the map done: 66.1% (55.7%), 49.7% (92.2%): Signal
+  // fund QQQ (SPY), Ranges under the high 2.25 (3.5), Range over 11 (6), Under the high of 12 (22), IBS under 0.1
+  // (0.45), Held between trades GLD (TQQQ), One trade per day No (Yes).
+  257: { signal: "qqq", multiple: 2.25, rangeDays: 11, highDays: 12, ibsUnder: 0.1, park: "gld", splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
