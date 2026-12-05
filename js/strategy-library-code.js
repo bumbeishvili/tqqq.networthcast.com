@@ -10059,6 +10059,10 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 31,184 tried in 1 min, the map done: 36.2% (34.9%), 39.9% (96.7%): Signal
   // fund SOXX (SPY), Step 0.03 (0.1), Cap 0.06 (0.46), Held while out GLD (SOXL).
   182: { signal: "soxx", step: 0.03, cap: 0.06, park: "gld" },
+  // 5 December 2026, the scheduled map run, 46,851 tried in 1 min, the map done: 58.8% (30.9%), 69.9% (95.1%): Fund
+  // held TQQQ (GLD), Signal fund SOXX (SPXL), The high of 115 (all days so far), Is at most 110 (85), Held while out
+  // GLD (TQQQ), One trade per day No (Yes).
+  183: { fund: "tqqq", signal: "soxx", window: 115, age: 110, park: "gld", splitDays: false },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
