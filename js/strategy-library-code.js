@@ -10347,6 +10347,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 136,892 tried in 8 min, the map done: 40.3% (34.7%), 43.0% (95.1%): Fund
   // held TQQQ (GLD), Signal fund SOXL (GLD), Over 21 (280), Is under 68% (10.5%), Held while out GLD (TQQQ).
   259: { fund: "tqqq", signal: "soxl", window: 21, level: 68, park: "gld" },
+  // 5 December 2026, the scheduled map run, 2,453 tried in 0 min, the map done: 15.6% (23.0%), 52.9% (83.1%): Week
+  // start -1 (0), Held while out cash (QLD).
+  260: { shift: -1, park: "cash" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
