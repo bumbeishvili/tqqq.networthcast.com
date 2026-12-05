@@ -10360,6 +10360,10 @@ const TEST_625_PICKS = {
   // 46.2% (72.5%): Signal fund SOXX (QQQ), Slow return over 70 (252), Fast return over 54 (42), Slow down, fast up SOXS
   // (QLD), Both down GLD (cash), One trade per day No (Yes).
   263: { signal: "soxx", slowDays: 70, fastDays: 54, fundRebound: "soxs", fundBear: "gld", splitDays: false },
+  // 6 December 2026, the scheduled map run, 20,713 tried in 30 min, stopped at its 30-minute budget: 29.6% (21.4%),
+  // 42.5% (96.1%): Fund held BRKB (QQQ), Multiplier 6.75 (8), Floor 84% (86%), The rest in TQQQ (SOXL), One trade per
+  // day No (Yes).
+  241: { fund: "brkb", multiplier: 6.75, floor: 84, park: "tqqq", splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
