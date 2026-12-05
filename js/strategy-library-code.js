@@ -10218,6 +10218,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 75 tried in 0 min, the map done: 15.4% (33.7%), 52.9% (90.1%): Between big
   // days cash (TQQQ), Buy for a day after a fall of 5% (15%).
   219: { rest: "cash", bigDrop: 5 },
+  // 5 December 2026, the scheduled map run, 97,187 tried in 4 min, the map done: 39.8% (44.3%), 58.5% (95.5%): Window
+  // 140 (7), Below line -7.5% (-8.2%), Only if line slope below 90% (Off), Held while out GLD (SOXL).
+  220: { window: 140, exitPct: -7.5, slopeGate: 90, park: "gld" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
