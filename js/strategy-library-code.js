@@ -10367,6 +10367,9 @@ const TEST_625_PICKS = {
   // 6 December 2026, the scheduled map run, 119,414 tried in 7 min, the map done: 29.9% (37.8%), 48.3% (91.5%): Fund
   // held GLD (QLD), Signal fund SPY (TQQQ), Over 69 (5), Is above 8 (37), Held while out TQQQ (SOXL).
   242: { fund: "gld", signal: "spy", days: 69, level: 8, park: "tqqq" },
+  // 6 December 2026, the scheduled map run, 152,468 tried in 30 min, stopped at its 30-minute budget: 47.9% (39.2%),
+  // 48.1% (87.7%): Is under 1.1 (1.4), With credit No (Yes), Normal from 168 (110), Held while out cash (QLD).
+  264: { level: 1.1, withRates: false, window: 168, park: "cash" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
