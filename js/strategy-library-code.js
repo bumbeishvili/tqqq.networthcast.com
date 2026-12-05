@@ -10319,6 +10319,9 @@ const TEST_625_PICKS = {
   // from 3.5% (13.5%), Rise up to 10% (16%), RSI over 4 (5), RSI from 46 (55), RSI up to 62 (72), Held between trades
   // TQQQ (SOXL).
   251: { fund: "sqqq", hold: 7, signal: "psq", days: 7, riseMin: 3.5, riseMax: 10, rsiDays: 4, rsiMin: 46, rsiMax: 62, park: "tqqq" },
+  // 5 December 2026, the scheduled map run, 79,208 tried in 4 min, the map done: 44.7% (51.7%), 51.4% (82.7%): Out on
+  // Wednesday to Friday (Thursday and Friday), Line over 89 (87), Held while out GLD (QID).
+  252: { sessions: "345", days: 89, park: "gld" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
