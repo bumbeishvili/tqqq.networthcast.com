@@ -10350,6 +10350,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 2,453 tried in 0 min, the map done: 15.6% (23.0%), 52.9% (83.1%): Week
   // start -1 (0), Held while out cash (QLD).
   260: { shift: -1, park: "cash" },
+  // 5 December 2026, the scheduled map run, 45,399 tried in 2 min, the map done: 30.3% (30.7%), 55.6% (91.2%): Fund
+  // held GLD (TQQQ), A move is at least 0.15 (0.05), Over 34 (17), Held while out QLD (GLD).
+  261: { fund: "gld", step: 0.15, days: 34, park: "qld" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
