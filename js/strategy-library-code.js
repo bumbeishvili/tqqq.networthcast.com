@@ -10087,6 +10087,9 @@ const TEST_721_PICKS = {
   // from 4% (13.5%), Rise up to 9.5% (16%), RSI over 8 (5), RSI from 6 (55), RSI up to 62 (72), Held between trades
   // TQQQ (SOXL).
   189: { fund: "sqqq", hold: 5, signal: "psq", days: 7, riseMin: 4, riseMax: 9.5, rsiDays: 8, rsiMin: 6, rsiMax: 62, park: "tqqq" },
+  // 5 December 2026, the scheduled map run, 25,090 tried in 1 min, the map done: 65.3% (56.3%), 48.6% (82.7%): Out on
+  // Wednesday to Friday (Thursday and Friday), Signal fund SOXX (SPY), Line over 231 (87), Held while out SOXX (QID).
+  190: { sessions: "345", signal: "soxx", days: 231, park: "soxx" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
