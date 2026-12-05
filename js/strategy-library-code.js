@@ -10130,6 +10130,10 @@ const TEST_721_PICKS = {
   // SOXL (QLD), Slow down, fast up SOXS (QLD), Both down TQQQ (cash), Checked every close (each month's last close),
   // One trade per day No (Yes).
   201: { signal: "brkb", slowDays: 147, fastDays: 34, fundCorrection: "soxl", fundRebound: "soxs", fundBear: "tqqq", when: "day", splitDays: false },
+  // 5 December 2026, the scheduled map run, 158,723 tried in 30 min, stopped at its 30-minute budget: 68.9% (42.2%),
+  // 69.9% (87.7%): Is under 3.35 (1.4), Normal from 56 (110), Averaged over 17 (4), Held while out SQQQ (QLD), One
+  // trade per day No (Yes).
+  202: { level: 3.35, window: 56, smooth: 17, park: "sqqq", splitDays: false },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
