@@ -10221,6 +10221,10 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 97,187 tried in 4 min, the map done: 39.8% (44.3%), 58.5% (95.5%): Window
   // 140 (7), Below line -7.5% (-8.2%), Only if line slope below 90% (Off), Held while out GLD (SOXL).
   220: { window: 140, exitPct: -7.5, slopeGate: 90, park: "gld" },
+  // 5 December 2026, the scheduled map run, 109,360 tried in 5 min, the map done: 36.4% (49.5%), 58.1% (97.1%):
+  // Lookback 569 (252), Start averaged over ± 1 (51), Sell at lead under 17% (5%), Back at lead ≥ -65% (-66%), Closes
+  // in a row 3 (4), Held after the break GLD (SOXL), One trade per day No (Yes).
+  222: { lookbackDays: 569, startAvgDays: 1, floorLead: 17, reentryLead: -65, reentryCloses: 3, park: "gld", splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
