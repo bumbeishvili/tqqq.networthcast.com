@@ -10356,6 +10356,10 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 58,091 tried in 2 min, the map done: 40.9% (18.5%), 63.7% (95.5%): Fund
   // held SQQQ (SOXL), Average over 12 (504), Is under -0.15 (-1.05), Held while out QLD (QQQ).
   262: { fund: "sqqq", window: 12, level: -0.15, park: "qld" },
+  // 5 December 2026, the scheduled map run, 193,976 tried in 30 min, stopped at its 30-minute budget: 52.4% (26.4%),
+  // 46.2% (72.5%): Signal fund SOXX (QQQ), Slow return over 70 (252), Fast return over 54 (42), Slow down, fast up SOXS
+  // (QLD), Both down GLD (cash), One trade per day No (Yes).
+  263: { signal: "soxx", slowDays: 70, fastDays: 54, fundRebound: "soxs", fundBear: "gld", splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
