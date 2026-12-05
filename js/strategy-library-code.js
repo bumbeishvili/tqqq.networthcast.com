@@ -10374,6 +10374,9 @@ const TEST_625_PICKS = {
   // 36.8% (74.9%): Signal fund TQQQ (QLD), Fitted on 29 (15), Refitted every 750 (360), Calm chance above 0.9 (0.4),
   // Averaged over 11 (12).
   265: { signal: "tqqq", years: 29, refit: 750, level: 0.9, smooth: 11 },
+  // 6 December 2026, the scheduled map run, 84,992 tried in 11 min, the map done: 53.3% (35.9%), 44.5% (77.7%): Is
+  // under 1.25 (1.2), With credit No (Yes), Normal from 34 (46), Averaged over 25 (20).
+  266: { level: 1.25, withRates: false, window: 34, smooth: 25 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
