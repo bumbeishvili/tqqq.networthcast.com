@@ -10310,6 +10310,10 @@ const TEST_625_PICKS = {
   // held QQQ (TQQQ), Sessions out the expiry day (the Thursday and Friday of expiry week), Signal fund PSQ (TQQQ), RSI
   // under 45 (60), Held while out SOXS (SQQQ).
   249: { fund: "qqq", span: 1, signal: "psq", rsiUnder: 45, park: "soxs" },
+  // 5 December 2026, the scheduled map run, 21,242 tried in 2 min, the map done: 30.8% (28.8%), 58.4% (97.1%): Fund
+  // held GLD (BRKB), For 10 sessions (8 sessions), Signal fund TQQQ (SPY), Closes on a Wednesday (Tuesday), Over the
+  // day before's close (high).
+  250: { fund: "gld", hold: 10, signal: "tqqq", day: 3, compare: "close" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
