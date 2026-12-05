@@ -10377,6 +10377,11 @@ const TEST_625_PICKS = {
   // 6 December 2026, the scheduled map run, 84,992 tried in 11 min, the map done: 53.3% (35.9%), 44.5% (77.7%): Is
   // under 1.25 (1.2), With credit No (Yes), Normal from 34 (46), Averaged over 25 (20).
   266: { level: 1.25, withRates: false, window: 34, smooth: 25 },
+  // 6 December 2026, the scheduled map run, 197,736 tried in 30 min, stopped at its 30-minute budget: 88.7% (82.6%),
+  // 69.9% (98.9%): Fund held TQQQ (SOXL), Signal fund BRKB (TQQQ), Against SPY (QQQ), Over 300 (600), By more than 15%
+  // (145%), Rising over 21 (15), By more than -15% (-5%), Swings rising Yes (No), Back after a fall of 20% (30%), Or
+  // after 6 days (18 days).
+  267: { fund: "tqqq", signal: "brkb", versus: "spy", lookback: 300, level: 15, accelDays: 21, accelPct: -15, volUp: true, backDrop: 20, backDays: 6 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
