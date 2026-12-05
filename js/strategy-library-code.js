@@ -10235,6 +10235,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 63,567 tried in 2 min, the map done: 26.6% (25.6%), 38.3% (73.3%): MACD
   // fast 7 (4), MACD slow 30 (40), MACD signal 15 (14), Held while out GLD (BRKB).
   225: { fastDays: 7, slowDays: 30, signalDays: 15, park: "gld" },
+  // 5 December 2026, the scheduled map run, 181,471 tried in 30 min, stopped at its 30-minute budget: 62.5% (55.8%),
+  // 69.9% (74.4%): One trade per day No (Yes).
+  226: { splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
