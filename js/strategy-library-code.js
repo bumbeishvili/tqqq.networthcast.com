@@ -10246,6 +10246,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 157,011 tried in 13 min, the map done: 51.0% (60.5%), 64.7% (96.4%): Over
   // 46 (50), Is above 2.4 (3.2), Held while out QLD (SOXL), One trade per day Yes (No).
   228: { window: 46, level: 2.4, park: "qld", splitDays: true },
+  // 5 December 2026, the scheduled map run, 157,117 tried in 16 min, the map done: 74.2% (70.4%), 74.0% (83.2%): Is
+  // above 8.9% (8.5%), Held while out TQQQ (SOXL).
+  229: { level: 8.9, park: "tqqq" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
