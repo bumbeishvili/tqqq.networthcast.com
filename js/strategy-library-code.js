@@ -10063,6 +10063,9 @@ const TEST_721_PICKS = {
   // held TQQQ (GLD), Signal fund SOXX (SPXL), The high of 115 (all days so far), Is at most 110 (85), Held while out
   // GLD (TQQQ), One trade per day No (Yes).
   183: { fund: "tqqq", signal: "soxx", window: 115, age: 110, park: "gld", splitDays: false },
+  // 5 December 2026, the scheduled map run, 114,886 tried in 6 min, the map done: 71.2% (34.5%), 55.8% (75.3%): Fund
+  // held SOXL (TQQQ), Signal fund SQQQ (SOXL), Over 3 (18), Is below -2.5% (-13%), Held while out cash (GLD).
+  184: { fund: "soxl", signal: "sqqq", window: 3, fall: -2.5, park: "cash" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
