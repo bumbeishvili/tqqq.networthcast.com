@@ -10137,6 +10137,10 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 52,320 tried in 30 min, stopped at its 30-minute budget: 65.8% (44.8%),
   // 40.7% (74.9%): Signal fund BRKB (QLD), Fitted on 4 (15), Refitted every 70 (360).
   203: { signal: "brkb", years: 4, refit: 70 },
+  // 5 December 2026, the scheduled map run, 148,705 tried in 30 min, stopped at its 30-minute budget: 57.7% (28.5%),
+  // 46.3% (77.7%): Is under 1.3 (1.2), With credit No (Yes), Normal from 34 (46), Averaged over 7 (20), One trade per
+  // day Yes (No).
+  204: { level: 1.3, withRates: false, window: 34, smooth: 7, splitDays: true },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
