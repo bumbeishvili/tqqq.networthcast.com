@@ -10090,6 +10090,10 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 25,090 tried in 1 min, the map done: 65.3% (56.3%), 48.6% (82.7%): Out on
   // Wednesday to Friday (Thursday and Friday), Signal fund SOXX (SPY), Line over 231 (87), Held while out SOXX (QID).
   190: { sessions: "345", signal: "soxx", days: 231, park: "soxx" },
+  // 5 December 2026, the scheduled map run, 74,351 tried in 6 min, the map done: 75.3% (39.9%), 69.9% (94.5%): Fund
+  // held TQQQ (SOXL), Signal fund BRKB (SOXX), Under the band by 3.75 (0.5), Band over 380 (3), Until a close over the
+  // upper band (the middle line), Held between trades SOXS (TQQQ), One trade per day No (Yes).
+  191: { fund: "tqqq", signal: "brkb", deviations: 3.75, window: 380, exit: "upper", park: "soxs", splitDays: false },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
