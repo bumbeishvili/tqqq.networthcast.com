@@ -10232,6 +10232,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 35,148 tried in 1 min, the map done: 38.3% (31.7%), 51.2% (95.1%): RSI over
   // 2 (6), Leave at RSI 54 (92), Back at RSI 29 (23), Held while out GLD (QQQ).
   224: { rsiDays: 2, oh: 54, cool: 29, park: "gld" },
+  // 5 December 2026, the scheduled map run, 63,567 tried in 2 min, the map done: 26.6% (25.6%), 38.3% (73.3%): MACD
+  // fast 7 (4), MACD slow 30 (40), MACD signal 15 (14), Held while out GLD (BRKB).
+  225: { fastDays: 7, slowDays: 30, signalDays: 15, park: "gld" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
