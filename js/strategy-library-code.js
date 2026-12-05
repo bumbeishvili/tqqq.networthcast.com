@@ -10328,6 +10328,10 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 47,358 tried in 2 min, the map done: 32.6% (33.1%), 60.9% (89.7%): Fund
   // held SQQQ (SOXL), For the next month (week), Signal fund QQQ (TQQQ), By more than 11.5% (9.2%).
   254: { fund: "sqqq", period: "month", signal: "qqq", by: 11.5 },
+  // 5 December 2026, the scheduled map run, 156,174 tried in 30 min, stopped at its 30-minute budget: 66.7% (43.3%),
+  // 51.3% (87.5%): Signal fund QQQ (SPY), IBS under 0.25 (0.5), RSI over 3 (13), RSI under 32 (45), Held between trades
+  // GLD (QLD), One trade per day No (Yes).
+  255: { signal: "qqq", ibsUnder: 0.25, rsiDays: 3, rsiUnder: 32, park: "gld", splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
