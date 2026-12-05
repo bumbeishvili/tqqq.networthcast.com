@@ -10146,6 +10146,9 @@ const TEST_721_PICKS = {
   // (145%), Rising over 750 (15), By more than 10% (-5%), Swings rising Yes (No), Back after a fall of 5% (30%), Or
   // after 15 days (18 days).
   205: { fund: "tqqq", signal: "brkb", versus: "spxl", lookback: 460, level: 10, accelDays: 750, accelPct: 10, volUp: true, backDrop: 5, backDays: 15 },
+  // 5 December 2026, the scheduled map run, 28,652 tried in 1 min, the map done: 49.9% (29.3%), 48.2% (92.0%): Signal
+  // fund SPXL (SPY), Swing over 85 (7), Against its average over 550 (90), Held while out cash (SOXL).
+  206: { signal: "spxl", volDays: 85, avgDays: 550, park: "cash" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
