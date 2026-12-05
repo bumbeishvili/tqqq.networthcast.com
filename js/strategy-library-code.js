@@ -10056,6 +10056,9 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 94,800 tried in 3 min, the map done: 50.0% (59.3%), 41.2% (85.7%): Fund
   // held TQQQ (SOXS), Signal fund SOXX (BRKB), Over 39 (45), Is above 0 (0.22), Held while out GLD (TQQQ).
   181: { fund: "tqqq", signal: "soxx", window: 39, level: 0, park: "gld" },
+  // 5 December 2026, the scheduled map run, 31,184 tried in 1 min, the map done: 36.2% (34.9%), 39.9% (96.7%): Signal
+  // fund SOXX (SPY), Step 0.03 (0.1), Cap 0.06 (0.46), Held while out GLD (SOXL).
+  182: { signal: "soxx", step: 0.03, cap: 0.06, park: "gld" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
