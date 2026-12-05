@@ -879,7 +879,7 @@
     .strategy-library-header .sl-pager { order: 3; flex: 1 1 100%; }
   }
   /* The strategy blend in the page's header (js/strategy-library.js slUpdateMix): the live dot, the label and its ⓘ on
-     one line, then the blend the day before, now and the day after, each day's words beside its four largest funds. */
+     one line, then the blend the day before, now and the day after as a rank chart (js/blend-bump-chart.js). */
   .sl-mix {
     flex: 1 1 auto;
     min-width: 0;
@@ -899,32 +899,36 @@
     text-transform: uppercase;
     color: var(--text-muted);
   }
-  /* Under the live dot and the label: the three days (slMixDaysHtml), the words right-aligned in a column of their own,
-     or the count while the first mix is made. On a phone each day's words go above its funds. */
-  .sl-mix-funds { flex: 1 1 100%; display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 3px 10px; }
-  .sl-mix-when { justify-self: end; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); white-space: nowrap; }
-  .sl-mix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
-  .sl-mix-row.is-before { opacity: 0.7; }
-  .sl-mix-count, .sl-mix-none { grid-column: 1 / -1; }
-  @media (max-width: 600px) {
-    .sl-mix-funds { grid-template-columns: auto; row-gap: 0; }
-    .sl-mix-when { justify-self: center; margin-top: 4px; }
-    .sl-mix-row { justify-content: center; }
-  }
-  .sl-mix-fund { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  /* Under the live dot and the label: the rank chart (or the count while the first mix is made), centred. */
+  /* min-width 0: the chart's width follows its container's, so the drawing never holds the container open when the
+     window narrows (js/blend-bump-chart.js measures the container at each resize). */
+  .sl-mix-funds { flex: 1 1 100%; min-width: 0; display: flex; justify-content: center; }
+  .sl-mix-bump { width: 100%; min-width: 0; }
+  .bump-svg { display: block; margin: 0 auto; max-width: 100%; }
+  /* A fund's line and dots in its colour (inline), the dots ringed in the page's background where lines cross them. */
+  .bump-line { fill: none; stroke-width: 2px; }
+  .bump-dot { stroke: var(--bg); stroke-width: 2px; }
+  .bump-side, .bump-mid { font-size: calc(12px * var(--ui-scale)); }
+  .bump-value { font-family: 'JetBrains Mono', monospace; font-weight: 600; fill: var(--text); }
+  .bump-name { font-weight: 600; }
+  /* The middle column's labels sit over the lines: a halo in the page's background keeps them readable. */
+  .bump-mid { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+  .bump-move { font-family: 'JetBrains Mono', monospace; font-size: calc(9px * var(--ui-scale)); font-weight: 600; }
+  .bump-move.positive { fill: var(--green-text); }
+  .bump-move.negative { fill: var(--red-text); }
+  .bump-col { fill: var(--text-muted); font-size: calc(11px * var(--ui-scale)); }
+  .bump-col-note { font-size: calc(9.5px * var(--ui-scale)); }
   .sl-fund { font-weight: 600; color: var(--text-muted); }   /* a fund's name; its colour comes inline (slFundHtml), cash keeps this grey */
-  .sl-mix-fund b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
   .sl-mix-was { color: var(--text-muted); font-weight: 400; }   /* a fund's share after the close before, then "→" and now's */
   .sl-mix-gone > :not(.sl-mix-info) { opacity: 0.55; }   /* a fund held after the close before and not now: "13→0% QLD" */
-  /* A fund's day change after its name (js/strategy-library.js slFundDayHtml): small, a quarter of its height under
-     the line's baseline, as a card's (.sc-day). On the bar it sits 3px after the name (the fund's 5px gap less 2). */
+  /* A fund's day change after its name in the blend's window (js/strategy-library.js slFundDayHtml): small, a quarter
+     of its height under the line's baseline, as a card's (.sc-day). */
   .sl-mix-day { position: relative; top: 0.25em; margin-left: 3px; font-size: calc(9px * var(--ui-scale)); white-space: nowrap; }
-  .sl-mix-fund .sl-mix-day { margin-left: -2px; }
   .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
   /* The day after's words: in amber when its funds differ from now's. A click opens the blend's window, as the ⓘ's
      does. */
   .sl-mix-flag { cursor: pointer; outline: none; }
-  .sl-mix-flag.is-now { color: var(--orange-text); font-weight: 600; }
+  .sl-mix-flag.is-now { fill: var(--orange-text); font-weight: 600; }
   .sl-mix-flag:focus-visible { text-decoration: underline; }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
   .sl-mix-info { cursor: pointer; }

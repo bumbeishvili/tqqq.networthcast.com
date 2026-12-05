@@ -1750,7 +1750,7 @@ function slRunControls(run, data) {
 // holdings after it as parts of their value, { recent, parts }, for the mix at that close (the user, 2026-12-02: "what
 // was tqqq share yesterday and what it became today"): a run's past does not change with a newer close.
 // `earlier`, the same two closes back: while the latest close is still to come, the header's bar shows the blend after
-// the close before as now, and the one before that as the day before (slMixDaysHtml).
+// the close before as now, and the one before that as the day before (slMixBump).
 function slRecentFigures(run, data) {
   const lastIdx = data.dates.length - 1, controls = slRunControls(run, data);
   const track = blendTrack(controls, run.params.cashRate || 0, data, lastIdx - 2 - d3.max(BLEND_WINDOWS));
@@ -1885,16 +1885,16 @@ function slMixMarkup(rows, data) {
   // tuesday's conditions", "it should be readily apparent", then "just show day before and day after if price stay
   // same"). While the latest close is still to come, now is the blend after the close before, the day before the one
   // before that, and the day after that coming close at the prices now. After a close, now is the blend after it, and
-  // the day after the next close's at its prices (slComingChanges steadyOn).
-  const last = data.dates.length - 1;
+  // the day after the next close's at its prices (slComingChanges steadyOn). Drawn as a rank chart (slMixBump).
+  const last = data.dates.length - 1, steady = 'if prices stay here';
   const days = pending
     ? [{ when: slCloseWords(data.dates[last - 2]), funds: slMixBack(rows, 'earlier') },
       { when: 'Now', funds: priorMix ? priorMix.funds : null },
-      { when: `${session ? slCloseWords(latestDate) : "Today's close"}, if prices stay here`, funds }]
+      { when: session ? slCloseWords(latestDate) : "Today's close", note: steady, funds }]
     : [{ when: slCloseWords(priorDate), funds: priorMix ? priorMix.funds : null },
       { when: 'Now', funds },
-      { when: `${slCloseWords(nextMarketDay(latestDate))}, if prices stay here`, funds: coming.steadyOn(nextMarketDay(latestDate)) }];
-  return { bar: slMixBar(slMixDaysHtml(days, data), icon), card: slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, close, priorClose, data, leftMix, shareWas, slChangesHtml(changes)) };
+      { when: slCloseWords(nextMarketDay(latestDate)), note: steady, funds: coming.steadyOn(nextMarketDay(latestDate)) }];
+  return { bar: slMixBar('<div class="sl-mix-bump"></div>', icon), bump: slMixBump(days, data), card: slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, close, priorClose, data, leftMix, shareWas, slChangesHtml(changes)) };
 }
 // The strategies the mix ranks at a close before the latest, from each { s, now }: the ones whose figures there
 // (now[key], slRecentFigures' `prior` or `earlier`) are known, as { s, recent, parts }.
@@ -1904,20 +1904,30 @@ function slMixBack(rows, key) {
   const ranked = slRankedBack(rows, key);
   return ranked.length ? slMixOf(ranked).funds : null;
 }
-// The bar's three lines (each day { when, funds }, funds null when not known): the day's words, then its SL_MIX_SHOWN
-// largest funds; now's with each fund's move today. The day after's words open the blend's window, in amber when its
-// funds differ from now's.
-function slMixDaysHtml([before, now, after], data) {
-  const words = (funds) => funds ? slMixFundsHtml(slMixShownFunds(funds), slFundName) : '';
-  const fundsHtml = (funds, withDay) => funds
-    ? slMixShownFunds(funds).map(([fund, part]) => `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${withDay ? slFundDayHtml(fund, data) : ''}</span>`).join('')
-    : '<span class="sl-mix-none">not known</span>';
-  const when = (day) => `<span class="sl-mix-when">${_escHtml(day.when)}</span>`;
-  const afterWhen = `<span class="sl-mix-when sl-mix-flag${words(after.funds) !== words(now.funds) ? ' is-now' : ''}" tabindex="0" role="button" aria-label="${_escHtml(`${after.when}: ${words(after.funds)}`)}. Open the blend's window" data-tip="${SL_MIX_OPEN_TIP}" data-ph-capture-attribute-action="home-mix-flag">${_escHtml(after.when)}</span>`;
-  return `${when(before)}<span class="sl-mix-row is-before">${fundsHtml(before.funds, false)}</span>`
-    + `${when(now)}<span class="sl-mix-row">${fundsHtml(now.funds, true)}</span>`
-    + `${afterWhen}<span class="sl-mix-row">${fundsHtml(after.funds, false)}</span>`;
+// The three days (each { when, note, funds }, funds null when not known) as the rank chart's data
+// (js/blend-bump-chart.js): a column a day, and for each fund its rank among the day's SL_MIX_SHOWN largest, its share
+// and, now, its move today. The day after's words open the blend's window, in amber when its funds differ from now's.
+function slMixBump(days, data) {
+  const shown = days.map(day => slMixShownFunds(day.funds || []));
+  const words = (list) => slMixFundsHtml(list, slFundName);
+  const nowCol = days.findIndex(day => day.when === 'Now'), afterCol = days.length - 1;
+  const columns = days.map((day, col) => ({
+    id: 'c' + col, label: day.when, note: day.note || '', opener: col === afterCol, accent: col === afterCol && words(shown[col]) !== words(shown[nowCol]),
+    ariaLabel: `${day.when}${day.note ? ', ' + day.note : ''}: ${words(shown[col])}. Open the blend's window`,
+  }));
+  const items = [...new Set(shown.flat().map(([fund]) => fund))].map(fund => ({
+    id: fund, name: slFundName(fund), color: FUND_COLORS[fund] || 'var(--text-muted)',
+    nodes: shown.flatMap((list, col) => {
+      const rank = list.findIndex(([held]) => held === fund);
+      if (rank < 0) return [];
+      const move = col === nowCol ? slFundDayChange(fund, data) : null;
+      return [{ col, rank, value: slWholePct(list[rank][1]), move: move ? { text: fmtDayChangePct(move), up: move.pct >= 0 } : null }];
+    }),
+  }));
+  return { columns, items };
 }
+// The one chart the bar draws into (the bar's markup is made again each minute prices move, its container with it).
+let _slMixBumpChart = null;
 // What moves the blend at the latest close and why (the user, 2026-12-04: "it should show you if something changed
 // why and preferably be able to see if it changed presently or if it's being changed in the future", then "so you can
 // react on time"): each strategy in it then or now whose funds change there, with its trade's reason, and each whose
@@ -2207,7 +2217,7 @@ function slMixCardHtml(inMix, funds, wasOf, count, close, priorClose, data, left
 // or Escape; opened from the keyboard, the focus goes back to what opened it.
 let _slMixCardHtml = '';
 const SL_MIX_OPEN_TIP = 'Click to open additional details';
-// What opens the window: the ⓘ, or the words of the bar's day after (slMixDaysHtml).
+// What opens the window: the ⓘ, or the words of the bar's day after (slMixBump).
 const SL_MIX_OPENERS = '.sl-mix-info, .sl-mix-flag';
 let _slMixCardOpener = '.sl-mix-info', _slMixByKey = false;
 function slMixModalEl() {
@@ -2266,7 +2276,7 @@ document.addEventListener('keydown', (e) => {
 // strategy blend".
 const SL_MIX_LABEL = '<span class="sl-mix-label">Strategy blend</span>';
 // The bar: the label and its ⓘ (once there is a window to open) on the live dot's line, then the day before, now and
-// the day after (slMixDaysHtml), or the count, or a note, under them.
+// the day after as a rank chart (slMixBump), or the count, or a note, under them.
 const slMixBar = (second, icon = '') => `${SL_MIX_LABEL}${icon}<span class="sl-mix-funds">${second}</span>`;
 
 // The live dot before the mix: pulsing while the prices are live or at an extended-hours print, still at a close
@@ -2311,7 +2321,7 @@ async function slUpdateMix() {
   let slice = performance.now();
   // The count shows only while the bar has no figures yet: made again (each minute while prices are live), it keeps
   // the last figures until the new ones are ready.
-  const first = !body.querySelector('.sl-mix-fund');
+  const first = !body.querySelector('.sl-mix-bump');
   for (const s of list) {
     if (performance.now() - slice > SL_YIELD_MS) {
       if (first) body.innerHTML = slMixBar(`<span class="sl-mix-count">${rows.length} of ${list.length}</span>`);
@@ -2337,10 +2347,11 @@ async function slUpdateMix() {
 }
 // The bar's new markup, and its window's. A focused ⓘ or flag (where a keyboard reader is) is replaced by one that keeps
 // the focus.
-function slShowMix(body, { bar, card }) {
+function slShowMix(body, { bar, card, bump }) {
   const focused = slMixIconOf(document.activeElement);
   _slMixCardHtml = card;
   body.innerHTML = bar;
+  if (bump) (_slMixBumpChart || (_slMixBumpChart = new BlendBumpChart())).container(body.querySelector('.sl-mix-bump')).data(bump).render();
   const again = focused && body.querySelector(focused.classList.contains('sl-mix-flag') ? '.sl-mix-flag' : '.sl-mix-info');
   if (again) again.focus({ preventScroll: true });
   slRefreshMixCard();
