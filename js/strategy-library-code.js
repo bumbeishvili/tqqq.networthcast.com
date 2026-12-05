@@ -10253,6 +10253,9 @@ const TEST_625_PICKS = {
   // fund SOXX (QLD), Out beyond 14.5% (3.5%), The high of 160 (2), Back within 9% (0.1%), Held while out GLD (SOXL),
   // One trade per day No (Yes).
   230: { signal: "soxx", outPct: 14.5, window: 160, backPct: 9, park: "gld", splitDays: false },
+  // 5 December 2026, the scheduled map run, 91,825 tried in 3 min, the map done: 44.1% (47.9%), 56.3% (95.0%): Fund
+  // held GLD (SOXL), Signal fund SOXX (TQQQ), Return over 45 (4), Is under -4.5% (-7.6%).
+  231: { fund: "gld", signal: "soxx", days: 45, level: -4.5 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
