@@ -10303,6 +10303,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 115,771 tried in 5 min, the map done: 67.7% (68.5%), 69.9% (71.6%): Return
   // above 8.9% (8.5%).
   247: { level: 8.9 },
+  // 5 December 2026, the scheduled map run, 47,784 tried in 1 min, the map done: 52.1% (54.4%), 54.9% (95.3%): Fund
+  // held GLD (TQQQ), Signal fund QLD (TQQQ), Below a drift of 0.76% (0.592%), Passes 1% (2%).
+  248: { fund: "gld", signal: "qld", drift: 0.76, threshold: 1 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
