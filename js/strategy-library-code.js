@@ -10125,6 +10125,11 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 53,026 tried in 2 min, the map done: 59.7% (20.7%), 58.1% (95.5%): Fund
   // held QID (SOXL), Average over 40 (504), Is under -0.35 (-1.05), Held while out TQQQ (QQQ).
   200: { fund: "qid", window: 40, level: -0.35, park: "tqqq" },
+  // 5 December 2026, the scheduled map run, 196,695 tried in 30 min, stopped at its 30-minute budget: 89.0% (34.0%),
+  // 73.6% (69.0%): Signal fund BRKB (QQQ), Slow return over 147 (252), Fast return over 34 (42), Slow up, fast down
+  // SOXL (QLD), Slow down, fast up SOXS (QLD), Both down TQQQ (cash), Checked every close (each month's last close),
+  // One trade per day No (Yes).
+  201: { signal: "brkb", slowDays: 147, fastDays: 34, fundCorrection: "soxl", fundRebound: "soxs", fundBear: "tqqq", when: "day", splitDays: false },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
