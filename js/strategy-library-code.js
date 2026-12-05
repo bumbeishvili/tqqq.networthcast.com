@@ -10113,6 +10113,9 @@ const TEST_721_PICKS = {
   // held SQQQ (SOXL), Signal fund SQQQ (BRKB), Under its lowest close of 3 (5), While over its average of 160 (207),
   // Held between trades TQQQ (BRKB).
   196: { fund: "sqqq", signal: "sqqq", lowDays: 3, trendDays: 160, park: "tqqq" },
+  // 5 December 2026, the scheduled map run, 88,235 tried in 3 min, the map done: 63.2% (32.4%), 61.4% (95.1%): Fund
+  // held TQQQ (GLD), Over 2 (280), Is under 21.5% (10.5%), Held while out SOXS (TQQQ).
+  197: { fund: "tqqq", window: 2, level: 21.5, park: "soxs" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
