@@ -10271,6 +10271,11 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 159,189 tried in 15 min, the map done: 60.7% (40.2%), 69.9% (80.2%): Signal
   // fund GLD (QLD), Over 12 (16), Is at or above -0.21 (-0.08), Held while out SQQQ (GLD), One trade per day No (Yes).
   235: { signal: "gld", window: 12, level: -0.21, park: "sqqq", splitDays: false },
+  // 5 December 2026, the scheduled map run, 191,869 tried in 30 min, stopped at its 30-minute budget: 66.8% (58.4%),
+  // 69.9% (94.7%): Return over 400 (480), Slot 1 signal BRKB (SOXX), Slot 1 holds SOXS (TQQQ), Slot 2 signal GLD (SSO),
+  // Slot 3 signal SSO (GLD), Slot 4 holds SOXL (SQQQ), The leader must beat 21.5% (17.2%), Checked each month's last
+  // close (every close), One trade per day Yes (No).
+  236: { lookback: 400, sig1: "brkb", hold1: "soxs", sig2: "gld", sig3: "sso", hold4: "soxl", level: 21.5, when: "month", splitDays: true },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
