@@ -10382,6 +10382,9 @@ const TEST_625_PICKS = {
   // (145%), Rising over 21 (15), By more than -15% (-5%), Swings rising Yes (No), Back after a fall of 20% (30%), Or
   // after 6 days (18 days).
   267: { fund: "tqqq", signal: "brkb", versus: "spy", lookback: 300, level: 15, accelDays: 21, accelPct: -15, volUp: true, backDrop: 20, backDays: 6 },
+  // 6 December 2026, the scheduled map run, 38,429 tried in 3 min, the map done: 36.1% (36.6%), 47.0% (92.6%): Signal
+  // fund SSO (SPY), Swing over 480 (7), Against its average over 2 (90), Held while out cash (SOXL).
+  268: { signal: "sso", volDays: 480, avgDays: 2, park: "cash" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
