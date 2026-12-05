@@ -10314,6 +10314,11 @@ const TEST_625_PICKS = {
   // held GLD (BRKB), For 10 sessions (8 sessions), Signal fund TQQQ (SPY), Closes on a Wednesday (Tuesday), Over the
   // day before's close (high).
   250: { fund: "gld", hold: 10, signal: "tqqq", day: 3, compare: "close" },
+  // 5 December 2026, the scheduled map run, 196,320 tried in 30 min, stopped at its 30-minute budget: 85.7% (61.8%),
+  // 59.5% (99.3%): Fund held SQQQ (SOXS), For 7 sessions (8 sessions), Signal fund PSQ (SOXL), Rise over 7 (8), Rise
+  // from 3.5% (13.5%), Rise up to 10% (16%), RSI over 4 (5), RSI from 46 (55), RSI up to 62 (72), Held between trades
+  // TQQQ (SOXL).
+  251: { fund: "sqqq", hold: 7, signal: "psq", days: 7, riseMin: 3.5, riseMax: 10, rsiDays: 4, rsiMin: 46, rsiMax: 62, park: "tqqq" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
