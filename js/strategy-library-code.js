@@ -10204,6 +10204,10 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 24,811 tried in 2 min, the map done: 23.3% (24.6%), 33.0% (65.8%): Buy
   // above the high of 35 (19), Sell under the low of 25 (40), Stop: average moves below the peak 4.6 (4).
   215: { entryDays: 35, exitDays: 25, atrMult: 4.6 },
+  // 5 December 2026, the scheduled map run, 761 tried in 0 min, the map done: 32.6% (33.3%), 36.1% (71.7%): Buying day
+  // Monday (Friday), Buy and sell levels close, selling over it (low, selling over its high), Signal fund TQQQ (QQQ),
+  // Held between trades GLD (QLD), One trade per day No (Yes).
+  216: { tmDay: 1, tmLevels: "close", tmSignal: "tqqq", park: "gld", splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
