@@ -597,6 +597,14 @@ function computeRangeChangeByIdx(c, startIdx, endIdx) {
   });
   return out;
 }
+// The eye that shows or hides a line: open while it shows, struck through while hidden. The legend's chips and the
+// header's strategy blend (js/strategy-library.js) both draw it, so it stays one mark.
+function eyeIconSvg(isHidden, cls = 'legend-eye') {
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${isHidden
+    ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
+    : '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'}</svg>`;
+}
+
 // Build legend-chip HTML for a list of dataset indices. Used by both the
 // main top-of-chart legend and the strategy side-panel's nested chips.
 function buildLegendChipsHtml(indices, opts) {
@@ -657,11 +665,7 @@ function buildLegendChipsHtml(indices, opts) {
       : '';
     out.push(
       `<div class="legend-chip${isHidden ? ' legend-hidden' : ''}" data-idx="${i}" role="button" tabindex="0" title="Click the eye or name to show or hide">
-        <svg class="legend-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          ${isHidden
-            ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
-            : '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'}
-        </svg>
+        ${eyeIconSvg(isHidden)}
         <span class="legend-dot" style="background:${dotColor}"></span>
         <span class="legend-name">${ds.label}</span>
         ${metricsHtml}
@@ -676,6 +680,8 @@ function renderChartLegend() {
   const host = document.getElementById('chart-legend');
   if (!host || !chart) return;
   host.innerHTML = buildLegendChipsHtml(LEGEND_ORDER);
+  // The header's strategy blend shows its line's CAGR and drawdown while its eye shows it (js/strategy-library.js).
+  if (typeof slUpdateMixEye === 'function') slUpdateMixEye();
 }
 
 let _currentPanelIdx = null;

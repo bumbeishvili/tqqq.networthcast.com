@@ -18,11 +18,11 @@ const defaultOf = param => (param.default && typeof param.default === 'object' &
 // A member's holdings through time, as the page reads a daily holdings list (js/saved-configs.js runEndHoldings).
 const controlsOf = (holdings) => holdings.map(e => ({ date: e.date, h: Object.fromEntries(Object.entries(e.h || {}).filter(([, v]) => typeof v === 'number')), cash: typeof e.cash === 'number' ? e.cash : 0 }));
 
-// The members' tracks over `data`, in MEMBERS' order: { n, name, track }.
-function blendFixtureMembers(data) {
+// The members' tracks over `data`, in the order given (MEMBERS by default): { n, name, track }.
+function blendFixtureMembers(data, numbers = MEMBERS) {
   const ei = data.dates.length - 1;
   const contributions = Object.fromEntries(data.dates.filter((d, i) => i > 0 && d.slice(0, 7) !== data.dates[i - 1].slice(0, 7)).map(d => [d, 1000]));
-  return MEMBERS.map(n => {
+  return numbers.map(n => {
     const strategy = new Function('"use strict"; return (' + CODE[n] + '\n);')();
     const params = Object.fromEntries(strategy.params.filter(p => p.id != null).map(p => [p.id, defaultOf(p)]));
     const res = strategy.run(data, { ...params, initial: 10000, monthly: 1000, annualRaise: 0, contributions, startIdx: 0, endIdx: ei, entryDate: data.dates[0], exitDate: data.dates[ei] });

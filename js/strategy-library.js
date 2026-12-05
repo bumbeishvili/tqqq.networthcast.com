@@ -25,8 +25,9 @@ const STRATEGY_LIBRARY = [
   // different and I am ok to have a button to click to reprocess". `blend`: never one of the strategies it ranks
   // (slBlendMembers), and its card carries the Reprocess button (slBlendCardHtml).
   { n: 132, name: 'Strategy blend', tag: 'app', runnable: true, blend: true,
-    rules: 'Holds what the library\u2019s best strategies hold: the header\u2019s Strategy blend at every close.\nRank: every other strategy in the library, over the last 1, 1.5 and 2 years, by its return above its cash interest divided by how much it swings day to day.\nPicks: the top 5 of each list. Each list is a third of the money, split evenly between its 5.\nTrades: at each close it moves to what its picks hold after that close, sells and buys at that close.\nBlend of: every strategy, only the ones you starred on this browser, or the Bare strategies. The Bare ones go by their own rule: at the first close of each week the 20 with the best last 21 closes, return above cash per swing of the down days, in equal parts.\nHistory: one run of each strategy over all the data, built on this page. Reprocess builds it again with the latest prices.',
-    here: '\u2014', reported: 'Tested on 1 December 2026 from the 1983 close, growth of $1, cash at the Fed rate, 0.02% per trade: 1984\u20132025 113.0% a year, max drawdown 39%; 1984\u20131999 98.4%; 2000\u20132009 69.9%; 2010\u20132025 163.3%. Without the twenty 84-25 entries, fit on those years: 75.5% and 85%; 2000\u20132009 15.9%. The rule the header used before (the top 5 by return over 2, 4 and 8 weeks): 62.0%, 95%; 2000\u20132009 \u221214.8%' },
+    hidden: true,   // the user, 2026-12-05: "let's remove blending strategy from strategy library and just keep an eye icon at the top left side of strategy blend that will show it in main chart"; off the catalog, kept so saved copies, share links and the header's eye (slToggleBlendOnChart) still resolve
+    rules: 'Holds what the best of a set of strategies hold: the header\u2019s blend at every close.\nRank: at the first close of each month, every strategy of the set by its return over the last 1, 2 and 3 years.\nPicks: the top 5 of each list. Each list is a third of the money, split between its 5 by how little they swing day to day: one that swings half as much gets twice the part. Until the next month each part grows with its strategy.\nTrades: at each close it moves to what its picks hold after that close, sells and buys at that close.\nBlend of: every strategy, only the ones you starred on this browser, the Bare strategies or the 7-21 copies, all by this rule.\nHistory: one run of each strategy over all the data, built on this page. Reprocess builds it again with the latest prices.',
+    here: '\u2014', reported: 'Tested on 5 December 2026 on the page\u2019s runs of each strategy from 1987 and from 2007, growth of $1, cash at the Fed rate, 0.02% per trade. Every strategy: 1990\u20131999 165.9% a year, max drawdown 40%; 2000\u20132006 70.3%, 44%; 2010\u20132017 111.0%, 28%; 2018\u20132025 380.1%, 35%; 2026 to 4 December +156.1%, 57%. The Bare strategies: 53.3%, \u221218.3% (a 92% fall), 63.1%, 129.7%, +45.8%. The 7-21 copies: 53.5%, 3.8%, 64.8%, 63.4%, +7.1%. Of 2,019 rules tried on all three sets it had the best worst, lower-quartile and mean rank over those fifteen stretches.' },
   { n: 1, name: 'Faber 10-month timing', formerNames: ['Faber 10-month / 200-day Timing Model'], tag: 'foundation', runnable: true,
     hidden: true,   // the user, 2026-11-27: "remove this too"; off the catalog, kept in the list so saved copies and share links still resolve
     rules: 'Signal: QQQ vs its 530-day median, read on the month’s last trading day. Enter: above → TQQQ. Exit: below → cash. Freq: monthly.',
@@ -1722,9 +1723,11 @@ function refreshLibraryNowLines() {
 // 27 Nov; the blend that took its place scored 153% / 29% and +266%. The user: "great use blend then". Then on
 // 2026-12-01 that blend (the top 5 by return over the last 2, 4 and 8 weeks) was run from 1984: 62% a year but −15% a
 // year in 2000-2009 and a 95% fall. The rule it has now (js/strategy-blend.js) made 113% a year with a 39% fall; the
-// user: "Yes switch please". So: the 5 strategies with the best score over each of the last 1, 1.5 and 2 years
-// (BLEND_WINDOWS), each list an equal part of the mix and split evenly between its 5, times each one's holdings after
-// the latest close (slNowFor's end holdings, valued at that close). The largest funds show; the ⓘ lists every fund and
+// user: "Yes switch please". On 2026-12-05 one rule for every blend took its place (js/strategy-blend.js; the user: "I
+// want the blending rule to be the same for all of them"): at the first close of the month the 5 with the best return
+// over each of the last 1, 2 and 3 years (BLEND_WINDOWS), each list a third, split by steadiness, each share grown
+// with its strategy since, times each one's holdings after the latest close (slNowFor's end holdings, valued at that
+// close), of the set the header's dropdown picks (SL_BLEND_SETS). The largest funds show; the ⓘ lists every fund and
 // the strategies' shares. Made a few strategies at a time (SL_YIELD_MS) once the page has drawn, from the runs the
 // library's cards keep, and made again when the data changes. The library's Strategy blend entry (BLEND_ENTRY_N) is
 // the same rule at every close of the history, and is never one of the strategies it ranks (slBlendMembers).
@@ -1742,24 +1745,28 @@ function slRunControls(run, data) {
     : run.log.map(row => [row.date, runEndHoldings(null, [row], data)]);
   return read.filter(([, end]) => end).map(([date, end]) => ({ date, ...end }));
 }
-// A run's return and score over each of BLEND_WINDOWS to the latest close of `data`, `recent`: { [closes]: { ret,
-// score } } (js/strategy-blend.js blendWindowAt). At every close it holds what it held after that close's trades, its
-// cash earning its own cash interest (none for a strategy without that setting), so a deposit is not a gain. null
-// when, at a close in the longest window, it held nothing yet or held what does not add up (blendHoldingParts): its
-// returns are not known, and the mix leaves it out. Also `prior`, the same returns to the close before and the
-// holdings after it as parts of their value, { recent, parts }, for the mix at that close (the user, 2026-12-02: "what
-// was tqqq share yesterday and what it became today"): a run's past does not change with a newer close.
-// `earlier`, the same two closes back: while the latest close is still to come, the header's bar shows the blend after
-// the close before as now, and the one before that as the day before (slMixBump).
+// What the blend's rule reads of a run at the latest close of `data` (js/strategy-blend.js): `pick`, its windows over
+// BLEND_WINDOWS ({ [closes]: { ret, score, swing } }, blendWindowAt) at the close the blend last picked at (the first
+// close of the latest close's month, blendPickClose), and `grow`, its growth from that close to the latest. At every
+// close it holds what it held after that close's trades, its cash earning its own cash interest (none for a strategy
+// without that setting), so a deposit is not a gain. `pick` is null when, at a close in the longest window, it held
+// nothing yet or held what does not add up (blendHoldingParts): its returns are not known, and the mix leaves it out.
+// Also `prior`, the same for the close before, with the holdings after it as parts of their value, { pick, grow,
+// parts }, for the mix at that close (the user, 2026-12-02: "what was tqqq share yesterday and what it became today"):
+// a run's past does not change with a newer close. `earlier`, the same two closes back: while the latest close is
+// still to come, the header's bar shows the blend after the close before as now, and the one before that as the day
+// before (slMixBump). The track reaches back over the longest window from the earliest of those picks, a month at most
+// before the latest close.
+const SL_PICK_REACH = 25;   // closes: more than a month's, so the first close of the month two closes back is in reach
 function slRecentFigures(run, data) {
   const lastIdx = data.dates.length - 1, controls = slRunControls(run, data);
-  const track = blendTrack(controls, run.params.cashRate || 0, data, lastIdx - 2 - d3.max(BLEND_WINDOWS));
-  // The returns to close t and the holdings after it as parts of their value.
+  const track = blendTrack(controls, run.params.cashRate || 0, data, lastIdx - 2 - SL_PICK_REACH - d3.max(BLEND_WINDOWS));
+  const ruleAt = (t) => { const r = blendPickClose(data.dates, t); return { pick: blendWindowsAt(track, r), grow: blendGrowth(track, r, t) }; };
   const at = (t) => {
     const held = slControlAt(controls, data.dates[t]);
-    return { recent: blendWindowsAt(track, t), parts: held ? blendHoldingParts(held, data, t) : null };
+    return { ...ruleAt(t), parts: held ? blendHoldingParts(held, data, t) : null };
   };
-  return { recent: blendWindowsAt(track, lastIdx), prior: at(lastIdx - 1), earlier: at(lastIdx - 2), since: slHeldSince(run, controls, data) };
+  return { ...ruleAt(lastIdx), prior: at(lastIdx - 1), earlier: at(lastIdx - 2), since: slHeldSince(run, controls, data) };
 }
 // The funds of holdings parts ([[fund, part]]) as one key, the ones under half a percent left out, as the parts'
 // words leave them out (slPartsWords): two holdings with the same key hold the same funds, whatever their split.
@@ -1836,8 +1843,8 @@ function slPartsWords(parts, name = slFundName, space = ' ') {
 function slRankedOf(rows, data) {
   const ranked = [];
   for (const { s, now } of rows) {
-    const parts = now.end && now.recent ? blendHoldingParts(now.end, data) : null;
-    if (parts) ranked.push({ s, now, parts, recent: now.recent, day: slDayChange(now), priorParts: now.prior ? now.prior.parts : null, why: now.event ? now.event.why : '', since: now.since });
+    const parts = now.end && now.pick ? blendHoldingParts(now.end, data) : null;
+    if (parts) ranked.push({ s, now, parts, pick: now.pick, grow: now.grow, day: slDayChange(now), priorParts: now.prior ? now.prior.parts : null, why: now.event ? now.event.why : '', since: now.since });
   }
   return ranked;
 }
@@ -1894,11 +1901,11 @@ function slMixMarkup(rows, data) {
     : [{ when: slCloseWords(priorDate), funds: priorMix ? priorMix.funds : null },
       { when: 'Now', funds },
       { when: slCloseWords(nextMarketDay(latestDate)), note: steady, funds: coming.steadyOn(nextMarketDay(latestDate)) }];
-  return { bar: slMixBar('<div class="sl-mix-bump"></div>', icon), bump: slMixBump(days, data), card: slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, close, priorClose, data, leftMix, shareWas, slChangesHtml(changes)) };
+  return { bar: slMixBar('<div class="sl-mix-bump"></div>'), icon, bump: slMixBump(days, data), card: slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, close, priorClose, data, leftMix, shareWas, slChangesHtml(changes)) };
 }
 // The strategies the mix ranks at a close before the latest, from each { s, now }: the ones whose figures there
 // (now[key], slRecentFigures' `prior` or `earlier`) are known, as { s, recent, parts }.
-const slRankedBack = (rows, key) => rows.filter(({ now }) => now[key] && now[key].recent && now[key].parts).map(({ s, now }) => ({ s, recent: now[key].recent, parts: now[key].parts }));
+const slRankedBack = (rows, key) => rows.filter(({ now }) => now[key] && now[key].pick && now[key].parts).map(({ s, now }) => ({ s, pick: now[key].pick, grow: now[key].grow, parts: now[key].parts }));
 // The blend's funds at that close, [[fund, part]]; null when no strategy's figures there are known.
 function slMixBack(rows, key) {
   const ranked = slRankedBack(rows, key);
@@ -2142,7 +2149,7 @@ function slChangesHtml({ nowItems, coming, settings, pending, close }) {
 // whose top it made): `inMix`, the ones with a share, largest first, and `funds`, [[fund, part]] of the blend, largest
 // first.
 function slMixOf(ranked) {
-  blendShares(ranked.map(r => ({ windows: r.recent }))).forEach(({ share, topIn }, i) => Object.assign(ranked[i], { share, topIn }));
+  blendSharesAt(ranked.map(r => ({ windows: r.pick, grow: r.grow }))).forEach(({ share, topIn }, i) => Object.assign(ranked[i], { share, topIn }));
   const inMix = d3.sort(ranked.filter(r => r.share > 0), (a, b) => b.share - a.share);
   const funds = d3.sort(d3.rollups(inMix.flatMap(r => r.parts.map(([fund, part]) => ({ fund, part: part * r.share }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
   return { inMix, funds };
@@ -2199,12 +2206,14 @@ function slMixCardHtml(inMix, funds, wasOf, count, close, priorClose, data, left
   const rows = inMix.concat(left).map(r => `<tr${r.share > 0 ? '' : ' class="sl-mix-gone"'}><td class="num">${slShareCell(r.share, shareWas(r))}</td><td>${_escHtml(r.s.name)}<span class="sl-mix-card-sub">${holds(r)}</span><span class="sl-mix-card-sub">complexity ${slComplexityPct(r.s)}</span></td><td class="sl-mix-card-holds">${holds(r)}</td><td class="num sl-mix-card-cx">${slComplexityPct(r.s)}</td>`
     // A return outside that window's top is faded: it gave the strategy no share (the user: "dim out areas that are
     // not considered").
-    + `${BLEND_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.recent[closes].ret)}</td>`).join('')}</tr>`).join('');
+    + `${BLEND_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.pick[closes].ret)}</td>`).join('')}</tr>`).join('');
   // Short, the rule first (the user, 2026-12-01: "that note was buried into text slop, make sure very short brief,
   // but still impactful text is written"; the left-out line went the same day: "this does not help").
-  const held = `<p>What the best of the library's ${count} strategies hold after ${close}.</p>`
-    + `<p class="sl-mix-card-rule"><b>Ranked by steady gains:</b> the most return for the least daily swing, over the last ${slAndList(years)} years. A steady +90% can beat a bumpy +150%.</p>`
-    + `<p class="sl-mix-card-note">Top ${BLEND_TOP} of each list. Each list is 1/${BLEND_WINDOWS.length} of the blend, so ${slWholePct(1 / BLEND_TOP)} for a strategy on all three. Faded: missed that list's top ${BLEND_TOP}.</p>`
+  // The rule as the user reads it (js/strategy-blend.js): the lists made at the month's first close, the returns to it.
+  const pickClose = _miniCloseName(Date.parse(data.dates[blendPickClose(data.dates, data.dates.length - 1)]), false);
+  const held = `<p>What the best of the ${count} ${_escHtml(slBlendSet().noun)} hold after ${close}.</p>`
+    + `<p class="sl-mix-card-rule"><b>Ranked by return</b> over the last ${slAndList(years)} years, at the first close of each month. The top ${BLEND_TOP} of each list share it, the steadier ones more: one that swings half as much day to day gets twice the share.</p>`
+    + `<p class="sl-mix-card-note">Each list is 1/${BLEND_WINDOWS.length} of the blend. Until the next month each share grows with its strategy. Returns to ${pickClose}, the last pick. Faded: missed that list's top ${BLEND_TOP}.</p>`
     + `<p class="sl-mix-card-note">Complexity: 100% = ${_escHtml(slComplexityScale().top.name)}. Returns leave out deposits. Cash earns each strategy's own interest.${slShareNote(funds, wasOf, close, priorClose, left)}${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
     + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span${part > 0 ? '' : ' class="sl-mix-gone"'}>${slShareHtml(part, wasOf(fund))} ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`).join('')}</div>`
     + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${years.map(y => `<th class="num">${y} yr</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
@@ -2274,13 +2283,103 @@ document.addEventListener('keydown', (e) => {
   const opener = (e.key === 'Enter' || e.key === ' ') && slMixIconOf(e.target);
   if (opener) { e.preventDefault(); slOpenMixCard(opener, true); }
 }, true);
-// The user, the same day: "add, currently hold and live pulsing button", "let's call it current holding mix", "Call it
-// strategies currently in", then, with the blend, "can you also make this two lines, and display 4 holdings" and "say
-// strategy blend".
-const SL_MIX_LABEL = '<span class="sl-mix-label">Strategy blend</span>';
-// The bar: the label and its ⓘ (once there is a window to open) under the live dot, then the day before, now and the
-// day after as a rank chart (slMixBump), or the count, or a note, beside them (under them on a phone; styles.css .sl-mix).
-const slMixBar = (second, icon = '') => `<span class="sl-mix-head">${SL_MIX_LABEL}${icon}</span><span class="sl-mix-funds">${second}</span>`;
+// The bar beside the head (slMixHeadHtml): the day before, now and the day after as a rank chart (slMixBump), or the
+// count, or a note (under the head on a phone; styles.css .sl-mix).
+const slMixBar = (second) => `<span class="sl-mix-funds">${second}</span>`;
+
+// ---- Which blend the header shows, and the eye that puts it on the main chart --------------------------------------
+// The sets a blend can be of (the user, 2026-12-05: "have a dropdown here, that will choose between bare blend, normal
+// blend and 7-21 blend, and I also I want starred blend too"), one rule for all (js/strategy-blend.js). The Strategy
+// blend entry's Blend of (CODE[132]'s members) takes the same ids. The choice stays in this browser. Earlier the user:
+// "add, currently hold and live pulsing button", "let's call it current holding mix", "Call it strategies currently
+// in", then "say strategy blend".
+const SL_BLEND_SETS = [
+  { id: 'all', label: 'Strategy blend', noun: 'library strategies', members: () => slBlendMembers() },
+  { id: 'bare', label: 'Bare blend', noun: 'Bare strategies', members: () => slBlendMembers().filter(s => isBareBlendMember(s.name)) },
+  { id: '721', label: '7-21 blend', noun: '7-21 copies', members: () => STRATEGY_LIBRARY.filter(s => !s.hidden && strategyHasCode(s.n) && is721BlendMember(s.name)) },
+  { id: 'starred', label: 'Starred blend', noun: 'starred strategies', members: () => slStarredMembers(), empty: 'Star strategies in the library (☆) to blend them.' },
+];
+const SL_BLEND_SET_KEY = 'strategyBlendSet';
+function slBlendSet() {
+  let id = null;
+  try { id = localStorage.getItem(SL_BLEND_SET_KEY); } catch (e) {}
+  return SL_BLEND_SETS.find(set => set.id === id) || SL_BLEND_SETS[0];
+}
+// The head under the live dot, made once so a choice in progress is never redrawn under the reader: the eye, the set,
+// the ⓘ's place (slShowMix fills it once the window has something to show) and, under them, the line's figures while
+// the eye shows it (slUpdateMixEye).
+const slMixHeadHtml = () => '<span class="sl-mix-pick">'
+  + '<button type="button" class="sl-mix-eye" id="home-mix-eye" data-ph-capture-attribute-action="home-mix-eye"></button>'
+  + `<span class="sl-mix-set-wrap"><select class="sl-mix-set" id="home-mix-set" aria-label="Which strategies the blend is of" data-ph-capture-attribute-action="home-mix-set">${SL_BLEND_SETS.map(set => `<option value="${set.id}">${_escHtml(set.label)}</option>`).join('')}</select></span>`
+  + '<span id="home-mix-info"></span></span><span class="sl-mix-figures" id="home-mix-figures"></span>';
+function slMixHeadInit() {
+  const head = document.getElementById('home-mix-head');
+  if (head.childElementCount) return;
+  head.innerHTML = slMixHeadHtml();
+  const select = document.getElementById('home-mix-set');
+  select.value = slBlendSet().id;
+  slFitSetSelect(select);
+  select.addEventListener('change', () => { slFitSetSelect(select); slChooseBlendSet(select.value); });
+  document.getElementById('home-mix-eye').addEventListener('click', slToggleBlendOnChart);
+  slUpdateMixEye();
+}
+// The dropdown as wide as the set it shows (a native one is as wide as its longest option, which left a gap before the
+// caret): the chosen name measured in a hidden copy with the same type.
+function slFitSetSelect(select) {
+  const probe = document.createElement('span');
+  probe.className = 'sl-mix-set sl-mix-set-probe';
+  probe.textContent = select.selectedOptions[0].textContent;
+  select.parentNode.appendChild(probe);
+  select.style.width = probe.offsetWidth + 'px';
+  probe.remove();
+}
+// Another set: the header's mix of it, and the line on the main chart, when the eye shows one, follows it.
+function slChooseBlendSet(id) {
+  try { localStorage.setItem(SL_BLEND_SET_KEY, id); } catch (e) {}
+  const set = slBlendSet(), cfg = slHeaderBlendConfig();
+  if (cfg) {
+    cfg.params = { ...cfg.params, members: set.id };
+    cfg.name = uniqueName(set.label, cfg.id);
+    persistSavedConfigs();
+    render();
+  }
+  _slMixVersion = null;
+  slUpdateMix();
+}
+// The blend on the main chart (the user, 2026-12-05: "remove blending strategy from strategy library and just keep an
+// eye icon at the top left side of strategy blend that will show it in main chart", "and will also display specific
+// cagr or drawdown"): a copy of the Strategy blend entry (BLEND_ENTRY_N) of the header's set, made by the eye the first
+// time (cfg.headerBlend), shown and hidden by it after. Taken off the page some other way, the eye makes a new one.
+const slHeaderBlendConfig = () => (typeof savedConfigs === 'undefined' ? null : savedConfigs.find(cfg => cfg.headerBlend) || null);
+function slToggleBlendOnChart() {
+  const cfg = slHeaderBlendConfig();
+  if (cfg) { toggleConfigVisibility(cfg.id); return; }
+  const set = slBlendSet(), made = Object.assign(libraryCopyConfig(STRATEGY_LIBRARY.find(s => s.n === BLEND_ENTRY_N), set.label), { headerBlend: true });
+  made.params = { ...made.params, members: set.id };
+  savedConfigs.push(made);
+  persistSavedConfigs();
+  renderSavedConfigPills();
+  render();
+  slEnsureBlend();
+}
+// The eye as the line stands, and under it the line's CAGR and drawdown over the main chart's Entry to Exit, as its
+// strategy card has them (js/saved-configs.js buildConfigPillHtml, from window._configMetrics): none until its run is
+// in. js/chart.js renderChartLegend calls it after each draw.
+function slUpdateMixEye() {
+  const eye = document.getElementById('home-mix-eye');
+  if (!eye) return;
+  const cfg = slHeaderBlendConfig(), shown = !!cfg && !cfg.hidden;
+  eye.innerHTML = eyeIconSvg(!shown, 'sl-mix-eye-icon');
+  eye.setAttribute('aria-pressed', String(shown));
+  eye.title = shown ? 'Hide it on the main chart' : 'Show it on the main chart';
+  document.getElementById('home-mix-figures').innerHTML = shown ? slMixLineFigures(cfg) : '';
+}
+function slMixLineFigures(cfg) {
+  const m = (window._configMetrics || {})[cfg.id];
+  if (!m || !Number.isFinite(m.cagr)) return '';
+  return `<span>CAGR <b class="${m.cagr >= 0 ? 'positive' : 'negative'}">${fmtWholePct(m.cagr)}</b></span>`
+    + (Number.isFinite(m.maxDD) ? `<span>DD <b class="negative">${fmtCardDD(m.maxDD)}</b></span>` : '');
+}
 // The width the chart may take: the mix's, less the live dot's and label's column when that stands beside it (the
 // --mix-beside switch in styles.css says when).
 function slMixRoom() {
@@ -2314,20 +2413,28 @@ function slUpdateLive() {
 // header's mix (the desktop widget) is left alone. A newer extended-hours print leaves the data as it is and moves only
 // the funds' day changes, so the last mix made (`_slMixMade`, with the data version it stands on) is drawn again with
 // them.
+// It is made again for another set too, or for other members of it (a star): `_slMixVersion` is the data version, the
+// set and its members.
 let _slMixJob = 0, _slMixVersion = null, _slMixMade = null;
 async function slUpdateMix() {
   const box = document.getElementById('home-mix'), st = box && computeLibraryStats();
   if (!st) return;
   slUpdateLive();
-  const body = document.getElementById('home-mix-body');
-  if (_slMixVersion === _customDataVersion) {
-    if (_slMixMade && _slMixMade.version === _customDataVersion) slShowMix(body, slMixMarkup(_slMixMade.rows, buildCustomData()));
+  const body = document.getElementById('home-mix-body'), set = slBlendSet(), list = set.members();
+  const version = `${_customDataVersion}|${set.id}|${list.map(s => s.n).join()}`;
+  if (_slMixVersion === version) {
+    if (_slMixMade && _slMixMade.version === version) slShowMix(body, slMixMarkup(_slMixMade.rows, buildCustomData()));
     return;
   }
-  _slMixVersion = _customDataVersion;
+  _slMixVersion = version;
   const job = ++_slMixJob;
-  const list = slBlendMembers();
   box.hidden = false;
+  slMixHeadInit();   // once the bar shows: the dropdown is measured (slFitSetSelect)
+  if (!list.length) {
+    _slMixMade = null;
+    slShowMix(body, { bar: slMixBar(`<span class="sl-mix-none">${_escHtml(set.empty || 'No strategies to blend.')}</span>`), card: '' });
+    return;
+  }
   const rows = [];
   let slice = performance.now();
   // The count shows only while the bar has no figures yet: made again (each minute while prices are live), it keeps
@@ -2358,12 +2465,13 @@ async function slUpdateMix() {
 }
 // The bar's new markup, and its window's. A focused ⓘ or flag (where a keyboard reader is) is replaced by one that keeps
 // the focus.
-function slShowMix(body, { bar, card, bump }) {
+function slShowMix(body, { bar, card, bump, icon = '' }) {
   const focused = slMixIconOf(document.activeElement);
   _slMixCardHtml = card;
   body.innerHTML = bar;
+  document.getElementById('home-mix-info').innerHTML = icon;
   if (bump) (_slMixBumpChart || (_slMixBumpChart = new BlendBumpChart())).container(body.querySelector('.sl-mix-bump')).room(slMixRoom).data(bump).render();
-  const again = focused && body.querySelector(focused.classList.contains('sl-mix-flag') ? '.sl-mix-flag' : '.sl-mix-info');
+  const again = focused && document.getElementById('home-mix').querySelector(focused.classList.contains('sl-mix-flag') ? '.sl-mix-flag' : '.sl-mix-info');
   if (again) again.focus({ preventScroll: true });
   slRefreshMixCard();
 }
@@ -2393,9 +2501,10 @@ function buildBlendSeries() {
   const job = _slBlendJob = { done: 0, total: 0 };
   _slBlendError = null;
   job.promise = (async () => {
-    const data = buildCustomData(), version = _customDataVersion, members = slBlendMembers();
+    // Every member of every set: the library's strategies (the Strategy, Bare and starred sets) and the 7-21 copies.
+    const data = buildCustomData(), version = _customDataVersion, members = slBlendMembers(), copies = SL_BLEND_SETS.find(set => set.id === '721').members();
     const [si, ei] = slCodeSpan(data.dates, ...slWindowBounds('1953', data.dates));
-    job.total = members.length;
+    job.total = members.length + copies.length;
     slShowBlendStatus();
     let slice = performance.now();
     const pause = async () => {
@@ -2405,7 +2514,7 @@ function buildBlendSeries() {
       slice = performance.now();
     };
     const strategies = [], leftOut = [];
-    for (const s of members) {
+    for (const s of members.concat(copies)) {
       await pause();
       try {
         const run = slRunCodeFull(strategyHasCode(s.n), data, si, ei);
@@ -2416,18 +2525,21 @@ function buildBlendSeries() {
       }
       job.done++;
     }
-    const series = await slBlendFrom(strategies, data, pause);
+    const library = strategies.filter(x => !is721BlendMember(x.name)), copyTracks = strategies.filter(x => is721BlendMember(x.name));
+    const series = await slBlendFrom(library, data, pause);
     // The starred blend from the same runs, with the stars as they are now; their tracks are kept for the next star.
     const starredMembers = members.filter(s => slStars().has(s.n));
-    const starredTracks = new Map(strategies.filter(x => slStars().has(x.n)).map(x => [x.n, x]));
+    const starredTracks = new Map(library.filter(x => slStars().has(x.n)).map(x => [x.n, x]));
     const starred = await slBlendFrom([...starredTracks.values()], data, pause);
-    // The Bare strategies' blend, by its own rule (js/strategy-blend.js bareBlendFiller), from the same runs.
-    const bareTracks = strategies.filter(x => isBareBlendMember(x.name));
-    const bare = await slBlendFrom(bareTracks, data, pause, () => false, bareBlendFiller(data.dates));
+    // The Bare strategies' blend and the 7-21 copies', from the same runs, by the same rule.
+    const bareTracks = library.filter(x => isBareBlendMember(x.name));
+    const bare = await slBlendFrom(bareTracks, data, pause);
+    const c721 = await slBlendFrom(copyTracks, data, pause);
     const builtAt = Date.now();
-    _blendBuilt = { series: Object.assign(series, { builtAt, leftOut,
+    _blendBuilt = { series: Object.assign(series, { builtAt, leftOut: leftOut.filter(name => !is721BlendMember(name)),
       starred: Object.assign(starred, { builtAt, members: starredMembers.map(s => s.n), leftOut: leftOut.filter(name => starredMembers.some(s => s.name === name)) }),
-      bare: Object.assign(bare, { builtAt, members: bareTracks.map(x => x.n), leftOut: leftOut.filter(isBareBlendMember), wait: 'a month' }) }),
+      bare: Object.assign(bare, { builtAt, members: bareTracks.map(x => x.n), leftOut: leftOut.filter(isBareBlendMember) }),
+      c721: Object.assign(c721, { builtAt, members: copyTracks.map(x => x.n), leftOut: leftOut.filter(is721BlendMember) }) }),
       version, data, span: [si, ei], starredTracks };
   })().catch((e) => { _slBlendError = (e && e.message) || String(e); console.error('Strategy blend: the history failed to build —', e); })
     .finally(() => {
@@ -2438,10 +2550,9 @@ function buildBlendSeries() {
   return job.promise;
 }
 // The blend at every close from strategies' tracks (js/strategy-blend.js), SL_BLEND_STRETCH closes at a time with
-// `pause()` between; null once `stale()` says a newer build took its place. `fill`: the rule (the Bare blend's has
-// its own, bareBlendFiller).
-async function slBlendFrom(strategies, data, pause, stale = () => false, fill = blendSeriesFill) {
-  const series = blendSeriesStart(strategies, data);
+// `pause()` between; null once `stale()` says a newer build took its place.
+async function slBlendFrom(strategies, data, pause, stale = () => false) {
+  const series = blendSeriesStart(strategies, data), fill = blendFiller(data.dates);
   for (let t = 0; t < series.length; t += SL_BLEND_STRETCH) {
     await pause();
     if (stale()) return null;
@@ -2512,11 +2623,11 @@ function slBlendBuilt() {
   slShowBlendStatus();
   if (typeof render === 'function') render();
 }
-// Builds the history when something needs it and none covers the data: the library's window, once it has been opened,
-// or a strategy on the page that reads it (a Try copy, or one from a share link).
+// Builds the history when something needs it and none covers the data: a strategy on the page that reads it (the
+// header's eye, a copy from before the entry left the catalog, or one from a share link).
 function slEnsureBlend() {
   if (_slBlendJob || typeof savedConfigs === 'undefined' || blendDataFor(buildCustomData().dates)) return;
-  if (_strategyLibraryBuilt || savedConfigs.some(cfg => cfg.type === 'custom' && codeReadsBlend(cfg.code))) buildBlendSeries();
+  if (savedConfigs.some(cfg => cfg.type === 'custom' && codeReadsBlend(cfg.code))) buildBlendSeries();
 }
 // The card's line on its history: building (with the count), failed, not built, built for another day, or built (when,
 // from how many strategies, to which close, whether prices moved since, and any that failed to run).
@@ -2530,8 +2641,8 @@ function slBlendStatusText() {
   const time = new Date(built.builtAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const moved = _blendBuilt.version !== _customDataVersion ? ' Prices have moved since.' : '';
   const left = built.leftOut.length ? ` Failed to run: ${built.leftOut.join(', ')}.` : '';
-  const starred = Object.keys(built.starred.names).length, bare = Object.keys(built.bare.names).length;
-  return `Built at ${time} from ${Object.keys(built.names).length} strategies (${starred} starred, ${bare} Bare), to ${close}.${moved}${left}`;
+  const starred = Object.keys(built.starred.names).length, bare = Object.keys(built.bare.names).length, c721 = Object.keys(built.c721.names).length;
+  return `Built at ${time} from ${Object.keys(built.names).length} strategies (${starred} starred, ${bare} Bare) and ${c721} 7-21 copies, to ${close}.${moved}${left}`;
 }
 function slShowBlendStatus() {
   const text = slBlendStatusText();
@@ -2841,6 +2952,7 @@ function slToggleStar(n) {
   if (stars.has(n)) stars.delete(n); else stars.add(n);
   try { localStorage.setItem(SL_STARS_KEY, JSON.stringify([...stars])); } catch (e) {}
   slShowStars();
+  if (slBlendSet().id === 'starred') slUpdateMix();   // the header's starred blend, of the stars now
 }
 // Every star button, the library's count and its starred list when that is what it shows (a star taken off leaves it),
 // and the Strategy blend of the starred strategies, as the stars stand.
@@ -2944,6 +3056,30 @@ function libraryEntryConfig(entry) {
     : { type: 'custom', name: entry.name, params: {}, code: strategyHasCode(entry.n) };
 }
 
+// A saved copy of a library entry, not yet on the page: its strategy (libraryEntryConfig), an id, a name no other
+// line has (`name`, the entry's by default), its rules, the next line colour, shown.
+function libraryCopyConfig(entry, name = entry.name) {
+  const cfg = {
+    ...libraryEntryConfig(entry),
+    id: 'cfg_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name: (typeof uniqueName === 'function') ? uniqueName(name) : name,
+    desc: entry.rules,
+    color: (typeof nextConfigColor === 'function') ? nextConfigColor() : '#e879f9',
+    hidden: false,
+  };
+  // Where the copy came from: a code copy's refresh to the current library
+  // code (refreshLibraryCopies in js/saved-configs.js) and a preset copy's
+  // Reset to default (strategyDefaultParams) both look it up.
+  cfg.libraryN = entry.n;
+  if (!entry.preset) {
+    // What its code looked like then, so a later load can refresh it unless
+    // it was edited.
+    cfg.libraryFingerprint = codeFingerprint(strategyHasCode(entry.n));
+    cfg.libraryDescFingerprint = codeFingerprint(entry.rules || '');
+  }
+  return cfg;
+}
+
 // Add a library strategy to the chart as a real custom strategy (type:'custom',
 // carrying the verified code). Reuses the existing custom-strategy engine — the
 // line computes in the worker exactly like a user-pasted custom strategy.
@@ -2953,24 +3089,7 @@ function addStrategyFromLibrary(n) {
   const code = strategyHasCode(n);
   if (!entry || (!code && !entry.preset)) return;
   if (typeof savedConfigs === 'undefined' || typeof persistSavedConfigs !== 'function') return;
-  const cfg = {
-    ...libraryEntryConfig(entry),
-    id: 'cfg_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    name: (typeof uniqueName === 'function') ? uniqueName(entry.name) : entry.name,
-    desc: entry.rules,
-    color: (typeof nextConfigColor === 'function') ? nextConfigColor() : '#e879f9',
-    hidden: false,
-  };
-  // Where the copy came from: a code copy's refresh to the current library
-  // code (refreshLibraryCopies in js/saved-configs.js) and a preset copy's
-  // Reset to default (strategyDefaultParams) both look it up.
-  cfg.libraryN = n;
-  if (!entry.preset) {
-    // What its code looked like then, so a later load can refresh it unless
-    // it was edited.
-    cfg.libraryFingerprint = codeFingerprint(code);
-    cfg.libraryDescFingerprint = codeFingerprint(entry.rules || '');
-  }
+  const cfg = libraryCopyConfig(entry);
   savedConfigs.push(cfg);
   // Push a preset's values INTO the sidebar controls before it becomes the
   // edited config — otherwise the sidebar's current values sync back over

@@ -896,20 +896,43 @@
   }
   .sl-mix[hidden] { display: none; }
   .sl-mix > .sl-live { grid-area: 1 / 1; align-self: end; justify-self: start; }
-  .sl-mix-head { grid-area: 2 / 1; align-self: start; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  /* The head: the eye, the set's dropdown and the ⓘ on a line, the shown line's CAGR and drawdown under them. */
+  .sl-mix-head { grid-area: 2 / 1; align-self: start; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; white-space: nowrap; }
+  .sl-mix-pick { display: flex; align-items: center; gap: 5px; }
+  .sl-mix-eye { display: inline-flex; padding: 1px; border: 0; background: none; color: var(--text-muted); cursor: pointer; }
+  .sl-mix-eye[aria-pressed="true"] { color: var(--accent-text); }
+  .sl-mix-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
+  .sl-mix-eye-icon { width: calc(15px * var(--ui-scale)); height: calc(15px * var(--ui-scale)); }
+  /* The set's dropdown reads as the label it replaced, with a caret after it. */
+  .sl-mix-set-wrap { position: relative; display: inline-flex; align-items: center; }
+  .sl-mix-set-wrap::after { content: '▾'; position: absolute; right: 0; pointer-events: none; font-size: calc(10px * var(--ui-scale)); color: var(--text-muted); }
+  .sl-mix-set {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+    padding: 0 12px 0 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: calc(11px * var(--ui-scale));
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .sl-mix-set:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  .sl-mix-set-probe { position: absolute; visibility: hidden; white-space: nowrap; }   /* slFitSetSelect's measure */
+  .sl-mix-figures { display: flex; gap: 8px; font-size: calc(10.5px * var(--ui-scale)); color: var(--text-muted); }
+  .sl-mix-figures b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+  .sl-mix-figures .positive { color: var(--green-text); }
+  .sl-mix-figures .negative { color: var(--red-text); }
   .sl-mix-funds { grid-area: 1 / 2 / 3 / 3; min-width: 0; }
   @media (max-width: 700px) {
     .sl-mix { --mix-beside: 0; }
     .sl-mix > .sl-live { grid-area: 1 / 1; align-self: center; justify-self: end; }
     .sl-mix-head { grid-area: 1 / 2; align-self: center; }
     .sl-mix-funds { grid-area: 2 / 1 / 3 / 3; justify-self: center; }
-  }
-  .sl-mix-label {
-    font-size: calc(11px * var(--ui-scale));
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    color: var(--text-muted);
   }
   .bump-svg { display: block; margin: 0 auto; max-width: 100%; }
   /* A fund's line and dots in its colour (inline), the dots ringed in the page's background where lines cross them. */

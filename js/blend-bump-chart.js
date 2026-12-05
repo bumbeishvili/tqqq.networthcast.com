@@ -25,8 +25,8 @@
 //            opener: the label opens the blend's window, with ariaLabel; accent: the label in amber; live: the price
 //            state of a middle column's figures, 'live' or 'extended' to pulse, else still)
 //   items:   [{ id, name, color, nodes: [{ col, rank, value, move }] }]   (value: "47%"; move: { text, up } or null)
-// A fund's name goes beside its dot in the first column and in the last; a fund in neither has it in its figures in
-// the middle one.
+// A fund's name goes in its figures in the middle column only (the user, 2026-12-05: "Let's display fund names in the
+// center only"); a fund with no figures there has it beside its dots instead, or nothing would name it.
 //
 // d3 loads deferred (index.html), so nothing here touches it before the first instance is made.
 class BlendBumpChart {
@@ -50,8 +50,8 @@ class BlendBumpChart {
       padY: 2,               // px from the room above to the first rank's figures, and from the last rank's to the bottom
       midGap: 4,             // px between a middle figure and the lines that meet it, and between its live dot and it
       liveRadius: 3,         // the middle column's live dots
-      bendStretch: 1.3,      // an S's width for each px it climbs or falls…
-      bendBase: 14,          // …plus this, up to the whole stretch of line
+      bendStretch: 2.2,      // an S's width for each px it climbs or falls… (the user: "more curve please")
+      bendBase: 24,          // …plus this, up to the whole stretch of line
       layout: null,
       room: null,            // a function giving the width it may take; the container's width without one
     };
@@ -95,33 +95,32 @@ class BlendBumpChart {
     this.setState({ svg, chart, lines, dots, labels });
   }
 
-  // The figures beside the first column's dots and the last's: "47% SQQQ", the share then the fund in its colour.
-  // Drawn first, then measured: the layout makes room for the widest on each side.
+  // The figures beside the first column's dots and the last's: the share, "47%", and the fund in its colour after it
+  // only when the fund has no figures in a middle column. Drawn first, then measured: the layout makes room for the
+  // widest on each side.
   drawSideLabels() {
     const { labels, data } = this.getState();
     const last = data.columns.length - 1;
-    const sides = data.items.flatMap(item => item.nodes.filter(n => n.col === 0 || n.col === last)
-      .map(n => ({ id: `${item.id}-${n.col}`, item, node: n, side: n.col === 0 ? 'start' : 'end' })));
+    const sides = data.items.flatMap(item => {
+      const named = !item.nodes.some(n => n.col > 0 && n.col < last);
+      return item.nodes.filter(n => n.col === 0 || n.col === last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n, named, side: n.col === 0 ? 'start' : 'end' }));
+    });
     const texts = labels._add('text.bump-side', sides).attr('text-anchor', d => d.side === 'start' ? 'end' : 'start').attr('dy', '0.35em');
     // Children with no data given take their parent's own (_add): one of each per label.
-    texts._add('tspan.bump-value').text(d => d.node.value + ' ');
-    texts._add('tspan.bump-name').text(d => d.item.name).style('fill', d => d.item.color);
+    texts._add('tspan.bump-value').text(d => d.node.value + (d.named ? ' ' : ''));
+    texts._add('tspan.bump-name').text(d => d.named ? d.item.name : '').style('fill', d => d.item.color);
     const widest = (side) => d3.max(texts.filter(d => d.side === side).nodes(), t => t.getComputedTextLength()) || 0;
     // Half a rank's figures' height: a rank's centre stands that far in from the drawing's top and bottom edges.
     const tall = d3.max(texts.nodes(), t => t.getBBox().height) || 0;
     this.setState({ sideTexts: texts, startRoom: widest('start'), endRoom: widest('end'), halfRow: tall / 2 });
   }
 
-  // A middle column's figures on the lines: the share, the day's move, the fund's name when its line reaches neither
-  // side, with a dot on their left in the price state's colour that pulses while the prices are live or extended-hours
+  // A middle column's figures on the lines: the share, the fund's name, the day's move, with a dot on their left in the price state's colour that pulses while the prices are live or extended-hours
   // prints. The line from the left ends at the dot; the one to the right starts after the figures.
   drawMiddleLabels() {
     const { labels, data } = this.getState();
     const last = data.columns.length - 1;
-    const middle = data.items.flatMap(item => {
-      const named = item.nodes.some(n => n.col === 0 || n.col === last);
-      return item.nodes.filter(n => n.col > 0 && n.col < last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n, named }));
-    });
+    const middle = data.items.flatMap(item => item.nodes.filter(n => n.col > 0 && n.col < last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n })));
     const groups = labels._add('g.bump-mid', middle)
       .classed('is-live', d => data.columns[d.node.col].live === 'live')
       .classed('is-extended', d => data.columns[d.node.col].live === 'extended');
@@ -129,7 +128,7 @@ class BlendBumpChart {
     groups._add('circle.bump-now');
     const texts = groups._add('text.bump-mid-text').attr('text-anchor', 'start').attr('dy', '0.35em');
     texts._add('tspan.bump-value').text(d => d.node.value);
-    texts._add('tspan.bump-name').text(d => d.named ? '' : ' ' + d.item.name).style('fill', d => d.item.color);
+    texts._add('tspan.bump-name').text(d => ' ' + d.item.name).style('fill', d => d.item.color);
     texts._add('tspan.bump-move').text(d => d.node.move ? ' ' + d.node.move.text : '')
       .classed('positive', d => !!d.node.move && d.node.move.up).classed('negative', d => !!d.node.move && !d.node.move.up);
     this.setState({ midGroups: groups, midWidth: d3.max(texts.nodes(), t => t.getComputedTextLength()) || 0 });
