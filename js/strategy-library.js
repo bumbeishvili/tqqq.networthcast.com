@@ -1142,17 +1142,25 @@ const TEST_721_CARDS = {
   207: { rules: 'Market states Fund Hold QQQ.\nSpread a switch between two funds over two days, selling at one close and buying at the next: No.',
     reported: 'Since 5 December 2026 the defaults are the best on its map, taken by the scheduled run after 15 tried (the map done) of Q1 2007 to Q4 2021 ($100K once), fitted at a 0.1% trading cost and kept at 0.02% here: Fund held QQQ (TQQQ). The map at 0.1%: 16.9% a year (32.6%), max drawdown 53.4% (95.1%); with one setting 10% off, at worst 16.9% and 53.4%. At 0.02%: 2007\u20132021 16.9%, 53.4%; Q1 2010 to Q4 2025 18.7% a year, max drawdown 35.1%, 0 trades; 2022\u20132025, years the fit never saw, 12.2% a year (Bare test - Day pattern, fitted on 2010\u20132025: 7.3%). January to 4 December 2026: +6.9% (Bare test - Day pattern: \u22125.8%). Before, a copy of Bare test - Day pattern (#145) as it stood on 4 December 2026.' },
 };
+// The 6-25 test copies (the user, 5 December 2026: "can you start working on new bare strategies? one that starts in
+// 2006 q1 and ends in 2025 q4, call them 6-25 and then strategy names"): the same, fitted on 2006-2025; a fitted one's
+// card goes in TEST_625_CARDS.
+const TEST_625_CARDS = {
+};
+const BARE_COPY_CARDS = { '7-21': TEST_721_CARDS, '6-25': TEST_625_CARDS };
 if (typeof window !== 'undefined' && window.STRATEGY_CODE_COPIES) {
-  const { first, prefix, fittedPrefix, copies, fitted, cost } = window.STRATEGY_CODE_COPIES;
-  if (fitted.some(n => !TEST_721_CARDS[n]) || Object.keys(TEST_721_CARDS).some(n => !fitted.includes(+n))) throw new Error('7-21 copies: the fitted ones and their cards differ');
-  STRATEGY_LIBRARY.push(...copies.map(([n, rest], k) => {
-    const original = STRATEGY_LIBRARY.find(s => s.n === n), card = TEST_721_CARDS[first + k];
-    if (!original) throw new Error('7-21 test copies: no card #' + n);
-    return card
-      ? { n: first + k, name: fittedPrefix + rest, formerNames: [prefix + rest], tag: original.tag, runnable: true, blendOut: true, rules: card.rules, here: '\u2014', reported: card.reported }
-      : { n: first + k, name: prefix + rest, tag: original.tag, runnable: true, blendOut: true, rules: original.rules, here: '\u2014',
-        reported: `A copy of ${original.name} (#${n}) with its settings of 4 December 2026, for a fit on 2007\u20132021 to set against the 10-25 fits, at ${cost}% a trade until then. It holds what ${original.name} holds, and it stays out of the Strategy blend.` };
-  }));
+  for (const { name, first, prefix, fittedPrefix, copies, fitted, cost, years, copiedOn } of window.STRATEGY_CODE_COPIES) {
+    const cards = BARE_COPY_CARDS[name];
+    if (fitted.some(n => !cards[n]) || Object.keys(cards).some(n => !fitted.includes(+n))) throw new Error(`${name} copies: the fitted ones and their cards differ`);
+    STRATEGY_LIBRARY.push(...copies.map(([n, rest], k) => {
+      const original = STRATEGY_LIBRARY.find(s => s.n === n), card = cards[first + k];
+      if (!original) throw new Error(`${name} test copies: no card #${n}`);
+      return card
+        ? { n: first + k, name: fittedPrefix + rest, formerNames: [prefix + rest], tag: original.tag, runnable: true, blendOut: true, rules: card.rules, here: '\u2014', reported: card.reported }
+        : { n: first + k, name: prefix + rest, tag: original.tag, runnable: true, blendOut: true, rules: original.rules, here: '\u2014',
+          reported: `A copy of ${original.name} (#${n}) with its settings of ${copiedOn}, for a fit on ${years} to set against the 10-25 fits, at ${cost}% a trade until then. It holds what ${original.name} holds, and it stays out of the Strategy blend.` };
+    }));
+  }
 }
 
 // Library order keeps each family of names together (the user, 2026-11-27: "in library order make sure that all

@@ -10175,16 +10175,32 @@ const TEST_721_COPIES = [
   [137, "Fed direction"], [138, "Fed rate against its average"], [139, "Momentum turning points"],
   [140, "Market turbulence"], [141, "Two-state regime"], [142, "Correlation surprise"], [143, "Bubble run-up"],
   [144, "Volatility follow or fade"], [145, "Day pattern"]];
-TEST_721_COPIES.forEach(([original, rest], k) => {
-  const n = TEST_721_FIRST + k, pick = TEST_721_PICKS[n];
-  if (!CODE[original]) throw new Error("7-21 test copies: #" + original + " has no code");
-  if (CODE[n]) throw new Error("7-21 test copies: #" + n + " is taken");
-  CODE[n] = withDefaults(CODE[original], { name: (pick ? TEST_721_FITTED_PREFIX : TEST_721_PREFIX) + rest, defaults: pick || {} });
-});
-if (Object.keys(TEST_721_PICKS).some(n => !(n - TEST_721_FIRST >= 0 && n - TEST_721_FIRST < TEST_721_COPIES.length))) throw new Error("7-21 test copies: a pick for a number that is no copy");
+// ===== The 6-25 test copies (the user, 5 December 2026: "can you start working on new bare strategies? one that starts
+// in 2006 q1 and ends in 2025 q4, call them 6-25 and then strategy names, I want to see if they will be better suited
+// for 2025 and pre 2006 than 10-25 or 7-21") =====
+// The same Bare entries as the 7-21 copies, each under a number of its own from TEST_625_FIRST in that order, named
+// TEST_625_PREFIX and the rest, at TEST_625_COST until fitted; a fitted one (TEST_625_PICKS: the best on its map of Q1
+// 2006 to Q4 2025, $100K once, at 0.1% a trade) takes those settings, the library's 0.02% and TEST_625_FITTED_PREFIX.
+const TEST_625_FIRST = 208, TEST_625_PREFIX = "6-25 test bare - ", TEST_625_FITTED_PREFIX = "6-25 bare - ", TEST_625_COST = 0.1;
+const TEST_625_PICKS = {
+};
+// Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
+const BARE_COPY_SETS = [
+  { name: "7-21", first: TEST_721_FIRST, prefix: TEST_721_PREFIX, fittedPrefix: TEST_721_FITTED_PREFIX, cost: TEST_721_COST, picks: TEST_721_PICKS, copies: TEST_721_COPIES, years: "2007\u20132021", copiedOn: "4 December 2026" },
+  { name: "6-25", first: TEST_625_FIRST, prefix: TEST_625_PREFIX, fittedPrefix: TEST_625_FITTED_PREFIX, cost: TEST_625_COST, picks: TEST_625_PICKS, copies: TEST_721_COPIES, years: "2006\u20132025", copiedOn: "5 December 2026" },
+];
+for (const set of BARE_COPY_SETS) {
+  set.copies.forEach(([original, rest], k) => {
+    const n = set.first + k, pick = set.picks[n];
+    if (!CODE[original]) throw new Error(set.name + " test copies: #" + original + " has no code");
+    if (CODE[n]) throw new Error(set.name + " test copies: #" + n + " is taken");
+    CODE[n] = withDefaults(CODE[original], { name: (pick ? set.fittedPrefix : set.prefix) + rest, defaults: pick || {} });
+  });
+  if (Object.keys(set.picks).some(n => !(n - set.first >= 0 && n - set.first < set.copies.length))) throw new Error(set.name + " test copies: a pick for a number that is no copy");
+}
 // The cost of the ones not fitted, once every entry has its cost setting (withCostAndCash below gives it to the
 // entries written without).
-const test721Cost = (code) => withDefaults(code, { defaults: { tradeCost: TEST_721_COST } });
+const testCopyCost = (code, cost) => withDefaults(code, { defaults: { tradeCost: cost } });
 
 // Each entry's text before it, for the tests: a saved copy older than the cost has this text, and at a cost of 0
 // and no interest the entry must trade as it does.
@@ -10194,12 +10210,13 @@ for (const n of Object.keys(CODE)) {
   COST_CASH_BASE[n] = CODE[n];
   CODE[n] = withCostAndCash(CODE[n], "#" + n);
 }
-TEST_721_COPIES.forEach((copy, k) => { const n = TEST_721_FIRST + k; if (!TEST_721_PICKS[n]) CODE[n] = test721Cost(CODE[n]); });
+for (const set of BARE_COPY_SETS) set.copies.forEach((copy, k) => { const n = set.first + k; if (!set.picks[n]) CODE[n] = testCopyCost(CODE[n], set.cost); });
 
 // Browser global + Node export.
 if (typeof window !== 'undefined') {
   window.STRATEGY_CODE = CODE;
-  window.STRATEGY_CODE_COPIES = { first: TEST_721_FIRST, prefix: TEST_721_PREFIX, fittedPrefix: TEST_721_FITTED_PREFIX, copies: TEST_721_COPIES, fitted: Object.keys(TEST_721_PICKS).map(Number), cost: TEST_721_COST };   // the 7-21 copies' cards (js/strategy-library.js)
+  // The test copies' library entries and cards (js/strategy-library.js), set by set.
+  window.STRATEGY_CODE_COPIES = BARE_COPY_SETS.map(({ name, first, prefix, fittedPrefix, copies, picks, cost, years, copiedOn }) => ({ name, first, prefix, fittedPrefix, copies, fitted: Object.keys(picks).map(Number), cost, years, copiedOn }));
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = CODE;
@@ -10207,7 +10224,11 @@ if (typeof module !== 'undefined' && module.exports) {
   Object.defineProperty(module.exports, 'upgradeWithdrawalHandling', { value: upgradeWithdrawalHandling });
   Object.defineProperty(module.exports, 'withCostAndCash', { value: withCostAndCash });
   Object.defineProperty(module.exports, 'COST_CASH_BASE', { value: COST_CASH_BASE });
-  Object.defineProperty(module.exports, 'TEST_721', { value: { first: TEST_721_FIRST, prefix: TEST_721_PREFIX, fittedPrefix: TEST_721_FITTED_PREFIX, copies: TEST_721_COPIES, picks: TEST_721_PICKS, cost: TEST_721_COST, withCost: test721Cost } });
+  // Every set of test copies, each with withCost, its unfitted copies' cost on a code; TEST_721 and TEST_625 by name.
+  const sets = BARE_COPY_SETS.map(set => ({ ...set, withCost: (code) => testCopyCost(code, set.cost) }));
+  Object.defineProperty(module.exports, 'BARE_COPY_SETS', { value: sets });
+  Object.defineProperty(module.exports, 'TEST_721', { value: sets.find(set => set.name === "7-21") });
+  Object.defineProperty(module.exports, 'TEST_625', { value: sets.find(set => set.name === "6-25") });
   Object.defineProperty(module.exports, 'LATE_WEEK_OVER_BASE', { value: LATE_WEEK_OVER_BASE });
   Object.defineProperty(module.exports, 'MIN_LATE_WEEK_BASE', { value: MIN_LATE_WEEK_BASE });
   Object.defineProperty(module.exports, 'NFCI_VETO_BASE', { value: NFCI_VETO_BASE });

@@ -170,11 +170,12 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
   // (#95 and #85 at other defaults, 2026-11-29), and #112 and #113 (#85 again). #132, the Strategy blend (2026-12-01),
   // keeps the same books. #133, 68-25 - SOXL, TQQQ, QQQ (2026-12-01), is #74's code at other defaults. #139, Bare test -
   // Momentum turning points (2026-12-03), is on the mixed-fund books.
-  // The 7-21 test copies (4 December 2026) of any of these carry the same code.
-  const AFTER = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132, 133, 139], T721 = CODE.TEST_721;
-  // A 7-21 copy not yet fitted gets its own cost after withCostAndCash (T721.withCost).
-  const costed = (n, code) => (n >= T721.first && n < T721.first + T721.copies.length && !T721.picks[n] ? T721.withCost(code) : code);
-  const ADDED_AFTER_RULE = AFTER.concat(T721.copies.map(([o], k) => [o, T721.first + k]).filter(([o]) => AFTER.includes(o)).map(([, n]) => n));
+  // The test copies (7-21 of 4 December 2026, 6-25 of 5 December) of any of these carry the same code.
+  const AFTER = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132, 133, 139], SETS = CODE.BARE_COPY_SETS;
+  // A test copy not yet fitted gets its set's cost after withCostAndCash (set.withCost).
+  const setOf = (n) => SETS.find(set => n >= set.first && n < set.first + set.copies.length) || null;
+  const costed = (n, code) => { const set = setOf(n); return set && !set.picks[n] ? set.withCost(code) : code; };
+  const ADDED_AFTER_RULE = AFTER.concat(SETS.flatMap(set => set.copies.map(([o], k) => [o, set.first + k])).filter(([o]) => AFTER.includes(o)).map(([, n]) => n));
   strategyIds.filter(n => !ADDED_AFTER_RULE.includes(n)).forEach(n => {
     const lib = COST_CASH_BASE[n] || CODE[n];
     const preRule = lib.replace(WITHDRAWAL_BLOCK, '');

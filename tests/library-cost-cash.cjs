@@ -47,15 +47,17 @@ for (const n of ids) {
 
 // ---- 2 and 3. The entries given them ----
 const added = Object.keys(COST_CASH_BASE).map(Number);
-// The 7-21 test copies (4 December 2026) carry their originals' code: those of the 18 are given them as well.
-const T721 = CODE.TEST_721, originalOf = (n) => (n >= T721.first && n < T721.first + T721.copies.length ? T721.copies[n - T721.first][0] : null);
+// The test copies (7-21 of 4 December 2026, 6-25 of 5 December) carry their originals' code: those of the 18 are given
+// them as well.
+const SETS = CODE.BARE_COPY_SETS, setOf = (n) => SETS.find(set => n >= set.first && n < set.first + set.copies.length) || null;
+const originalOf = (n) => { const set = setOf(n); return set ? set.copies[n - set.first][0] : null; };
 const originals = added.filter(n => originalOf(n) === null), copies = added.filter(n => originalOf(n) !== null);
-const copiesOfThem = T721.copies.map(([o], k) => [o, T721.first + k]).filter(([o]) => originals.includes(o)).map(([, n]) => n);
-ck('withCostAndCash gave them to the 18 entries written without, and to their 7-21 test copies', originals.length === 18 && copies.join() === copiesOfThem.join(), added.join(', '));
+const copiesOfThem = SETS.flatMap(set => set.copies.map(([o], k) => [o, set.first + k])).filter(([o]) => originals.includes(o)).map(([, n]) => n).sort((a, b) => a - b);
+ck('withCostAndCash gave them to the 18 entries written without, and to their test copies', originals.length === 18 && copies.join() === copiesOfThem.join(), added.join(', '));
 for (const n of added) {
   const was = strategy(COST_CASH_BASE[n]), now = strategyOf(n), free = { tradeCost: 0, cashRate: 0 }, d = defaultsOf(now);
-  // A 7-21 copy not yet fitted trades at its own cost until it is (T721.cost).
-  const cost = originalOf(n) !== null && !T721.picks[n] ? T721.cost : 0.02;
+  // A test copy not yet fitted trades at its set's cost until it is.
+  const set = setOf(n), cost = set && !set.picks[n] ? set.cost : 0.02;
   ck(`#${n} defaults: 4% interest, ${cost}% cost`, d.cashRate === 4 && d.tradeCost === cost, `${d.cashRate}%, ${d.tradeCost}%`);
   ck(`#${n} at cost 0 and no interest trades as before: lump sum`, sameRows(run(now, free), run(was)));
   ck(`#${n} at cost 0 and no interest trades as before: contributions and a withdrawal`, sameRows(run(now, free, withMoney), run(was, {}, withMoney)));
