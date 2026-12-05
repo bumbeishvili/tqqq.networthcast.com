@@ -10141,6 +10141,11 @@ const TEST_721_PICKS = {
   // 46.3% (77.7%): Is under 1.3 (1.2), With credit No (Yes), Normal from 34 (46), Averaged over 7 (20), One trade per
   // day Yes (No).
   204: { level: 1.3, withRates: false, window: 34, smooth: 7, splitDays: true },
+  // 5 December 2026, the scheduled map run, 200,960 tried in 30 min, stopped at its 30-minute budget: 115.4% (67.3%),
+  // 62.8% (98.4%): Fund held TQQQ (SOXL), Signal fund BRKB (TQQQ), Against SPXL (QQQ), Over 460 (600), By more than 10%
+  // (145%), Rising over 750 (15), By more than 10% (-5%), Swings rising Yes (No), Back after a fall of 5% (30%), Or
+  // after 15 days (18 days).
+  205: { fund: "tqqq", signal: "brkb", versus: "spxl", lookback: 460, level: 10, accelDays: 750, accelPct: 10, volUp: true, backDrop: 5, backDays: 15 },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
