@@ -10043,6 +10043,9 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 35,775 tried in 1 min, the map done: 51.0% (23.1%), 50.3% (97.4%): Fund
   // held TQQQ (QLD), Over 1 (3), By more than 0.02 (0.06), Held while out GLD (SOXL).
   175: { fund: "tqqq", weeks: 1, rise: 0.02, park: "gld" },
+  // 5 December 2026, the scheduled map run, 73,827 tried in 2 min, the map done: 62.9% (61.0%), 53.2% (89.6%): Buy
+  // under 0.22 (0.208), Sell over 0.6 (0.78).
+  178: { buyAt: 0.22, sellAt: 0.6 },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
