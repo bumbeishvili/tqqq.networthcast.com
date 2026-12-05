@@ -10344,6 +10344,9 @@ const TEST_625_PICKS = {
   // held SQQQ (SOXL), For 2 sessions (5 sessions), Signal fund SQQQ (BRKB), Under its lowest close of 3 (5), While over
   // its average of 150 (207), Held between trades TQQQ (BRKB).
   258: { fund: "sqqq", hold: 2, signal: "sqqq", lowDays: 3, trendDays: 150, park: "tqqq" },
+  // 5 December 2026, the scheduled map run, 136,892 tried in 8 min, the map done: 40.3% (34.7%), 43.0% (95.1%): Fund
+  // held TQQQ (GLD), Signal fund SOXL (GLD), Over 21 (280), Is under 68% (10.5%), Held while out GLD (TQQQ).
+  259: { fund: "tqqq", signal: "soxl", window: 21, level: 68, park: "gld" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
