@@ -10032,6 +10032,9 @@ const TEST_721_PICKS = {
   // 42.5% (96.8%): Fund held TQQQ (GLD), Signal fund SOXX (QQQ), Return over 150 (550), Less the Fed rate No (Yes), Is
   // more than 1.4 (3.9), Variance over 2 (460), Held while out GLD (SOXL), One trade per day Yes (No).
   172: { fund: "tqqq", signal: "soxx", driftDays: 150, lessRate: false, multiple: 1.4, varDays: 2, park: "gld", splitDays: true },
+  // 5 December 2026, the scheduled map run, 127,534 tried in 8 min, the map done: 63.9% (35.4%), 47.1% (80.1%): Fund
+  // held SOXL (TQQQ), Signal fund GLD (QLD), Over 440 (16), Is at or above 0 (-0.08).
+  173: { fund: "soxl", signal: "gld", window: 440, level: 0 },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
