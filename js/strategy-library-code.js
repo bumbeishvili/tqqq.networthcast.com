@@ -10105,6 +10105,10 @@ const TEST_721_PICKS = {
   // fund SPY (QQQ), %R over 3 (15), Under -88 (-51), Until a %R over -5 (-75), Held between trades GLD (TQQQ), One
   // trade per day No (Yes).
   194: { signal: "spy", days: 3, buyUnder: -88, sellOver: -5, park: "gld", splitDays: false },
+  // 5 December 2026, the scheduled map run, 179,084 tried in 30 min, stopped at its 30-minute budget: 65.9% (57.9%),
+  // 39.3% (92.2%): Signal fund QQQ (SPY), Ranges under the high 2.75 (3.5), Range over 48 (6), IBS under 0.1 (0.45),
+  // Held between trades cash (TQQQ).
+  195: { signal: "qqq", multiple: 2.75, rangeDays: 48, ibsUnder: 0.1, park: "cash" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
