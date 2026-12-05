@@ -10109,6 +10109,10 @@ const TEST_721_PICKS = {
   // 39.3% (92.2%): Signal fund QQQ (SPY), Ranges under the high 2.75 (3.5), Range over 48 (6), IBS under 0.1 (0.45),
   // Held between trades cash (TQQQ).
   195: { signal: "qqq", multiple: 2.75, rangeDays: 48, ibsUnder: 0.1, park: "cash" },
+  // 5 December 2026, the scheduled map run, 157,157 tried in 15 min, the map done: 69.8% (41.1%), 69.9% (59.4%): Fund
+  // held SQQQ (SOXL), Signal fund SQQQ (BRKB), Under its lowest close of 3 (5), While over its average of 160 (207),
+  // Held between trades TQQQ (BRKB).
+  196: { fund: "sqqq", signal: "sqqq", lowDays: 3, trendDays: 160, park: "tqqq" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
