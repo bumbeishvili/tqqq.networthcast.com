@@ -10119,6 +10119,9 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 2,362 tried in 0 min, the map done: 37.2% (27.3%), 74.9% (83.1%): Fund held
   // SOXL (QLD), Week start -1 (0), Held while out cash (QLD).
   198: { fund: "soxl", shift: -1, park: "cash" },
+  // 5 December 2026, the scheduled map run, 35,624 tried in 2 min, the map done: 60.8% (36.1%), 69.9% (91.2%): A move
+  // is at least 1.7 (0.05), Over 9 (17), Held while out SOXS (GLD).
+  199: { step: 1.7, days: 9, park: "soxs" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
