@@ -10035,6 +10035,11 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 127,534 tried in 8 min, the map done: 63.9% (35.4%), 47.1% (80.1%): Fund
   // held SOXL (TQQQ), Signal fund GLD (QLD), Over 440 (16), Is at or above 0 (-0.08).
   173: { fund: "soxl", signal: "gld", window: 440, level: 0 },
+  // 5 December 2026, the scheduled map run, 191,652 tried in 30 min, stopped at its 30-minute budget: 112.6% (52.8%),
+  // 52.0% (94.7%): Return over 70 (480), Slot 1 holds SOXL (TQQQ), Slot 2 signal QLD (SSO), Slot 2 holds SOXS (cash),
+  // Slot 3 signal SPXL (GLD), Slot 3 holds SOXL (TQQQ), Slot 4 signal SPY (QQQ), Slot 4 holds SOXL (SQQQ), The leader
+  // must beat -6% (17.2%), Else hold GLD (SOXL).
+  174: { lookback: 70, hold1: "soxl", sig2: "qld", hold2: "soxs", sig3: "spxl", hold3: "soxl", sig4: "spy", hold4: "soxl", level: -6, park: "gld" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
