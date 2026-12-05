@@ -1954,7 +1954,7 @@ function slRankedOf(rows, data) {
   const ranked = [];
   for (const { s, now } of rows) {
     const parts = now.end && now.pick ? blendHoldingParts(now.end, data) : null;
-    if (parts) ranked.push({ s, now, parts, pick: now.pick, grow: now.grow, day: slDayChange(now), priorParts: now.prior ? now.prior.parts : null, why: now.event ? now.event.why : '', since: now.since });
+    if (parts) ranked.push({ s, now, parts, pick: now.pick, grow: now.grow, day: slDayChange(now), priorParts: now.prior ? now.prior.parts : null, since: now.since });
   }
   return ranked;
 }
@@ -1981,16 +1981,9 @@ function slMixMarkup(rows, data) {
   const closeName = live && !session ? "today's close" : _miniCloseName(latest, false);
   const close = session ? `${closeName}, at ${SESSION_PRICES[session]}` : live ? `${closeName}, at prices so far` : closeName;
   const priorClose = _miniCloseName(Date.parse(priorDate), false);
-  // What changes, why and when, for the card's top: at the latest close (still to come at extended-
-  // hours prints, and while its day trades: live, a stalled feed, a refresh of the files before the close), at the
-  // closes ahead if prices stayed where they are, and through new settings.
+  // The latest close still to come: at extended-hours prints, and while its day trades (live, a stalled feed, a refresh
+  // of the files before the close).
   const pending = !!session || minutesBeforeClose(latestDate, window._dataFetchedAt) !== null;
-  const priorTopIn = priorMix ? new Map(priorRanked.map(r => [r.s.n, r.topIn])) : new Map();
-  const nowItems = slChangesAt(inMix.concat(leftMix), shareWas, priorTopIn);
-  const coming = slComingChanges(inMix);
-  const settings = priorMix ? [slSettingsChange(priorDate, priorMix.funds, priorMix.inMix)] : [];
-  if (!pending) settings.push(slSettingsChange(latestDate, funds, inMix));
-  const changes = { nowItems, coming, settings: settings.filter(Boolean), pending, close };
   // The ⓘ goes after the label. A click opens the blend's window (slOpenMixCard); a hover only says so.
   const icon = `<span class="info-icon sl-mix-info" tabindex="0" role="button" aria-label="How the mix is made" data-tip="${SL_MIX_OPEN_TIP}" data-ph-capture-attribute-action="home-mix-info">ⓘ</span>`;
   // In the card, after them, the funds held after the close before and not now, faded: "13→0% QLD" (the user,
@@ -2002,16 +1995,19 @@ function slMixMarkup(rows, data) {
   // tuesday's conditions", "it should be readily apparent", then "just show day before and day after if price stay
   // same"). While the latest close is still to come, now is the blend after the close before, the day before the one
   // before that, and the day after that coming close at the prices now. After a close, now is the blend after it, and
-  // the day after the next close's at its prices (slComingChanges steadyOn). Drawn as a rank chart (slMixBump).
-  const last = data.dates.length - 1, steady = 'if prices stay here';
+  // the day after the next close's at its prices (slSteadyOn). Drawn as a rank chart (slMixBump). Each day in two
+  // lines, the day and then what it is (the user, 2026-12-05: "wrap those two dates into two lines"): "Thu 3 Dec" over
+  // "close", "Mon 7 Dec" over "close if prices stay".
+  const last = data.dates.length - 1, closed = 'close', steady = 'close if prices stay';
   const days = pending
-    ? [{ when: slCloseWords(data.dates[last - 2]), funds: slMixBack(rows, 'earlier') },
+    ? [{ when: slDayWords(data.dates[last - 2]), note: closed, funds: slMixBack(rows, 'earlier') },
       { when: 'Now', funds: priorMix ? priorMix.funds : null },
-      { when: session ? slCloseWords(latestDate) : "Today's close", note: steady, funds }]
-    : [{ when: slCloseWords(priorDate), funds: priorMix ? priorMix.funds : null },
+      { when: session ? slDayWords(latestDate) : 'Today', note: steady, funds }]
+    : [{ when: slDayWords(priorDate), note: closed, funds: priorMix ? priorMix.funds : null },
       { when: 'Now', funds },
-      { when: slCloseWords(nextMarketDay(latestDate)), note: steady, funds: coming.steadyOn(nextMarketDay(latestDate)) }];
-  return { bar: slMixBar('<div class="sl-mix-bump"></div>'), icon, bump: slMixBump(days, data), card: slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, close, priorClose, data, leftMix, shareWas, slChangesHtml(changes)) };
+      { when: slDayWords(nextMarketDay(latestDate)), note: steady, funds: slSteadyOn(inMix)(nextMarketDay(latestDate)) }];
+  const card = slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, { close, closeName, priorClose }, data, leftMix, shareWas);
+  return { bar: slMixBar('<div class="sl-mix-bump"></div>'), icon, bump: slMixBump(days, data), card };
 }
 // The strategies the mix ranks at a close before the latest, from each { s, now }: the ones whose figures there
 // (now[key], slRecentFigures' `prior` or `earlier`) are known, as { s, recent, parts }.
@@ -2028,12 +2024,15 @@ function slMixBump(days, data) {
   const shown = days.map(day => slMixShownFunds(day.funds || []));
   const words = (list) => slMixFundsHtml(list, slFundName);
   const nowCol = days.findIndex(day => day.when === 'Now'), afterCol = days.length - 1;
-  // Now's figures pulse while the prices are live or extended-hours prints, as the live badge does (slUpdateLive).
-  const priceKind = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended).kind;
+  // Now's dots pulse while the prices are live or extended-hours prints; they are all that tells the price state (the
+  // user, 2026-12-05, of the badge that said it in words: "remove this tag", "only keep circle in the center pulsing to
+  // show latest price"). A hover over now's figures says it in words.
+  const state = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended);
   const columns = days.map((day, col) => ({
     id: 'c' + col, label: day.when, note: day.note || '', opener: col === afterCol, accent: col === afterCol && words(shown[col]) !== words(shown[nowCol]),
-    live: col === nowCol ? priceKind : null,
-    ariaLabel: `${day.when}${day.note ? ', ' + day.note : ''}: ${words(shown[col])}. Open the blend's window`,
+    live: col === nowCol ? state.kind : null,
+    liveTitle: col === nowCol ? slPriceStateTitle(state) : '',
+    ariaLabel: `${day.when}${day.note ? ' ' + day.note : ''}: ${words(shown[col])}. Open the blend's window`,
   }));
   const items = [...new Set(shown.flat().map(([fund]) => fund))].map(fund => ({
     id: fund, name: slFundName(fund), color: FUND_COLORS[fund] || 'var(--text-muted)',
@@ -2048,36 +2047,9 @@ function slMixBump(days, data) {
 }
 // The one chart the bar draws into (the bar's markup is made again each minute prices move, its container with it).
 let _slMixBumpChart = null;
-// What moves the blend at the latest close and why (the user, 2026-12-04: "it should show you if something changed
-// why and preferably be able to see if it changed presently or if it's being changed in the future", then "so you can
-// react on time"): each strategy in it then or now whose funds change there, with its trade's reason, and each whose
-// share moves, with the top lists it made or left. Items of markup, [] for none.
-function slChangesAt(rows, shareWas, priorTopIn) {
-  const switches = rows.filter(r => r.priorParts && slFundSet(r.priorParts) !== slFundSet(r.parts)).map(r => ({ name: r.s.name, from: r.priorParts, to: r.parts, why: r.why }));
-  const items = slSwitchItems(switches);
-  for (const r of rows) {
-    const was = shareWas(r);
-    if (was === null || slWholePct(was) === slWholePct(r.share)) continue;
-    const before = priorTopIn.get(r.s.n) || new Set();
-    const lists = (windows) => `${slAndList(windows.map(slYears))}-year top ${BLEND_TOP}`;
-    const made = BLEND_WINDOWS.filter(L => r.topIn.has(L) && !before.has(L)), left = BLEND_WINDOWS.filter(L => before.has(L) && !r.topIn.has(L));
-    const words = [made.length ? `made the ${lists(made)}` : '', left.length ? `left the ${lists(left)}` : ''].filter(Boolean).join(', ');
-    items.push(`<b>${_escHtml(r.s.name)}</b> ${slShareCell(r.share, was)}${words ? `: ${words}` : ''}.`);
-  }
-  return items;
-}
-// Switches ([{ name, from, to, why }]) as the card lists them, one line for each move with its reason, the strategies
-// making it named on it: "SQQQ → TQQQ: <b>A</b>, <b>B</b>. The week's days in SQQQ are over." (the user, 2026-12-04, of
-// the card that ran off the screen: "it's not fully visible").
-function slSwitchItems(switches) {
-  return d3.groups(switches, x => `${slPartsWords(x.from)}→${slPartsWords(x.to)}|${x.why}`).map(([, same]) => {
-    const { from, to, why } = same[0];
-    return `${slPartsHtml(from)} → ${slPartsHtml(to)}: ${same.map(x => `<b>${_escHtml(x.name)}</b>`).join(', ')}${why ? `. ${_escHtml(why.replace(/\.$/, ''))}` : ''}.`;
-  });
-}
-// A close of the days ahead by its weekday: "Mon 7 Dec close".
+// A day by its weekday: "Mon 7 Dec".
 const SL_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const slCloseWords = (date) => `${SL_WEEKDAYS[new Date(Date.parse(date)).getUTCDay()]} ${_miniDayMonth(Date.parse(date))} close`;
+const slDayWords = (date) => `${SL_WEEKDAYS[new Date(Date.parse(date)).getUTCDay()]} ${_miniDayMonth(Date.parse(date))}`;
 // A blend's funds in a line, each in its colour: "47% SQQQ, 27% TQQQ, 13% cash"; with `name` slFundName, as plain words.
 const slMixFundsHtml = (funds, name = slFundHtml) => funds.filter(([, part]) => part >= 0.005).map(([fund, part]) => `${slWholePct(part)} ${name(fund)}`).join(', ');
 // The funds the bar shows of a blend: its SL_MIX_SHOWN largest, leaving out any under half a percent, which would read
@@ -2095,7 +2067,6 @@ const slMixShownFunds = (funds) => funds.filter(([, part]) => part >= 0.005).sli
 const SL_AHEAD_CLOSES = 5;
 const SL_AHEAD_DRIFT = 0.001;   // a close's move on the paths ahead: 0.1%
 const SL_AHEAD_SIGN = { up: 1, down: -1 };
-const SL_AHEAD_IF = { up: 'if prices rise', down: 'if prices fall' };
 let _slAheadData = { version: null };   // the data with the closes ahead, by path, for one data version
 function slDataAhead(path) {
   if (_slAheadData.version !== _customDataVersion) _slAheadData = { version: _customDataVersion };
@@ -2123,8 +2094,7 @@ function slMakeDataAhead(sign) {
   return ahead;
 }
 // Entry s's switches over the closes ahead on each path, kept on its facts (`now`, slNowFor's, made again for each data
-// version): { up, down }, each [{ date, from, to, why }], from and to as holdings parts, why the reason its log gives
-// there; null when a run threw (named on the card).
+// version): { up, down }, each [{ date, to }], `to` the holdings parts after it; null when a run threw.
 function slAheadOf(s, now) {
   if ('ahead' in now) return now.ahead;
   try {
@@ -2145,116 +2115,27 @@ function slSwitchesAhead(s, ahead) {
   for (let t = T; t < ahead.dates.length; t++) {
     const parts = partsAt(t);
     if (!parts) continue;
-    if (before && slFundSet(parts) !== slFundSet(before)) out.push({ date: ahead.dates[t], from: before, to: parts, why: slTradeWhyAt(run.log, ahead.dates[t]) });
+    if (before && slFundSet(parts) !== slFundSet(before)) out.push({ date: ahead.dates[t], to: parts });
     before = parts;
   }
   return out;
 }
-// The blend's coming changes from its strategies' (each { s, now, parts, share }): `groups`, by close and then by path
-// ('' for both, else 'up' or 'down'), { date, path, items, funds }: the switches as the card lists them and the blend's
-// funds after that close at today's shares on that path (null for both paths when the two differ); `failed`, the names
-// of the ones whose runs over the closes ahead threw.
-function slComingChanges(inMix) {
-  const moves = inMix.map(r => ({ r, ahead: slAheadOf(r.s, r.now) })), known = moves.filter(m => m.ahead);
-  const partsOn = (m, path, date) => { const done = m.ahead[path].filter(x => x.date <= date); return done.length ? done[done.length - 1].to : m.r.parts; };
-  // The blend of [m, parts] pairs, each at its strategy's share now: [[fund, part]], largest first.
-  const blendOf = (pairs) => d3.sort(d3.rollups(pairs.flatMap(([m, parts]) => parts.map(([fund, part]) => ({ fund, part: part * m.r.share }))), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
-  const blendOn = (path, date) => blendOf(known.map(m => [m, partsOn(m, path, date)]));
-  const groups = new Map();
-  const add = (date, path, x, name) => {
-    const key = `${date}|${path}`;
-    if (!groups.has(key)) groups.set(key, { date, path, switches: [] });
-    groups.get(key).switches.push({ name, from: x.from, to: x.to, why: x.why });
-  };
+// The blend after a close ahead if prices stay where they are (slMixMarkup's day after), from its strategies' (each
+// { s, now, parts, share }): a function of the close's date giving [[fund, part]], largest first, each strategy at its
+// share now after its switches up to then that come on both paths (one on a single path needs prices to move); one
+// whose run ahead failed, as it holds now.
+function slSteadyOn(inMix) {
+  const moves = inMix.map(r => ({ r, ahead: slAheadOf(r.s, r.now) }));
   // A switch is the same on both paths when it comes at the same close into the same funds.
   const keyOf = (x) => `${x.date}|${slFundSet(x.to)}`;
-  // The blend after `date` if prices stay where they are: each strategy after its switches on both paths up to then
-  // (one on a single path needs prices to move); one whose run ahead failed, as it holds now.
-  const steadyOn = (date) => blendOf(moves.map(m => {
-    if (!m.ahead) return [m, m.r.parts];
-    const down = new Set(m.ahead.down.map(keyOf)), done = m.ahead.up.filter(x => x.date <= date && down.has(keyOf(x)));
-    return [m, done.length ? done[done.length - 1].to : m.r.parts];
-  }));
-  for (const m of known) {
-    const down = new Set(m.ahead.down.map(keyOf)), up = new Set(m.ahead.up.map(keyOf));
-    for (const x of m.ahead.up) add(x.date, down.has(keyOf(x)) ? '' : 'up', x, m.r.s.name);
-    for (const x of m.ahead.down) if (!up.has(keyOf(x))) add(x.date, 'down', x, m.r.s.name);
-  }
-  const PATH_ORDER = { '': 0, up: 1, down: 2 };
-  return {
-    steadyOn,
-    failed: moves.filter(m => !m.ahead).map(m => m.r.s.name),
-    groups: d3.sort([...groups.values()], g => g.date, g => PATH_ORDER[g.path]).map(({ date, path, switches }) => {
-      const items = slSwitchItems(switches);
-      if (path) return { date, path, items, funds: blendOn(path, date) };
-      const up = blendOn('up', date), down = blendOn('down', date);
-      return { date, path, items, funds: slMixFundsHtml(up) === slMixFundsHtml(down) ? up : null };
-    }),
-  };
+  return (date) => d3.sort(d3.rollups(moves.flatMap(m => {
+    const both = m.ahead ? new Set(m.ahead.down.map(keyOf)) : null;
+    const done = m.ahead ? m.ahead.up.filter(x => x.date <= date && both.has(keyOf(x))) : [];
+    const parts = done.length ? done[done.length - 1].to : m.r.parts;
+    return parts.map(([fund, part]) => ({ fund, part: part * m.r.share }));
+  }), v => d3.sum(v, d => d.part), d => d.fund), (a, b) => b[1] - a[1]);
 }
 
-// --- New settings: the blend after a close as this browser first made it ------------------------------------------
-// A library update can give a strategy new settings, and with them the blend after a close already seen changes with
-// no trade (the user, 2026-12-04: "yesterday tqqq was at first place, now at second that means something changed and I
-// did not see where": the defaults set on the night of 2 December took the blend after the 2 Dec close from 33% SQQQ,
-// 27% TQQQ, 21% SOXL, 19% cash to 47% SQQQ, 27% TQQQ, 13% cash, 13% BRKB). So the blend after each real close (never a
-// provisional one) is kept the first time this browser makes it, with a fingerprint of each strategy's code; made again
-// from other code into other funds, the card says so for as long as that close is the latest or the one before.
-const SL_MIX_SEEN_KEY = 'strategyBlendSeen';
-const SL_MIX_SEEN_CLOSES = 5;   // closes kept
-const _slCodeSigs = new Map();
-// A strategy's code as a short fingerprint (FNV-1a): a change of its settings changes its code (withDefaults).
-function slCodeSig(n) {
-  if (!_slCodeSigs.has(n)) {
-    const code = String(strategyHasCode(n) || '');
-    let h = 0x811c9dc5;
-    for (let i = 0; i < code.length; i++) { h ^= code.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-    _slCodeSigs.set(n, (h >>> 0).toString(16));
-  }
-  return _slCodeSigs.get(n);
-}
-const slPartOf = (funds, fund) => (funds.find(([f]) => f === fund) || [fund, 0])[1];
-// The blend after the close of `date` ([[fund, part]]) and its strategies (each { s, share }): kept when this browser
-// has none for that close; else, when strategies in it then or now have other code and a fund's whole percent moved,
-// { date, seenAt, before, after, changed } (changed: their library numbers). null otherwise.
-function slSettingsChange(date, funds, inMix) {
-  let seen = null;
-  try { seen = JSON.parse(localStorage.getItem(SL_MIX_SEEN_KEY)); } catch (e) {}
-  seen = seen || {};
-  const picks = inMix.map(r => r.s.n), sigs = Object.fromEntries(slBlendMembers().map(s => [s.n, slCodeSig(s.n)]));
-  const kept = seen[date];
-  if (!kept) {
-    seen[date] = { seenAt: Date.now(), funds, picks, sigs };
-    const closes = Object.keys(seen).sort().slice(-SL_MIX_SEEN_CLOSES);
-    try { localStorage.setItem(SL_MIX_SEEN_KEY, JSON.stringify(Object.fromEntries(closes.map(d => [d, seen[d]])))); } catch (e) {}
-    return null;
-  }
-  const changed = [...new Set(kept.picks.concat(picks))].filter(n => kept.sigs[n] !== sigs[n]);
-  const moved = [...new Set(kept.funds.concat(funds).map(([fund]) => fund))].some(fund => slWholePct(slPartOf(kept.funds, fund)) !== slWholePct(slPartOf(funds, fund)));
-  return changed.length && moved ? { date, seenAt: kept.seenAt, before: kept.funds, after: funds, changed } : null;
-}
-// That change in words: "New settings for A, B and 2 more. After the 2 Dec close: 47% SQQQ, …; on 4 Dec, 05:00 it
-// showed 33% SQQQ, …".
-function slSettingsHtml(change) {
-  const names = change.changed.map(n => _escHtml((STRATEGY_LIBRARY.find(e => e.n === n) || { name: '#' + n }).name));
-  const who = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : slAndList(names);
-  return `<b>New settings</b> for ${who}. After ${_miniCloseName(Date.parse(change.date), false)}: ${slMixFundsHtml(change.after)}; on ${localDayTime(new Date(change.seenAt))} it showed ${slMixFundsHtml(change.before)}.`;
-}
-// The card's top: what changes at the latest close and why, what comes at the closes ahead at about today's prices,
-// and what new settings changed. A part with nothing to say is left out.
-function slChangesHtml({ nowItems, coming, settings, pending, close }) {
-  const list = (items) => `<ul>${items.map(item => `<li>${item}</li>`).join('')}</ul>`;
-  const now = nowItems.length ? `<p class="sl-mix-change-head">${pending ? 'Changes at' : 'Changed at'} ${close}:</p>${list(nowItems)}` : '';
-  // "Mon 7 Dec close, then 67% TQQQ, …:", "Fri 11 Dec close, if prices rise, then …:".
-  const groupHead = (g) => `<b>${slCloseWords(g.date)}${g.path ? `, ${SL_AHEAD_IF[g.path]}` : ''}</b>${g.funds ? `, then ${slMixFundsHtml(g.funds)}` : ''}:`;
-  const ahead = coming.groups.length
-    ? `<p class="sl-mix-change-head">Coming, at about today's prices:</p><ul>${coming.groups.map(g => `<li>${groupHead(g)}${list(g.items)}</li>`).join('')}</ul>`
-    : '';
-  const failed = coming.failed.length ? `<p class="sl-mix-card-note">${_escHtml(slAndList(coming.failed))}: the run ahead failed.</p>` : '';
-  const changedSettings = settings.map(change => `<p class="sl-mix-change-head is-settings">${slSettingsHtml(change)}</p>`).join('');
-  const html = changedSettings + now + ahead + failed;
-  return html ? `<div class="sl-mix-changes">${html}</div>` : '';
-}
 // The blend of `ranked` ({ parts, recent }, in the library's order; each gets its `share` and `topIn`, the windows
 // whose top it made): `inMix`, the ones with a share, largest first, and `funds`, [[fund, part]] of the blend, largest
 // first.
@@ -2270,15 +2151,15 @@ function slShareHtml(part, was) {
   const now = slWholePct(part);
   return was === null || slWholePct(was) === now ? `<b>${now}</b>` : `<b><span class="sl-mix-was">${Math.round(was * 100)}→</span>${now}</b>`;
 }
-// The card's line on those two shares, with the first fund whose share moved as its example: "TQQQ 31→33%: its share
-// after the 1 Dec close, then after the 2 Dec close." With strategies that left the blend since, what their faded rows
+// The card's line on those two shares, with the first fund whose share moved as its example: "TQQQ 31→33%: after the
+// 1 Dec close, then after the 2 Dec close." With strategies that left the blend since, what their faded rows
 // are. '' when the shares at the close before are not known.
-function slShareNote(funds, wasOf, close, priorClose, left = []) {
+function slShareNote(funds, wasOf, closeName, priorClose, left = []) {
   if (wasOf(funds[0][0]) === null) return '';
   const moved = funds.find(([fund, part]) => slWholePct(wasOf(fund)) !== slWholePct(part));
   return (moved
-    ? ` ${slFundName(moved[0])} ${Math.round(wasOf(moved[0]) * 100)}→${slWholePct(moved[1])}: its share after ${priorClose}, then after ${close}; a strategy’s share reads the same way.`
-    : ` No fund's share moved since ${priorClose}.`) + (left.length ? ` Faded rows: in the blend after ${priorClose}, out of it now.` : '');
+    ? ` ${slFundName(moved[0])} ${Math.round(wasOf(moved[0]) * 100)}→${slWholePct(moved[1])}: after ${priorClose}, then after ${closeName}.`
+    : ` No fund's share moved since ${priorClose}.`) + (left.length ? ` Faded rows: out of the blend since ${priorClose}.` : '');
 }
 // A strategy's share in the card's table, with its share after the close before when that rounds to another whole
 // percent: "7→20%", "13→0%". `was` null: not known.
@@ -2292,8 +2173,9 @@ function slSignedPct(fraction) {
 }
 // The ⓘ's card: what the mix is, every fund in it, a row for each strategy in it (its share, what it holds, its return
 // over each window), and the strategies left out. Each fund has its day change after its name, as on the bar, and each
-// strategy after what it holds.
-function slMixCardHtml(inMix, funds, wasOf, count, close, priorClose, data, left = [], shareWas = () => null, changesHtml = '') {
+// strategy after what it holds. `when`: the closes in words, { close (the latest, with the prices it stands at),
+// closeName (the latest alone), priorClose }.
+function slMixCardHtml(inMix, funds, wasOf, count, when, data, left = [], shareWas = () => null) {
   const years = BLEND_WINDOWS.map(slYears);
   // What a strategy holds has a column of its own; on a narrow screen it goes under the name instead (styles.css), a
   // line of its own, so its day change never leaves a "·" at a line's end.
@@ -2317,20 +2199,17 @@ function slMixCardHtml(inMix, funds, wasOf, count, close, priorClose, data, left
     // A return outside that window's top is faded: it gave the strategy no share (the user: "dim out areas that are
     // not considered").
     + `${BLEND_WINDOWS.map(closes => `<td class="num${r.topIn.has(closes) ? '' : ' sl-mix-card-out'}">${slSignedPct(r.pick[closes].ret)}</td>`).join('')}</tr>`).join('');
-  // Short, the rule first (the user, 2026-12-01: "that note was buried into text slop, make sure very short brief,
-  // but still impactful text is written"; the left-out line went the same day: "this does not help").
-  // The rule as the user reads it (js/strategy-blend.js): the lists made at the month's first close, the returns to it.
+  // Short and plain, the rule first (the user, 2026-12-01: "make sure very short brief, but still impactful text is
+  // written"; 2026-12-05, with the changes beside it taken out: "too much text", "make sure the text is divided by two,
+  // again use plain easy to understand word and context"). The rule as js/strategy-blend.js has it: the lists made at
+  // the month's first close, the returns to it. What complexity's 100% is goes in its column's hover.
   const pickClose = _miniCloseName(Date.parse(data.dates[blendPickClose(data.dates, data.dates.length - 1)]), false);
-  const held = `<p>What the best of the ${count} ${_escHtml(slBlendSet().noun)} hold after ${close}.</p>`
-    + `<p class="sl-mix-card-rule"><b>Ranked by return</b> over the last ${slAndList(years)} years, at the first close of each month. The top ${BLEND_TOP} of each list share it, the steadier ones more: one that swings half as much day to day gets twice the share.</p>`
-    + `<p class="sl-mix-card-note">Each list is 1/${BLEND_WINDOWS.length} of the blend. Until the next month each share grows with its strategy. Returns to ${pickClose}, the last pick. Faded: missed that list's top ${BLEND_TOP}.</p>`
-    + `<p class="sl-mix-card-note">Complexity: 100% = ${_escHtml(slComplexityScale().top.name)}. Returns leave out deposits. Cash earns each strategy's own interest.${slShareNote(funds, wasOf, close, priorClose, left)}${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
+  const complexityTip = `100% = ${slComplexityScale().top.name}, the most complex`;
+  return `<p>What the best of the ${count} ${_escHtml(slBlendSet().noun)} hold after ${when.close}.</p>`
+    + `<p class="sl-mix-card-rule"><b>Top ${BLEND_TOP} by return</b> over the last ${slAndList(years)} years, picked monthly, 1/${BLEND_WINDOWS.length} of the money per list; one that swings half as much gets twice as much.</p>`
+    + `<p class="sl-mix-card-note">Returns to ${pickClose}; faded: not in that list's top ${BLEND_TOP}.${slShareNote(funds, wasOf, when.closeName, when.priorClose, left)}${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
     + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span${part > 0 ? '' : ' class="sl-mix-gone"'}>${slShareHtml(part, wasOf(fund))} ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`).join('')}</div>`
-    + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx">Complexity</th>${years.map(y => `<th class="num">${y} yr</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
-  // With changes to show, two columns on a wide window (styles.css): what changes beside what the blend holds, so the
-  // card stays within the screen (the user, 2026-12-04: "it's not fully visible"); one column, changes first, on a
-  // narrow one.
-  return changesHtml ? `<div class="sl-mix-card-cols"><div class="sl-mix-card-col">${changesHtml}</div><div class="sl-mix-card-col">${held}</div></div>` : held;
+    + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx" title="${_escHtml(complexityTip)}">Complexity</th>${years.map(y => `<th class="num">${y} yr</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 // The blend's window (the user, 4 December 2026: "can this just be modal, which will open when clicked and on hover just
 // say click to open additional details"). A click, or Enter or Space, on the ⓘ or the bar's flag opens it; a hover or
@@ -2415,7 +2294,7 @@ function slBlendSet() {
   try { id = localStorage.getItem(SL_BLEND_SET_KEY); } catch (e) {}
   return SL_BLEND_SETS.find(set => set.id === id) || SL_BLEND_SETS[0];
 }
-// The head under the live dot, made once so a choice in progress is never redrawn under the reader: the eye, the set,
+// The head before the chart, made once so a choice in progress is never redrawn under the reader: the eye, the set,
 // the ⓘ's place (slShowMix fills it once the window has something to show) and, under them, the line's figures while
 // the eye shows it (slUpdateMixEye).
 const slMixHeadHtml = () => '<span class="sl-mix-pick">'
@@ -2450,6 +2329,7 @@ function slChooseBlendSet(id) {
   if (cfg) {
     cfg.params = { ...cfg.params, members: set.id };
     cfg.name = uniqueName(set.label, cfg.id);
+    _slMixLineAsked = !cfg.hidden;
     persistSavedConfigs();
     render();
   }
@@ -2463,6 +2343,7 @@ function slChooseBlendSet(id) {
 const slHeaderBlendConfig = () => (typeof savedConfigs === 'undefined' ? null : savedConfigs.find(cfg => cfg.headerBlend) || null);
 function slToggleBlendOnChart() {
   const cfg = slHeaderBlendConfig();
+  _slMixLineAsked = !cfg || cfg.hidden;   // showing it: the loader until its line is in (slUpdateMixEye)
   if (cfg) { toggleConfigVisibility(cfg.id); return; }
   const set = slBlendSet(), made = Object.assign(libraryCopyConfig(STRATEGY_LIBRARY.find(s => s.n === BLEND_ENTRY_N), set.label), { headerBlend: true });
   made.params = { ...made.params, members: set.id };
@@ -2475,14 +2356,24 @@ function slToggleBlendOnChart() {
 // The eye as the line stands, and under it the line's CAGR and drawdown over the main chart's Entry to Exit, as its
 // strategy card has them (js/saved-configs.js buildConfigPillHtml, from window._configMetrics): none until its run is
 // in. js/chart.js renderChartLegend calls it after each draw.
+// From a click that shows the line, or another set while it shows, until the line is in, a spinner in the eye's place
+// (the user, 2026-12-05: "when I click eye icon, display loader while line loads"): while the blend's history builds,
+// while the line's run waits or runs, or before it has figures or an error. Runs again with new prices show none.
+let _slMixLineAsked = false;
+function slMixLineLoading(cfg) {
+  const result = (window._customResults || {})[cfg.id];
+  return !!_slBlendJob || customRunInFlight(cfg.id) || (!slMixLineFigures(cfg) && !(result && result.error));
+}
 function slUpdateMixEye() {
   const eye = document.getElementById('home-mix-eye');
   if (!eye) return;
   const cfg = slHeaderBlendConfig(), shown = !!cfg && !cfg.hidden;
-  eye.innerHTML = eyeIconSvg(!shown, 'sl-mix-eye-icon');
+  _slMixLineAsked = shown && _slMixLineAsked && slMixLineLoading(cfg);
+  eye.innerHTML = _slMixLineAsked ? '<span class="sl-mix-eye-spin" aria-hidden="true"></span>' : eyeIconSvg(!shown, 'sl-mix-eye-icon');
   eye.setAttribute('aria-pressed', String(shown));
-  eye.title = shown ? 'Hide it on the main chart' : 'Show it on the main chart';
-  document.getElementById('home-mix-figures').innerHTML = shown ? slMixLineFigures(cfg) : '';
+  eye.setAttribute('aria-busy', String(_slMixLineAsked));
+  eye.title = _slMixLineAsked ? 'Loading the line on the main chart' : shown ? 'Hide it on the main chart' : 'Show it on the main chart';
+  document.getElementById('home-mix-figures').innerHTML = shown && !_slMixLineAsked ? slMixLineFigures(cfg) : '';
 }
 function slMixLineFigures(cfg) {
   const m = (window._configMetrics || {})[cfg.id];
@@ -2495,32 +2386,24 @@ function slMixLineFigures(cfg) {
 const slMixBeside = () => getComputedStyle(document.getElementById('home-mix')).getPropertyValue('--mix-beside').trim() === '1';
 function slMixHeadRoom() {
   const box = document.getElementById('home-mix');
-  return Math.max(document.getElementById('home-live').offsetWidth, box.querySelector('.sl-mix-head').offsetWidth) + parseFloat(getComputedStyle(box).columnGap);
+  return box.querySelector('.sl-mix-head').offsetWidth + parseFloat(getComputedStyle(box).columnGap);
 }
 // The width the chart may take: the mix's, less the head's when it stands beside it. The mix takes all the room left
 // on its line of the header (styles.css .sl-mix, flex from nothing), so this never follows the chart's own width.
 const slMixRoom = () => document.getElementById('home-mix').clientWidth - (slMixBeside() ? slMixHeadRoom() : 0);
 
-// The live dot before the mix: pulsing while the prices are live or at an extended-hours print, still at a close
-// (priceState, js/data.js, as the header's note says it). Its words and its hover text, by the state's kind; `close`
-// names the close the prices stand at.
-const SL_LIVE_TEXT = {
-  live: () => ['Live', 'Prices are live. What the strategies hold updates every minute.'],
-  extended: (state) => [state.words, provisionalSession()
+// What the prices are, for the hover over the chart's now (slMixBump), by the price state's kind (priceState,
+// js/data.js, as the header's note says it).
+const SL_PRICE_STATE_TITLE = {
+  live: () => 'Prices are live. What the strategies hold updates every minute.',
+  extended: (state) => provisionalSession()
     ? `Showing ${state.words} prices. What the strategies hold is what they would hold if the next close came at these prices.`
-    : `Showing ${state.words} prices. What the strategies hold stays at the last close.`],
-  stalled: () => ['Feed stalled', 'Live prices have not updated for over 5 minutes while the market is open.'],
-  close: (state, close) => [close.replace(/^the /, ''), `Prices are from ${close}.`],
+    : `Showing ${state.words} prices. What the strategies hold stays at the last close.`,
+  stalled: () => 'Live prices have not updated for over 5 minutes while the market is open.',
+  close: () => `Prices are from ${_miniCloseName(Date.parse(latestRealRow().date), false)}.`,
 };
-function slUpdateLive() {
-  const el = document.getElementById('home-live');
-  const state = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended);
-  const [words, title] = SL_LIVE_TEXT[state.kind](state, _miniCloseName(Date.parse(latestRealRow().date), false));
-  el.className = `sl-live is-${state.kind}`;
-  el.title = title;
-  el.innerHTML = `<i class="sl-live-dot"></i>${_escHtml(words)}`;
-}
-// The mix now, made again only when the data changed (the live dot each time): the runs it still lacks a few at a
+const slPriceStateTitle = (state) => SL_PRICE_STATE_TITLE[state.kind](state);
+// The mix now, made again only when the data changed: the runs it still lacks a few at a
 // time, the count after the label meanwhile; a newer data version stops an older one's runs. A page without the
 // header's mix (the desktop widget) is left alone. A newer extended-hours print leaves the data as it is and moves only
 // the funds' day changes, so the last mix made (`_slMixMade`, with the data version it stands on) is drawn again with
@@ -2531,7 +2414,6 @@ let _slMixJob = 0, _slMixVersion = null, _slMixMade = null;
 async function slUpdateMix() {
   const box = document.getElementById('home-mix'), st = box && computeLibraryStats();
   if (!st) return;
-  slUpdateLive();
   const body = document.getElementById('home-mix-body'), set = slBlendSet(), list = set.members();
   const version = `${_customDataVersion}|${set.id}|${list.map(s => s.n).join()}`;
   if (_slMixVersion === version) {

@@ -1574,6 +1574,8 @@ const CUSTOM_TIMEOUT_MS = 4000;
 let _customWorker = null, _customWorkerSeq = 0, _customDataSent = false;
 const _customPending = {};   // reqId -> { cfgId, sig, timer }
 const _customRunTimers = {}; // cfgId -> { sig, t }
+// Whether a run of this strategy is waiting to start or under way.
+const customRunInFlight = (cfgId) => !!_customRunTimers[cfgId] || Object.values(_customPending).some(p => p.cfgId === cfgId);
 
 // A fresh sandbox worker running customWorkerMain: the live line's worker and
 // each of the Fit search's pool (fitPool).

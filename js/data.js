@@ -94,8 +94,8 @@ const NY_WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_Yor
 // or overnight print, 'stalled' when the feed lags in session, 'close' otherwise (the files alone, or a live time
 // outside the session). words: the header's note after the time ("live", "after hours", "Friday's close"), null for
 // the files alone. asOf: the time the prices stand at; isLive: whether the live prices applied; extended: their
-// extended-hours print, if any. The header (js/init.js showDataTime) and the library's live dot
-// (js/strategy-library.js slUpdateLive) both read it.
+// extended-hours print, if any. The header (js/init.js showDataTime) and the strategy blend's
+// chart (js/strategy-library.js slMixBump) both read it.
 function priceState(asOf, isLive, extended) {
   if (isLive && extended) return { kind: 'extended', words: EXTENDED_SESSION_NAMES[extended.session] };
   if (isLive && liveStalled(asOf)) return { kind: 'stalled', words: 'live, feed stalled' };

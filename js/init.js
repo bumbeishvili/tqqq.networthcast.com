@@ -62,15 +62,15 @@ window.addEventListener('storage', slStarsChangedElsewhere);
   // Date()` parses it and reads back in the viewer's local time zone.
   const showDataTime = (d, isLive) => {
     window._dataFetchedAt = d;
-    window._dataLive = isLive;   // with the time and window._liveExtended, what priceState reads (the library's live dot)
+    window._dataLive = isLive;   // with the time and window._liveExtended, what priceState reads (the header blend's pulsing dots)
     const wrap = document.getElementById('data-through');
     const el = document.getElementById('data-fetched-at');
     if (!wrap || !el) return;
     // The time alone, in the viewer's zone: "Data 30 Nov, 17:31". The words
     // "last fetched" and the session after it ("(pre-market)", "(live)") went at
-    // the user's word (2026-11-30, "remove these two"); the header's live dot
-    // beside the strategy blend names the session (js/strategy-library.js
-    // slUpdateLive).
+    // the user's word (2026-11-30, "remove these two"); the strategy blend's
+    // chart tells the session by its pulsing dots, in words on hover
+    // (js/strategy-library.js slMixBump).
     el.textContent = localDayTime(d);
     wrap.removeAttribute('hidden');
   };
@@ -124,7 +124,7 @@ window.addEventListener('storage', slStarsChangedElsewhere);
         showLive(live);
         redrawPanelSignalChart();
         if (chart) chart.update('none');
-        refreshLiveMixes();   // the open library's cards and the header's mix: the live dot, the day change (js/strategy-library.js)
+        refreshLiveMixes();   // the open library's cards and the header's mix: its pulsing dots, the day change (js/strategy-library.js)
       }
       return;
     }

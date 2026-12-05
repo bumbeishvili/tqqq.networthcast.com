@@ -878,10 +878,10 @@
   @media (max-width: 780px) {
     .strategy-library-header .sl-pager { order: 3; flex: 1 1 100%; }
   }
-  /* The strategy blend in the page's header (js/strategy-library.js slUpdateMix): the live dot over the label and its
-     ⓘ in a column, the blend the day before, now and the day after as a rank chart (js/blend-bump-chart.js) beside
-     them, the pair centred. On a phone the dot and the label share a line over the chart. --mix-beside tells the
-     chart's room (slMixRoom) which of the two it is. */
+  /* The strategy blend in the page's header (js/strategy-library.js slUpdateMix): the head (the eye, the set and its
+     ⓘ), the blend the day before, now and the day after as a rank chart (js/blend-bump-chart.js) beside it, the pair
+     centred. On a phone the head is on a line over the chart. --mix-beside tells the chart's room (slMixRoom) which of
+     the two it is. */
   .sl-mix {
     --mix-beside: 1;
     flex: 1 1 0;   /* all the room left on its line, whatever the chart's width (min-width set by slDrawMixChart) */
@@ -895,14 +895,23 @@
     color: var(--text);
   }
   .sl-mix[hidden] { display: none; }
-  .sl-mix > .sl-live { grid-area: 1 / 1; align-self: end; justify-self: start; }
   /* The head: the eye, the set's dropdown and the ⓘ on a line, the shown line's CAGR and drawdown under them. */
-  .sl-mix-head { grid-area: 2 / 1; align-self: start; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; white-space: nowrap; }
+  .sl-mix-head { grid-area: 1 / 1; align-self: center; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; white-space: nowrap; }
   .sl-mix-pick { display: flex; align-items: center; gap: 5px; }
   .sl-mix-eye { display: inline-flex; padding: 1px; border: 0; background: none; color: var(--text-muted); cursor: pointer; }
   .sl-mix-eye[aria-pressed="true"] { color: var(--accent-text); }
   .sl-mix-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
   .sl-mix-eye-icon { width: calc(15px * var(--ui-scale)); height: calc(15px * var(--ui-scale)); }
+  /* In the eye's place while its line loads (js/strategy-library.js slUpdateMixEye). */
+  .sl-mix-eye-spin {
+    box-sizing: border-box;
+    width: calc(15px * var(--ui-scale));
+    height: calc(15px * var(--ui-scale));
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--accent) 20%, transparent);
+    border-top-color: var(--accent);
+    animation: chart-loading-spin 0.8s linear infinite;
+  }
   /* The set's dropdown reads as the label it replaced, with a caret after it. */
   .sl-mix-set-wrap { position: relative; display: inline-flex; align-items: center; }
   .sl-mix-set-wrap::after { content: '▾'; position: absolute; right: 0; pointer-events: none; font-size: calc(10px * var(--ui-scale)); color: var(--text-muted); }
@@ -927,30 +936,38 @@
   .sl-mix-figures b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
   .sl-mix-figures .positive { color: var(--green-text); }
   .sl-mix-figures .negative { color: var(--red-text); }
-  .sl-mix-funds { grid-area: 1 / 2 / 3 / 3; min-width: 0; }
+  .sl-mix-funds { grid-area: 1 / 2; min-width: 0; }
   @media (max-width: 700px) {
     .sl-mix { --mix-beside: 0; }
-    .sl-mix > .sl-live { grid-area: 1 / 1; align-self: center; justify-self: end; }
-    .sl-mix-head { grid-area: 1 / 2; align-self: center; }
+    .sl-mix-head { grid-area: 1 / 1 / 2 / 3; justify-self: center; }
     .sl-mix-funds { grid-area: 2 / 1 / 3 / 3; justify-self: center; }
   }
   .bump-svg { display: block; margin: 0 auto; max-width: 100%; }
-  /* A fund's line and dots in its colour (inline), the dots ringed in the page's background where lines cross them. */
-  .bump-line { fill: none; stroke-width: 2px; }
-  .bump-dot { stroke: var(--bg); stroke-width: 2px; }
-  .bump-side, .bump-mid-text { font-size: calc(12px * var(--ui-scale)); }
-  .bump-value { font-family: 'JetBrains Mono', monospace; font-weight: 600; fill: var(--text); }
-  .bump-name { font-weight: 600; }
-  .bump-move { font-family: 'JetBrains Mono', monospace; font-size: calc(9px * var(--ui-scale)); font-weight: 600; }
-  .bump-move.positive { fill: var(--green-text); }
-  .bump-move.negative { fill: var(--red-text); }
-  /* The dot beside each of now's figures, in the live badge's colour (.sl-live): green while the market trades, orange
-     at extended-hours prints, grey at a close. It pulses as the badge's dot does (sl-live-pulse). */
+  /* Quiet beside the main chart (the user, 2026-12-05: "colors here are too punchy … main attention still should stay
+     on the chart"): a fund's line and dots in its colour (--fund, inline) faded toward the page's background, the dots
+     ringed in that background where lines cross them; the figures in the page's text colours, now's share the one
+     dark figure. */
+  .bump-line { fill: none; stroke-width: 1.75px; stroke: color-mix(in srgb, var(--fund) 45%, var(--bg)); }
+  .bump-dot { fill: color-mix(in srgb, var(--fund) 55%, var(--bg)); stroke: var(--bg); stroke-width: 2px; }
+  .bump-side, .bump-mid-value, .bump-mid-name, .bump-mid-move { font-size: calc(12px * var(--ui-scale)); }
+  .bump-value { font-family: 'JetBrains Mono', monospace; font-weight: 600; fill: var(--text-muted); }
+  .bump-name { font-weight: 600; fill: var(--text-muted); }
+  .bump-mid-value { font-family: 'JetBrains Mono', monospace; font-weight: 600; fill: var(--text); }
+  .bump-mid-name { font-weight: 600; fill: var(--text-muted); }
+  .bump-mid-move { font-family: 'JetBrains Mono', monospace; font-size: calc(9px * var(--ui-scale)); fill: var(--text-muted); }
+  .bump-mid-move.positive { fill: color-mix(in srgb, var(--green-text) 70%, var(--bg)); }
+  .bump-mid-move.negative { fill: color-mix(in srgb, var(--red-text) 70%, var(--bg)); }
+  /* The dot before each of now's figures, all that tells the prices' state: green while the market trades, orange at
+     extended-hours prints, both pulsing; grey and still at a close. */
   .bump-now, .bump-now-pulse { fill: var(--text-muted); }
   .bump-mid.is-live :is(.bump-now, .bump-now-pulse) { fill: var(--green-text); }
   .bump-mid.is-extended :is(.bump-now, .bump-now-pulse) { fill: var(--orange); }
   .bump-now-pulse { opacity: 0; transform-box: fill-box; transform-origin: center; }
-  .bump-mid:is(.is-live, .is-extended) .bump-now-pulse { animation: sl-live-pulse 1.6s ease-out infinite; }
+  .bump-mid:is(.is-live, .is-extended) .bump-now-pulse { animation: bump-pulse 1.6s ease-out infinite; }
+  @keyframes bump-pulse {
+    from { transform: scale(1); opacity: 0.6; }
+    to { transform: scale(2.8); opacity: 0; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .bump-now-pulse { animation: none; }
   }
@@ -966,12 +983,12 @@
   /* The day after's words: in amber when its funds differ from now's. A click opens the blend's window, as the ⓘ's
      does. */
   .sl-mix-flag { cursor: pointer; outline: none; }
-  .sl-mix-flag.is-now { fill: var(--orange-text); font-weight: 600; }
+  .sl-mix-flag.is-now { fill: var(--orange-text); }
   .sl-mix-flag:focus-visible { text-decoration: underline; }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
   .sl-mix-info { cursor: pointer; }
-  /* The blend's window (js/strategy-library.js slOpenMixCard), opened by a click on the ⓘ or the flag: what changes,
-     two short lines, the funds, then a table of the strategies in the mix. Its body (.sl-mix-card) scrolls. */
+  /* The blend's window (js/strategy-library.js slOpenMixCard), opened by a click on the ⓘ or the flag: three short
+     lines, the funds, then a table of the strategies in the mix. Its body (.sl-mix-card) scrolls. */
   .fit-window.sl-mix-window { width: min(600px, calc(100vw - 24px)); }
   .sl-mix-window .fit-window-head .modal-close { margin-left: auto; }
   .sl-mix-card {
@@ -984,22 +1001,6 @@
   .sl-mix-card p { margin: 0 0 6px; max-width: 62ch; }
   .sl-mix-card-note { color: var(--text-muted); }
   .sl-mix-card-rule { padding-left: 8px; border-left: 2px solid var(--accent); }   /* the ranking rule, the card's one line to read */
-  /* What changes, why and when (js/strategy-library.js slChangesHtml): at the latest close, at the closes ahead, and
-     through new settings, before the rule. */
-  .sl-mix-changes { margin: 0 0 8px; }
-  .sl-mix-changes p.sl-mix-change-head { margin: 0 0 2px; font-weight: 600; }
-  .sl-mix-changes p.sl-mix-change-head.is-settings { font-weight: 400; color: var(--orange-text); }
-  .sl-mix-changes ul { margin: 0 0 6px; padding-left: 16px; max-width: 62ch; }
-  .sl-mix-changes li { margin: 0 0 2px; }
-  .sl-mix-changes li ul { margin: 2px 0 4px; }
-  /* With changes to show (js/strategy-library.js slMixCardHtml): what changes beside what the blend holds on a wide
-     window, in a window wide enough for both; stacked, changes first, on a narrow one. */
-  .sl-mix-card-cols { display: grid; gap: 4px 18px; }
-  .fit-window.sl-mix-window:has(.sl-mix-card-cols) { width: min(1080px, calc(100vw - 24px)); }
-  @media (min-width: 1000px) {
-    .sl-mix-card-cols { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-    .sl-mix-card-col:first-child { padding-right: 18px; border-right: 1px solid var(--border); }
-  }
   .sl-mix-since { margin-left: 5px; font-size: calc(10px * var(--ui-scale)); color: var(--text-muted); white-space: nowrap; }
   .sl-mix-card-funds { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 10px; font-size: calc(12.5px * var(--ui-scale)); }
   .sl-mix-card-funds b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
@@ -1038,43 +1039,6 @@
   @media (max-width: 600px) {
     .sl-mix-card-table :is(.sl-mix-card-holds, .sl-mix-card-cx) { display: none; }
     .sl-mix-card-sub { display: block; color: var(--text-muted); }
-  }
-  /* The live dot before the mix (js/strategy-library.js slUpdateLive): green and pulsing while the prices are live,
-     orange and pulsing at a pre-market or after-hours print, grey and still at a close or a stalled feed. */
-  .sl-live {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 2px 9px 2px 8px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    font-size: calc(10.5px * var(--ui-scale));
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    white-space: nowrap;
-    color: var(--text-muted);
-  }
-  .sl-live:empty { display: none; }
-  .sl-live-dot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex: none; }
-  .sl-live.is-live { color: var(--green-text); border-color: var(--green-text); }
-  .sl-live.is-live .sl-live-dot { background: var(--green-text); }
-  .sl-live.is-extended { color: var(--orange); border-color: var(--orange); }
-  .sl-live.is-extended .sl-live-dot { background: var(--orange); }
-  .sl-live:is(.is-live, .is-extended) .sl-live-dot::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: inherit;
-    animation: sl-live-pulse 1.6s ease-out infinite;
-  }
-  @keyframes sl-live-pulse {
-    from { transform: scale(1); opacity: 0.75; }
-    to { transform: scale(2.8); opacity: 0; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .sl-live-dot::after { animation: none; }
   }
   /* Between the data note and the buttons at the right; on a line of its own under the title on a narrow window. */
   .header .home-mix { align-self: center; }
