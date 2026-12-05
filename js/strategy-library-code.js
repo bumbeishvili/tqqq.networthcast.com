@@ -10268,6 +10268,9 @@ const TEST_625_PICKS = {
   // held TQQQ (GLD), Signal fund SOXX (QQQ), Return over 150 (550), Less the Fed rate No (Yes), Is more than 1.4 (3.9),
   // Variance over 2 (460), Held while out GLD (SOXL), One trade per day Yes (No).
   234: { fund: "tqqq", signal: "soxx", driftDays: 150, lessRate: false, multiple: 1.4, varDays: 2, park: "gld", splitDays: true },
+  // 5 December 2026, the scheduled map run, 159,189 tried in 15 min, the map done: 60.7% (40.2%), 69.9% (80.2%): Signal
+  // fund GLD (QLD), Over 12 (16), Is at or above -0.21 (-0.08), Held while out SQQQ (GLD), One trade per day No (Yes).
+  235: { signal: "gld", window: 12, level: -0.21, park: "sqqq", splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
