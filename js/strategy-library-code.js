@@ -10094,6 +10094,10 @@ const TEST_721_PICKS = {
   // held TQQQ (SOXL), Signal fund BRKB (SOXX), Under the band by 3.75 (0.5), Band over 380 (3), Until a close over the
   // upper band (the middle line), Held between trades SOXS (TQQQ), One trade per day No (Yes).
   191: { fund: "tqqq", signal: "brkb", deviations: 3.75, window: 380, exit: "upper", park: "soxs", splitDays: false },
+  // 5 December 2026, the scheduled map run, 38,456 tried in 1 min, the map done: 59.1% (35.5%), 69.9% (89.7%): Fund
+  // held SOXS (SOXL), For the next month (week), Signal fund PSQ (TQQQ), Ended up (down), Held between trades TQQQ
+  // (QLD).
+  192: { fund: "soxs", period: "month", signal: "psq", direction: "up", park: "tqqq" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
