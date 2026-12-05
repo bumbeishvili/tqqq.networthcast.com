@@ -10201,6 +10201,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 702 tried in 0 min, the map done: 22.0% (21.7%), 54.4% (56.0%): Season ends
   // August (July).
   214: { endMonth: 8 },
+  // 5 December 2026, the scheduled map run, 24,811 tried in 2 min, the map done: 23.3% (24.6%), 33.0% (65.8%): Buy
+  // above the high of 35 (19), Sell under the low of 25 (40), Stop: average moves below the peak 4.6 (4).
+  215: { entryDays: 35, exitDays: 25, atrMult: 4.6 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
