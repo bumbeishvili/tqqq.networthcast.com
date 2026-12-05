@@ -10050,6 +10050,9 @@ const TEST_721_PICKS = {
   // 69.9% (96.1%): Fund held TQQQ (QQQ), Multiplier 7 (8), Floor 96% (86%), Of its start value, grown at the cash rate
   // (the account's highest value so far), Checked each month's last close (every close), The rest in SOXS (SOXL).
   179: { fund: "tqqq", multiplier: 7, floor: 96, floorOf: "start", when: "month", park: "soxs" },
+  // 5 December 2026, the scheduled map run, 71,560 tried in 2 min, the map done: 43.2% (45.7%), 54.3% (91.3%): Fund
+  // held GLD (QLD), Signal fund QQQ (TQQQ), Over 12 (5), Is above 28 (37), Held while out TQQQ (SOXL).
+  180: { fund: "gld", signal: "qqq", days: 12, level: 28, park: "tqqq" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
