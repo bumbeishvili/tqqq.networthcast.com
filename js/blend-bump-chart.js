@@ -11,10 +11,11 @@
 //
 // The first and last columns are dots with "47% SQQQ" beside them, their days' words beside those, out at the sides;
 // a middle column's figures sit on the lines in place of dots, a dot on their left in the live badge's colour, pulsing
-// while the prices are live, with no word over the column (now is the one between the days named at the sides).
+// while the prices are live, with no word over the column (now is the one between the days named at the sides). Where
+// the sides have no room for the days' words, the chart goes without them (the user, 2026-12-05, of the words over a
+// squeezed chart: "remvoe this on smaller screens").
 // Ranks here are much closer than the columns, so a change of rank bends in an S about as wide as it is tall, in the
 // middle of the stretch of line between two days, flat either side: every crossing in a stretch comes at its middle.
-// Where the sides have no room (a phone), every day's words go over their columns instead.
 //
 // Built on the reusable D3 chart convention (.claude/skills/d3-charts): all state in one `attrs` object with
 // chainable accessors, _add() so a re-render updates elements instead of appending duplicates, width taken from the
@@ -45,7 +46,6 @@ class BlendBumpChart {
       colGapMin: 84,         // px between columns: the least that leaves a line visible either side of the middle figures
       colGapMax: 120,
       lineRoom: 26,          // px of line the middle figures leave on each side, at the least
-      headRoom: 28,          // top layout: room for the days' words, two lines
       noteGap: 11,           // px from a day's words to its note under them
       padY: 2,               // px from the room above to the first rank's figures, and from the last rank's to the bottom
       midGap: 4,             // px between a middle figure and the lines that meet it, and between its live dot and it
@@ -54,6 +54,8 @@ class BlendBumpChart {
       bendBase: 24,          // …plus this, up to the whole stretch of line
       layout: null,
       room: null,            // a function giving the width it may take; the container's width without one
+      needWidth: 0,          // set by each layout: the least width the top layout needs, its figures clear of each other
+      afterRender: null,     // called with the chart after each draw, a resize's included
     };
 
     this.getState = () => attrs;
@@ -83,6 +85,8 @@ class BlendBumpChart {
     this.positionColumnLabels();
     this.drawLines();
     this.drawDots();
+    const { afterRender } = this.getState();
+    if (afterRender) afterRender(this);
     return this;
   }
 
@@ -146,13 +150,15 @@ class BlendBumpChart {
     texts._add('tspan.bump-col-label').text(d => d.label);
     texts._add('tspan.bump-col-note').text(d => d.note || '');
     texts._add('title.bump-col-title').text(d => d.opener ? 'Click to open additional details' : '');
-    // A day's width: its wider line (the label and the note are measured apart: before they are placed they run on).
+    // A day's width: its wider line (the label and the note are measured apart: before they are placed they run on),
+    // shown again first, as a draw that left them out hid them and hidden text measures nothing.
+    texts.attr('display', null);
     this.setState({ colTexts: texts, colWidths: texts.nodes().map(t => d3.max([...t.querySelectorAll('tspan')], line => line.getComputedTextLength())) });
   }
 
-  // The columns' places. Side layout when the days' words fit beside the figures within the container's width: the
-  // columns as far apart as colGapMax allows, down to colGapMin. Else top layout: the words over the columns, which
-  // spread over the width (up to maxWidth).
+  // The columns' places. Side layout when the days' words fit beside the figures within the room: the columns as far
+  // apart as colGapMax allows, down to colGapMin. Else top layout: the columns spread over the room (up to maxWidth, at
+  // least needWidth), with no days' words.
   calculateLayout() {
     const s = this.getState();
     const { data, svgWidth: room, dotRadius, labelGap, dayGap, colWidths, startRoom, endRoom, midWidth, lineRoom } = s;
@@ -163,20 +169,20 @@ class BlendBumpChart {
     const sideFixed = colWidths[0] + dayGap + leftEdge + rightEdge + dayGap + colWidths[last];
     const gap = n > 1 ? Math.min(s.colGapMax, (room - sideFixed) / (n - 1)) : 0;
     const side = n > 1 && gap >= gapMin;
-    let x0, width, top;
+    const needWidth = leftEdge + rightEdge + 4 + gapMin * (n - 1);
+    let x0, width;
     if (side) {
       x0 = colWidths[0] + dayGap + leftEdge;
       width = sideFixed + gap * (n - 1);
-      top = s.padY + s.halfRow;
     } else {
-      width = Math.min(room, s.maxWidth);
+      width = Math.max(needWidth, Math.min(room, s.maxWidth));
       x0 = leftEdge + 2;
-      top = s.headRoom + s.padY + s.halfRow;
     }
     const xLast = side ? x0 + gap * (n - 1) : width - rightEdge - 2;
     const columnX = d3.scalePoint().domain(d3.range(n)).range([x0, xLast]);
+    const top = s.padY + s.halfRow;
     const height = top + ranks * s.rowGap + s.halfRow + s.padY;
-    this.setState({ layout: side ? 'side' : 'top', columnX, top, ranks, svgHeight: height });
+    this.setState({ layout: side ? 'side' : 'top', columnX, needWidth, top, ranks, svgHeight: height });
     s.svg.attr('width', width).attr('height', height).attr('viewBox', `0 0 ${width} ${height}`);
     this.setState({ drawnWidth: width });
   }
@@ -211,10 +217,9 @@ class BlendBumpChart {
   }
 
   // Side layout: the first day's words right-aligned left of its figures, the last day's left-aligned right of its
-  // figures, both centred on the ranks; a middle day's words left out. Top layout: each over its column, kept inside
-  // the drawing.
+  // figures, both centred on the ranks; a middle day's words left out. Top layout: none.
   positionColumnLabels() {
-    const { colTexts, colWidths, columnX, layout, data, drawnWidth, ranks, noteGap } = this.getState();
+    const { colTexts, colWidths, layout, data, drawnWidth, ranks, noteGap } = this.getState();
     const last = data.columns.length - 1, middleY = (this.yOf(0) + this.yOf(ranks)) / 2;
     colTexts.each((d, i, nodes) => {
       const text = d3.select(nodes[i]), hasNote = !!d.note;
@@ -223,12 +228,9 @@ class BlendBumpChart {
         anchor = i === 0 ? 'end' : 'start';
         x = i === 0 ? colWidths[0] : drawnWidth - colWidths[last];
         y = middleY - (hasNote ? noteGap / 2 : 0) + 4;
-      } else if (layout === 'side') {
+      } else {
         text.attr('display', 'none');
         return;
-      } else {
-        anchor = 'middle'; y = 10;
-        x = Math.min(Math.max(columnX(i), colWidths[i] / 2), drawnWidth - colWidths[i] / 2);
       }
       text.attr('display', null).attr('text-anchor', anchor);
       text.select('tspan.bump-col-label').attr('x', x).attr('y', y);

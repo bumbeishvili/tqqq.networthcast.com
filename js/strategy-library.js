@@ -2380,14 +2380,16 @@ function slMixLineFigures(cfg) {
   return `<span>CAGR <b class="${m.cagr >= 0 ? 'positive' : 'negative'}">${fmtWholePct(m.cagr)}</b></span>`
     + (Number.isFinite(m.maxDD) ? `<span>DD <b class="negative">${fmtCardDD(m.maxDD)}</b></span>` : '');
 }
-// The width the chart may take: the mix's, less the live dot's and label's column when that stands beside it (the
-// --mix-beside switch in styles.css says when).
-function slMixRoom() {
-  const box = document.getElementById('home-mix'), style = getComputedStyle(box);
-  if (style.getPropertyValue('--mix-beside').trim() !== '1') return box.clientWidth;
-  const side = Math.max(document.getElementById('home-live').offsetWidth, box.querySelector('.sl-mix-head').offsetWidth);
-  return box.clientWidth - side - parseFloat(style.columnGap);
+// Whether the head stands beside the chart (the --mix-beside switch in styles.css says), and the width it and the gap
+// after it take then.
+const slMixBeside = () => getComputedStyle(document.getElementById('home-mix')).getPropertyValue('--mix-beside').trim() === '1';
+function slMixHeadRoom() {
+  const box = document.getElementById('home-mix');
+  return Math.max(document.getElementById('home-live').offsetWidth, box.querySelector('.sl-mix-head').offsetWidth) + parseFloat(getComputedStyle(box).columnGap);
 }
+// The width the chart may take: the mix's, less the head's when it stands beside it. The mix takes all the room left
+// on its line of the header (styles.css .sl-mix, flex from nothing), so this never follows the chart's own width.
+const slMixRoom = () => document.getElementById('home-mix').clientWidth - (slMixBeside() ? slMixHeadRoom() : 0);
 
 // The live dot before the mix: pulsing while the prices are live or at an extended-hours print, still at a close
 // (priceState, js/data.js, as the header's note says it). Its words and its hover text, by the state's kind; `close`
@@ -2470,10 +2472,28 @@ function slShowMix(body, { bar, card, bump, icon = '' }) {
   _slMixCardHtml = card;
   body.innerHTML = bar;
   document.getElementById('home-mix-info').innerHTML = icon;
-  if (bump) (_slMixBumpChart || (_slMixBumpChart = new BlendBumpChart())).container(body.querySelector('.sl-mix-bump')).room(slMixRoom).data(bump).render();
+  if (bump) slDrawMixChart(body, bump);
   const again = focused && document.getElementById('home-mix').querySelector(focused.classList.contains('sl-mix-flag') ? '.sl-mix-flag' : '.sl-mix-info');
   if (again) again.focus({ preventScroll: true });
   slRefreshMixCard();
+}
+// The chart beside the head. The mix then asks for the least width the chart needs (BlendBumpChart needWidth) and the
+// head beside it: a title line with less room puts it on a line of its own, where the chart has the header's width
+// (the user, 2026-12-05, of a squeezed chart on a smaller screen: "these after hours and strategy blend can take the
+// left space").
+function slDrawMixChart(body, bump) {
+  (_slMixBumpChart || (_slMixBumpChart = new BlendBumpChart())).container(body.querySelector('.sl-mix-bump')).room(slMixRoom).afterRender(slFitMixBox).data(bump).render();
+}
+// After each draw of the chart (a new bar or a resize): the mix asks for the least width the chart needs, with the head
+// beside it. When that moves the mix (onto a line of its own, or back), the room has changed: the chart is drawn again
+// for it, once.
+let _slMixFitting = false;
+function slFitMixBox(chart) {
+  document.getElementById('home-mix').style.minWidth = slMixBeside() ? `${Math.ceil(slMixHeadRoom() + chart.needWidth())}px` : '';
+  if (_slMixFitting || Math.abs(slMixRoom() - chart.svgWidth()) <= 1) return;
+  _slMixFitting = true;
+  chart.render();
+  _slMixFitting = false;
 }
 // Everything that follows live prices and prints (js/init.js, each minute one moved): the open library's cards and
 // the header's mix.

@@ -884,7 +884,7 @@
      chart's room (slMixRoom) which of the two it is. */
   .sl-mix {
     --mix-beside: 1;
-    flex: 1 1 auto;
+    flex: 1 1 0;   /* all the room left on its line, whatever the chart's width (min-width set by slDrawMixChart) */
     min-width: 0;
     display: grid;
     grid-template-columns: auto auto;
