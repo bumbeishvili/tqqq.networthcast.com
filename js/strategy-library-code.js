@@ -10211,6 +10211,10 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 2,758 tried in 0 min, the map done: 32.3% (23.1%), 69.9% (95.7%): Credit
   // veto -0.26 (-0.76), Held while out GLD (SPXL).
   217: { nfciVeto: -0.26, park: "gld" },
+  // 5 December 2026, the scheduled map run, 33,555 tried in 1 min, the map done: 28.2% (26.5%), 38.6% (73.6%): Buy on
+  // trading day 5th to last (6th to last), Under the 1-year high by at least 6.5% (5%), But less than 48% (68%), Held
+  // between trades GLD (SOXX), One trade per day No (Yes).
+  218: { dipDay: 5, dipUnder: 6.5, dipUnderMax: 48, park: "gld", splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
