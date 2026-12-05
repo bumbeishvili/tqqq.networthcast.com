@@ -10046,6 +10046,10 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 73,827 tried in 2 min, the map done: 62.9% (61.0%), 53.2% (89.6%): Buy
   // under 0.22 (0.208), Sell over 0.6 (0.78).
   178: { buyAt: 0.22, sellAt: 0.6 },
+  // 5 December 2026, the scheduled map run, 40,227 tried in 30 min, stopped at its 30-minute budget: 57.0% (15.8%),
+  // 69.9% (96.1%): Fund held TQQQ (QQQ), Multiplier 7 (8), Floor 96% (86%), Of its start value, grown at the cash rate
+  // (the account's highest value so far), Checked each month's last close (every close), The rest in SOXS (SOXL).
+  179: { fund: "tqqq", multiplier: 7, floor: 96, floorOf: "start", when: "month", park: "soxs" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
