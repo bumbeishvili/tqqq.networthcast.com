@@ -10149,6 +10149,9 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 28,652 tried in 1 min, the map done: 49.9% (29.3%), 48.2% (92.0%): Signal
   // fund SPXL (SPY), Swing over 85 (7), Against its average over 550 (90), Held while out cash (SOXL).
   206: { signal: "spxl", volDays: 85, avgDays: 550, park: "cash" },
+  // 5 December 2026, the scheduled map run, 15 tried in 1 min, the map done: 16.9% (32.6%), 53.4% (95.1%): Fund held
+  // QQQ (TQQQ).
+  207: { fund: "qqq" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
