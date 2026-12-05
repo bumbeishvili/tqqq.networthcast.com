@@ -10238,6 +10238,11 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 181,471 tried in 30 min, stopped at its 30-minute budget: 62.5% (55.8%),
   // 69.9% (74.4%): One trade per day No (Yes).
   226: { splitDays: false },
+  // 5 December 2026, the scheduled map run, 186,893 tried in 30 min, stopped at its 30-minute budget: 74.9% (47.3%),
+  // 44.2% (98.4%): Signal fund SPXL (SOXX), Past closes 4 (2), Nearest 65 (294), Farthest 250 (440), Above by more than
+  // 20% (21.2%), Fund when above SOXS (TQQQ), Hold the rest for up to 3 closes after each switch into it, then cash
+  // until the next (while the rule says so), Beats only some TQQQ (SQQQ), Checked each week's last close (every close).
+  227: { signal: "spxl", count: 4, shortest: 65, longest: 250, level: 20, fund: "soxs", parkCloses: 3, mixed: "tqqq", when: "week" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
