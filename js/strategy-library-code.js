@@ -10208,6 +10208,9 @@ const TEST_625_PICKS = {
   // Monday (Friday), Buy and sell levels close, selling over it (low, selling over its high), Signal fund TQQQ (QQQ),
   // Held between trades GLD (QLD), One trade per day No (Yes).
   216: { tmDay: 1, tmLevels: "close", tmSignal: "tqqq", park: "gld", splitDays: false },
+  // 5 December 2026, the scheduled map run, 2,758 tried in 0 min, the map done: 32.3% (23.1%), 69.9% (95.7%): Credit
+  // veto -0.26 (-0.76), Held while out GLD (SPXL).
+  217: { nfciVeto: -0.26, park: "gld" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
