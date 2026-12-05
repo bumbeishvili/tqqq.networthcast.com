@@ -10322,6 +10322,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 79,208 tried in 4 min, the map done: 44.7% (51.7%), 51.4% (82.7%): Out on
   // Wednesday to Friday (Thursday and Friday), Line over 89 (87), Held while out GLD (QID).
   252: { sessions: "345", days: 89, park: "gld" },
+  // 5 December 2026, the scheduled map run, 109,066 tried in 8 min, the map done: 54.4% (36.5%), 52.9% (96.3%): Signal
+  // fund BRKB (SOXX), Under the band by 1 (0.5), Band over 2 (3), Held between trades cash (TQQQ).
+  253: { signal: "brkb", deviations: 1, window: 2, park: "cash" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
