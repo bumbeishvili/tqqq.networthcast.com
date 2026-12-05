@@ -10134,6 +10134,9 @@ const TEST_721_PICKS = {
   // 69.9% (87.7%): Is under 3.35 (1.4), Normal from 56 (110), Averaged over 17 (4), Held while out SQQQ (QLD), One
   // trade per day No (Yes).
   202: { level: 3.35, window: 56, smooth: 17, park: "sqqq", splitDays: false },
+  // 5 December 2026, the scheduled map run, 52,320 tried in 30 min, stopped at its 30-minute budget: 65.8% (44.8%),
+  // 40.7% (74.9%): Signal fund BRKB (QLD), Fitted on 4 (15), Refitted every 70 (360).
+  203: { signal: "brkb", years: 4, refit: 70 },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
