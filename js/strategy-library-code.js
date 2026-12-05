@@ -10306,6 +10306,10 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 47,784 tried in 1 min, the map done: 52.1% (54.4%), 54.9% (95.3%): Fund
   // held GLD (TQQQ), Signal fund QLD (TQQQ), Below a drift of 0.76% (0.592%), Passes 1% (2%).
   248: { fund: "gld", signal: "qld", drift: 0.76, threshold: 1 },
+  // 5 December 2026, the scheduled map run, 64,860 tried in 5 min, the map done: 19.8% (32.9%), 50.3% (98.1%): Fund
+  // held QQQ (TQQQ), Sessions out the expiry day (the Thursday and Friday of expiry week), Signal fund PSQ (TQQQ), RSI
+  // under 45 (60), Held while out SOXS (SQQQ).
+  249: { fund: "qqq", span: 1, signal: "psq", rsiUnder: 45, park: "soxs" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
