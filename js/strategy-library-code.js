@@ -10192,6 +10192,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 16,773 tried in 1 min, the map done: 31.3% (31.6%), 62.1% (69.9%): Fast
   // window 6 (73), Slow window 170 (335).
   211: { fast: 6, slow: 170 },
+  // 5 December 2026, the scheduled map run, 17,537 tried in 0 min, the map done: 24.4% (32.3%), 49.2% (74.5%): Target
+  // vol 26% (47.5%).
+  212: { target: 26 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
