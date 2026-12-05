@@ -10385,6 +10385,9 @@ const TEST_625_PICKS = {
   // 6 December 2026, the scheduled map run, 38,429 tried in 3 min, the map done: 36.1% (36.6%), 47.0% (92.6%): Signal
   // fund SSO (SPY), Swing over 480 (7), Against its average over 2 (90), Held while out cash (SOXL).
   268: { signal: "sso", volDays: 480, avgDays: 2, park: "cash" },
+  // 6 December 2026, the scheduled map run, 15 tried in 1 min, the map done: 15.5% (25.4%), 53.4% (95.1%): Fund held
+  // QQQ (TQQQ).
+  269: { fund: "qqq" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
