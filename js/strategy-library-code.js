@@ -10364,6 +10364,9 @@ const TEST_625_PICKS = {
   // 42.5% (96.1%): Fund held BRKB (QQQ), Multiplier 6.75 (8), Floor 84% (86%), The rest in TQQQ (SOXL), One trade per
   // day No (Yes).
   241: { fund: "brkb", multiplier: 6.75, floor: 84, park: "tqqq", splitDays: false },
+  // 6 December 2026, the scheduled map run, 119,414 tried in 7 min, the map done: 29.9% (37.8%), 48.3% (91.5%): Fund
+  // held GLD (QLD), Signal fund SPY (TQQQ), Over 69 (5), Is above 8 (37), Held while out TQQQ (SOXL).
+  242: { fund: "gld", signal: "spy", days: 69, level: 8, park: "tqqq" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
