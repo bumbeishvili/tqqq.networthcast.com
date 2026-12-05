@@ -1,7 +1,12 @@
 // The header's Strategy blend as a bump chart (js/strategy-library.js slMixBump): a column for each day (the close
-// before, now, the next close if prices stay where they are), a dot for each fund at its rank that day (largest share
-// at the top), a line for each fund from day to day. The user, 2026-12-05, with a picture of a rank chart: "can we
-// display it in a ordered sequence chart".
+// before, now, the next close if prices stay where they are), each fund at its rank that day (largest share at the
+// top), a line for each fund from day to day. The user, 2026-12-05, with a picture of a rank chart: "can we display it
+// in a ordered sequence chart", then "make it much more compact and tidy, most important now could sit in between
+// lines not above it".
+//
+// The first and last columns are dots with "47% SQQQ" beside them, their days' words beside those, out at the sides;
+// a middle column's figures sit on the lines in place of dots, its day's word over it. Where the sides have no room
+// (a phone), the days' words go over their columns instead.
 //
 // Built on the reusable D3 chart convention (.claude/skills/d3-charts): all state in one `attrs` object with
 // chainable accessors, _add() so a re-render updates elements instead of appending duplicates, width taken from the
@@ -11,27 +16,33 @@
 //   columns: [{ id, label, note, opener, accent, ariaLabel }]   (note: a second, smaller line under the label;
 //            opener: the label opens the blend's window, with ariaLabel; accent: the label in amber)
 //   items:   [{ id, name, color, nodes: [{ col, rank, value, move }] }]   (value: "47%"; move: { text, up } or null)
-// A fund's name goes beside its dot in the first column and in the last; a fund in neither has it in its label above
-// its dot in the middle one.
+// A fund's name goes beside its dot in the first column and in the last; a fund in neither has it in its figures in
+// the middle one.
 //
 // d3 loads deferred (index.html), so nothing here touches it before the first instance is made.
 class BlendBumpChart {
   constructor() {
     const attrs = {
       id: 'ID' + Math.floor(Math.random() * 1000000),
-      svgWidth: 400,
-      svgHeight: 0,          // set on every render from the number of ranks
-      maxWidth: 560,         // the most of the container's width it takes, centred in it
+      svgWidth: 400,         // the container's width when measured; the drawing's own once laid out
+      svgHeight: 0,
+      maxWidth: 560,         // the widest it is drawn with the days' words over the columns
       container: 'body',
       data: null,
-      headerHeight: 30,      // the columns' labels: two lines
-      rowGap: 24,            // px between ranks: room for a label above a dot between two lines
-      topRoom: 16,           // above the first rank: the middle column's labels sit over their dots
-      bottomRoom: 6,
-      dotRadius: 4,
-      labelGap: 8,           // px between a dot and its label beside it
-      firstRender: true,
-      columnX: null,
+      rowGap: 19,            // px between ranks
+      dotRadius: 3.5,
+      labelGap: 6,           // px between a dot and its figures beside it
+      dayGap: 12,            // px between the side figures and the day's words beyond them
+      colGapMin: 84,         // px between columns: the least that leaves a line visible either side of the middle figures
+      colGapMax: 120,
+      lineRoom: 26,          // px of line the middle figures leave on each side, at the least
+      nowRoom: 14,           // side layout: room over the first rank for the middle column's word
+      headRoom: 28,          // top layout: room for the days' words, two lines
+      noteGap: 11,           // px from a day's words to its note under them
+      padY: 8,               // px from the room above to the first rank, and from the last rank to the bottom
+      midPadX: 4,            // px of background either side of the middle figures, hiding the line under them
+      layout: null,
+      room: null,            // a function giving the width it may take; the container's width without one
     };
 
     this.getState = () => attrs;
@@ -51,132 +62,183 @@ class BlendBumpChart {
 
   render() {
     this.setDynamicContainer();
-    this.calculateProperties();
     this.drawSvgAndWrappers();
     this.drawSideLabels();
-    this.placeColumns();
+    this.drawMiddleLabels();
     this.drawColumnLabels();
+    this.calculateLayout();
+    this.positionSideLabels();
+    this.positionMiddleLabels();
+    this.positionColumnLabels();
     this.drawLines();
     this.drawDots();
-    this.drawMiddleLabels();
     return this;
   }
 
-  calculateProperties() {
-    const { data, headerHeight, rowGap, topRoom, bottomRoom } = this.getState();
-    const ranks = d3.max(data.items.flatMap(item => item.nodes.map(n => n.rank))) ?? 0;
-    this.setState({ svgHeight: headerHeight + topRoom + ranks * rowGap + bottomRoom + 4 });
-  }
-
   drawSvgAndWrappers() {
-    const { d3Container, svgWidth, svgHeight } = this.getState();
-    const svg = d3Container._add('svg.bump-svg')
-      .attr('width', svgWidth)
-      .attr('height', svgHeight)
-      .attr('viewBox', `0 0 ${svgWidth} ${svgHeight}`);
+    const { d3Container } = this.getState();
+    const svg = d3Container._add('svg.bump-svg');
     const chart = svg._add('g.chart');
-    this.setState({ svg, chart });
+    // Lines under everything, dots over them, the figures on top.
+    const lines = chart._add('g.bump-lines'), dots = chart._add('g.bump-dots'), labels = chart._add('g.bump-labels');
+    this.setState({ svg, chart, lines, dots, labels });
   }
 
-  // A rank's height.
-  yOf(rank) {
-    const { headerHeight, topRoom, rowGap } = this.getState();
-    return headerHeight + topRoom + rank * rowGap;
-  }
-
-  // The labels beside the first column's dots and the last's: "47% SQQQ", the share then the fund in its colour.
-  // Drawn first, then measured: the columns stand clear of the widest on each side.
+  // The figures beside the first column's dots and the last's: "47% SQQQ", the share then the fund in its colour.
+  // Drawn first, then measured: the layout makes room for the widest on each side.
   drawSideLabels() {
-    const { chart, data } = this.getState();
+    const { labels, data } = this.getState();
     const last = data.columns.length - 1;
     const sides = data.items.flatMap(item => item.nodes.filter(n => n.col === 0 || n.col === last)
       .map(n => ({ id: `${item.id}-${n.col}`, item, node: n, side: n.col === 0 ? 'start' : 'end' })));
-    const labels = chart._add('text.bump-side', sides)
-      .attr('text-anchor', d => d.side === 'start' ? 'end' : 'start')
-      .attr('dy', '0.35em');
-    // Children with no data given take their label's own (_add): one of each per label.
-    labels._add('tspan.bump-value').text(d => d.node.value + ' ');
-    labels._add('tspan.bump-name').text(d => d.item.name).style('fill', d => d.item.color);
-    const widest = (side) => d3.max(labels.filter(d => d.side === side).nodes(), n => n.getComputedTextLength()) || 0;
-    this.setState({ sideLabels: labels, startRoom: widest('start'), endRoom: widest('end') });
+    const texts = labels._add('text.bump-side', sides).attr('text-anchor', d => d.side === 'start' ? 'end' : 'start').attr('dy', '0.35em');
+    // Children with no data given take their parent's own (_add): one of each per label.
+    texts._add('tspan.bump-value').text(d => d.node.value + ' ');
+    texts._add('tspan.bump-name').text(d => d.item.name).style('fill', d => d.item.color);
+    const widest = (side) => d3.max(texts.filter(d => d.side === side).nodes(), t => t.getComputedTextLength()) || 0;
+    this.setState({ sideTexts: texts, startRoom: widest('start'), endRoom: widest('end') });
   }
 
-  // The columns spread between the side labels.
-  placeColumns() {
-    const { data, svgWidth, startRoom, endRoom, labelGap, dotRadius, sideLabels } = this.getState();
-    const x0 = startRoom + labelGap + dotRadius + 2, x1 = svgWidth - endRoom - labelGap - dotRadius - 2;
-    const columnX = d3.scalePoint().domain(d3.range(data.columns.length)).range([x0, x1]);
-    sideLabels
-      .attr('x', d => columnX(d.node.col) + (d.side === 'start' ? -1 : 1) * (labelGap + dotRadius))
-      .attr('y', d => this.yOf(d.node.rank));
-    this.setState({ columnX });
+  // A middle column's figures on the lines: the share, the day's move, the fund's name when its line reaches neither
+  // side, over a patch of the page's background that hides the line under them.
+  drawMiddleLabels() {
+    const { labels, data } = this.getState();
+    const last = data.columns.length - 1;
+    const middle = data.items.flatMap(item => {
+      const named = item.nodes.some(n => n.col === 0 || n.col === last);
+      return item.nodes.filter(n => n.col > 0 && n.col < last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n, named }));
+    });
+    const groups = labels._add('g.bump-mid', middle);
+    groups._add('rect.bump-mid-bg');
+    const texts = groups._add('text.bump-mid-text').attr('text-anchor', 'middle').attr('dy', '0.35em');
+    texts._add('tspan.bump-value').text(d => d.node.value);
+    texts._add('tspan.bump-name').text(d => d.named ? '' : ' ' + d.item.name).style('fill', d => d.item.color);
+    texts._add('tspan.bump-move').text(d => d.node.move ? ' ' + d.node.move.text : '')
+      .classed('positive', d => !!d.node.move && d.node.move.up).classed('negative', d => !!d.node.move && !d.node.move.up);
+    this.setState({ midGroups: groups, midWidth: d3.max(texts.nodes(), t => t.getComputedTextLength()) || 0 });
   }
 
-  // Each column's words over it, a second line under them when it has a note. The first column's are anchored to its
-  // left edge's room and the last's to the right edge, so long words stay inside the drawing.
+  // Each day's words, a note under them when it has one. The last day's open the blend's window when the caller says so.
   drawColumnLabels() {
-    const { chart, data, columnX, svgWidth } = this.getState();
-    const labels = chart._add('text.bump-col', data.columns)
-      .attr('text-anchor', 'middle')
+    const { labels, data } = this.getState();
+    const texts = labels._add('text.bump-col', data.columns)
       .attr('tabindex', d => d.opener ? 0 : null)
       .attr('role', d => d.opener ? 'button' : null)
       .attr('aria-label', d => d.opener ? d.ariaLabel : null)
       .classed('sl-mix-flag', d => d.opener)
       .classed('is-now', d => d.accent);
-    labels._add('tspan.bump-col-label').text(d => d.label);
-    labels._add('tspan.bump-col-note').attr('dy', '1.15em').text(d => d.note || '');
-    labels._add('title.bump-col-title').text(d => d.opener ? 'Click to open additional details' : '');
-    labels.each(function (d, i) {
-      const width = this.getBBox().width, x = Math.min(Math.max(columnX(i), width / 2), svgWidth - width / 2);
-      d3.select(this).attr('y', 11);
-      d3.select(this).selectAll('tspan').attr('x', x);
+    texts._add('tspan.bump-col-label').text(d => d.label);
+    texts._add('tspan.bump-col-note').text(d => d.note || '');
+    texts._add('title.bump-col-title').text(d => d.opener ? 'Click to open additional details' : '');
+    // A day's width: its wider line (the label and the note are measured apart: before they are placed they run on).
+    this.setState({ colTexts: texts, colWidths: texts.nodes().map(t => d3.max([...t.querySelectorAll('tspan')], line => line.getComputedTextLength())) });
+  }
+
+  // The columns' places. Side layout when the days' words fit beside the figures within the container's width: the
+  // columns as far apart as colGapMax allows, down to colGapMin. Else top layout: the words over the columns, which
+  // spread over the width (up to maxWidth).
+  calculateLayout() {
+    const s = this.getState();
+    const { data, svgWidth: room, dotRadius, labelGap, dayGap, colWidths, startRoom, endRoom, midWidth, lineRoom } = s;
+    const n = data.columns.length, last = n - 1;
+    const ranks = d3.max(data.items.flatMap(item => item.nodes.map(node => node.rank))) ?? 0;
+    const leftEdge = startRoom + labelGap + dotRadius, rightEdge = endRoom + labelGap + dotRadius;
+    const gapMin = Math.max(s.colGapMin, midWidth / 2 + lineRoom + dotRadius);
+    const sideFixed = colWidths[0] + dayGap + leftEdge + rightEdge + dayGap + colWidths[last];
+    const gap = n > 1 ? Math.min(s.colGapMax, (room - sideFixed) / (n - 1)) : 0;
+    const side = n > 1 && gap >= gapMin;
+    let x0, width, top;
+    if (side) {
+      x0 = colWidths[0] + dayGap + leftEdge;
+      width = sideFixed + gap * (n - 1);
+      top = (n > 2 ? s.nowRoom : 0) + s.padY;
+    } else {
+      width = Math.min(room, s.maxWidth);
+      x0 = leftEdge + 2;
+      top = s.headRoom + s.padY;
+    }
+    const xLast = side ? x0 + gap * (n - 1) : width - rightEdge - 2;
+    const columnX = d3.scalePoint().domain(d3.range(n)).range([x0, xLast]);
+    const height = top + ranks * s.rowGap + s.padY + 2;
+    this.setState({ layout: side ? 'side' : 'top', columnX, top, ranks, svgHeight: height });
+    s.svg.attr('width', width).attr('height', height).attr('viewBox', `0 0 ${width} ${height}`);
+    this.setState({ drawnWidth: width });
+  }
+
+  // A rank's height.
+  yOf(rank) {
+    const { top, rowGap } = this.getState();
+    return top + rank * rowGap;
+  }
+
+  positionSideLabels() {
+    const { sideTexts, columnX, labelGap, dotRadius } = this.getState();
+    sideTexts
+      .attr('x', d => columnX(d.node.col) + (d.side === 'start' ? -1 : 1) * (labelGap + dotRadius))
+      .attr('y', d => this.yOf(d.node.rank));
+  }
+
+  positionMiddleLabels() {
+    const { midGroups, columnX, midPadX } = this.getState();
+    midGroups.attr('transform', d => `translate(${columnX(d.node.col)},${this.yOf(d.node.rank)})`);
+    midGroups.each(function () {
+      const box = d3.select(this).select('text.bump-mid-text').node().getBBox();
+      d3.select(this).select('rect.bump-mid-bg')
+        .attr('x', box.x - midPadX).attr('y', box.y).attr('width', box.width + midPadX * 2).attr('height', box.height).attr('rx', 3);
     });
   }
 
-  // A fund's line through the days it has a dot on, broken where it has none.
+  // Side layout: the first day's words right-aligned left of its figures, the last day's left-aligned right of its
+  // figures, both centred on the ranks; a middle day's word over its column. Top layout: each over its column, kept
+  // inside the drawing.
+  positionColumnLabels() {
+    const { colTexts, colWidths, columnX, layout, data, drawnWidth, ranks, noteGap } = this.getState();
+    const last = data.columns.length - 1, middleY = (this.yOf(0) + this.yOf(ranks)) / 2;
+    colTexts.each((d, i, nodes) => {
+      const text = d3.select(nodes[i]), hasNote = !!d.note;
+      let x, anchor, y;
+      if (layout === 'side' && (i === 0 || i === last)) {
+        anchor = i === 0 ? 'end' : 'start';
+        x = i === 0 ? colWidths[0] : drawnWidth - colWidths[last];
+        y = middleY - (hasNote ? noteGap / 2 : 0) + 4;
+      } else if (layout === 'side') {
+        anchor = 'middle'; x = columnX(i); y = this.yOf(0) - 12;
+      } else {
+        anchor = 'middle'; y = 10;
+        x = Math.min(Math.max(columnX(i), colWidths[i] / 2), drawnWidth - colWidths[i] / 2);
+      }
+      text.attr('text-anchor', anchor);
+      text.select('tspan.bump-col-label').attr('x', x).attr('y', y);
+      text.select('tspan.bump-col-note').attr('x', x).attr('y', y + noteGap);
+    });
+  }
+
+  // A fund's line through the days it is in, broken where it is not.
   drawLines() {
-    const { chart, data, columnX } = this.getState();
+    const { lines, data, columnX } = this.getState();
     const line = d3.line().curve(d3.curveBumpX).x(n => columnX(n.col)).y(n => this.yOf(n.rank));
     const runs = data.items.flatMap(item => {
-      const nodes = d3.sort(item.nodes, n => n.col), out = [];
-      for (const n of nodes) {
+      const out = [];
+      for (const n of d3.sort(item.nodes, node => node.col)) {
         const run = out[out.length - 1];
         if (run && run.nodes[run.nodes.length - 1].col === n.col - 1) run.nodes.push(n);
         else out.push({ id: `${item.id}-${n.col}`, item, nodes: [n] });
       }
       return out.filter(run => run.nodes.length > 1);
     });
-    chart._add('path.bump-line', runs).attr('d', d => line(d.nodes)).style('stroke', d => d.item.color);
-    chart.selectAll('path.bump-line').lower();
+    lines._add('path.bump-line', runs).attr('d', d => line(d.nodes)).style('stroke', d => d.item.color);
   }
 
+  // Dots on the first and last columns; a middle column's figures stand in for its dots.
   drawDots() {
-    const { chart, data, columnX, dotRadius } = this.getState();
-    const dots = data.items.flatMap(item => item.nodes.map(n => ({ id: `${item.id}-${n.col}`, item, node: n })));
-    chart._add('circle.bump-dot', dots)
+    const { dots, data, columnX, dotRadius } = this.getState();
+    const last = data.columns.length - 1;
+    const ends = data.items.flatMap(item => item.nodes.filter(n => n.col === 0 || n.col === last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n })));
+    dots._add('circle.bump-dot', ends)
       .attr('cx', d => columnX(d.node.col))
       .attr('cy', d => this.yOf(d.node.rank))
       .attr('r', dotRadius)
       .style('fill', d => d.item.color);
-  }
-
-  // The middle columns' shares over their dots, with the day's move after them; the fund's name too when its line
-  // reaches neither side.
-  drawMiddleLabels() {
-    const { chart, data, columnX } = this.getState();
-    const last = data.columns.length - 1;
-    const middle = data.items.flatMap(item => {
-      const named = item.nodes.some(n => n.col === 0 || n.col === last);
-      return item.nodes.filter(n => n.col > 0 && n.col < last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n, named }));
-    });
-    const labels = chart._add('text.bump-mid', middle)
-      .attr('text-anchor', 'middle')
-      .attr('x', d => columnX(d.node.col))
-      .attr('y', d => this.yOf(d.node.rank) - 7);
-    labels._add('tspan.bump-value').text(d => d.node.value);
-    labels._add('tspan.bump-name').text(d => d.named ? '' : ' ' + d.item.name).style('fill', d => d.item.color);
-    labels._add('tspan.bump-move').text(d => d.node.move ? ' ' + d.node.move.text : '')
-      .classed('positive', d => !!d.node.move && d.node.move.up).classed('negative', d => !!d.node.move && !d.node.move.up);
   }
 
   // selection._add('tag.class', data): enter + exit + update in one call, so render() can run any number of times.
@@ -216,13 +278,13 @@ class BlendBumpChart {
     };
   }
 
-  // The container's width (up to maxWidth) is the chart's width, now and after every resize.
+  // The room the layout has (`room`, else the container's width), now and after every resize.
   setDynamicContainer() {
     const attrs = this.getState();
     const d3Container = d3.select(attrs.container);
     const measure = () => {
-      const rect = d3Container.node().getBoundingClientRect();
-      if (rect.width > 0) attrs.svgWidth = Math.min(rect.width, attrs.maxWidth);
+      const width = attrs.room ? attrs.room() : d3Container.node().getBoundingClientRect().width;
+      if (width > 0) attrs.svgWidth = width;
     };
     measure();
     d3.select(window).on('resize.' + attrs.id, () => {

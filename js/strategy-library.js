@@ -2275,9 +2275,17 @@ document.addEventListener('keydown', (e) => {
 // strategies currently in", then, with the blend, "can you also make this two lines, and display 4 holdings" and "say
 // strategy blend".
 const SL_MIX_LABEL = '<span class="sl-mix-label">Strategy blend</span>';
-// The bar: the label and its ⓘ (once there is a window to open) on the live dot's line, then the day before, now and
-// the day after as a rank chart (slMixBump), or the count, or a note, under them.
-const slMixBar = (second, icon = '') => `${SL_MIX_LABEL}${icon}<span class="sl-mix-funds">${second}</span>`;
+// The bar: the label and its ⓘ (once there is a window to open) under the live dot, then the day before, now and the
+// day after as a rank chart (slMixBump), or the count, or a note, beside them (under them on a phone; styles.css .sl-mix).
+const slMixBar = (second, icon = '') => `<span class="sl-mix-head">${SL_MIX_LABEL}${icon}</span><span class="sl-mix-funds">${second}</span>`;
+// The width the chart may take: the mix's, less the live dot's and label's column when that stands beside it (the
+// --mix-beside switch in styles.css says when).
+function slMixRoom() {
+  const box = document.getElementById('home-mix'), style = getComputedStyle(box);
+  if (style.getPropertyValue('--mix-beside').trim() !== '1') return box.clientWidth;
+  const side = Math.max(document.getElementById('home-live').offsetWidth, box.querySelector('.sl-mix-head').offsetWidth);
+  return box.clientWidth - side - parseFloat(style.columnGap);
+}
 
 // The live dot before the mix: pulsing while the prices are live or at an extended-hours print, still at a close
 // (priceState, js/data.js, as the header's note says it). Its words and its hover text, by the state's kind; `close`
@@ -2351,7 +2359,7 @@ function slShowMix(body, { bar, card, bump }) {
   const focused = slMixIconOf(document.activeElement);
   _slMixCardHtml = card;
   body.innerHTML = bar;
-  if (bump) (_slMixBumpChart || (_slMixBumpChart = new BlendBumpChart())).container(body.querySelector('.sl-mix-bump')).data(bump).render();
+  if (bump) (_slMixBumpChart || (_slMixBumpChart = new BlendBumpChart())).container(body.querySelector('.sl-mix-bump')).room(slMixRoom).data(bump).render();
   const again = focused && body.querySelector(focused.classList.contains('sl-mix-flag') ? '.sl-mix-flag' : '.sl-mix-info');
   if (again) again.focus({ preventScroll: true });
   slRefreshMixCard();
