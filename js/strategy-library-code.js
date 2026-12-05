@@ -10098,6 +10098,9 @@ const TEST_721_PICKS = {
   // held SOXS (SOXL), For the next month (week), Signal fund PSQ (TQQQ), Ended up (down), Held between trades TQQQ
   // (QLD).
   192: { fund: "soxs", period: "month", signal: "psq", direction: "up", park: "tqqq" },
+  // 5 December 2026, the scheduled map run, 101,699 tried in 5 min, the map done: 67.2% (46.3%), 50.0% (87.2%): IBS
+  // under 0.2 (0.5), RSI over 2 (13), RSI under 22 (45), Held between trades cash (QLD).
+  193: { ibsUnder: 0.2, rsiDays: 2, rsiUnder: 22, park: "cash" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
