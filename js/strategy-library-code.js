@@ -10101,6 +10101,10 @@ const TEST_721_PICKS = {
   // 5 December 2026, the scheduled map run, 101,699 tried in 5 min, the map done: 67.2% (46.3%), 50.0% (87.2%): IBS
   // under 0.2 (0.5), RSI over 2 (13), RSI under 22 (45), Held between trades cash (QLD).
   193: { ibsUnder: 0.2, rsiDays: 2, rsiUnder: 22, park: "cash" },
+  // 5 December 2026, the scheduled map run, 76,086 tried in 2 min, the map done: 73.0% (63.5%), 51.7% (90.9%): Signal
+  // fund SPY (QQQ), %R over 3 (15), Under -88 (-51), Until a %R over -5 (-75), Held between trades GLD (TQQQ), One
+  // trade per day No (Yes).
+  194: { signal: "spy", days: 3, buyUnder: -88, sellOver: -5, park: "gld", splitDays: false },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
