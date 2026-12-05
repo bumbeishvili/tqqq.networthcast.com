@@ -10074,6 +10074,10 @@ const TEST_721_PICKS = {
   // held SOXS (TQQQ), Signal fund QQQ (TQQQ), Below a drift of 0.84% (0.592%), Passes 11% (2%), Held while out TQQQ
   // (SOXL).
   186: { fund: "soxs", signal: "qqq", drift: 0.84, threshold: 11, park: "tqqq" },
+  // 5 December 2026, the scheduled map run, 51,614 tried in 4 min, the map done: 19.9% (34.1%), 45.0% (98.1%): Fund
+  // held QQQ (TQQQ), Signal fund SSO (TQQQ), RSI over 3 (5), RSI under 20 (60), Held while out SOXL (SQQQ), One trade
+  // per day Yes (No).
+  187: { fund: "qqq", signal: "sso", rsiDays: 3, rsiUnder: 20, park: "soxl", splitDays: true },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
