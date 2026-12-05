@@ -3,21 +3,24 @@
 // top), a line for each fund from day to day. The user, 2026-12-05, with a picture of a rank chart: "can we display it
 // in a ordered sequence chart", then "make it much more compact and tidy, most important now could sit in between
 // lines not above it", then "still too much space in here. Remove this at the top", "make padding between line/texts
-// smaller" and "curve of this should be similar to what it was" (the rank chart they sent: a line leaves each point
-// level and bends in one S to the next).
+// smaller", "curve of this should be similar to what it was", then "how many times should I say to change the
+// curvature of lines similar to my attached" (their rank chart: one smooth line through each fund's points, level where
+// it stays level, slanting through a point where it keeps rising or falling), and "display pulsing dot or rectangle in
+// the center texts for marking them as live".
 //
 // The first and last columns are dots with "47% SQQQ" beside them, their days' words beside those, out at the sides;
-// a middle column's figures sit on the lines in place of dots, with no word over it (now is the one between the
-// days named at the sides). A line runs from dot or figures to dot or figures, so its whole bend shows. Where the
-// sides have no room (a phone), every day's words go over their columns instead.
+// a middle column's figures sit on the lines in place of dots, each in a rounded box that hides the line under it and
+// pulses while the prices are live, with no word over the column (now is the one between the days named at the
+// sides). Where the sides have no room (a phone), every day's words go over their columns instead.
 //
 // Built on the reusable D3 chart convention (.claude/skills/d3-charts): all state in one `attrs` object with
 // chainable accessors, _add() so a re-render updates elements instead of appending duplicates, width taken from the
 // container and redrawn on resize. It only draws: the words, the shares and the colours come from the caller.
 //
 //   new BlendBumpChart().container(el).data({ columns, items }).render();
-//   columns: [{ id, label, note, opener, accent, ariaLabel }]   (note: a second, smaller line under the label;
-//            opener: the label opens the blend's window, with ariaLabel; accent: the label in amber)
+//   columns: [{ id, label, note, opener, accent, ariaLabel, live }]   (note: a second, smaller line under the label;
+//            opener: the label opens the blend's window, with ariaLabel; accent: the label in amber; live: the price
+//            state of a middle column's figures, 'live' or 'extended' to pulse, else still)
 //   items:   [{ id, name, color, nodes: [{ col, rank, value, move }] }]   (value: "47%"; move: { text, up } or null)
 // A fund's name goes beside its dot in the first column and in the last; a fund in neither has it in its figures in
 // the middle one.
@@ -32,7 +35,7 @@ class BlendBumpChart {
       maxWidth: 560,         // the widest it is drawn with the days' words over the columns
       container: 'body',
       data: null,
-      rowGap: 16,            // px between ranks
+      rowGap: 15,            // px between ranks
       dotRadius: 3.5,
       labelGap: 4,           // px between a dot and its figures beside it
       dayGap: 12,            // px between the side figures and the day's words beyond them
@@ -41,8 +44,9 @@ class BlendBumpChart {
       lineRoom: 26,          // px of line the middle figures leave on each side, at the least
       headRoom: 28,          // top layout: room for the days' words, two lines
       noteGap: 11,           // px from a day's words to its note under them
-      padY: 8,               // px from the room above to the first rank, and from the last rank to the bottom
-      midPadX: 4,            // px between the middle figures and the lines that meet them
+      padY: 2,               // px from the room above to the first rank's figures, and from the last rank's to the bottom
+      midPadX: 5,            // px of box either side of the middle figures
+      midBoxHeight: 13,
       layout: null,
       room: null,            // a function giving the width it may take; the container's width without one
     };
@@ -98,11 +102,14 @@ class BlendBumpChart {
     texts._add('tspan.bump-value').text(d => d.node.value + ' ');
     texts._add('tspan.bump-name').text(d => d.item.name).style('fill', d => d.item.color);
     const widest = (side) => d3.max(texts.filter(d => d.side === side).nodes(), t => t.getComputedTextLength()) || 0;
-    this.setState({ sideTexts: texts, startRoom: widest('start'), endRoom: widest('end') });
+    // Half a rank's figures' height: a rank's centre stands that far in from the drawing's top and bottom edges.
+    const tall = Math.max(d3.max(texts.nodes(), t => t.getBBox().height) || 0, this.getState().midBoxHeight);
+    this.setState({ sideTexts: texts, startRoom: widest('start'), endRoom: widest('end'), halfRow: tall / 2 });
   }
 
   // A middle column's figures on the lines: the share, the day's move, the fund's name when its line reaches neither
-  // side.
+  // side, in a box of the page's background (the line stops at its edge) and a ring over it that pulses while the
+  // column's prices are live or extended-hours prints.
   drawMiddleLabels() {
     const { labels, data } = this.getState();
     const last = data.columns.length - 1;
@@ -110,7 +117,11 @@ class BlendBumpChart {
       const named = item.nodes.some(n => n.col === 0 || n.col === last);
       return item.nodes.filter(n => n.col > 0 && n.col < last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n, named }));
     });
-    const groups = labels._add('g.bump-mid', middle);
+    const groups = labels._add('g.bump-mid', middle)
+      .classed('is-live', d => data.columns[d.node.col].live === 'live')
+      .classed('is-extended', d => data.columns[d.node.col].live === 'extended');
+    groups._add('rect.bump-mid-box');
+    groups._add('rect.bump-mid-ring');
     const texts = groups._add('text.bump-mid-text').attr('text-anchor', 'middle').attr('dy', '0.35em');
     texts._add('tspan.bump-value').text(d => d.node.value);
     texts._add('tspan.bump-name').text(d => d.named ? '' : ' ' + d.item.name).style('fill', d => d.item.color);
@@ -152,15 +163,15 @@ class BlendBumpChart {
     if (side) {
       x0 = colWidths[0] + dayGap + leftEdge;
       width = sideFixed + gap * (n - 1);
-      top = s.padY;
+      top = s.padY + s.halfRow;
     } else {
       width = Math.min(room, s.maxWidth);
       x0 = leftEdge + 2;
-      top = s.headRoom + s.padY;
+      top = s.headRoom + s.padY + s.halfRow;
     }
     const xLast = side ? x0 + gap * (n - 1) : width - rightEdge - 2;
     const columnX = d3.scalePoint().domain(d3.range(n)).range([x0, xLast]);
-    const height = top + ranks * s.rowGap + s.padY + 2;
+    const height = top + ranks * s.rowGap + s.halfRow + s.padY;
     this.setState({ layout: side ? 'side' : 'top', columnX, top, ranks, svgHeight: height });
     s.svg.attr('width', width).attr('height', height).attr('viewBox', `0 0 ${width} ${height}`);
     this.setState({ drawnWidth: width });
@@ -179,13 +190,14 @@ class BlendBumpChart {
       .attr('y', d => this.yOf(d.node.rank));
   }
 
-  // Each middle figure at its place; its half-width, and the gap, kept by node for the lines that meet it.
+  // Each middle figure at its place, its box and ring around it.
   positionMiddleLabels() {
-    const { midGroups, columnX, midPadX } = this.getState();
+    const { midGroups, columnX, midPadX, midBoxHeight } = this.getState();
     midGroups.attr('transform', d => `translate(${columnX(d.node.col)},${this.yOf(d.node.rank)})`);
-    const reach = new Map();
-    midGroups.each(function (d) { reach.set(d.node, d3.select(this).select('text.bump-mid-text').node().getBBox().width / 2 + midPadX); });
-    this.setState({ midReach: reach });
+    midGroups.each(function () {
+      const width = d3.select(this).select('text.bump-mid-text').node().getBBox().width + midPadX * 2;
+      d3.select(this).selectAll('rect').attr('x', -width / 2).attr('y', -midBoxHeight / 2).attr('width', width).attr('height', midBoxHeight).attr('rx', midBoxHeight / 2);
+    });
   }
 
   // Side layout: the first day's words right-aligned left of its figures, the last day's left-aligned right of its
@@ -214,18 +226,23 @@ class BlendBumpChart {
     });
   }
 
-  // A fund's line from each day it is in to the next day it is in, if that is the next day: one S each, leaving a dot
-  // at its centre and a middle figure at its edge, so the whole bend shows.
+  // A fund's line through the days it is in, broken where it is not: one smooth curve through all its points (monotone
+  // in x, as the user's rank chart draws them), level through a point between two level steps, slanting through one
+  // where it keeps rising or falling. A line of two points bends level at both ends, as a straight slant reads badly.
   drawLines() {
-    const { lines, data, columnX, midReach } = this.getState();
-    const line = d3.line().curve(d3.curveBumpX);
-    const reach = (node) => midReach.get(node) || 0;
-    const steps = data.items.flatMap(item => {
-      const nodes = d3.sort(item.nodes, node => node.col);
-      return d3.pairs(nodes).filter(([a, b]) => b.col === a.col + 1).map(([a, b]) => ({ id: `${item.id}-${a.col}`, item, a, b }));
+    const { lines, data, columnX } = this.getState();
+    const through = d3.line().curve(d3.curveMonotoneX), two = d3.line().curve(d3.curveBumpX);
+    const runs = data.items.flatMap(item => {
+      const out = [];
+      for (const n of d3.sort(item.nodes, node => node.col)) {
+        const run = out[out.length - 1];
+        if (run && run.nodes[run.nodes.length - 1].col === n.col - 1) run.nodes.push(n);
+        else out.push({ id: `${item.id}-${n.col}`, item, nodes: [n] });
+      }
+      return out.filter(run => run.nodes.length > 1);
     });
-    lines._add('path.bump-line', steps)
-      .attr('d', d => line([[columnX(d.a.col) + reach(d.a), this.yOf(d.a.rank)], [columnX(d.b.col) - reach(d.b), this.yOf(d.b.rank)]]))
+    lines._add('path.bump-line', runs)
+      .attr('d', d => (d.nodes.length > 2 ? through : two)(d.nodes.map(n => [columnX(n.col), this.yOf(n.rank)])))
       .style('stroke', d => d.item.color);
   }
 

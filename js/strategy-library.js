@@ -1911,8 +1911,11 @@ function slMixBump(days, data) {
   const shown = days.map(day => slMixShownFunds(day.funds || []));
   const words = (list) => slMixFundsHtml(list, slFundName);
   const nowCol = days.findIndex(day => day.when === 'Now'), afterCol = days.length - 1;
+  // Now's figures pulse while the prices are live or extended-hours prints, as the live badge does (slUpdateLive).
+  const priceKind = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended).kind;
   const columns = days.map((day, col) => ({
     id: 'c' + col, label: day.when, note: day.note || '', opener: col === afterCol, accent: col === afterCol && words(shown[col]) !== words(shown[nowCol]),
+    live: col === nowCol ? priceKind : null,
     ariaLabel: `${day.when}${day.note ? ', ' + day.note : ''}: ${words(shown[col])}. Open the blend's window`,
   }));
   const items = [...new Set(shown.flat().map(([fund]) => fund))].map(fund => ({
