@@ -879,7 +879,7 @@
     .strategy-library-header .sl-pager { order: 3; flex: 1 1 100%; }
   }
   /* The strategy blend in the page's header (js/strategy-library.js slUpdateMix): the live dot and the label on one
-     line, the four largest funds with their share and the ⓘ on the next. */
+     line, the four largest funds held now with their share and the ⓘ on the next, what changes on a third. */
   .sl-mix {
     flex: 1 1 auto;
     min-width: 0;
@@ -910,14 +910,16 @@
      the line's baseline, as a card's (.sc-day). On the bar it sits 3px after the name (the fund's 5px gap less 2). */
   .sl-mix-day { position: relative; top: 0.25em; margin-left: 3px; font-size: calc(9px * var(--ui-scale)); white-space: nowrap; }
   .sl-mix-fund .sl-mix-day { margin-left: -2px; }
-  .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
-  /* The flag after the label (js/strategy-library.js slMixFlagHtml): the blend's change at the coming close and new
-     settings in amber, a change already made grey, the next change ahead in the accent. A click opens the blend's
+  .sl-mix-count, .sl-mix-none, .sl-mix-lead { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
+  .sl-mix-lead { white-space: nowrap; }   /* "Holds now", before the funds */
+  /* The line under the funds (js/strategy-library.js slMixFlagHtml): the blend at the coming close and new settings in
+     amber, the blend before a close just made grey, the next change ahead in the accent. A click opens the blend's
      window, as the ⓘ's does. */
   .sl-mix-flag {
+    flex: 1 1 100%;
+    text-align: center;
     font-size: calc(11px * var(--ui-scale));
     font-weight: 600;
-    white-space: nowrap;
     cursor: pointer;
     outline: none;
     color: var(--accent-text);

@@ -1875,19 +1875,28 @@ function slMixMarkup(rows, data) {
   // The ⓘ goes inside the last fund, so a narrow window never wraps it onto a line of its own. A click opens the blend's
   // window (slOpenMixCard); a hover only says so.
   const icon = `<span class="info-icon sl-mix-info" tabindex="0" role="button" aria-label="How the mix is made" data-tip="${SL_MIX_OPEN_TIP}" data-ph-capture-attribute-action="home-mix-info">ⓘ</span>`;
-  // After them, on the bar and in the card, the funds held after the close before and not now, faded: "13→0% QLD"
-  // (the user, 2026-12-02: "let's also display gon values"), so the shares then add up. One under half a percent then
-  // would read "0%" and is left out.
+  // In the card, after them, the funds held after the close before and not now, faded: "13→0% QLD" (the user,
+  // 2026-12-02: "let's also display gon values"), so the shares then add up. One under half a percent then would read
+  // "0%" and is left out.
   const gone = priorFunds ? [...priorFunds].filter(([fund, was]) => Math.round(was * 100) > 0 && !funds.some(([held]) => held === fund)).map(([fund]) => [fund, 0]) : [];
-  const top = funds.slice(0, SL_MIX_SHOWN).concat(gone);
-  const chips = top.map(([fund, part], i) =>
-    `<span class="sl-mix-fund${part > 0 ? '' : ' sl-mix-gone'}">${slShareHtml(part, wasOf(fund))} ${slFundHtml(fund)}${slFundDayHtml(fund, data)}${i === top.length - 1 ? icon : ''}</span>`).join('');
+  // The bar's funds are what the blend holds now: while the latest close is still to come, what it holds after the close
+  // before (the user, 2026-12-05, of a Saturday bar that led with the mix after Monday's close: "the monday in 2 days
+  // and you are already showing tuesday's conditions", and "it should be readily apparent"). What the coming close
+  // would change goes on a line of its own under them, in words (slMixFlagHtml).
+  const held = pending && priorMix ? priorMix.funds : funds;
+  const shown = slMixShownFunds(held);
+  const chips = shown.map(([fund, part], i) =>
+    `<span class="sl-mix-fund"><b>${slWholePct(part)}</b> ${slFundHtml(fund)}${slFundDayHtml(fund, data)}${i === shown.length - 1 ? icon : ''}</span>`).join('');
+  const lead = `<span class="sl-mix-lead">${pending && !priorMix ? `After ${_escHtml(close)}` : 'Holds now'}</span>`;
   const moved = priorFunds !== null && funds.concat(gone).some(([fund, part]) => slWholePct(wasOf(fund)) !== slWholePct(part));
   const next = coming.groups[0];
-  const flag = slMixFlagHtml(moved ? (pending ? ['now', `Changes at ${closeName}`] : ['done', `Changed at ${closeName}`])
-    : changes.settings.length ? ['now', 'Settings changed']
-    : next ? ['next', `Next change: ${slCloseWords(next.date)}${next.path ? `, ${SL_AHEAD_IF[next.path]}` : ''}`] : null);
-  return { bar: slMixBar(chips, flag), card: slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, close, priorClose, data, leftMix, shareWas, slChangesHtml(changes)) };
+  const flag = slMixFlagHtml(moved
+    ? (pending ? slMixFlag('now', `At ${session ? `the ${slCloseWords(latestDate)}` : "today's close"}, if prices stay here`, funds)
+      : slMixFlag('done', `Before the ${slCloseWords(latestDate)}`, priorMix.funds))
+    : changes.settings.length ? slMixFlag('now', 'New strategy settings changed the blend')
+    : next ? slMixFlag('next', `${next.funds ? 'At' : 'A change at'} the ${slCloseWords(next.date)}, ${next.path ? SL_AHEAD_IF[next.path] : 'if prices stay here'}`, next.funds)
+    : null);
+  return { bar: slMixBar(lead + chips, flag), card: slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, close, priorClose, data, leftMix, shareWas, slChangesHtml(changes)) };
 }
 // What moves the blend at the latest close and why (the user, 2026-12-04: "it should show you if something changed
 // why and preferably be able to see if it changed presently or if it's being changed in the future", then "so you can
@@ -1919,8 +1928,11 @@ function slSwitchItems(switches) {
 // A close of the days ahead by its weekday: "Mon 7 Dec close".
 const SL_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const slCloseWords = (date) => `${SL_WEEKDAYS[new Date(Date.parse(date)).getUTCDay()]} ${_miniDayMonth(Date.parse(date))} close`;
-// A blend's funds in a line, each in its colour: "47% SQQQ, 27% TQQQ, 13% cash".
-const slMixFundsHtml = (funds) => funds.filter(([, part]) => part >= 0.005).map(([fund, part]) => `${slWholePct(part)} ${slFundHtml(fund)}`).join(', ');
+// A blend's funds in a line, each in its colour: "47% SQQQ, 27% TQQQ, 13% cash"; with `name` slFundName, as plain words.
+const slMixFundsHtml = (funds, name = slFundHtml) => funds.filter(([, part]) => part >= 0.005).map(([fund, part]) => `${slWholePct(part)} ${name(fund)}`).join(', ');
+// The funds the bar shows of a blend: its SL_MIX_SHOWN largest, leaving out any under half a percent, which would read
+// "0%".
+const slMixShownFunds = (funds) => funds.filter(([, part]) => part >= 0.005).slice(0, SL_MIX_SHOWN);
 
 // --- The closes ahead: what the blend's strategies would do over the next market days ------------------------------
 // A calendar rule's next switch is known days before it (the late-week strategies go back to TQQQ at Monday's close),
@@ -2083,10 +2095,17 @@ function slChangesHtml({ nowItems, coming, settings, pending, close }) {
   const html = changedSettings + now + ahead + failed;
   return html ? `<div class="sl-mix-changes">${html}</div>` : '';
 }
-// The bar's flag on the label's line ([kind, words] or null for none): the blend's change at the latest close (still
-// to come, or made), new settings, else its next change ahead. A click opens the blend's window as the ⓘ does.
+// The bar's last line, under the funds held now (a slMixFlag, or null for none): the blend at the latest close still to
+// come, "At the Mon 7 Dec close, if prices stay here: 60% TQQQ, 20% QLD, …"; the blend before the close just made,
+// "Before the Fri 4 Dec close: 47% SQQQ, …"; new settings; else its next change ahead. A click opens the blend's
+// window as the ⓘ does.
+const slMixFlag = (kind, head, funds = null) => ({
+  kind,
+  html: funds ? `${_escHtml(head)}: ${slMixFundsHtml(slMixShownFunds(funds))}` : _escHtml(head),
+  words: funds ? `${head}: ${slMixFundsHtml(slMixShownFunds(funds), slFundName)}` : head,
+});
 const slMixFlagHtml = (flag) => flag
-  ? `<span class="sl-mix-flag is-${flag[0]}" tabindex="0" role="button" aria-label="${_escHtml(flag[1])}: what changes in the blend" data-tip="${SL_MIX_OPEN_TIP}" data-ph-capture-attribute-action="home-mix-flag">${_escHtml(flag[1])}</span>`
+  ? `<span class="sl-mix-flag is-${flag.kind}" tabindex="0" role="button" aria-label="${_escHtml(flag.words)}. Open the blend's window" data-tip="${SL_MIX_OPEN_TIP}" data-ph-capture-attribute-action="home-mix-flag">${flag.html}</span>`
   : '';
 // The blend of `ranked` ({ parts, recent }, in the library's order; each gets its `share` and `topIn`, the windows
 // whose top it made): `inMix`, the ones with a share, largest first, and `funds`, [[fund, part]] of the blend, largest
@@ -2228,9 +2247,9 @@ document.addEventListener('keydown', (e) => {
 // strategies currently in", then, with the blend, "can you also make this two lines, and display 4 holdings" and "say
 // strategy blend".
 const SL_MIX_LABEL = '<span class="sl-mix-label">Strategy blend</span>';
-// The bar: the label and its flag, if any (on the live dot's line; slMixFlagHtml), then the funds, the count or a note
-// on a line of their own.
-const slMixBar = (second, flag = '') => `${SL_MIX_LABEL}${flag}<span class="sl-mix-funds">${second}</span>`;
+// The bar: the label on the live dot's line, then the funds held now (or the count, or a note) on a line of their own,
+// then what changes, if anything, on a third (slMixFlagHtml).
+const slMixBar = (second, flag = '') => `${SL_MIX_LABEL}<span class="sl-mix-funds">${second}</span>${flag}`;
 
 // The live dot before the mix: pulsing while the prices are live or at an extended-hours print, still at a close
 // (priceState, js/data.js, as the header's note says it). Its words and its hover text, by the state's kind; `close`
