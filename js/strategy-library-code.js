@@ -10264,6 +10264,10 @@ const TEST_625_PICKS = {
   // fund BRKB (SOXX), Over 32 (27), First level 19% (37.8%), Between the levels GLD (SOXS), Second level 53% (41%),
   // Above the second level TQQQ (SOXX), Checked every close (each week's last close).
   233: { signal: "brkb", window: 32, level1: 19, fundMid: "gld", level2: 53, fundHigh: "tqqq", when: "day" },
+  // 5 December 2026, the scheduled map run, 159,541 tried in 15 min, the map done: 49.9% (50.3%), 49.1% (97.7%): Fund
+  // held TQQQ (GLD), Signal fund SOXX (QQQ), Return over 150 (550), Less the Fed rate No (Yes), Is more than 1.4 (3.9),
+  // Variance over 2 (460), Held while out GLD (SOXL), One trade per day Yes (No).
+  234: { fund: "tqqq", signal: "soxx", driftDays: 150, lessRate: false, multiple: 1.4, varDays: 2, park: "gld", splitDays: true },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
