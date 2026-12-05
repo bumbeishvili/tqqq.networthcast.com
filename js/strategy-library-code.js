@@ -10082,6 +10082,11 @@ const TEST_721_PICKS = {
   // held GLD (BRKB), For 6 sessions (8 sessions), Signal fund QQQ (SPY), Closes on a Friday (Tuesday), Over the day
   // before's close (high), Held between trades TQQQ (SOXL).
   188: { fund: "gld", hold: 6, signal: "qqq", day: 5, compare: "close", park: "tqqq" },
+  // 5 December 2026, the scheduled map run, 200,615 tried in 30 min, stopped at its 30-minute budget: 102.5% (44.3%),
+  // 49.5% (98.7%): Fund held SQQQ (SOXS), For 5 sessions (8 sessions), Signal fund PSQ (SOXL), Rise over 7 (8), Rise
+  // from 4% (13.5%), Rise up to 9.5% (16%), RSI over 8 (5), RSI from 6 (55), RSI up to 62 (72), Held between trades
+  // TQQQ (SOXL).
+  189: { fund: "sqqq", hold: 5, signal: "psq", days: 7, riseMin: 4, riseMax: 9.5, rsiDays: 8, rsiMin: 6, rsiMax: 62, park: "tqqq" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
