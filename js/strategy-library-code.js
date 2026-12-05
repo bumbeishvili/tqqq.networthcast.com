@@ -10186,6 +10186,9 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 26,400 tried in 1 min, the map done: 34.9% (33.1%), 51.7% (96.4%): Lookback
   // 66 (250), When SPY leads TQQQ (BRKB), When QQQ leads QLD (TQQQ), Held when out GLD (SOXL).
   208: { lookback: 66, spFund: "tqqq", nqFund: "qld", park: "gld" },
+  // 5 December 2026, the scheduled map run, 21 tried in 0 min, the map done: 15.1% (15.1%), 47.8% (48.0%): Trailing
+  // stop Off (15%).
+  210: { trail: 0 },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
