@@ -10340,6 +10340,10 @@ const TEST_625_PICKS = {
   // fund QQQ (SPY), Ranges under the high 2.25 (3.5), Range over 11 (6), Under the high of 12 (22), IBS under 0.1
   // (0.45), Held between trades GLD (TQQQ), One trade per day No (Yes).
   257: { signal: "qqq", multiple: 2.25, rangeDays: 11, highDays: 12, ibsUnder: 0.1, park: "gld", splitDays: false },
+  // 5 December 2026, the scheduled map run, 161,579 tried in 19 min, the map done: 58.6% (48.6%), 69.9% (62.9%): Fund
+  // held SQQQ (SOXL), For 2 sessions (5 sessions), Signal fund SQQQ (BRKB), Under its lowest close of 3 (5), While over
+  // its average of 150 (207), Held between trades TQQQ (BRKB).
+  258: { fund: "sqqq", hold: 2, signal: "sqqq", lowDays: 3, trendDays: 150, park: "tqqq" },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
