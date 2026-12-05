@@ -3624,6 +3624,23 @@
   .custom-lines-chart .mini-latest:hover rect { fill: rgba(134, 118, 255, 0.34); }
   .custom-lines-chart .mini-latest text { fill: #383874; }
   body.mini-panning, body.mini-panning * { user-select: none; }
+  /* The grip before a panel's name moves the panel up or down (js/signal-chart.js "Moving panels"), as the
+     intraday page's charts move by theirs: shade over the panel, a line where it lands, its name by the pointer. */
+  .custom-lines-chart .mini-panel-grip { cursor: grab; outline: none; }
+  .custom-lines-chart .mini-panel-title { pointer-events: none; }   /* a press on the name reaches the grip under it */
+  .custom-lines-chart .mini-panel-grip rect { fill: transparent; }
+  .custom-lines-chart .mini-panel-grip text { fill: rgba(122, 122, 166, 0.75); }
+  .custom-lines-chart .mini-panel-grip:hover rect, .custom-lines-chart .mini-panel-grip:focus-visible rect { fill: rgba(134, 118, 255, 0.12); }
+  .custom-lines-chart .mini-panel-grip:hover text, .custom-lines-chart .mini-panel-grip:focus-visible text { fill: var(--accent); }
+  .custom-lines-chart .mini-panel-grip:focus-visible rect { stroke: var(--accent); stroke-width: 0.6; }
+  body.mini-panel-dragging, body.mini-panel-dragging * { cursor: grabbing !important; user-select: none; }
+  .mini-panel-shade { position: fixed; z-index: 199; pointer-events: none; background: rgba(134, 118, 255, 0.08); outline: 1px dashed rgba(134, 118, 255, 0.55); }
+  .mini-panel-drop { position: fixed; z-index: 199; pointer-events: none; height: 2px; border-radius: 1px; background: var(--accent); }
+  .mini-panel-ghost {
+    position: fixed; z-index: 201; pointer-events: none; padding: 3px 8px; border-radius: 6px;
+    background: var(--accent); color: #fff; font: 600 calc(11.5px * var(--ui-scale)) 'Open Sans', sans-serif;
+    white-space: nowrap; box-shadow: var(--shadow-lg);
+  }
   #mini-chart-tip .mct-ev-head {
     font-size: calc(10px * var(--ui-scale)); color: var(--text-muted);
     text-transform: uppercase; letter-spacing: .04em; margin: 2px 0;

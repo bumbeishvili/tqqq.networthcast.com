@@ -335,6 +335,21 @@ function redrawPanelSignalChart() {
   svg.replaceWith(tpl.firstElementChild);
 }
 setMiniChartHost(redrawPanelSignalChart);
+// The strategy a signal chart's chips and grips belong to, by the id they carry: a saved one, or a base line's
+// stand-in (js/chart.js's nativeSignalCfg), kept in memory rather than with the saved strategies.
+function signalChartCfgOf(id) {
+  return savedConfigs.find(c => c.id === id) || (/^base-/.test(id) && _currentPanelIdx != null ? nativeSignalCfg(_currentPanelIdx) : null);
+}
+// The order the viewer moved the chart's panels into (js/signal-chart.js "Moving panels"): kept with the strategy,
+// as its lines' eyes are (cfg.subShown), so it lasts and stays out of share links (sharedConfigOf); then the chart
+// is drawn again in it.
+setMiniPanelOrderHost((cfgId, order) => {
+  const cfg = signalChartCfgOf(cfgId);
+  if (!cfg) throw new Error(`The signal chart's panels were moved, but strategy ${cfgId} is not on the page.`);
+  cfg.panelOrder = order;
+  persistSavedConfigs();
+  redrawPanelSignalChart();
+});
 
 // Colour the sidebar picker should show: the saved strategy's colour when one
 // is being edited, otherwise the base strategy's (override or default).
@@ -5290,10 +5305,7 @@ document.addEventListener('click', (e) => {
   // Cash line (persisted on the config, so it never flips to the canonical base).
   const subChip = tgt.closest('.cfg-sub-chip');
   if (subChip) {
-    // A base line's signal chart chips name its stand-in (js/chart.js's
-    // nativeSignalCfg), kept in memory rather than with the saved strategies.
-    const chipId = subChip.getAttribute('data-config-id');
-    const cfg = savedConfigs.find(c => c.id === chipId) || (/^base-/.test(chipId) && _currentPanelIdx != null ? nativeSignalCfg(_currentPanelIdx) : null);
+    const cfg = signalChartCfgOf(subChip.getAttribute('data-config-id'));
     const key = subChip.getAttribute('data-config-sub');
     if (cfg && key) {
       cfg.subShown = cfg.subShown || {};

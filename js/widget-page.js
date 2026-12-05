@@ -322,6 +322,9 @@
     $('wp-bottom').style.flexGrow = BOTTOM_PX;
   }
   setMiniChartHost(redraw);
+  // The signal chart's panels move by their grips as on the site; the widget's strategy comes from its config, not
+  // the site's saved list, so the order holds while the widget is open.
+  setMiniPanelOrderHost((id, order) => { cfg.panelOrder = order; redraw(id); });
   if (_miniChartResizeObs) { _miniChartResizeObs.observe($('wp-portfolio')); _miniChartResizeObs.observe($('wp-signal')); }
   window.addEventListener('resize', reportSize);
   if (window.frameElement) relayPointerMoves(window, window.frameElement);

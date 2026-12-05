@@ -63,6 +63,18 @@ const MINI_MUTED_TEXT = 'rgba(122,122,166,0.95)';   // secondary text on the cha
 // panel after the first adds to the side panel's chart, a smaller one its
 // share of it (a chart given an aspect keeps its height and shares it out).
 const MINI_PANEL = { gap: 16, rule: 3, addH: 67, fullAt: 4, minShare: 0.25 };
+// The grip before a panel's name that moves the panel (px, divided by the text scale like the names): its width with
+// the gap to the name, its glyph's size, and the height it can be grabbed in (on a touch screen, for a finger).
+const MINI_GRIP = { w: 9, size: 8, h: 10, touchH: 15 };
+// The panels in the viewer's order (cfg.panelOrder: the panels' group names, top first, as their grips left them):
+// the panels it names take the places those panels have, in its order; a panel it does not name (a group the
+// strategy added since) keeps its own place.
+function _miniOrderedSpecs(specs, order) {
+  if (!Array.isArray(order) || !order.length) return specs;
+  const named = specs.filter(sp => order.includes(sp.name)).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  let next = 0;
+  return specs.map(sp => (order.includes(sp.name) ? named[next++] : sp));
+}
 // Drawn points per pixel of plot width before a window is decimated.
 const MINI_POINTS_PER_PX = 2;
 // Pixel sizes, divided by the render scale when used: the trade strip above
@@ -389,14 +401,18 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
   // so a panel whose lines are all hidden stays, with their labels. The rest
   // keep their order and their place while zooming, even through a stretch
   // one of them has no data.
-  const panelSpecs = specs.filter(sp => all.some(s => s.spec === sp));
+  // The viewer may have moved panels with their grips (cfg.panelOrder, _miniOrderedSpecs). The panel the strategy
+  // declares first (leadSpec) stays the full-height one and the one its unmarked trades go in, wherever it is moved.
+  const declaredSpecs = specs.filter(sp => all.some(s => s.spec === sp)), leadSpec = declaredSpecs[0];
+  const panelSpecs = _miniOrderedSpecs(declaredSpecs, cfg.panelOrder);
   const nPanels = panelSpecs.length;
   for (const s of all) s.panel = panelSpecs.indexOf(s.spec);
   // Each panel's height as a share of a full panel's (MINI_PANEL).
-  const shares = panelSpecs.map((sp, p) => p === 0 || sp.tall ? 1 : sp.count <= 3 ? MINI_PANEL.minShare : Math.min(1, sp.count / MINI_PANEL.fullAt));
+  const shares = panelSpecs.map(sp => sp === leadSpec || sp.tall ? 1 : sp.count <= 3 ? MINI_PANEL.minShare : Math.min(1, sp.count / MINI_PANEL.fullAt));
 
   const { W, padL } = MINI_CHART;
-  const plotsH = opts && opts.aspect ? Math.max(60, Math.round(W * opts.aspect)) : MINI_CHART.H + shares.slice(1).reduce((sum, f) => sum + f * MINI_PANEL.addH, 0);
+  // MINI_CHART.H holds the full-height lead panel; every other panel adds its share of addH, wherever the lead stands.
+  const plotsH = opts && opts.aspect ? Math.max(60, Math.round(W * opts.aspect)) : MINI_CHART.H + (shares.reduce((sum, f) => sum + f, 0) - 1) * MINI_PANEL.addH;
   const kPx = Math.max(1, (cw || W) / W);   // render scale: screen px per viewBox unit
   // Text, margins, ticks and buttons are sized in px and divided by k: the
   // render scale up to MINI_TEXT_REF_W, eased past it so they grow with the
@@ -624,7 +640,7 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
     const assetKey = _miniAssetKey(kind === 'sell' ? from : to);
     const part = kind === 'buy' ? customTradeShare(log, ev.i) : null, firedAt = panelSpecs.findIndex(sp => sp.name === ev.row.firedBy);
     const latest = ev === latestTrade;
-    const item = { x, t, date: String(ev.row.date), kind, label: ev.st.label, color: ev.st.color, shape: ev.st.shape, from, to, held: to, part, panel: firedAt >= 0 ? firedAt : 0,
+    const item = { x, t, date: String(ev.row.date), kind, label: ev.st.label, color: ev.st.color, shape: ev.st.shape, from, to, held: to, part, panel: firedAt >= 0 ? firedAt : panelSpecs.indexOf(leadSpec),
       ring: assetKey ? MINI_ASSET_RING[assetKey] : 'rgba(255,255,255,0.95)', dashed: !!(assetKey && MINI_ASSET_DASHED[assetKey]), note: String(ev.row.note || ''),
       latest, beforeClose: latest ? beforeClose : null };
     const last = eventGroups[eventGroups.length - 1];
@@ -670,10 +686,23 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
   // others in the gap above them, under a divider across the chart. It runs
   // through the gutter too, so each panel's end labels stay with it, except in
   // the compact layout, whose labels of a row per word can outgrow a panel.
+  // Outside the compact layout a grip (⠿) stands before each name and moves the panel up or down (the handlers
+  // under "Moving panels" below); the name starts after it. The grip takes the name in too (the name lets presses
+  // through to it, styles.css), so the name can be grabbed as well, and on a touch screen it reaches further up and
+  // down, for a finger. A panel with no name has the grip alone.
   let panelTitles = '';
   const ruleY = p => panels[p].top - gapY + MINI_PANEL.rule / k;   // the divider over panel p > 0
+  const gripW = titled && !compact ? MINI_GRIP.w / k : 0, nameX = padL + 1 + gripW;
+  const gripH = (MINI_TOUCH_UI ? MINI_GRIP.touchH : MINI_GRIP.h) / k;
   if (titled) panels.forEach((P, p) => {
-    if (P.name) panelTitles += `<text class="mini-panel-title" x="${(padL + 1).toFixed(1)}" y="${(P.top - 3 / k).toFixed(2)}" font-family="JetBrains Mono" font-size="${(7 / k).toFixed(2)}" font-weight="600" fill="rgba(90,90,140,0.95)" stroke="rgba(255,255,255,0.95)" stroke-width="${(2 / k).toFixed(2)}" stroke-linejoin="round" paint-order="stroke">${_escHtml(P.name)}</text>`;
+    const y = P.top - 3 / k;
+    if (gripW) {
+      const label = P.name || series.find(s => s.panel === p).label, hitW = gripW + 1 / k + (P.name ? _miniTextW(P.name.length, 7 / k) + 2 / k : 0);
+      panelTitles += `<g class="mini-panel-grip" data-panel="${_escHtml(P.name)}" data-label="${_escHtml(label)}" role="button" tabindex="0" aria-label="Move the ${_escHtml(label)} chart up or down"><title>Drag up or down to move this chart</title>`
+        + `<rect x="${(padL - 1 / k).toFixed(2)}" y="${(y + 2 / k - gripH).toFixed(2)}" width="${hitW.toFixed(2)}" height="${gripH.toFixed(2)}" rx="${(2 / k).toFixed(2)}"/>`
+        + `<text x="${(padL + 1).toFixed(1)}" y="${y.toFixed(2)}" font-size="${(MINI_GRIP.size / k).toFixed(2)}">⠿</text></g>`;
+    }
+    if (P.name) panelTitles += `<text class="mini-panel-title" x="${nameX.toFixed(1)}" y="${y.toFixed(2)}" font-family="JetBrains Mono" font-size="${(7 / k).toFixed(2)}" font-weight="600" fill="rgba(90,90,140,0.95)" stroke="rgba(255,255,255,0.95)" stroke-width="${(2 / k).toFixed(2)}" stroke-linejoin="round" paint-order="stroke">${_escHtml(P.name)}</text>`;
     if (p > 0) panelTitles += `<line class="mini-panel-rule" x1="0" y1="${ruleY(p).toFixed(2)}" x2="${(compact ? W - padR : W).toFixed(1)}" y2="${ruleY(p).toFixed(2)}" stroke="rgba(122,122,166,0.55)" stroke-width="${(1 / k).toFixed(2)}"/>`;
   });
   // The zoom buttons, while zoomed: Reset, and Latest beside it while panned
@@ -703,7 +732,7 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
   // run through the gap.
   const yLabel = (plotBottom + MINI_PX.labelGap / k).toFixed(1), yLabelTop = (axisTopH - 4 / k).toFixed(1);
   const axisFs = 8 / k, axisCharW = 0.6 * axisFs, axisGap = 6 / k;
-  const gapRows = titled ? panels.slice(1).map(P => ({ y: (P.top - 3 / k).toFixed(2), left: padL + 1 + (P.name ? P.name.length * 0.6 * (7 / k) : 0) + axisGap })) : [];
+  const gapRows = titled ? panels.slice(1).map(P => ({ y: (P.top - 3 / k).toFixed(2), left: nameX + (P.name ? P.name.length * 0.6 * (7 / k) : 0) + axisGap })) : [];
   const halo = `stroke="rgba(255,255,255,0.95)" stroke-width="${(2 / k).toFixed(2)}" stroke-linejoin="round" paint-order="stroke"`;
   let xAxis = '', lastRight = -Infinity;
   for (const tk of _miniTimeTicks(t0, t1, 6)) {
@@ -910,7 +939,7 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
       : markSvg(latestMarkAt);
     const fs = 7 / k, charW = 0.6 * fs, padX = 3 / k, actH = 10 / k, actY = axisTopH + Math.max(0, (padT - axisTopH - actH) / 2);
     const right = Math.min(W - padR, offRest && !compact ? btnX - 4 / k : Infinity);
-    const left = titled && panels[0].name ? padL + 1 + panels[0].name.length * 0.62 * fs + 4 / k : padL;
+    const left = titled && (panels[0].name || gripW) ? nameX + panels[0].name.length * 0.62 * fs + 4 / k : padL;
     const move = _miniMoveText(it), full = `${move} at ${_miniCloseName(it.t, open)}`;
     const text = right - (full.length * charW + 2 * padX) >= left ? full : move;
     const actW = text.length * charW + 2 * padX, actX = right - actW;
@@ -1466,8 +1495,8 @@ function _miniZoomStep(svg, factor) {
 }
 document.addEventListener('dblclick', (e) => {
   const svg = e.target && e.target.closest && e.target.closest('.custom-lines-chart');
-  // Two quick clicks on an eye are two toggles, and on − or + two steps: neither is a reset.
-  if (svg && !e.target.closest('.mini-line-toggle, .mini-zoom-step')) _miniZoomReset(svg);
+  // Two quick clicks on an eye are two toggles, and on − or + two steps: neither is a reset; nor on a panel's grip.
+  if (svg && !e.target.closest('.mini-line-toggle, .mini-zoom-step, .mini-panel-grip')) _miniZoomReset(svg);
 });
 document.addEventListener('click', (e) => {
   const svg = e.target && e.target.closest && e.target.closest('.custom-lines-chart');
@@ -1507,7 +1536,7 @@ document.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'touch') return;
   const svg = e.target && e.target.closest && e.target.closest('.custom-lines-chart');
   const data = _miniDataOf(svg);
-  if (!svg || !data || !data.series.length) return;
+  if (!svg || !data || !data.series.length || e.target.closest('.mini-panel-grip')) return;   // a grip moves its panel
   if (e.target.hasPointerCapture && e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
   if (_miniTouch.cfgId !== data.cfgId) _miniTouch.fingers.clear();
   _miniTouch.cfgId = data.cfgId;
@@ -1567,7 +1596,7 @@ document.addEventListener('mousedown', (e) => {
   if (window._miniPinned) _miniChartClearHover();
   const svg = e.target && e.target.closest && e.target.closest('.custom-lines-chart');
   const data = _miniDataOf(svg);
-  if (!svg || !data || !data.series.length) return;
+  if (!svg || !data || !data.series.length || e.target.closest('.mini-panel-grip')) return;   // a grip moves its panel
   if (modKeyHeld(e)) {
     const pxPerUnit = svg.getBoundingClientRect().width / data.W;
     window._miniPan = { cfgId: data.cfgId, clientX: e.clientX, t0: data.t0, t1: data.t1, pxPerMs: pxPerUnit * (data.W - data.padL - data.padR) / (data.t1 - data.t0) };
@@ -1595,6 +1624,97 @@ document.addEventListener('mouseup', (e) => {
   window._miniDragCfg = null;
   if (pin) { window._miniPinned = shown.cfgId; return; }
   _miniChartClearHover();
+});
+// ---- Moving panels (the user, 6 December 2026: "make it possible to be able to drag signal charts bottom or above,
+// like we are able with in the intraday") ----
+// A press on a panel's grip that moves MINI_PANEL_DRAG.start px is a drag, as on the intraday page: the panel is
+// shaded, its name follows the pointer, and a line across the chart shows where it would land, between the other
+// panels' middles. The release puts it there; Escape, or a release where it already is, leaves the order as it was.
+// ↑ and ↓ on a focused grip move it a place. The chart is redrawn on every step of a zoom and once a minute with
+// live prices, so the drag keeps the chart's id and finds its svg and layout afresh on each move. The order is the
+// viewer's, kept with the strategy by the host (setMiniPanelOrderHost: js/saved-configs.js).
+const MINI_PANEL_DRAG = { start: 4 };   // px a grip moves before a press is a drag
+let _miniPanelOrderHost = null;
+function setMiniPanelOrderHost(save) { _miniPanelOrderHost = save; }
+let _miniPanelDrag = null;   // { cfgId, name, label, x0, y0, order, ghost, line, shade } while a grip is pressed
+const _miniChartSvg = cfgId => document.querySelector(`.custom-lines-chart[data-mini-id="${CSS.escape(String(cfgId))}"]`);
+const _miniPanelGrip = (cfgId, name) => { const svg = _miniChartSvg(cfgId); return svg && svg.querySelector(`.mini-panel-grip[data-panel="${CSS.escape(name)}"]`); };
+// Where panel `name` lands with the pointer at viewBox height y: the order then (top first), and the height of the
+// line that shows it, halfway between the panels it would stand between (half a gap past the first or last).
+function _miniPanelLanding(data, name, y) {
+  const others = data.panels.filter(P => P.name !== name), at = others.filter(P => (P.top + P.bottom) / 2 < y).length;
+  const order = others.map(P => P.name);
+  order.splice(at, 0, name);
+  const half = MINI_PANEL.gap / data.k / 2;
+  const lineY = at === 0 ? others[0].top - half : at === others.length ? others[at - 1].bottom + half : (others[at - 1].bottom + others[at].top) / 2;
+  return { order, lineY };
+}
+function _miniMovePanel(cfgId, order) {
+  if (!_miniPanelOrderHost) throw new Error('A signal chart panel was moved, but no page keeps the order: call setMiniPanelOrderHost first.');
+  _miniPanelOrderHost(cfgId, order);
+}
+const _miniSameOrder = (a, b) => a.length === b.length && a.every((name, i) => name === b[i]);
+function _miniPanelDragEnd(drop) {
+  const drag = _miniPanelDrag;
+  _miniPanelDrag = null;
+  window.removeEventListener('keydown', _miniPanelDragEscape, true);
+  if (!drag.ghost) return;   // a press that never moved: a click, which does nothing
+  for (const el of [drag.ghost, drag.line, drag.shade]) el.remove();
+  document.body.classList.remove('mini-panel-dragging');
+  const data = window._miniCharts[drag.cfgId];
+  if (drop && drag.order && data && !_miniSameOrder(drag.order, data.panels.map(P => P.name))) _miniMovePanel(drag.cfgId, drag.order);
+}
+function _miniPanelDragEscape(e) {
+  if (e.key !== 'Escape') return;
+  _miniPanelDragEnd(false);
+  e.stopPropagation();   // the strategy panel this chart sits in closes on Escape too
+  e.preventDefault();
+}
+document.addEventListener('pointerdown', (e) => {
+  const grip = e.button === 0 && e.target && e.target.closest && e.target.closest('.mini-panel-grip');
+  const data = grip && _miniDataOf(grip.closest('.custom-lines-chart'));
+  if (!data) return;
+  e.preventDefault();   // no text selection, and no mouse events after it: the chart's range drag stays out
+  grip.setPointerCapture(e.pointerId);   // the release reaches the page off the window too (a redraw drops it; the page's own listeners still hear)
+  _miniChartClearHover();
+  _miniPanelDrag = { cfgId: data.cfgId, name: grip.getAttribute('data-panel'), label: grip.getAttribute('data-label'), x0: e.clientX, y0: e.clientY, order: null, ghost: null, line: null, shade: null };
+  window.addEventListener('keydown', _miniPanelDragEscape, true);
+});
+// A finger on a grip drags the panel; the chart's pan-y would otherwise take a vertical drag for the page's scroll.
+document.addEventListener('touchstart', (e) => { if (e.target && e.target.closest && e.target.closest('.mini-panel-grip')) e.preventDefault(); }, { passive: false });
+document.addEventListener('pointermove', (e) => {
+  const drag = _miniPanelDrag;
+  if (!drag || (!drag.ghost && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < MINI_PANEL_DRAG.start)) return;
+  const svg = _miniChartSvg(drag.cfgId), data = _miniDataOf(svg), P = data && data.panels.find(p => p.name === drag.name);
+  if (!P) { _miniPanelDragEnd(false); return; }   // the chart closed or lost that panel under the drag
+  if (!drag.ghost) {
+    const el = (cls) => { const d = document.createElement('div'); d.className = cls; document.body.appendChild(d); return d; };
+    drag.shade = el('mini-panel-shade'); drag.line = el('mini-panel-drop'); drag.ghost = el('mini-panel-ghost');
+    drag.ghost.textContent = drag.label;
+    document.body.classList.add('mini-panel-dragging');
+  }
+  const box = svg.getBoundingClientRect(), scale = box.height / data.H;
+  const { order, lineY } = _miniPanelLanding(data, drag.name, (e.clientY - box.top) / scale);
+  drag.order = order;
+  Object.assign(drag.shade.style, { left: `${box.left}px`, width: `${box.width}px`, top: `${box.top + P.top * scale}px`, height: `${(P.bottom - P.top) * scale}px` });
+  const moves = !_miniSameOrder(order, data.panels.map(p => p.name));
+  Object.assign(drag.line.style, { left: `${box.left}px`, width: `${box.width}px`, top: `${box.top + lineY * scale - 1}px`, display: moves ? '' : 'none' });
+  Object.assign(drag.ghost.style, { left: `${e.clientX + 12}px`, top: `${e.clientY + 12}px` });
+});
+document.addEventListener('pointerup', () => { if (_miniPanelDrag) _miniPanelDragEnd(true); });
+document.addEventListener('pointercancel', () => { if (_miniPanelDrag) _miniPanelDragEnd(false); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  const grip = e.target && e.target.closest && e.target.closest('.mini-panel-grip');
+  const data = grip && _miniDataOf(grip.closest('.custom-lines-chart'));
+  if (!data) return;
+  e.preventDefault();   // the page does not scroll
+  const order = data.panels.map(P => P.name), name = grip.getAttribute('data-panel'), from = order.indexOf(name), to = from + (e.key === 'ArrowUp' ? -1 : 1);
+  if (to < 0 || to >= order.length) return;
+  order.splice(to, 0, order.splice(from, 1)[0]);
+  _miniMovePanel(data.cfgId, order);
+  const moved = _miniPanelGrip(data.cfgId, name);   // the redrawn chart's grip: the focus stays on the panel moved
+  if (moved) moved.focus();
 });
 // Escape dismisses a pinned range before the page's own Escape handlers see it
 // (one closes the strategy panel this chart sits in); the next Escape does that.

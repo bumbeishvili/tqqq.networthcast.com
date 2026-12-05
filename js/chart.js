@@ -1674,18 +1674,22 @@ function nineSigSignalChart() {
   }
   return { lines, rows, home: null, holdings };
 }
-// Which signal lines a base line's chart shows; a saved strategy keeps its
-// own in cfg.subShown, as a custom strategy does.
-const _baseSignalShown = {};
-// The cfg a built-in panel's chart and its line chips read: the saved
-// strategy being edited, or the base line's stand-in, keyed 'base-sma' /
-// 'base-9sig' (the chips' click handler in js/saved-configs.js finds either).
+// A base line's chart's stand-in strategy, one per base line for the page's
+// life: which signal lines it shows (subShown) and the order its panels were
+// moved into (panelOrder); a saved strategy keeps both itself, as a custom
+// strategy does.
+const _baseSignalCfgs = {};
+// The cfg a built-in panel's chart, its line chips and its panel grips read:
+// the saved strategy being edited, or the base line's stand-in, keyed
+// 'base-sma' / 'base-9sig' (js/saved-configs.js signalChartCfgOf finds either).
 function nativeSignalCfg(idx) {
   const saved = window._editingConfigId && typeof getSavedConfigs === 'function' ? getSavedConfigs().find(c => c.id === window._editingConfigId) : null;
   if (saved) { saved.subShown = saved.subShown || {}; return saved; }
   const id = 'base-' + PANEL_KEY_BY_IDX[idx];
   const ds = chart && chart.data.datasets[idx];
-  return { id, color: ds && typeof ds.borderColor === 'string' ? ds.borderColor : null, subShown: _baseSignalShown[id] = _baseSignalShown[id] || {} };
+  const cfg = _baseSignalCfgs[id] = _baseSignalCfgs[id] || { id, subShown: {} };
+  cfg.color = ds && typeof ds.borderColor === 'string' ? ds.borderColor : null;
+  return cfg;
 }
 // The open built-in panel's signal chart: its cfg, lines, rows and home view;
 // null for a panel without one.
