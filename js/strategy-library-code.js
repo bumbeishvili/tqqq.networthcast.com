@@ -10243,6 +10243,9 @@ const TEST_625_PICKS = {
   // 20% (21.2%), Fund when above SOXS (TQQQ), Hold the rest for up to 3 closes after each switch into it, then cash
   // until the next (while the rule says so), Beats only some TQQQ (SQQQ), Checked each week's last close (every close).
   227: { signal: "spxl", count: 4, shortest: 65, longest: 250, level: 20, fund: "soxs", parkCloses: 3, mixed: "tqqq", when: "week" },
+  // 5 December 2026, the scheduled map run, 157,011 tried in 13 min, the map done: 51.0% (60.5%), 64.7% (96.4%): Over
+  // 46 (50), Is above 2.4 (3.2), Held while out QLD (SOXL), One trade per day Yes (No).
+  228: { window: 46, level: 2.4, park: "qld", splitDays: true },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
