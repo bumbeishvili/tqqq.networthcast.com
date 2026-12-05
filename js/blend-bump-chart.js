@@ -2,11 +2,14 @@
 // before, now, the next close if prices stay where they are), each fund at its rank that day (largest share at the
 // top), a line for each fund from day to day. The user, 2026-12-05, with a picture of a rank chart: "can we display it
 // in a ordered sequence chart", then "make it much more compact and tidy, most important now could sit in between
-// lines not above it".
+// lines not above it", then "still too much space in here. Remove this at the top", "make padding between line/texts
+// smaller" and "curve of this should be similar to what it was" (the rank chart they sent: a line leaves each point
+// level and bends in one S to the next).
 //
 // The first and last columns are dots with "47% SQQQ" beside them, their days' words beside those, out at the sides;
-// a middle column's figures sit on the lines in place of dots, its day's word over it. Where the sides have no room
-// (a phone), the days' words go over their columns instead.
+// a middle column's figures sit on the lines in place of dots, with no word over it (now is the one between the
+// days named at the sides). A line runs from dot or figures to dot or figures, so its whole bend shows. Where the
+// sides have no room (a phone), every day's words go over their columns instead.
 //
 // Built on the reusable D3 chart convention (.claude/skills/d3-charts): all state in one `attrs` object with
 // chainable accessors, _add() so a re-render updates elements instead of appending duplicates, width taken from the
@@ -29,18 +32,17 @@ class BlendBumpChart {
       maxWidth: 560,         // the widest it is drawn with the days' words over the columns
       container: 'body',
       data: null,
-      rowGap: 19,            // px between ranks
+      rowGap: 16,            // px between ranks
       dotRadius: 3.5,
-      labelGap: 6,           // px between a dot and its figures beside it
+      labelGap: 4,           // px between a dot and its figures beside it
       dayGap: 12,            // px between the side figures and the day's words beyond them
       colGapMin: 84,         // px between columns: the least that leaves a line visible either side of the middle figures
       colGapMax: 120,
       lineRoom: 26,          // px of line the middle figures leave on each side, at the least
-      nowRoom: 14,           // side layout: room over the first rank for the middle column's word
       headRoom: 28,          // top layout: room for the days' words, two lines
       noteGap: 11,           // px from a day's words to its note under them
       padY: 8,               // px from the room above to the first rank, and from the last rank to the bottom
-      midPadX: 4,            // px of background either side of the middle figures, hiding the line under them
+      midPadX: 4,            // px between the middle figures and the lines that meet them
       layout: null,
       room: null,            // a function giving the width it may take; the container's width without one
     };
@@ -100,7 +102,7 @@ class BlendBumpChart {
   }
 
   // A middle column's figures on the lines: the share, the day's move, the fund's name when its line reaches neither
-  // side, over a patch of the page's background that hides the line under them.
+  // side.
   drawMiddleLabels() {
     const { labels, data } = this.getState();
     const last = data.columns.length - 1;
@@ -109,7 +111,6 @@ class BlendBumpChart {
       return item.nodes.filter(n => n.col > 0 && n.col < last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n, named }));
     });
     const groups = labels._add('g.bump-mid', middle);
-    groups._add('rect.bump-mid-bg');
     const texts = groups._add('text.bump-mid-text').attr('text-anchor', 'middle').attr('dy', '0.35em');
     texts._add('tspan.bump-value').text(d => d.node.value);
     texts._add('tspan.bump-name').text(d => d.named ? '' : ' ' + d.item.name).style('fill', d => d.item.color);
@@ -151,7 +152,7 @@ class BlendBumpChart {
     if (side) {
       x0 = colWidths[0] + dayGap + leftEdge;
       width = sideFixed + gap * (n - 1);
-      top = (n > 2 ? s.nowRoom : 0) + s.padY;
+      top = s.padY;
     } else {
       width = Math.min(room, s.maxWidth);
       x0 = leftEdge + 2;
@@ -178,19 +179,18 @@ class BlendBumpChart {
       .attr('y', d => this.yOf(d.node.rank));
   }
 
+  // Each middle figure at its place; its half-width, and the gap, kept by node for the lines that meet it.
   positionMiddleLabels() {
     const { midGroups, columnX, midPadX } = this.getState();
     midGroups.attr('transform', d => `translate(${columnX(d.node.col)},${this.yOf(d.node.rank)})`);
-    midGroups.each(function () {
-      const box = d3.select(this).select('text.bump-mid-text').node().getBBox();
-      d3.select(this).select('rect.bump-mid-bg')
-        .attr('x', box.x - midPadX).attr('y', box.y).attr('width', box.width + midPadX * 2).attr('height', box.height).attr('rx', 3);
-    });
+    const reach = new Map();
+    midGroups.each(function (d) { reach.set(d.node, d3.select(this).select('text.bump-mid-text').node().getBBox().width / 2 + midPadX); });
+    this.setState({ midReach: reach });
   }
 
   // Side layout: the first day's words right-aligned left of its figures, the last day's left-aligned right of its
-  // figures, both centred on the ranks; a middle day's word over its column. Top layout: each over its column, kept
-  // inside the drawing.
+  // figures, both centred on the ranks; a middle day's words left out. Top layout: each over its column, kept inside
+  // the drawing.
   positionColumnLabels() {
     const { colTexts, colWidths, columnX, layout, data, drawnWidth, ranks, noteGap } = this.getState();
     const last = data.columns.length - 1, middleY = (this.yOf(0) + this.yOf(ranks)) / 2;
@@ -202,31 +202,31 @@ class BlendBumpChart {
         x = i === 0 ? colWidths[0] : drawnWidth - colWidths[last];
         y = middleY - (hasNote ? noteGap / 2 : 0) + 4;
       } else if (layout === 'side') {
-        anchor = 'middle'; x = columnX(i); y = this.yOf(0) - 12;
+        text.attr('display', 'none');
+        return;
       } else {
         anchor = 'middle'; y = 10;
         x = Math.min(Math.max(columnX(i), colWidths[i] / 2), drawnWidth - colWidths[i] / 2);
       }
-      text.attr('text-anchor', anchor);
+      text.attr('display', null).attr('text-anchor', anchor);
       text.select('tspan.bump-col-label').attr('x', x).attr('y', y);
       text.select('tspan.bump-col-note').attr('x', x).attr('y', y + noteGap);
     });
   }
 
-  // A fund's line through the days it is in, broken where it is not.
+  // A fund's line from each day it is in to the next day it is in, if that is the next day: one S each, leaving a dot
+  // at its centre and a middle figure at its edge, so the whole bend shows.
   drawLines() {
-    const { lines, data, columnX } = this.getState();
-    const line = d3.line().curve(d3.curveBumpX).x(n => columnX(n.col)).y(n => this.yOf(n.rank));
-    const runs = data.items.flatMap(item => {
-      const out = [];
-      for (const n of d3.sort(item.nodes, node => node.col)) {
-        const run = out[out.length - 1];
-        if (run && run.nodes[run.nodes.length - 1].col === n.col - 1) run.nodes.push(n);
-        else out.push({ id: `${item.id}-${n.col}`, item, nodes: [n] });
-      }
-      return out.filter(run => run.nodes.length > 1);
+    const { lines, data, columnX, midReach } = this.getState();
+    const line = d3.line().curve(d3.curveBumpX);
+    const reach = (node) => midReach.get(node) || 0;
+    const steps = data.items.flatMap(item => {
+      const nodes = d3.sort(item.nodes, node => node.col);
+      return d3.pairs(nodes).filter(([a, b]) => b.col === a.col + 1).map(([a, b]) => ({ id: `${item.id}-${a.col}`, item, a, b }));
     });
-    lines._add('path.bump-line', runs).attr('d', d => line(d.nodes)).style('stroke', d => d.item.color);
+    lines._add('path.bump-line', steps)
+      .attr('d', d => line([[columnX(d.a.col) + reach(d.a), this.yOf(d.a.rank)], [columnX(d.b.col) - reach(d.b), this.yOf(d.b.rank)]]))
+      .style('stroke', d => d.item.color);
   }
 
   // Dots on the first and last columns; a middle column's figures stand in for its dots.

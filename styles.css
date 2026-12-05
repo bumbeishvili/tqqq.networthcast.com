@@ -918,8 +918,6 @@
   .bump-side, .bump-mid-text { font-size: calc(12px * var(--ui-scale)); }
   .bump-value { font-family: 'JetBrains Mono', monospace; font-weight: 600; fill: var(--text); }
   .bump-name { font-weight: 600; }
-  /* The middle column's figures sit on the lines: a patch of the page's background under them hides the line there. */
-  .bump-mid-bg { fill: var(--bg); }
   .bump-move { font-family: 'JetBrains Mono', monospace; font-size: calc(9px * var(--ui-scale)); font-weight: 600; }
   .bump-move.positive { fill: var(--green-text); }
   .bump-move.negative { fill: var(--red-text); }
