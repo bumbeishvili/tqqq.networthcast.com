@@ -10070,6 +10070,10 @@ const TEST_721_PICKS = {
   // fund QQQ (BRKB), Is ahead of the risk fund: their ratio is above its own average (up on its own: its return is
   // above the level), Risk fund SOXX (TQQQ), Over 180 (46), Held while out GLD (SQQQ).
   185: { signal: "qqq", mode: "ratio", riskFund: "soxx", window: 180, park: "gld" },
+  // 5 December 2026, the scheduled map run, 71,503 tried in 3 min, the map done: 79.1% (71.1%), 69.9% (93.4%): Fund
+  // held SOXS (TQQQ), Signal fund QQQ (TQQQ), Below a drift of 0.84% (0.592%), Passes 11% (2%), Held while out TQQQ
+  // (SOXL).
+  186: { fund: "soxs", signal: "qqq", drift: 0.84, threshold: 11, park: "tqqq" },
 };
 const TEST_721_COPIES = [
   [7, "Dual momentum"], [10, "Trend line"], [17, "Petrou weekly MACD"], [19, "Golden cross"],
