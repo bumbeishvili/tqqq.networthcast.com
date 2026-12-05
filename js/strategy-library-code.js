@@ -10279,6 +10279,10 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 38,756 tried in 1 min, the map done: 41.6% (23.7%), 48.2% (97.4%): Fund
   // held TQQQ (QLD), Over 41 (3), By more than 0 (0.06), Held while out GLD (SOXL).
   237: { fund: "tqqq", weeks: 41, rise: 0, park: "gld" },
+  // 5 December 2026, the scheduled map run, 15,077 tried in 0 min, the map done: 30.8% (31.3%), 59.0% (94.2%): Fund
+  // held TQQQ (GLD), Out while the spread is above its own average (a level), The average over 230 (50), Held while out
+  // GLD (TQQQ), One trade per day No (Yes).
+  238: { fund: "tqqq", mode: "average", avgDays: 230, park: "gld", splitDays: false },
 };
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 const BARE_COPY_SETS = [
