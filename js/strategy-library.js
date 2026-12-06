@@ -1853,12 +1853,11 @@ function refreshLibraryNowLines() {
 // want the blending rule to be the same for all of them"): at the first close of the month the 5 with the best return
 // over each of the last 1, 2 and 3 years (BLEND_WINDOWS), each list a third, split by steadiness, each share grown
 // with its strategy since, times each one's holdings after the latest close (slNowFor's end holdings, valued at that
-// close), of the set the header's dropdown picks (SL_BLEND_SETS). The largest funds show; the ⓘ lists every fund and
-// the strategies' shares. Made a few strategies at a time (SL_YIELD_MS) once the page has drawn, from the runs the
+// close), of the set the header's dropdown picks (SL_BLEND_SETS). The bar shows how it splits between offense and
+// defense (slMixBump); the ⓘ lists every fund and the strategies' shares. Made a few strategies at a time (SL_YIELD_MS) once the page has drawn, from the runs the
 // library's cards keep, and made again when the data changes. The library's Strategy blend entry (BLEND_ENTRY_N) is
 // the same rule at every close of the history, and is never one of the strategies it ranks (slBlendMembers).
 
-const SL_MIX_SHOWN = 4;   // funds on the bar (the user: "display 4 holdings"); the ⓘ has the rest
 // The strategies the blend ranks: the library's shown code entries but the blend itself.
 const slBlendMembers = () => STRATEGY_LIBRARY.filter(s => !s.hidden && !s.blend && !s.blendOut && strategyHasCode(s.n));
 // A run's holdings through time, [{ date, h, cash }]: the daily holdings list a multi-fund strategy returns, else each
@@ -2023,7 +2022,7 @@ function slMixMarkup(rows, data) {
       { when: 'Now', funds },
       { when: slDayWords(nextMarketDay(latestDate)), note: steady, funds: slSteadyOn(inMix)(nextMarketDay(latestDate)) }];
   const card = slMixCardHtml(inMix, funds.concat(gone), wasOf, rows.length, { close, closeName, priorClose }, data, leftMix, shareWas);
-  return { bar: slMixBar('<div class="sl-mix-bump"></div>'), icon, bump: slMixBump(days, data), card };
+  return { bar: slMixBar('<div class="sl-mix-bump"></div>'), icon, bump: slMixBump(days), card };
 }
 // The strategies the mix ranks at a close before the latest, from each { s, now }: the ones whose figures there
 // (now[key], slRecentFigures' `prior` or `earlier`) are known, as { s, recent, parts }.
@@ -2033,44 +2032,56 @@ function slMixBack(rows, key) {
   const ranked = slRankedBack(rows, key);
   return ranked.length ? slMixOf(ranked).funds : null;
 }
+// The blend's two sides (the user, 2026-12-06, of the bar's four funds a day: "still too much, can we somehow have just
+// two switch, like long, short, positive/negative, defensive, offensive", then "just top part, since it takes more
+// cognitive load than necessary, but in details it can show full then if I click info", and "I want degree to be
+// visible like very offensive etc"): offense, the funds that rise with stocks; defense, cash, gold and the funds that
+// rise when stocks fall (INVERSE_FUNDS). Every other fund is offense.
+const SL_DEFENSE_FUNDS = ['cash', 'gld', ...INVERSE_FUNDS];
+const SL_SIDES = [
+  { name: 'Offense', tip: 'Funds that rise with stocks', holds: (fund) => !SL_DEFENSE_FUNDS.includes(fund) },
+  { name: 'Defense', tip: 'Cash, gold and funds that rise when stocks fall', holds: (fund) => SL_DEFENSE_FUNDS.includes(fund) },
+];
+// How offensive a blend is, by its share in offense as a whole percent: a fifth of the way for each word.
+const SL_STANCES = ['Very defensive', 'Defensive', 'Balanced', 'Offensive', 'Very offensive'];
+// A blend's funds ([[fund, part]]) as its stance: { pct, its whole percent in offense, and word }.
+function slStanceOf(funds) {
+  const pct = Math.round(d3.sum(funds, ([fund, part]) => SL_SIDES[0].holds(fund) ? part : 0) / d3.sum(funds, ([, part]) => part) * 100);
+  return { pct, word: SL_STANCES[Math.min(Math.floor(pct / (100 / SL_STANCES.length)), SL_STANCES.length - 1)] };
+}
+// The sides of a stance in words, for the hover over now: "66% offense: funds that rise with stocks. 34% defense: …".
+const slStanceTitle = (stance) => SL_SIDES.map((side, k) => `${k ? 100 - stance.pct : stance.pct}% ${side.name.toLowerCase()}: ${side.tip.toLowerCase()}.`).join(' ');
 // The three days (each { when, note, funds }, funds null when not known) as the rank chart's data
-// (js/blend-bump-chart.js): a column a day, and for each fund its rank among the day's SL_MIX_SHOWN largest, its share
-// and, now, its move today. The day after's words open the blend's window, in amber when its funds differ from now's.
-function slMixBump(days, data) {
-  const shown = days.map(day => slMixShownFunds(day.funds || []));
-  const words = (list) => slMixFundsHtml(list, slFundName);
-  const nowCol = days.findIndex(day => day.when === 'Now'), afterCol = days.length - 1;
-  // Now's dots pulse while the prices are live or extended-hours prints; they are all that tells the price state (the
+// (js/blend-bump-chart.js): a column a day and one line through them, the blend's stance (slStanceOf). Now shows its
+// share in offense and its word; the day before and the day after their share, with their word only when it is not
+// now's, so a change of stance stands out. Every fund is in the blend's window. The day after's words open that
+// window, in amber when its stance differs from now's.
+function slMixBump(days) {
+  const stances = days.map(day => day.funds && day.funds.length ? slStanceOf(day.funds) : null);
+  const nowCol = days.findIndex(day => day.when === 'Now'), afterCol = days.length - 1, now = stances[nowCol];
+  const differs = (stance) => !now || stance.word !== now.word;
+  const words = (stance) => stance ? `${stance.word}, ${stance.pct}% offense` : 'not known';
+  // Now's dot pulses while the prices are live or extended-hours prints; it is all that tells the price state (the
   // user, 2026-12-05, of the badge that said it in words: "remove this tag", "only keep circle in the center pulsing to
-  // show latest price"). A hover over now's figures says it in words.
+  // show latest price"). A hover over now's figures says the sides, then the price state, in words.
   const state = priceState(window._dataFetchedAt, window._dataLive, window._liveExtended);
   const columns = days.map((day, col) => ({
-    id: 'c' + col, label: day.when, note: day.note || '', opener: col === afterCol, accent: col === afterCol && words(shown[col]) !== words(shown[nowCol]),
+    id: 'c' + col, label: day.when, note: day.note || '', opener: col === afterCol, accent: col === afterCol && !!stances[col] && differs(stances[col]),
     live: col === nowCol ? state.kind : null,
-    liveTitle: col === nowCol ? slPriceStateTitle(state) : '',
-    ariaLabel: `${day.when}${day.note ? ' ' + day.note : ''}: ${words(shown[col])}. Open the blend's window`,
+    liveTitle: col === nowCol ? (now ? slStanceTitle(now) + '\n' : '') + slPriceStateTitle(state) : '',
+    ariaLabel: `${day.when}${day.note ? ' ' + day.note : ''}: ${words(stances[col])}. Open the blend's window`,
   }));
-  const items = [...new Set(shown.flat().map(([fund]) => fund))].map(fund => ({
-    id: fund, name: slFundName(fund), color: FUND_COLORS[fund] || 'var(--text-muted)',
-    nodes: shown.flatMap((list, col) => {
-      const rank = list.findIndex(([held]) => held === fund);
-      if (rank < 0) return [];
-      const move = col === nowCol ? slFundDayChange(fund, data) : null;
-      return [{ col, rank, value: slWholePct(list[rank][1]), move: move ? { text: fmtDayChangePct(move), up: move.pct >= 0 } : null }];
-    }),
-  }));
-  return { columns, items };
+  const stance = {
+    id: 'stance', name: now ? now.word : '', color: 'var(--text-muted)',
+    nodes: stances.flatMap((st, col) => st ? [{ col, rank: 0, value: st.pct + '%', name: col !== nowCol && differs(st) ? st.word : null, move: null }] : []),
+  };
+  return { columns, items: [stance] };
 }
 // The one chart the bar draws into (the bar's markup is made again each minute prices move, its container with it).
 let _slMixBumpChart = null;
 // A day by its weekday: "Mon 7 Dec".
 const SL_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const slDayWords = (date) => `${SL_WEEKDAYS[new Date(Date.parse(date)).getUTCDay()]} ${_miniDayMonth(Date.parse(date))}`;
-// A blend's funds in a line, each in its colour: "47% SQQQ, 27% TQQQ, 13% cash"; with `name` slFundName, as plain words.
-const slMixFundsHtml = (funds, name = slFundHtml) => funds.filter(([, part]) => part >= 0.005).map(([fund, part]) => `${slWholePct(part)} ${name(fund)}`).join(', ');
-// The funds the bar shows of a blend: its SL_MIX_SHOWN largest, leaving out any under half a percent, which would read
-// "0%".
-const slMixShownFunds = (funds) => funds.filter(([, part]) => part >= 0.005).slice(0, SL_MIX_SHOWN);
 
 // --- The closes ahead: what the blend's strategies would do over the next market days ------------------------------
 // A calendar rule's next switch is known days before it (the late-week strategies go back to TQQQ at Monday's close),
@@ -2177,6 +2188,19 @@ function slShareNote(funds, wasOf, closeName, priorClose, left = []) {
     ? ` ${slFundName(moved[0])} ${Math.round(wasOf(moved[0]) * 100)}→${slWholePct(moved[1])}: after ${priorClose}, then after ${closeName}.`
     : ` No fund's share moved since ${priorClose}.`) + (left.length ? ` Faded rows: out of the blend since ${priorClose}.` : '');
 }
+// The blend's funds in its window under the two sides the bar splits it into (SL_SIDES, slMixBump): a line a side, its
+// share as the bar rounds it (the two make 100%; "61→66%" when it moved since the close before), what the side is on
+// hover, then its funds, each with its share and day change. A fund held after the close before and not now is faded.
+// A side with no funds now or then has no line.
+function slSidesHtml(funds, wasOf, data) {
+  const fundHtml = ([fund, part]) => `<span${part > 0 ? '' : ' class="sl-mix-gone"'}>${slShareHtml(part, wasOf(fund))} ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`;
+  const sidePct = (list, k) => { const { pct } = slStanceOf(list); return (k ? 100 - pct : pct) / 100; };
+  const was = wasOf(funds[0][0]) === null ? null : funds.map(([fund]) => [fund, wasOf(fund)]);
+  return SL_SIDES.map((side, k) => {
+    const held = funds.filter(([fund]) => side.holds(fund));
+    return held.length ? `<span class="sl-mix-side" title="${side.tip}">${side.name} ${slShareHtml(sidePct(funds, k), was ? sidePct(was, k) : null)}</span><span class="sl-mix-side-funds">${held.map(fundHtml).join('')}</span>` : '';
+  }).join('');
+}
 // A strategy's share in the card's table, with its share after the close before when that rounds to another whole
 // percent: "7→20%", "13→0%". `was` null: not known.
 const slShareCell = (part, was) => (was === null || slWholePct(was) === slWholePct(part) ? slWholePct(part) : `<span class="sl-mix-was">${Math.round(was * 100)}→</span>${slWholePct(part)}`);
@@ -2224,7 +2248,7 @@ function slMixCardHtml(inMix, funds, wasOf, count, when, data, left = [], shareW
   return `<p>What the best of the ${count} ${_escHtml(slBlendSet().noun)} hold after ${when.close}.</p>`
     + `<p class="sl-mix-card-rule"><b>Top ${BLEND_TOP} by return</b> over the last ${slAndList(years)} years, picked monthly, 1/${BLEND_WINDOWS.length} of the money per list; one that swings half as much gets twice as much.</p>`
     + `<p class="sl-mix-card-note">Returns to ${pickClose}; faded: not in that list's top ${BLEND_TOP}.${slShareNote(funds, wasOf, when.closeName, when.priorClose, left)}${slDayNote([...funds.map(([fund]) => [slFundName(fund), slFundDayChange(fund, data)]), ...inMix.map(r => [r.s.name, r.day])])}</p>`
-    + `<div class="sl-mix-card-funds">${funds.map(([fund, part]) => `<span${part > 0 ? '' : ' class="sl-mix-gone"'}>${slShareHtml(part, wasOf(fund))} ${slFundHtml(fund)}${slFundDayHtml(fund, data)}</span>`).join('')}</div>`
+    + `<div class="sl-mix-card-funds">${slSidesHtml(funds, wasOf, data)}</div>`
     + `<table class="sl-mix-card-table"><thead><tr><th class="num">Share</th><th>Strategy</th><th class="sl-mix-card-holds">Holds</th><th class="num sl-mix-card-cx" title="${_escHtml(complexityTip)}">Complexity</th>${years.map(y => `<th class="num">${y} yr</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 // The blend's window (the user, 4 December 2026: "can this just be modal, which will open when clicked and on hover just

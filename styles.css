@@ -954,6 +954,7 @@
   .bump-name { font-weight: 600; fill: var(--text-muted); }
   .bump-mid-value { font-family: 'JetBrains Mono', monospace; font-weight: 600; fill: var(--text); }
   .bump-mid-name { font-weight: 600; fill: var(--text-muted); }
+  .sl-mix-bump .bump-mid-name { fill: var(--text); }   /* the header's one row: now's stance word, as dark as its share */
   .bump-mid-move { font-family: 'JetBrains Mono', monospace; font-size: calc(9px * var(--ui-scale)); fill: var(--text-muted); }
   .bump-mid-move.positive { fill: color-mix(in srgb, var(--green-text) 70%, var(--bg)); }
   .bump-mid-move.negative { fill: color-mix(in srgb, var(--red-text) 70%, var(--bg)); }
@@ -1002,7 +1003,11 @@
   .sl-mix-card-note { color: var(--text-muted); }
   .sl-mix-card-rule { padding-left: 8px; border-left: 2px solid var(--accent); }   /* the ranking rule, the card's one line to read */
   .sl-mix-since { margin-left: 5px; font-size: calc(10px * var(--ui-scale)); color: var(--text-muted); white-space: nowrap; }
-  .sl-mix-card-funds { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 10px; font-size: calc(12.5px * var(--ui-scale)); }
+  /* The funds under the bar's two sides (js/strategy-library.js slSidesHtml): a line a side, its name and share in a
+     column of their own, its funds wrapping beside them. */
+  .sl-mix-card-funds { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; gap: 3px 12px; margin: 8px 0 10px; font-size: calc(12.5px * var(--ui-scale)); }
+  .sl-mix-side { font-weight: 600; color: var(--text-muted); cursor: help; }
+  .sl-mix-side-funds { display: flex; flex-wrap: wrap; gap: 2px 14px; }
   .sl-mix-card-funds b { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
   .sl-mix-card-table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
   .sl-mix-card-table th {

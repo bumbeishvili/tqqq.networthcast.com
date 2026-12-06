@@ -30,9 +30,12 @@
 //            label; opener: the label opens the blend's window, with ariaLabel; accent: the label in amber; live: the
 //            price state of a middle column's figures, 'live' or 'extended' to pulse, else still; liveTitle: that state
 //            in words, their hover)
-//   items:   [{ id, name, color, nodes: [{ col, rank, value, move }] }]   (value: "47%"; move: { text, up } or null)
-// A fund's name goes in its figures in the middle column only (the user, 2026-12-05: "Let's display fund names in the
-// center only"); a fund with no figures there has it beside its dots instead, or nothing would name it.
+//   items:   [{ id, name, color, nodes: [{ col, rank, value, name, move }] }]   (value: "47%"; name: a first or last
+//            day's own name, beside its dot; move: { text, up } or null)
+// An item's name goes in its figures in the middle column only (the user, 2026-12-05: "Let's display fund names in the
+// center only"); an item with no figures there has it beside its dots instead, or nothing would name it. A first or
+// last day's own name stands beside its dot whatever the middle has (the header's blend: "Balanced" where now is
+// "Offensive").
 //
 // d3 loads deferred (index.html), so nothing here touches it before the first instance is made.
 class BlendBumpChart {
@@ -112,13 +115,14 @@ class BlendBumpChart {
     const { labels, data } = this.getState();
     const last = data.columns.length - 1;
     const sides = data.items.flatMap(item => {
-      const named = !item.nodes.some(n => n.col > 0 && n.col < last);
-      return item.nodes.filter(n => n.col === 0 || n.col === last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n, named, side: n.col === 0 ? 'start' : 'end' }));
+      const unnamed = !item.nodes.some(n => n.col > 0 && n.col < last);
+      return item.nodes.filter(n => n.col === 0 || n.col === last).map(n => ({ id: `${item.id}-${n.col}`, item, node: n,
+        name: n.name != null ? n.name : unnamed ? item.name : '', side: n.col === 0 ? 'start' : 'end' }));
     });
     const texts = labels._add('text.bump-side', sides).attr('text-anchor', d => d.side === 'start' ? 'end' : 'start').attr('dy', '0.35em');
     // Children with no data given take their parent's own (_add): one of each per label.
-    texts._add('tspan.bump-value').text(d => d.node.value + (d.named ? ' ' : ''));
-    texts._add('tspan.bump-name').text(d => d.named ? d.item.name : '');
+    texts._add('tspan.bump-value').text(d => d.node.value + (d.name ? ' ' : ''));
+    texts._add('tspan.bump-name').text(d => d.name);
     const widest = (side) => d3.max(texts.filter(d => d.side === side).nodes(), t => t.getComputedTextLength()) || 0;
     // Half a rank's figures' height: a rank's centre stands that far in from the drawing's top and bottom edges.
     const tall = d3.max(texts.nodes(), t => t.getBBox().height) || 0;
@@ -169,7 +173,10 @@ class BlendBumpChart {
     // A day's width: its wider line (the label and the note are measured apart: before they are placed they run on),
     // shown again first, as a draw that left them out hid them and hidden text measures nothing.
     texts.attr('display', null);
-    this.setState({ colTexts: texts, colWidths: texts.nodes().map(t => d3.max([...t.querySelectorAll('tspan')], line => line.getComputedTextLength())) });
+    // Their height as placed: the label's line (measured alone: after a draw the note stands under it), and the note's
+    // line under it.
+    const colTall = (d3.max(texts.nodes(), t => t.querySelector('tspan.bump-col-label').getBBox().height) || 0) + (data.columns.some(d => d.note) ? this.getState().noteGap : 0);
+    this.setState({ colTexts: texts, colTall, colWidths: texts.nodes().map(t => d3.max([...t.querySelectorAll('tspan')], line => line.getComputedTextLength())) });
   }
 
   // The columns' places. Side layout when the days' words fit beside the figures within the room: the columns as far
@@ -197,8 +204,11 @@ class BlendBumpChart {
     }
     const xLast = side ? x0 + gap * (n - 1) : width - rightEdge - 2;
     const columnX = d3.scalePoint().domain(d3.range(n)).range([x0, xLast]);
-    const top = s.padY + s.halfRow;
-    const height = top + ranks * s.rowGap + s.halfRow + s.padY;
+    // Side layout: the days' words stand centred on the ranks, a note under each; over a rank or two they are the taller,
+    // and the drawing grows to hold them, the ranks centred in it (the header's blend has a single one).
+    const rowsTall = 2 * (s.padY + s.halfRow) + ranks * s.rowGap;
+    const height = side ? Math.max(rowsTall, s.colTall + 2 * s.padY) : rowsTall;
+    const top = (height - ranks * s.rowGap) / 2;
     this.setState({ layout: side ? 'side' : 'top', columnX, needWidth, top, ranks, svgHeight: height });
     s.svg.attr('width', width).attr('height', height).attr('viewBox', `0 0 ${width} ${height}`);
     this.setState({ drawnWidth: width });
