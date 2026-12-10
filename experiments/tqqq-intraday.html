@@ -595,6 +595,7 @@ const HOVER_END_OFFSETS = d3.sort(d3.range(-2 * HOVER_END_HEIGHT, 2 * HOVER_END_
 const RANGE_BADGE_H = 16;                // px a range badge's pill stands, and the gap between stacked ones
 const HOVER_END_CLEARANCE = 20;          // px the end label keeps from the mean / median names
 const SESSION_NAME_INSET = 5;            // px a session's name keeps from its band's left edge and the plot's foot
+const SESSION_NAME_FOOT = SESSION_NAME_INSET + 12;   // px the names take at the plot's foot: the inset and their 10 px type
 const SESSION_NAME_CHAR = 6.2;           // px a character of it is wide at the most: the mono face's 0.6 em at 10 px, and a little over
 // The colour key under the time axis, with the 23 hours: the old days (before 23-hour trading) and the 23-hour days.
 const HOURS_KEY = [{ id: 'old', text: 'before 23-hour trading' }, { id: 'full', text: '23-hour days' }];
@@ -1204,7 +1205,12 @@ class IntradayOverlayChart extends ChartBase {
 
   drawScales() {
     const { data, chartWidth, chartHeight, yScaleType, symlogLinearPct, regularOnly } = this.getState();
-    const allPct = data.flatMap(d => d.points.map(p => p.pct));
+    // Every line on the plot: the days drawn and today's, which is drawn while it is pending too (before its first
+    // regular bar it is none of the filter's days), up to the print that ends it. Without today's, a quiet selection
+    // left its line under the plot (the user, 2026-12-10: three similar days from -6% to +8%, SOXL at -8.6% overnight).
+    const live = this.liveDay(), print = live ? this.livePrint(live) : null;
+    const plotted = live && !data.includes(live) ? data.concat(live) : data;
+    const allPct = plotted.flatMap(d => d.points.map(p => p.pct)).concat(print ? [print.pct] : []);
     const x = d3.scaleLinear().domain(regularOnly ? [SESSION_OPEN_MIN, SESSION_CLOSE_MIN] : [WINDOW_OPEN_MIN, WINDOW_CLOSE_MIN]).range([0, chartWidth]);
     // Log: a fixed, symmetric extent from all days, so filtering never
     // rescales. Linear: the extent of the days on screen, since on a linear
@@ -1380,17 +1386,19 @@ class IntradayOverlayChart extends ChartBase {
   // lines when both bands are taken. `points` is the drawn line the dot ends;
   // the mean and median count everywhere.
   placeLabel(label, cx, cy, nearRightEdge, points) {
-    const { x, y, aggregates } = this.getState();
+    const { x, y, aggregates, chartHeight, regularOnly } = this.getState();
     const labelW = label.node().getComputedTextLength(), lx = cx + (nearRightEdge ? -10 : 10);
     const x0 = nearRightEdge ? lx - labelW : lx, x1 = x0 + labelW;
     const ys = [];
     for (const p of points) { const px = x(p.minute); if (px >= x0 - 8 && px <= x1 + 8) ys.push(y(p.pct)); }
     for (const a of aggregates || []) { const px = x(a.minute); if (a.n > 0 && px >= x0 - 8 && px <= x1 + 8) { ys.push(y(a.mean)); ys.push(y(a.median)); } }
-    const clear = (top, bottom) => !ys.some(v => v >= top - 7 && v <= bottom + 7);   // 7px: the glow's half width and a margin
+    // With the 23 hours the plot's foot holds the sessions' names (drawSessions): the label stays above them.
+    const floor = chartHeight - (regularOnly ? 0 : SESSION_NAME_FOOT);
+    const clear = (top, bottom) => bottom <= floor && !ys.some(v => v >= top - 7 && v <= bottom + 7);   // 7px: the glow's half width and a margin
     let ly = cy + 18;                                   // the band cy+8 .. cy+24
     if (!clear(cy + 8, cy + 24)) {
       if (clear(cy - 24, cy - 8)) ly = cy - 10;
-      else { const lo = Math.max(...ys), hi = Math.min(...ys); ly = lo - cy <= cy - hi ? lo + 22 : hi - 14; }
+      else { const lo = Math.max(...ys), hi = Math.min(...ys); ly = lo - cy <= cy - hi && lo + 22 + PLACED_LABEL_DROP <= floor ? lo + 22 : hi - 14; }
     }
     label.attr('x', lx).attr('y', ly);
     return { left: x0, right: x1, top: ly - PLACED_LABEL_RISE, bottom: ly + PLACED_LABEL_DROP };
