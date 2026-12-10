@@ -2670,7 +2670,11 @@ const conditionIsReading = cond => cond.what in TREND_RULE_MEASURES;
 const newCondition = (what, side = 'more') => (what in TREND_RULE_MEASURES
   ? { what, days: TREND_RULE_MEASURES[what].days, side, value: TREND_RULE_MEASURES[what].value }
   : { what, measure: DAY_MEASURE_DEFAULT.id, side, value: 0 });
-const CONDITION_DEFAULT = 'back1';       // "+ and" starts at the trading day before's close change
+const CONDITION_DEFAULT = 'back1';       // the earlier day "+ and" starts at once a line reads every one
+// The earlier day a condition added with "+ and" starts at: the first in the dropdown's order that the line does not
+// read yet (the user, 2026-12-10: "make sure unused option is chosen as default": a line reading the trading day
+// before and 2 to 4 trading days before adds 5 trading days before, not the trading day before again).
+const nextConditionWhat = line => Object.keys(DAY_RULE_WHEN).find(what => !line.conditions.some(cond => cond.what === what)) || CONDITION_DEFAULT;
 const validCondition = cond => !!cond && cond.side in TREND_RULE_SIDES && Number.isFinite(cond.value)
   && (conditionIsReading(cond) ? validRuleDays(cond.what, cond.days) : cond.what in DAY_RULE_WHEN && cond.measure in DAY_MEASURE_BY_ID);
 const CONDITION_GROUPS = [
@@ -2808,7 +2812,7 @@ function setupFilterLines(allDays, onChange) {
       lines.select(`.line-${end}`).call(select => select.selectAll('option').data(MONTH_DATES).join('option').attr('value', date => date).text(ordinal))
         .property('value', line => line[end]).on('change', function () { lineOf(this)[end] = +this.value; changed(); });
     }
-    lines.select('.line-add').on('click', function () { const line = lineOf(this); line.conditions = line.conditions.concat(newCondition(CONDITION_DEFAULT)); changed(); });
+    lines.select('.line-add').on('click', function () { const line = lineOf(this); line.conditions = line.conditions.concat(newCondition(nextConditionWhat(line))); changed(); });
     lines.classed('is-off', line => !!line.off && lineNarrows(line));   // greyed only while its eye shows
     lines.select('.line-eye').property('hidden', line => !lineNarrows(line)).call(showEye, 'line')
       .on('click', function () { const line = lineOf(this); line.off = !line.off; changed(); });
