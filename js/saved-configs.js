@@ -5122,6 +5122,22 @@ function buildCustomSignalMetricsHtml(signals, asOfDate) {
   return html;
 }
 
+// The CAGR and the max drawdown beside them, per complexity (the user, 2026-12-10, of the library's two sorts: "I want
+// to understand how much win /drawdowns per complexity", asked to see them in a strategy's details): the catalog's
+// division (perComplexity in js/strategy-library.js) at the settings as they stand, over the chart's period like the
+// figures beside them. Nothing for a strategy with no setting in use.
+function perComplexityStatsHtml(cfg, m) {
+  const c = customComplexity(getCustomSchema(cfg), cfg);
+  if (!(c.points > 0)) return '';
+  const { top, points } = slComplexityScale();
+  const pct = Math.round(c.points / points * 100);
+  const whole = v => Number.isFinite(v) ? Math.round(v).toLocaleString('en-US') : '—';
+  const scale = `Complexity ${pct}%: its settings against the most complex library strategy, ${_escHtml(top.name)} (100%).&#10;Over the chart's period. The library's sort uses 2010 to today.`;
+  const stat = (label, tip, value, sub) => `<div class="custom-stat"><span>${label} <span class="info-icon" tabindex="0" data-tip="${tip}&#10;${scale}">ⓘ</span></span><b>${value}</b>${sub ? `<div class="custom-stat-range">${sub}</div>` : ''}</div>`;
+  return stat('CAGR per complexity', 'CAGR divided by complexity.', whole(perComplexity(m.cagr, c.points)), `complexity ${pct}%`)
+    + stat('Drawdown per complexity', 'Max drawdown divided by complexity.', whole(perComplexity(Math.abs(m.maxDD), c.points)), '');
+}
+
 function renderCustomPanelBody(cfgId) {
   const body = document.getElementById('strategy-panel-body');
   if (!body) return;
@@ -5167,6 +5183,7 @@ function renderCustomPanelBody(cfgId) {
         ${Number.isFinite(m.cagrYear) ? `<div class="custom-stat"><span>${dataYear()} so far</span><b class="${m.cagrYear >= 0 ? 'positive' : 'negative'}">${fmtWholePct(m.cagrYear)}</b></div>` : ''}
         <div class="custom-stat"><span>Max DD</span><b class="negative">${ddStr}</b>${ddRangeHtml}${m.ddYear ? `<div class="custom-stat-range">${dataYear()} so far: ${fmtCardDD(m.ddYear.pct)}</div>` : ''}</div>
         <div class="custom-stat"><span>End</span><b>${(typeof fmtFull === 'function') ? fmtFull(m.end || 0) : Math.round(m.end || 0)}</b></div>
+        ${perComplexityStatsHtml(cfg, m)}
       </div>`;
   }
 

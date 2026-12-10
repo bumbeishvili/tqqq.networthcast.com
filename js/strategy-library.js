@@ -1519,9 +1519,12 @@ function slComplexityPct(s) {
 // complexity", "so we can sort based on it", then of one sort for both: "should be two option, no?"): the figure
 // divided by the entry's complexity as a share of the most complex one's (its Complexity figure over 100). Example:
 // 150% a year at a complexity of 25% makes 600; a 40% drawdown there makes 160. null with no complexity.
+// perComplexity is the division alone, at a complexity's points: a code strategy's details use it too
+// (perComplexityStatsHtml in js/saved-configs.js).
+const perComplexity = (figure, points) => figure / (points / slComplexityScale().points);
 function slPerComplexity(s, figure) {
   const c = slComplexity(s);
-  return c && c.points > 0 && Number.isFinite(figure) ? figure / (c.points / slComplexityScale().points) : null;
+  return c && c.points > 0 && Number.isFinite(figure) ? perComplexity(figure, c.points) : null;
 }
 const SL_PER_COMPLEXITY = [
   { field: 'cagr', label: 'CAGR per complexity, 2010–today' },
