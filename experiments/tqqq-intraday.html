@@ -207,7 +207,11 @@
   .daily-hover-band{fill:var(--accent);fill-opacity:.16}
   .daily-hover-label{font-family:var(--mono);font-size:10.5px;font-weight:600;text-anchor:middle;fill:var(--text)}
   .daily-hover-label .up{fill:var(--green)} .daily-hover-label .down{fill:var(--red)}
+  .daily-hover-label .dim{font-weight:400;fill:var(--muted)}
   .daily-overlay{fill:none;pointer-events:all}
+  /* A dragged span: the minute chart's shading and dashed edges, its chord on the price line. */
+  .daily-measure{pointer-events:none}
+  .range-chord.price{stroke:var(--accent)} .range-end.price{fill:var(--accent)}
   .daily-overlay.panning{cursor:grabbing}
   /* A finger moved sideways over the bars reads the days; up and down it still scrolls the page. On the svg:
      Chromium takes a finger's drag away from a shape inside one whatever touch-action the shape has. */
@@ -1927,6 +1931,7 @@ function buildDailyBars(allDays, view, shownDays, extended, measure) {
 const DAILY_PCT_TICKS = 4;               // about this many % ticks
 const DAILY_PRICE_TICKS = 4;             // and about this many $ ticks, at the plot's right
 const fmtDailyPrice = d3.format('$,~f'); // a $ tick: "$60", "$1,250", "$12.5"
+const fmtMeasurePrice = d3.format('$,.2f');   // a dragged span's two prices: "$31.20"
 // The % scale is fixed, so a bar's height means the same whatever the period
 // and through a zoom (the user, 2026-11-23: "let's keep 30% above and 20%
 // bellow fixed scale and allow bars to go above it, even if it goes outside of
@@ -1983,6 +1988,7 @@ class DailyChangeChart extends ChartBase {
       onPanEnd: null,           // (): the slide is over
       pointerX: null,           // px along the plot the pointer rests at; null off the plot
       pan: null,                // a slide under way: where it started and the owner's slide
+      measured: null,           // a dragged span: { a, b } the bars at its ends, held while the button is down
       chartWidth: null,
       chartHeight: null,
       firstRender: true,
@@ -2008,6 +2014,7 @@ class DailyChangeChart extends ChartBase {
     this.drawBars();
     this.drawMatches();
     this.drawHover();
+    this.drawMeasure();
   }
 
   drawScales() {
@@ -2150,23 +2157,74 @@ class DailyChangeChart extends ChartBase {
   // The day under the pointer: a band down its slot as drawn, and its date and
   // change over the plot, kept inside the plot's width. A render under a
   // resting pointer (a zoom step, a slide, a data refresh) reads the day now
-  // under it.
+  // under it. A dragged span hides it: the span's label takes the row.
   drawHover() {
-    const { chart, data, view, chartWidth, chartHeight, slot, span, center, pointerX, pan } = this.getState();
-    const marks = chart._add('g.daily-hover').style('display', pointerX === null ? 'none' : null);
+    const { chart, chartWidth, chartHeight, span, center, pointerX, pan } = this.getState();
+    const hidden = pointerX === null || this.spanShown();
+    const marks = chart._add('g.daily-hover').style('display', hidden ? 'none' : null);
     const band = marks._add('rect.daily-hover-band').attr('y', 0).attr('height', chartHeight);
     const label = marks._add('text.daily-hover-label').attr('y', -DAILY_LABEL_ROW);
     chart._add('rect.daily-overlay').attr('width', chartWidth).attr('height', chartHeight)
       .classed('panning', pan !== null);   // _add sets the class anew on every render
-    if (pointerX === null) return;
-    // The day whose slot holds the pointer; the bars' places run on without a gap.
-    const day = data[Math.max(0, Math.min(data.length - 1, Math.floor(view.first + pointerX / slot) - data[0].at))];
+    if (hidden) return;
+    const day = this.barAt(pointerX);
     const [dayFrom, dayTo] = span(day.at), pad = Math.max(0, DAILY_HOVER_BAND_MIN - (dayTo - dayFrom)) / 2;
     const from = Math.max(0, dayFrom - pad), to = Math.min(chartWidth, dayTo + pad);   // a day at the window's edge may be cut
     band.attr('x', from).attr('width', to - from);
     label.html(`${fmtDayDate(day.date)}${day.note ? ` ${day.note}` : ''} <tspan class="${day.tone}">${day.text}</tspan>`);   // the note: "so far", "pre-market"
     const half = label.node().getComputedTextLength() / 2;
     label.attr('x', Math.max(half, Math.min(chartWidth - half, center(day.at))));
+  }
+
+  // The bar whose slot holds a place along the plot, the first or the last
+  // past its ends; the bars' places run on without a gap.
+  barAt(x) {
+    const { data, view, slot } = this.getState();
+    return data[Math.max(0, Math.min(data.length - 1, Math.floor(view.first + x / slot) - data[0].at))];
+  }
+
+  // The dragged span, while it reaches from one day to another.
+  spanShown() {
+    const { measured } = this.getState();
+    return measured && measured.a.at !== measured.b.at ? measured : null;
+  }
+
+  // A dragged span, as on the minute chart (the user, 2026-12-10: "can you
+  // also make sure we can drag to see the change on this chart too? Keep cmd
+  // drag for panning"): press on the plot and drag, and the span between the
+  // two days is shaded, a chord joins the price line at their two prices
+  // (the close, the price so far on a day still open, the print's for a
+  // pre-market or after-hours bar) and the label over the plot names the two
+  // days, the two prices and the move between them. It clears on release;
+  // Shift at release keeps it until Escape or the next press. A kept span
+  // outlives a zoom, a slide and a refresh: its ends are days (`at` counts
+  // the file's days), and a refresh's newer price for a day on the plot is
+  // taken up.
+  drawMeasure() {
+    const { chart, data, chartWidth, chartHeight, center, price, clip } = this.getState();
+    const shown = this.spanShown();
+    const marks = chart._add('g.daily-measure').style('display', shown ? null : 'none');
+    const plot = marks._add('g.daily-measure-plot').attr('clip-path', clip);
+    const label = marks._add('text.daily-hover-label').attr('y', -DAILY_LABEL_ROW);
+    if (!shown) return;
+    const fresh = end => data.find(bar => bar.id === end.id) || end;
+    const [lo, hi] = d3.sort([fresh(shown.a), fresh(shown.b)], end => end.at);
+    const xA = center(lo.at), xB = center(hi.at);
+    plot._add('rect.range-span').attr('x', xA).attr('y', 0).attr('width', xB - xA).attr('height', chartHeight);
+    plot._add('line.range-edge', [xA, xB]).attr('x1', d => d).attr('x2', d => d).attr('y1', 0).attr('y2', chartHeight);
+    plot._add('line.range-chord').classed('price', true)
+      .attr('x1', xA).attr('y1', price(lo.price)).attr('x2', xB).attr('y2', price(hi.price));
+    plot._add('circle.range-end', [lo, hi]).classed('price', true)
+      .attr('cx', end => center(end.at)).attr('cy', end => price(end.price)).attr('r', 3);
+    const move = (hi.price / lo.price - 1) * 100, tone = toneOf(move);
+    const sameYear = lo.date.getFullYear() === hi.date.getFullYear();
+    const name = end => `${(sameYear ? fmtDailyMonthDay : fmtDailyEnd)(end.date)}${end.note ? ` ${end.note}` : ''}`;
+    const days = `${name(lo)} → ${name(hi)}`, moveText = `<tspan class="${tone}">${fmtPct(tone === 'flat' ? 0 : move)}</tspan>`;
+    // The prices drop out where the whole line would not fit over the plot.
+    label.html(`${days} <tspan class="dim">${fmtMeasurePrice(lo.price)} → ${fmtMeasurePrice(hi.price)}</tspan> ${moveText}`);
+    if (label.node().getComputedTextLength() > chartWidth) label.html(`${days} ${moveText}`);
+    const half = label.node().getComputedTextLength() / 2;
+    label.attr('x', Math.max(half, Math.min(chartWidth - half, (xA + xB) / 2)));
   }
 
   // The pointer's place along the plot, or null once it has left: the hovered day's marks follow it.
@@ -2189,10 +2247,11 @@ class DailyChangeChart extends ChartBase {
   // time (the user, same day: "it's jumpy, can you fix jumpiness when zooming
   // in"). Within rightAnchorPx of the plot's right edge the zoom's pivot is
   // that edge: the period's last day stays put. A plain wheel scrolls the
-  // page and a plain drag does nothing; passive: false so the wheel moves
-  // neither the page nor the browser's own zoom.
+  // page and a plain drag measures a span (drawMeasure); passive: false so
+  // the wheel moves neither the page nor the browser's own zoom. A finger's
+  // drag scrolls the page, as before.
   drawGestures() {
-    const { chart, chartWidth, onZoom, onPanStart, onPanEnd } = this.getState();
+    const { chart, chartWidth, onZoom, onPanStart, onPanEnd, id } = this.getState();
     const overlay = chart.select('rect.daily-overlay');
     overlay
       .on('pointerdown.hover pointermove.hover', event => this.pointTo(d3.pointer(event)[0]))   // pointerdown: a finger's tap moves nothing before it lands
@@ -2219,7 +2278,36 @@ class DailyChangeChart extends ChartBase {
         this.setState({ pan: null });
         overlay.classed('panning', false);
         onPanEnd();
+      })
+      .on('pointerdown.measure', (event) => {
+        if (event.button !== 0 || modKeyHeld(event) || event.pointerType === 'touch') return;
+        const bar = this.barAt(d3.pointer(event)[0]);
+        this.measure({ a: bar, b: bar, held: true });
+        overlay.node().setPointerCapture(event.pointerId);   // the drag goes on outside the plot
+        event.preventDefault();   // no text selection while dragging
+      })
+      .on('pointermove.measure', (event) => {
+        const { measured } = this.getState();
+        if (!measured || !measured.held) return;
+        const b = this.barAt(d3.pointer(event)[0]);
+        if (b.at !== measured.b.at) this.measure({ ...measured, b });
+      })
+      .on('pointerup.measure pointercancel.measure', (event) => {
+        const { measured } = this.getState();
+        if (!measured || !measured.held) return;
+        this.measure(event.type === 'pointerup' && event.shiftKey && this.spanShown() ? { ...measured, held: false } : null);
       });
+    // A press anywhere else, or Escape, lets a kept span go; the plot's own
+    // press has set a new one, held, by the time the window hears of it.
+    d3.select(window)
+      .on(`pointerdown.measure-${id}`, () => { const { measured } = this.getState(); if (measured && !measured.held) this.measure(null); })
+      .on(`keydown.measure-${id}`, (event) => { const { measured } = this.getState(); if (event.key === 'Escape' && measured && !measured.held) this.measure(null); });
+  }
+
+  measure(measured) {
+    this.setState({ measured });
+    this.drawMeasure();
+    this.drawHover();
   }
 }
 
