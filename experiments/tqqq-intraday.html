@@ -207,10 +207,10 @@
   .daily-hover-band{fill:var(--accent);fill-opacity:.16}
   .daily-hover-label{font-family:var(--mono);font-size:10.5px;font-weight:600;text-anchor:middle;fill:var(--text)}
   .daily-hover-label .up{fill:var(--green)} .daily-hover-label .down{fill:var(--red)}
-  .daily-hover-label .dim{font-weight:400;fill:var(--muted)}
   .daily-overlay{fill:none;pointer-events:all}
   /* A dragged span: the minute chart's shading and dashed edges, its chord on the price line. */
   .daily-measure{pointer-events:none}
+  .daily-measure text{font-family:var(--mono);font-size:10.5px;font-weight:600}
   .range-chord.price{stroke:var(--accent)} .range-end.price{fill:var(--accent)}
   .daily-overlay.panning{cursor:grabbing}
   /* A finger moved sideways over the bars reads the days; up and down it still scrolls the page. On the svg:
@@ -1931,7 +1931,6 @@ function buildDailyBars(allDays, view, shownDays, extended, measure) {
 const DAILY_PCT_TICKS = 4;               // about this many % ticks
 const DAILY_PRICE_TICKS = 4;             // and about this many $ ticks, at the plot's right
 const fmtDailyPrice = d3.format('$,~f'); // a $ tick: "$60", "$1,250", "$12.5"
-const fmtMeasurePrice = d3.format('$,.2f');   // a dragged span's two prices: "$31.20"
 // The % scale is fixed, so a bar's height means the same whatever the period
 // and through a zoom (the user, 2026-11-23: "let's keep 30% above and 20%
 // bellow fixed scale and allow bars to go above it, even if it goes outside of
@@ -2194,8 +2193,9 @@ class DailyChangeChart extends ChartBase {
   // drag for panning"): press on the plot and drag, and the span between the
   // two days is shaded, a chord joins the price line at their two prices
   // (the close, the price so far on a day still open, the print's for a
-  // pre-market or after-hours bar) and the label over the plot names the two
-  // days, the two prices and the move between them. It clears on release;
+  // pre-market or after-hours bar) and a badge in the span's middle names the
+  // move between them, the % alone (the user, same day: "Just show percent
+  // please", "and in the center"). It clears on release;
   // Shift at release keeps it until Escape or the next press. A kept span
   // outlives a zoom, a slide and a refresh: its ends are days (`at` counts
   // the file's days), and a refresh's newer price for a day on the plot is
@@ -2205,7 +2205,7 @@ class DailyChangeChart extends ChartBase {
     const shown = this.spanShown();
     const marks = chart._add('g.daily-measure').style('display', shown ? null : 'none');
     const plot = marks._add('g.daily-measure-plot').attr('clip-path', clip);
-    const label = marks._add('text.daily-hover-label').attr('y', -DAILY_LABEL_ROW);
+    const badge = marks._add('g.range-badge');
     if (!shown) return;
     const fresh = end => data.find(bar => bar.id === end.id) || end;
     const [lo, hi] = d3.sort([fresh(shown.a), fresh(shown.b)], end => end.at);
@@ -2217,14 +2217,12 @@ class DailyChangeChart extends ChartBase {
     plot._add('circle.range-end', [lo, hi]).classed('price', true)
       .attr('cx', end => center(end.at)).attr('cy', end => price(end.price)).attr('r', 3);
     const move = (hi.price / lo.price - 1) * 100, tone = toneOf(move);
-    const sameYear = lo.date.getFullYear() === hi.date.getFullYear();
-    const name = end => `${(sameYear ? fmtDailyMonthDay : fmtDailyEnd)(end.date)}${end.note ? ` ${end.note}` : ''}`;
-    const days = `${name(lo)} → ${name(hi)}`, moveText = `<tspan class="${tone}">${fmtPct(tone === 'flat' ? 0 : move)}</tspan>`;
-    // The prices drop out where the whole line would not fit over the plot.
-    label.html(`${days} <tspan class="dim">${fmtMeasurePrice(lo.price)} → ${fmtMeasurePrice(hi.price)}</tspan> ${moveText}`);
-    if (label.node().getComputedTextLength() > chartWidth) label.html(`${days} ${moveText}`);
-    const half = label.node().getComputedTextLength() / 2;
-    label.attr('x', Math.max(half, Math.min(chartWidth - half, (xA + xB) / 2)));
+    badge.classed(tone, true);
+    const text = badge._add('text.range-badge-text').html(`<tspan class="move">${fmtPct(tone === 'flat' ? 0 : move)}</tspan>`);
+    const width = text.node().getComputedTextLength() + 12;
+    badge._add('rect.range-badge-bg').attr('x', -width / 2).attr('y', -RANGE_BADGE_H / 2).attr('width', width).attr('height', RANGE_BADGE_H)
+      .lower();   // under the text
+    badge.attr('transform', `translate(${Math.max(width / 2, Math.min(chartWidth - width / 2, (xA + xB) / 2))},${chartHeight / 2})`);
   }
 
   // The pointer's place along the plot, or null once it has left: the hovered day's marks follow it.
