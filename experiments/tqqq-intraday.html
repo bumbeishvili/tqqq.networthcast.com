@@ -17,6 +17,7 @@
     --accent:#8676ff; --orange:#e8890b; --violet:#c64eff;
     --mean:#0a9fbe;   /* teal: clearly apart from today's purple and the orange median */
     --hover:#c2185b;  /* Orion pink, darkened for text: the hovered day, again apart from today */
+    --old:#a8a29a;    /* stone grey: with the 23 hours, the days from before them, apart from the night-blue 23-hour days */
     --green:#067d21; --red:#c81e1f;
     --shadow:0 3px 2px rgba(108,73,172,.02), 0 7px 5px rgba(108,73,172,.03), 0 13px 10px rgba(108,73,172,.04), 0 22px 18px rgba(108,73,172,.04), 0 42px 33px rgba(108,73,172,.05);
     --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -239,7 +240,16 @@
   .grid line{stroke:var(--border);stroke-dasharray:2 3}
   .zero{stroke:var(--faint);stroke-width:1}
   .day-path{fill:none;stroke:var(--text);stroke-width:1;opacity:.05}
+  .day-path.old{stroke:var(--old)}   /* with the 23 hours, a day from before them */
   .day-path.hover{opacity:1;stroke:var(--hover);stroke-width:1.5}
+  /* With the 23 hours: the extended sessions shaded, named at the plot's foot; the colour key under the axis. */
+  .session-band{fill:var(--border);fill-opacity:.35}
+  .session-name{font-family:var(--mono);font-size:10px;fill:var(--faint);pointer-events:none}
+  .hours-key{pointer-events:none}
+  .hours-key-line{stroke-width:2}
+  .hours-key-line.old{stroke:var(--old)} .hours-key-line.full{stroke:var(--text)}
+  .hours-key-text{font-family:var(--sans);font-size:11px;fill:var(--muted)}
+  .embed .hours-key{display:none}   /* the widget's frame has no row under its axis */
   .day-path.reference{opacity:1;stroke:var(--violet);stroke-width:2}
   /* Today's path: on top of every other layer, glowing, with a live pulse at
      its last bar while the session is open. Outside the session the same
@@ -247,6 +257,7 @@
   .today,.extended{pointer-events:none}
   .today-glow{fill:none;stroke:var(--violet);stroke-width:9;stroke-linejoin:round;stroke-linecap:round;opacity:.14}
   .today-path{fill:none;stroke:var(--violet);stroke-width:2.25;stroke-linejoin:round;stroke-linecap:round}
+  .today-reach{fill:none;stroke:var(--violet);stroke-width:1.5;stroke-dasharray:3 3}   /* from the last bar to a newer print */
   .pulse-dot{fill:var(--violet);stroke:var(--panel);stroke-width:2}
   .pulse-ring{fill:none;stroke:var(--violet);stroke-width:2;transform-box:fill-box;transform-origin:center;animation:live-pulse 1.8s ease-out infinite}
   .pulse-ring.second{animation-delay:.9s}
@@ -368,7 +379,14 @@ The eye hides a line or a condition without taking it out.">ⓘ</span>
     </div>
     <div class="views" id="views">
       <div class="view overlay" data-view="overlay">
-        <div class="view-head"><span class="view-title"><button type="button" class="view-grip" aria-label="Move this chart">⠿</button><span class="metric-name">Change vs prev close by minute</span></span></div>
+        <div class="view-head">
+          <span class="view-title"><button type="button" class="view-grip" aria-label="Move this chart">⠿</button><span class="metric-name">Change vs prev close by minute</span></span>
+          <label class="switch" id="regular-switch" title="Off: the 23 hours, from the overnight session the evening before to the end of after hours. On: the regular session only.">
+            <input type="checkbox" id="toggle-regular">
+            <span class="track"></span>
+            <span class="switch-label">Regular hours only</span>
+          </label>
+        </div>
         <div id="chart">
           <div class="no-data" id="no-data" hidden></div>
           <button type="button" class="scale-toggle" id="scale-toggle" aria-pressed="true" title="Switch the vertical axis between a symmetric log scale and a linear one">log</button>
@@ -433,7 +451,11 @@ const historyUrl = fund => `${DATA_ROOT}data/intraday/${fund.toLowerCase()}-5m.t
 // instead, in the same layout, at most a minute old, polled every minute.
 const QUOTES_PROXY = 'https://tqqq-quotes.infoicy.workers.dev';
 // Without the proxy only TQQQ has a today file (scripts/update_intraday_today.py writes that one); another fund then draws no live session.
-const todayUrl = fund => QUOTES_PROXY ? `${QUOTES_PROXY}/bars/${fund}?range=1d&interval=1m&format=tsv` : `${DATA_ROOT}data/intraday/${fund.toLowerCase()}-today-1m.tsv`;
+// With the 23 hours the proxy is asked for the day's whole window (hours=all: from 21:00 the evening before, each
+// row with its Session); the committed today file has the regular session only.
+const todayUrl = fund => QUOTES_PROXY ? `${QUOTES_PROXY}/bars/${fund}?range=1d&interval=1m&format=tsv${regularOnly ? '' : '&hours=all'}` : `${DATA_ROOT}data/intraday/${fund.toLowerCase()}-today-1m.tsv`;
+// A fund's extended hours, the 23 hours' other file (scripts/update_intraday.py): read only for the 23 hours.
+const extendedUrl = fund => `${DATA_ROOT}data/intraday/${fund.toLowerCase()}-5m-ext.tsv`;
 const TODAY_BAR_MINUTES = 1;
 const SESSION_OPEN_MIN = 9 * 60 + 30;
 const SESSION_CLOSE_MIN = 16 * 60;
@@ -458,6 +480,28 @@ const NICE_PCT_LADDER = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
 const MARKET_TZ = 'America/New_York';
 const LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const MINUTES_PER_DAY = 24 * 60;
+
+// The 23-hour day (the user, 7 December 2026: "from today, trade hours became 23h, how can we show this?"; of the
+// days from before it: "I want it differently colored to highlight that it's old data"). The chart runs from 21:00
+// on the evening before, when the overnight session opens, to 20:00, when after hours ends, in New York minutes of
+// the trading day, the evening's counted back from its midnight (21:05 is -175). The hour between is a break with
+// no trading. The "Regular hours only" switch gives the regular session alone, as the chart was before.
+const WINDOW_OPEN_MIN = 21 * 60 - MINUTES_PER_DAY;
+const WINDOW_CLOSE_MIN = 20 * 60;
+const PRE_MARKET_MIN = 4 * 60;
+// The extended sessions, shaded and named on the chart (EXTENDED_SESSION_NAMES, or `short` in a narrow band, as on
+// a phone); the regular one between them is not.
+const EXTENDED_SESSIONS = [
+  { id: 'overnight', from: WINDOW_OPEN_MIN, to: PRE_MARKET_MIN, short: 'overnight' },
+  { id: 'pre', from: PRE_MARKET_MIN, to: SESSION_OPEN_MIN, short: 'pre' },
+  { id: 'post', from: SESSION_CLOSE_MIN, to: WINDOW_CLOSE_MIN, short: 'after' },
+];
+// The session an extended-hours bar belongs to, by the window minute it opens at.
+const extendedSessionOf = opens => opens < PRE_MARKET_MIN ? 'overnight' : opens < SESSION_OPEN_MIN ? 'pre' : 'post';
+// Embedded, ?hours=regular asks for the regular session alone; the 23 hours otherwise.
+const EMBED_REGULAR = EMBED ? EMBED_QUERY.get('hours') === 'regular' : null;
+const REGULAR_HOURS_STORAGE_KEY = 'tqqq-intraday-regular-hours';
+let regularOnly = false;   // set from the switch's saved state before the first load (setupHoursSwitch)
 
 const parseStamp = d3.timeParse('%m/%d/%Y %H:%M:%S');
 const fmtPct = (d, decimals = 2) => (d > 0 ? '+' : '') + d.toFixed(decimals) + '%';
@@ -509,11 +553,33 @@ function marketMinuteNow() {
   return minute >= SESSION_OPEN_MIN && minute <= SESSION_CLOSE_MIN ? minute : null;
 }
 
+// The 23-hour window's minute right now (negative on the evening before), or
+// null outside it: from 20:00 to 21:00, and from Friday 20:00 to Sunday 21:00.
+// As for the session, holidays are not known here.
+function windowMinuteNow() {
+  const now = new Date();
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: MARKET_TZ, weekday: 'short' }).format(now);
+  const minute = minutesOfDayIn(MARKET_TZ, now);
+  if (minute >= WINDOW_OPEN_MIN + MINUTES_PER_DAY) return weekday === 'Fri' || weekday === 'Sat' ? null : minute - MINUTES_PER_DAY;
+  return weekday === 'Sat' || weekday === 'Sun' || minute >= WINDOW_CLOSE_MIN ? null : minute;
+}
+// The trading day whose window holds an instant: from 21:00 on, the next day ("2026-12-07").
+function windowDateOf(date) {
+  const evening = minutesOfDayIn(MARKET_TZ, date) >= WINDOW_OPEN_MIN + MINUTES_PER_DAY;
+  return marketDateOf(evening ? new Date(date.getTime() + 12 * 3600 * 1000) : date);   // 12 hours on from the evening is the next day's morning
+}
+// The minute "now" marks on the chart: in the window it shows.
+const nowMinute = () => regularOnly ? marketMinuteNow() : windowMinuteNow();
+
 const NOW_REFRESH_MS = 30 * 1000;
 
 // Is this day today's session, with the market open right now? Only then is
-// it drawn on its own layer; otherwise it is one line among the others.
-const liveMarketDate = () => marketMinuteNow() !== null ? marketDateNow() : null;   // the date of the session open right now, or null
+// it drawn on its own layer; otherwise it is one line among the others. With
+// the 23 hours, "open" is the day's whole window: its overnight and pre-market
+// before the session, its after hours after it.
+const liveMarketDate = () => regularOnly
+  ? (marketMinuteNow() !== null ? marketDateNow() : null)
+  : (windowMinuteNow() !== null ? windowDateOf(new Date()) : null);   // the date of the session open right now, or null
 const isLiveDay = day => fmtIsoDay(day.date) === liveMarketDate();
 const NOW_TICK_SHARE = 0.05;             // the "now" tick spans this share of the plot height, from the top
 const LINE_LABEL_MIN_GAP = 13;           // px between the mean and median end labels
@@ -528,6 +594,13 @@ const HOVER_END_HEIGHT = 26;             // px the two-line end label needs
 const HOVER_END_OFFSETS = d3.sort(d3.range(-2 * HOVER_END_HEIGHT, 2 * HOVER_END_HEIGHT + 1, 2), Math.abs);
 const RANGE_BADGE_H = 16;                // px a range badge's pill stands, and the gap between stacked ones
 const HOVER_END_CLEARANCE = 20;          // px the end label keeps from the mean / median names
+const SESSION_NAME_INSET = 5;            // px a session's name keeps from its band's left edge and the plot's foot
+const SESSION_NAME_CHAR = 6.2;           // px a character of it is wide at the most: the mono face's 0.6 em at 10 px, and a little over
+// The colour key under the time axis, with the 23 hours: the old days (before 23-hour trading) and the 23-hour days.
+const HOURS_KEY = [{ id: 'old', text: 'before 23-hour trading' }, { id: 'full', text: '23-hour days' }];
+const HOURS_KEY_DROP = 37;               // px under the plot: the scale button's row, under the axis labels
+const HOURS_KEY_LINE = 14;               // px each key's sample line is long
+const HOURS_KEY_GAP = 14;                // px between the two keys
 
 // Calendar date in New York, as the data's day timestamps are midnight ET.
 const marketDateOf = date => new Intl.DateTimeFormat('en-CA', { timeZone: MARKET_TZ }).format(date);   // "2026-11-23", the day in New York
@@ -558,6 +631,7 @@ function buildDays(rows) {
     return {
       id: date.getTime(),
       date,
+      key: dayOf(bars[0]),   // the day as the files write it, "12/7/2026": what the extended hours are filed under
       open: +sorted[0].row.Open,
       low: d3.min(sorted, bar => +bar.row.Low),
       high: d3.max(sorted, bar => +bar.row.High),
@@ -575,7 +649,9 @@ function buildDays(rows) {
     return {
       id: day.id,
       date: day.date,
-      points,
+      key: day.key,
+      points,               // the line the chart draws: the session's, or the whole window's (withExtendedHours)
+      sessionPoints: points,   // the regular session's alone, which the day's figures and the similar-days match read
       openVsPrevPct: points[0].pct,
       closeVsPrevPct: last.pct,
       close: last.close,
@@ -583,6 +659,93 @@ function buildDays(rows) {
       complete: last.minute === SESSION_CLOSE_MIN,
     };
   });
+}
+
+// The extended-hours bars (data/intraday/<fund>-5m-ext.tsv, and today's from
+// the quotes proxy) by the trading day they belong to, its "M/D/YYYY" key ->
+// bars { opens, barMinutes, close } with `opens` the window minute the bar
+// opens at. A bar from 20:00 on is the overnight session's evening, so it goes
+// to the next trading day, its minute counted back from that day's midnight;
+// the next trading day is the next one in `days`, or, past the last of them,
+// the next weekday (today's overnight and pre-market, before today's first
+// regular bar). A bar in the break, 20:00 to 21:00, is outside the window and
+// left out; there should be none.
+const fmtDayKey = d3.timeFormat('%-m/%-d/%Y');
+function extendedByDay(rows, days, barMinutes) {
+  const minuteOfDay = (stamp) => { const [hours, minutes] = stamp.slice(stamp.indexOf(' ') + 1).split(':'); return +hours * 60 + +minutes; };
+  const nextDay = (date) => {
+    const later = days[d3.bisector(d => d.date).right(days, date)];
+    if (later) return later.key;
+    let next = d3.timeDay.offset(date, 1);
+    while (next.getDay() === 0 || next.getDay() === 6) next = d3.timeDay.offset(next, 1);
+    return fmtDayKey(next);
+  };
+  const byDay = new Map();
+  for (const row of rows) {
+    const minute = minuteOfDay(row.Date), evening = minute >= WINDOW_CLOSE_MIN;
+    const opens = evening ? minute - MINUTES_PER_DAY : minute;
+    if (opens < WINDOW_OPEN_MIN) continue;
+    const key = evening ? nextDay(d3.timeDay.floor(parseStamp(row.Date))) : dayOf(row);
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push({ opens, barMinutes, close: +row.Close });
+  }
+  return byDay;
+}
+
+// Today's extended hours from the proxy replace the history's for the same
+// trading day: they are a minute apart, and the history lags (the data refresh
+// runs hourly, in the day).
+function mergeExtended(history, today) {
+  const merged = new Map(history);
+  for (const [key, bars] of today) merged.set(key, bars);
+  return merged;
+}
+
+// A bar as a point of its day's line: its END minute, as buildDays places the
+// session's bars, and its close as a move from the day's previous close.
+const extendedPoint = (bar, prevClose) => ({ minute: bar.opens + bar.barMinutes, pct: (bar.close / prevClose - 1) * 100, close: bar.close, session: extendedSessionOf(bar.opens) });
+
+// Each day's line over the 23 hours: its overnight and pre-market bars, the
+// session's points, its after-hours bars. A day also says which extended
+// sessions it has bars in (`sessions`), and whether it is from the 23-hour
+// days (`allHours`): on or after the fund's first day with bars from the
+// evening before, which is the first day the markets traded 23 hours (Monday
+// 7 December 2026) for a fund that traded that night. The days before it are
+// "old data", drawn in their own colour. Nothing traded between 21:00 and
+// midnight before then, while a stray early print can fall before 04:00 (TQQQ
+// has one at 03:55 on 9 July 2018): the evening is the test, and an old day's
+// prints before 04:00 are left off its line, as there was no overnight session.
+function withExtendedHours(days, extended) {
+  const barsOf = days.map(day => d3.sort(extended.get(day.key) || [], bar => bar.opens));
+  const firstIndex = barsOf.findIndex(bars => bars.some(bar => bar.opens < 0));   // window minute 0 is midnight
+  return days.map((day, i) => {
+    const allHours = firstIndex >= 0 && i >= firstIndex;
+    const points = barsOf[i].map(bar => extendedPoint(bar, day.prices.prev)).filter(p => allHours || p.session !== 'overnight');
+    // The pre-market's last bar ends at 09:30, where the session's first point (the open) stands too: the line
+    // steps there from the pre-market's last price to the opening one. Every bar after the open is after hours.
+    const open = day.sessionPoints[0].minute;
+    return {
+      ...day,
+      allHours,
+      points: points.filter(p => p.minute <= open).concat(day.sessionPoints, points.filter(p => p.minute > open)),
+      sessions: new Set(points.map(p => p.session)),
+    };
+  });
+}
+
+// Today before its first regular bar: its overnight and pre-market so far, as a
+// day of its own, measured from the latest close. Not one of the days: it has
+// no open, no close and no figures for the filters and the bars under the
+// chart, so the chart draws it as today's line only (drawToday). Null when the
+// extended hours hold nothing past the latest day.
+function pendingDay(days, extended) {
+  const latest = days[days.length - 1];
+  const keys = [...extended.keys()].filter(key => d3.timeDay.floor(parseStamp(`${key} 00:00:00`)) > latest.date);
+  if (!keys.length) return null;
+  const key = d3.greatest(keys, key => parseStamp(`${key} 00:00:00`));
+  const date = d3.timeDay.floor(parseStamp(`${key} 00:00:00`));
+  const bars = d3.sort(extended.get(key), bar => bar.opens);
+  return { id: date.getTime(), date, key, pending: true, allHours: true, prices: { prev: latest.close }, points: bars.map(bar => extendedPoint(bar, latest.close)) };
 }
 
 // The market state a day opened in, read off the closes before it, so it is
@@ -619,9 +782,15 @@ function sameTrendDays(days, reference) {
 // the period slider reads it for each day on the chart.
 const pctByMinute = day => day.byMinute || (day.byMinute = new Map(day.points.map(p => [p.minute, p.pct])));
 
-// Mean and median of every day's % at each minute of the session.
+// Mean and median of every day's % at each minute of the session, or of the
+// 23 hours: each over the days with a bar ending at that minute (`n`). Outside
+// the session that is a part of the days (the overnight's only the 23-hour
+// days, the early years' pre-market a few), and none at all for a minute no
+// day traded in: its mean and median are then undefined, a gap in their lines.
 function buildAggregates(days) {
-  const minutes = d3.range(SESSION_OPEN_MIN, SESSION_CLOSE_MIN + 1, BAR_MINUTES);
+  const minutes = regularOnly
+    ? d3.range(SESSION_OPEN_MIN, SESSION_CLOSE_MIN + 1, BAR_MINUTES)
+    : d3.range(WINDOW_OPEN_MIN + BAR_MINUTES, WINDOW_CLOSE_MIN + 1, BAR_MINUTES);
   const byMinute = days.map(pctByMinute);
   return minutes.map(minute => {
     const values = byMinute.map(m => m.get(minute)).filter(v => v !== undefined);
@@ -785,7 +954,14 @@ function segmentHitsBox(a, b, box) {
   return true;
 }
 
-function buildAnnotationPoints(aggregates) {
+// The Buy and Sell callouts pick among the minutes whose mean and median rest
+// on at least ANNOTATION_MIN_SHARE of the most days any minute has: with the
+// 23 hours, an overnight minute of one or two days would otherwise name the
+// day's best buy from a single night.
+const ANNOTATION_MIN_SHARE = 0.5;
+function buildAnnotationPoints(allAggregates) {
+  const most = d3.max(allAggregates, a => a.n);
+  const aggregates = allAggregates.filter(a => a.n > 0 && a.n >= ANNOTATION_MIN_SHARE * most);
   const picks = ANNOTATION_RULES.map(rule => ({ rule, agg: rule.pick(aggregates) }));
   return d3.groups(picks, p => `${p.rule.kind}@${p.agg.minute}`).map(([id, group]) => ({
     id,
@@ -819,7 +995,9 @@ function weightedDistance(a, b) {
 const KEEP_SHARE = 0.08;
 function similarDays(days, reference) {
   const refByMinute = pctByMinute(reference);
-  const cutoff = reference.points[reference.points.length - 1].minute;
+  // The session's minutes only, with the 23 hours too: the early years' extended hours are too thin to compare
+  // (a day without a bar at one of the minutes is left out).
+  const cutoff = reference.sessionPoints[reference.sessionPoints.length - 1].minute;
   const minutes = d3.range(SESSION_OPEN_MIN, cutoff + 1, BAR_MINUTES);   // the open, now a real value, takes part
   const refSeries = minutes.map(m => refByMinute.get(m));
   const scored = days
@@ -880,6 +1058,8 @@ class ChartBase {
       const className = split[1] || 'not-good';
       const exitTransition = params?.exitTransition;
       const enterTransition = params?.enterTransition;
+      // A parent bound to no rows (an empty list) has nothing to draw into and no datum to read.
+      if (container.empty()) return container.selectAll(elementTag + '.' + className);
 
       let bindData = data;
       if (typeof data === 'function') bindData = data(container.datum());
@@ -951,7 +1131,10 @@ class IntradayOverlayChart extends ChartBase {
       referenceId: null,        // day drawn as the reference when the similar-days filter is on
       matchCutoff: null,        // last matched minute; shades the window when set
       todayId: null,            // the latest day in the file, drawn on its own layer on top
-      opacityCount: null,       // days the opacity is tuned for; defaults to the days drawn
+      pending: null,            // with the 23 hours, today before its first regular bar (pendingDay): drawn as today's line while its window is open
+      regularOnly: false,       // the regular session alone, or the 23 hours from 21:00 the evening before to 20:00
+      opacityCount: null,       // days the opacity is tuned for; defaults to the days drawn. With the 23 hours, the old days (before 23-hour trading)
+      fullOpacityCount: null,   // and, with the 23 hours, the 23-hour days, which have their own colour and their own opacity
       extended: null,           // the latest pre-market or after-hours print { session, price, changePct }, pulsing at the start outside the session
       // A dragged range (drawHover): the bar pressed on while the button is
       // held, the span on screen { a, b, dayId } in minutes, and that span
@@ -969,6 +1152,7 @@ class IntradayOverlayChart extends ChartBase {
     this.drawSvgAndWrappers();
     this.drawScales();
     this.drawAxes();
+    this.drawSessions();
     this.drawDays();
     this.drawAggregates();
     this.drawNow();
@@ -979,6 +1163,7 @@ class IntradayOverlayChart extends ChartBase {
     this.drawToday();
     this.drawExtended();
     this.drawAnnotations();
+    this.drawKey();
     this.drawHover();
     this.setState({ firstRender: false });
     return this;
@@ -991,10 +1176,36 @@ class IntradayOverlayChart extends ChartBase {
     this.setState({ marginRight: Math.round(Math.max(names, Math.min(full, share * svgWidth))) });
   }
 
+  // Today's line, if it is drawn as one: the latest day while its session (with the 23 hours, its whole window) is
+  // open, or with the 23 hours today before its first regular bar. Null otherwise.
+  liveDay() {
+    const { data, todayId, pending } = this.getState();
+    const today = data.find(d => d.id === todayId);
+    if (today && isLiveDay(today)) return today;
+    return pending && isLiveDay(pending) ? pending : null;
+  }
+
+  // Whether the similar-days reference is picked out: while the session is live, as before the 23 hours (today
+  // before its first regular bar has no session to match yet, so the reference is the day before, unmarked).
+  referenceShown(d, live) {
+    return !!live && !live.pending && d.id === this.getState().referenceId;
+  }
+
+  // How strong a day's line rests, unhovered: the similar-days reference full while the session is live; every
+  // other day by how many of its kind are drawn (dayOpacity). With the 23 hours the old days and the 23-hour days
+  // are two kinds, each with its own count, so a handful of 23-hour days are not lost in ten years of old ones.
+  restingOpacity(d, live) {
+    const { opacityCount, fullOpacityCount, regularOnly, data } = this.getState();
+    if (this.referenceShown(d, live)) return 1;
+    const full = !regularOnly && !!d.allHours;
+    const count = full ? fullOpacityCount : opacityCount;
+    return dayOpacity(count ?? data.filter(day => day !== live && (regularOnly || !!day.allHours === full)).length);
+  }
+
   drawScales() {
-    const { data, chartWidth, chartHeight, yScaleType, symlogLinearPct } = this.getState();
+    const { data, chartWidth, chartHeight, yScaleType, symlogLinearPct, regularOnly } = this.getState();
     const allPct = data.flatMap(d => d.points.map(p => p.pct));
-    const x = d3.scaleLinear().domain([SESSION_OPEN_MIN, SESSION_CLOSE_MIN]).range([0, chartWidth]);
+    const x = d3.scaleLinear().domain(regularOnly ? [SESSION_OPEN_MIN, SESSION_CLOSE_MIN] : [WINDOW_OPEN_MIN, WINDOW_CLOSE_MIN]).range([0, chartWidth]);
     // Log: a fixed, symmetric extent from all days, so filtering never
     // rescales. Linear: the extent of the days on screen, since on a linear
     // axis the file's full range would flatten a quiet selection.
@@ -1019,13 +1230,16 @@ class IntradayOverlayChart extends ChartBase {
   }
 
   drawAxes() {
-    const { chart, x, y, yTicks, chartWidth, chartHeight, minuteOffset } = this.getState();
+    const { chart, x, y, yTicks, chartWidth, chartHeight, minuteOffset, regularOnly } = this.getState();
     const isWholeHour = m => ((m + minuteOffset) % 60 + 60) % 60 === 0;
-    const hourTicks = [SESSION_OPEN_MIN];
-    for (const m of d3.range(SESSION_OPEN_MIN + 1, SESSION_CLOSE_MIN).filter(isWholeHour).concat(SESSION_CLOSE_MIN)) {
-      if (x(m) - x(hourTicks[hourTicks.length - 1]) >= MIN_HOUR_GAP_PX) hourTicks.push(m);
-      else if (m === SESSION_CLOSE_MIN) hourTicks[hourTicks.length - 1] = m;   // the close outranks the hour before it
-    }
+    // The window's ends and the sessions' edges first, in this order, then the whole hours (in the viewer's zone)
+    // from the left, each where it keeps MIN_HOUR_GAP_PX from every label kept before it.
+    const [from, to] = x.domain();
+    const edges = regularOnly ? [from, to] : [from, to, SESSION_OPEN_MIN, SESSION_CLOSE_MIN, PRE_MARKET_MIN];
+    const kept = [];
+    const fits = m => kept.every(k => Math.abs(x(m) - x(k)) >= MIN_HOUR_GAP_PX);
+    for (const m of edges.concat(d3.range(from + 1, to).filter(isWholeHour))) if (fits(m)) kept.push(m);
+    const hourTicks = d3.sort(kept);
     const fmtTick = m => fmtClock(m + minuteOffset);
 
     chart._add('g.grid')
@@ -1044,42 +1258,72 @@ class IntradayOverlayChart extends ChartBase {
       .attr('y1', y(0)).attr('y2', y(0));
   }
 
+  // With the 23 hours: the extended sessions shaded under the lines, each named at the plot's foot with how many of
+  // the drawn days have a bar in it, the days its mean and median rest on (the user was told the chart would show
+  // how many days the overnight averages rest on). The regular session is left clear. Nothing with the regular
+  // session alone.
+  drawSessions() {
+    const { chart, data, x, chartHeight, regularOnly } = this.getState();
+    const bands = regularOnly ? [] : EXTENDED_SESSIONS.map(session => ({
+      ...session, x0: x(session.from), x1: x(session.to), days: data.filter(d => d.sessions && d.sessions.has(session.id)).length,
+    }));
+    // The name and the count where both fit in the band, the name alone where only it does, then the short name,
+    // nothing in a narrower one.
+    const fitting = band => {
+      const room = band.x1 - band.x0 - SESSION_NAME_INSET, name = EXTENDED_SESSION_NAMES[band.id];
+      const counted = `${name} · ${band.days.toLocaleString('en-US')} day${band.days === 1 ? '' : 's'}`;
+      return [band.days ? counted : name, name, band.short].find(text => text.length * SESSION_NAME_CHAR <= room) || '';
+    };
+    const g = chart._add('g.sessions');
+    g._add('rect.session-band', bands).attr('x', b => b.x0).attr('y', 0).attr('width', b => b.x1 - b.x0).attr('height', chartHeight);
+    g._add('text.session-name', bands).attr('x', b => b.x0 + SESSION_NAME_INSET).attr('y', chartHeight - SESSION_NAME_INSET).text(fitting);
+  }
+
+  // With the 23 hours, under the time axis right of the scale button: which colour is which kind of day.
+  drawKey() {
+    const { chart, chartHeight, regularOnly, data } = this.getState();
+    // Only the kinds of day the chart has: before the first 23-hour day closes, every day is an old one.
+    const items = regularOnly ? [] : HOURS_KEY.filter(k => data.some(d => !!d.allHours === (k.id === 'full')));
+    const item = chart._add('g.hours-key').attr('transform', `translate(0,${chartHeight + HOURS_KEY_DROP})`)
+      ._add('g.hours-key-item', items);
+    item._add('line.hours-key-line').attr('class', d => `hours-key-line ${d.id}`).attr('x1', 0).attr('x2', HOURS_KEY_LINE);
+    item._add('text.hours-key-text').attr('x', HOURS_KEY_LINE + 4).attr('dy', '0.32em').text(d => d.text);
+    let at = 0;   // each item after the one before it
+    item.each(function () { this.setAttribute('transform', `translate(${at},0)`); at += this.getBBox().width + HOURS_KEY_GAP; });
+  }
+
   drawDays() {
-    const { chart, data, line, referenceId, matchCutoff, x, chartHeight } = this.getState();
+    const { chart, data, line, matchCutoff, x, chartHeight, regularOnly } = this.getState();
     chart._add('g.match')._add('rect.match-window')
       .attr('x', x(SESSION_OPEN_MIN)).attr('y', 0)
       .attr('width', matchCutoff === null ? 0 : x(matchCutoff) - x(SESSION_OPEN_MIN))
       .attr('height', chartHeight);
-    const { todayId, opacityCount } = this.getState();
-    const today = data.find(d => d.id === todayId);
-    const live = today && isLiveDay(today);
-    const faint = live ? data.filter(d => d.id !== todayId) : data;
-    const opacity = dayOpacity(opacityCount ?? faint.length);
-    // The similar-days reference is only picked out while the session is
-    // live; after the close the latest day looks like any other.
-    const highlighted = d => live && d.id === referenceId;
+    const live = this.liveDay();
+    const faint = live ? data.filter(d => d !== live) : data;
     // A step of the period slider redraws the chart with nearly every day as it
     // was: a day's line is worked out once for the scales in use and kept on
     // the day, and written to its path only when it is not there already.
     const { lineKey } = this.getState();
     const lineOf = d => { if (!d.line || d.line.key !== lineKey) d.line = { key: lineKey, text: line(d.points) }; return d.line.text; };
+    // The similar-days reference is only picked out while the session is
+    // live; after the close the latest day looks like any other. With the 23
+    // hours the days from before them are drawn in their own colour (`old`).
     chart._add('g.days')._add('path.day-path', faint)
       .each(function (d) { const text = lineOf(d); if (this.__line !== text) { this.setAttribute('d', text); this.__line = text; } })
-      .classed('reference', highlighted)
-      .style('opacity', d => highlighted(d) ? 1 : opacity);
+      .classed('reference', d => this.referenceShown(d, live))
+      .classed('old', d => !regularOnly && !d.allHours)
+      .style('opacity', d => this.restingOpacity(d, live));
   }
 
   // Today's path on its own layer above the aggregates and labels. The line
   // draws itself in on the first render; the ring pulses while the session
   // is open, and rests as a plain dot after the close.
   drawToday() {
-    const { chart, data, line, x, y, chartWidth, todayId, firstRender } = this.getState();
-    const today = data.find(d => d.id === todayId);
-    const live = today && isLiveDay(today);
-    const g = chart._add('g.today').style('display', live ? null : 'none');
+    const { chart, line, x, y, chartWidth, firstRender } = this.getState();
+    const today = this.liveDay();
+    const g = chart._add('g.today').style('display', today ? null : 'none');
     this.setState({ todayLabelBox: null });
-    if (!live) return;
-    const last = today.points[today.points.length - 1];
+    if (!today) return;
     const d = line(today.points);
     g._add('path.today-glow').attr('d', d);
     const path = g._add('path.today-path').attr('d', d);
@@ -1089,13 +1333,35 @@ class IntradayOverlayChart extends ChartBase {
         .transition().duration(900).ease(d3.easeCubicOut).attr('stroke-dashoffset', 0)
         .on('end', () => path.attr('stroke-dasharray', null).attr('stroke-dashoffset', null));
     }
+    // With the 23 hours, a print newer than the line's last bar ends the line, dashed from that bar: outside 08:00
+    // to 17:00 the proxy's bars run 15 minutes behind (cloudflare/quotes/README.md), the print is the latest trade.
+    const lastBar = today.points[today.points.length - 1], print = this.livePrint(today);
+    const last = print || lastBar;
+    g._add('path.today-reach', print ? [print] : []).attr('d', p => line([lastBar, p]));
     const cx = x(last.minute), cy = y(last.pct);
     this.drawPulse(g, cx, cy);
-    const nearRightEdge = cx > chartWidth - 180;
-    // Today's change vs the previous close and the price itself, beside the dot.
-    const label = g._add('text.today-label').attr('text-anchor', nearRightEdge ? 'end' : 'start')
-      .html(`today ${moveHtml(last.pct, last.close)}`);
-    this.setState({ todayLabelBox: this.placeLabel(label, cx, cy, nearRightEdge, today.points) });
+    // Today's change vs the previous close and the price itself, beside the dot; a print's is named by its session.
+    // Left of the dot near the right edge, unless it would run past the plot's left edge there (on a phone's
+    // narrow plot), with the 10 px placeLabel leaves from the dot.
+    const label = g._add('text.today-label')
+      .html(`${print ? EXTENDED_SESSION_NAMES[print.session] : 'today'} ${moveHtml(last.pct, last.close)}`);
+    const nearRightEdge = cx > chartWidth - 180 && cx - 10 - label.node().getComputedTextLength() >= 0;
+    label.attr('text-anchor', nearRightEdge ? 'end' : 'start');
+    this.setState({ todayLabelBox: this.placeLabel(label, cx, cy, nearRightEdge, print ? today.points.concat(print) : today.points) });
+  }
+
+  // The proxy's pre-market, after-hours or overnight print (state `extended`) as the end of today's line, with the
+  // 23 hours: at its minute in the window, as a move from the line's previous close. Only a print from the line's
+  // own window and newer than its last bar; null otherwise.
+  livePrint(today) {
+    const { extended, regularOnly } = this.getState();
+    if (regularOnly || !extended) return null;
+    const time = new Date(extended.time);
+    if (windowDateOf(time) !== fmtIsoDay(today.date)) return null;
+    const clock = minutesOfDayIn(MARKET_TZ, time);
+    const minute = clock >= WINDOW_OPEN_MIN + MINUTES_PER_DAY ? clock - MINUTES_PER_DAY : clock;
+    if (minute <= today.points[today.points.length - 1].minute) return null;
+    return { minute, pct: (extended.price / today.prices.prev - 1) * 100, close: extended.price, session: extended.session };
   }
 
   // A dot with two rings pulsing out of it: today's last bar while the
@@ -1119,7 +1385,7 @@ class IntradayOverlayChart extends ChartBase {
     const x0 = nearRightEdge ? lx - labelW : lx, x1 = x0 + labelW;
     const ys = [];
     for (const p of points) { const px = x(p.minute); if (px >= x0 - 8 && px <= x1 + 8) ys.push(y(p.pct)); }
-    for (const a of aggregates || []) { const px = x(a.minute); if (px >= x0 - 8 && px <= x1 + 8) { ys.push(y(a.mean)); ys.push(y(a.median)); } }
+    for (const a of aggregates || []) { const px = x(a.minute); if (a.n > 0 && px >= x0 - 8 && px <= x1 + 8) { ys.push(y(a.mean)); ys.push(y(a.median)); } }
     const clear = (top, bottom) => !ys.some(v => v >= top - 7 && v <= bottom + 7);   // 7px: the glow's half width and a margin
     let ly = cy + 18;                                   // the band cy+8 .. cy+24
     if (!clear(cy + 8, cy + 24)) {
@@ -1134,13 +1400,17 @@ class IntradayOverlayChart extends ChartBase {
   // pre-market or after-hours print (cloudflare/quotes/README.md). Its change
   // against the close is where the next session's line will start, so it
   // pulses at the chart's start on the axis, its label beside it (the user,
-  // 2026-11-06). Nothing while the session runs: the chart is live then.
+  // 2026-11-06). Nothing while the session runs: the chart is live then. With
+  // the 23 hours, nothing while a window is open either: the print then ends
+  // today's line (drawToday); outside one (from Friday 20:00 to Sunday 21:00,
+  // and 20:00 to 21:00) it pulses at the window's start, 21:00.
   drawExtended() {
-    const { chart, extended, x, y, chartHeight } = this.getState();
-    const g = chart._add('g.extended').style('display', extended ? null : 'none');
+    const { chart, extended, x, y, chartHeight, regularOnly } = this.getState();
+    const shown = !!extended && (regularOnly || !this.liveDay());
+    const g = chart._add('g.extended').style('display', shown ? null : 'none');
     this.setState({ extendedLabelBox: null });
-    if (!extended) return;
-    const cx = x(SESSION_OPEN_MIN), cy = Math.max(0, Math.min(chartHeight, y(extended.changePct)));
+    if (!shown) return;
+    const cx = x(x.domain()[0]), cy = Math.max(0, Math.min(chartHeight, y(extended.changePct)));
     this.drawPulse(g, cx, cy);
     const label = g._add('text.extended-label').attr('text-anchor', 'start')
       .html(`${EXTENDED_SESSION_NAMES[extended.session]} ${moveHtml(extended.changePct, extended.price)}`);
@@ -1149,15 +1419,16 @@ class IntradayOverlayChart extends ChartBase {
 
   drawAggregates() {
     const { chart, aggregates, x, y } = this.getState();
-    const meanLine = d3.line().x(a => x(a.minute)).y(a => y(a.mean));
-    const medianLine = d3.line().x(a => x(a.minute)).y(a => y(a.median));
+    const traded = a => a.n > 0;   // a minute no drawn day has a bar at leaves a gap
+    const meanLine = d3.line().defined(traded).x(a => x(a.minute)).y(a => y(a.mean));
+    const medianLine = d3.line().defined(traded).x(a => x(a.minute)).y(a => y(a.median));
     const g = chart._add('g.aggregates');
     g._add('path.median-path').attr('d', medianLine(aggregates));
     g._add('path.mean-path').attr('d', meanLine(aggregates));
 
     // Name each line at its right-hand end instead of a legend. When the two
     // end within a label's height of each other, push them apart.
-    const last = aggregates[aggregates.length - 1];
+    const last = aggregates.findLast(traded);
     const labels = [
       { id: 'mean', text: 'mean', y: y(last.mean) },
       { id: 'median', text: 'median', y: y(last.median) },
@@ -1168,9 +1439,10 @@ class IntradayOverlayChart extends ChartBase {
       labels[0].y += gap >= 0 ? push : -push;
       labels[1].y += gap >= 0 ? -push : push;
     }
+    // At the plot's right end, where the gutter is, whichever minute the lines end at.
     g._add('text.line-label', labels)
       .attr('class', d => `line-label ${d.id}`)
-      .attr('x', x(last.minute) + 6).attr('y', d => d.y)
+      .attr('x', x(x.domain()[1]) + 6).attr('y', d => d.y)
       .text(d => d.text);
     this.setState({ lineLabelYs: labels.map(l => l.y) });   // the hover end label steers around these
   }
@@ -1221,9 +1493,9 @@ class IntradayOverlayChart extends ChartBase {
   // similar-days filter. Returns a test of a label box, padded a little,
   // against every segment of that line.
   highlightedLineHitTest() {
-    const { data, x, y, todayId } = this.getState();
-    const line = data.find(d => d.id === todayId);
-    if (!line || !isLiveDay(line)) return () => false;
+    const { x, y } = this.getState();
+    const line = this.liveDay();
+    if (!line) return () => false;
     const PAD = 8;
     const pts = line.points.map(p => ({ x: x(p.minute), y: y(p.pct) }));
     return b => {
@@ -1234,11 +1506,11 @@ class IntradayOverlayChart extends ChartBase {
 
   drawNow() {
     const { chart, x, chartHeight, minuteOffset, zoneLabel } = this.getState();
-    const minute = marketMinuteNow();
+    const minute = nowMinute();
     const g = chart._add('g.now').style('display', minute === null ? 'none' : null);
     if (minute === null) return;
     const px = x(minute);
-    const nearRightEdge = px > x(SESSION_CLOSE_MIN) - 90;
+    const nearRightEdge = px > x(x.domain()[1]) - 90;
     // A short tick at the top rather than a full-height rule: enough to
     // place "now" without cutting across the paths.
     g._add('line.now-line').attr('x1', px).attr('x2', px).attr('y1', 0).attr('y2', chartHeight * NOW_TICK_SHARE);
@@ -1249,12 +1521,9 @@ class IntradayOverlayChart extends ChartBase {
   }
 
   drawHover() {
-    const { chart, d3Container, aggregates, data, x, y, chartWidth, chartHeight, minuteOffset, referenceId } = this.getState();
-    const { todayId, opacityCount } = this.getState();
-    const today = data.find(d => d.id === todayId);
-    const live = today && isLiveDay(today);
-    const opacity = dayOpacity(opacityCount ?? (live ? data.length - 1 : data.length));
-    const restOpacity = d => live && d.id === referenceId ? 1 : opacity;
+    const { chart, d3Container, aggregates, data, x, y, chartWidth, chartHeight, minuteOffset } = this.getState();
+    const today = this.liveDay(), live = !!today;
+    const restOpacity = d => this.restingOpacity(d, today);
     const rule = chart._add('line.hover-rule')
       .attr('y1', 0).attr('y2', chartHeight)
       .style('display', 'none');
@@ -1271,11 +1540,17 @@ class IntradayOverlayChart extends ChartBase {
       const [px, py] = d3.pointer(event, chart.node());
       return { agg: barAt(x.invert(Math.max(0, Math.min(chartWidth, px)))), cursorPct: y.invert(py) };
     };
-    // The day whose path is nearest the pointer's height at a bar.
-    const nearestDay = (minute, cursorPct) => d3.least(data, d => {
+    // The day whose path is nearest the pointer's height at a bar; null when no
+    // drawn day has a bar there (with the 23 hours, an overnight minute before
+    // the 23-hour days, or a thin early pre-market).
+    const gapAt = (d, minute, cursorPct) => {
       const p = d.points[bisectPoint(d.points, minute)];
       return p.minute === minute ? Math.abs(p.pct - cursorPct) : Infinity;
-    });
+    };
+    const nearestDay = (minute, cursorPct) => {
+      const day = d3.least(data, d => gapAt(d, minute, cursorPct));
+      return day && gapAt(day, minute, cursorPct) < Infinity ? day : null;
+    };
     const highlightDay = day => dayPaths.classed('hover', d => d === day).style('opacity', d => d === day ? 1 : restOpacity(d));
     const hideHover = () => { rule.style('display', 'none'); marks.style('display', 'none'); highlightDay(null); };
 
@@ -1301,9 +1576,13 @@ class IntradayOverlayChart extends ChartBase {
         const p0 = at(today.points, lo.minute), p1 = at(today.points, hi.minute);
         if (p1.minute > p0.minute) chords.push({ id: 'today', name: 'today', p0, p1 });
       }
-      chords.push({ id: 'mean', name: 'mean', p0: { minute: lo.minute, pct: lo.mean }, p1: { minute: hi.minute, pct: hi.mean } });
-      chords.push({ id: 'median', name: 'median', p0: { minute: lo.minute, pct: lo.median }, p1: { minute: hi.minute, pct: hi.median } });
-      if (day && !(live && day.id === todayId)) chords.push({ id: 'day', name: d3.timeFormat('%b %-d')(day.date), p0: at(day.points, lo.minute), p1: at(day.points, hi.minute) });
+      // The mean and the median where some drawn day traded at both ends, the hovered day where it has a bar at both.
+      if (lo.n > 0 && hi.n > 0) {
+        chords.push({ id: 'mean', name: 'mean', p0: { minute: lo.minute, pct: lo.mean }, p1: { minute: hi.minute, pct: hi.mean } });
+        chords.push({ id: 'median', name: 'median', p0: { minute: lo.minute, pct: lo.median }, p1: { minute: hi.minute, pct: hi.median } });
+      }
+      const dayEnds = day && day !== today ? [at(day.points, lo.minute), at(day.points, hi.minute)] : [];
+      if (dayEnds.length && dayEnds[0].minute === lo.minute && dayEnds[1].minute === hi.minute) chords.push({ id: 'day', name: d3.timeFormat('%b %-d')(day.date), p0: dayEnds[0], p1: dayEnds[1] });
       for (const c of chords) {
         c.move = ((100 + c.p1.pct) / (100 + c.p0.pct) - 1) * 100;
         c.tone = toneOf(c.move);
@@ -1358,7 +1637,7 @@ class IntradayOverlayChart extends ChartBase {
         // The day whose path is nearest the cursor gets highlighted.
         const nearest = nearestDay(agg.minute, cursorPct);
         highlightDay(nearest);
-        const nearestPct = nearest.points[bisectPoint(nearest.points, agg.minute)].pct;
+        const nearestPct = nearest && nearest.points[bisectPoint(nearest.points, agg.minute)].pct;
 
         marks.style('display', null);
         const hx = x(agg.minute);
@@ -1377,11 +1656,11 @@ class IntradayOverlayChart extends ChartBase {
         chip._add('text.hover-time').text(timeText);
 
         // Values where the crosshair crosses each line, pushed apart when
-        // two would sit on top of each other.
+        // two would sit on top of each other. With the 23 hours a minute can
+        // have no mean and median (no drawn day traded at it) or no day.
         const crossings = [
-          { id: 'mean', text: `mean ${fmtPct(agg.mean)}`, y: y(agg.mean) },
-          { id: 'median', text: `median ${fmtPct(agg.median)}`, y: y(agg.median) },
-          { id: 'day', text: fmtPct(nearestPct), y: y(nearestPct) },
+          ...(agg.n > 0 ? [{ id: 'mean', text: `mean ${fmtPct(agg.mean)}`, y: y(agg.mean) }, { id: 'median', text: `median ${fmtPct(agg.median)}`, y: y(agg.median) }] : []),
+          ...(nearest ? [{ id: 'day', text: fmtPct(nearestPct), y: y(nearestPct) }] : []),
         ];
         const ordered = d3.sort(crossings, c => c.y);
         ordered.forEach(c => { c.ly = c.y; });
@@ -1402,9 +1681,10 @@ class IntradayOverlayChart extends ChartBase {
         // the label ends at the svg's right edge instead, over the plot's last
         // pixels. Two lines, placed at the line's end unless that would sit on
         // the mean or median name, or on a crosshair value the label reaches
-        // over, in which case it moves up or down.
+        // over, in which case it moves up or down. None without a hovered day.
+        const endLabel = marks._add('text.hover-end', nearest ? [nearest] : []).attr('text-anchor', 'start').attr('class', 'hover-end');
+        if (!nearest) return;
         const last = nearest.points[nearest.points.length - 1];
-        const endLabel = marks._add('text.hover-end').attr('text-anchor', 'start').attr('class', 'hover-end');
         // Measured at x 0 and y 0, both lines starting at one x: its width is
         // the wider line's, and its top and bottom are against its y.
         endLabel.attr('y', 0).html(`<tspan x="0" dy="-0.35em">${fmtDayDate(nearest.date)}</tspan><tspan x="0" dy="1.2em" class="dim">${fmtPct(last.pct)}</tspan>`);
@@ -1644,8 +1924,10 @@ const fmtDailyPrice = d3.format('$,~f'); // a $ tick: "$60", "$1,250", "$12.5"
 // bellow fixed scale and allow bars to go above it, even if it goes outside of
 // chart"): +30% and −20% for a fund three times its index, in proportion for
 // the others, turned over for a fund that moves against its index. A bar past
-// the scale runs on out of the plot, as far as the block's heading above and
-// the foot of the dates below.
+// the scale runs on out of the plot: above, as far as the block's heading;
+// below, as far as it goes, out of the block too (the user, 2026-12-09, of
+// SOXX's -15.9% on 16 Mar 2020 cut at the dates' foot: "while upper is shown,
+// lower is not shown outside chart").
 const DAILY_SCALE_3X = { up: 30, down: 20 };
 function dailyDomain(fund) {
   if (!(fund in TICKER_LEVERAGE)) throw new Error(`No leverage set for ${fund} in TICKER_LEVERAGE: the daily bars' scale needs it.`);
@@ -1721,7 +2003,7 @@ class DailyChangeChart extends ChartBase {
   }
 
   drawScales() {
-    const { chart, id, data, domain, view, chartWidth, chartHeight, marginTop, marginBottom } = this.getState();
+    const { chart, svg, id, data, domain, view, chartWidth, chartHeight, marginTop, marginBottom } = this.getState();
     const y = d3.scaleLinear().domain(domain).range([chartHeight, 0]);   // not clamped: a bar past the scale runs out of the plot
     // The price's own scale, over the plot's whole height: the prices of the days on the plot, out to round values.
     const price = d3.scaleLinear().domain(d3.extent(data, d => d.price)).nice(DAILY_PRICE_TICKS).range([chartHeight, 0]);
@@ -1738,11 +2020,16 @@ class DailyChangeChart extends ChartBase {
     // pre-market or after-hours print is no day of the filters'.
     const narrowed = data.some(bar => bar.id !== 'extended' && !bar.shown);
     // What a window's edge cuts: the bands to the plot's box, the bars to its
-    // width alone, with the room over and under it a bar past the scale may take.
+    // width alone, with the room over it a bar past the scale may take and,
+    // under it, room down to the lowest bar's end (the dates' foot at least).
     const clip = `${id}-plot`, barsClip = `${id}-bars`;
+    const footRoom = Math.max(marginBottom, y(Math.min(0, d3.min(data, d => d.value))) - chartHeight);
+    // The page makes room under the svg for that end: a bar painted past the svg's box adds nothing to the page's
+    // height, so at the foot of the page its end could not be scrolled to.
+    svg.style('margin-bottom', `${footRoom - marginBottom}px`);
     chart._add('clipPath.daily-clip').attr('id', clip)._add('rect.daily-clip-box').attr('width', chartWidth).attr('height', chartHeight);
     chart._add('clipPath.daily-bars-clip').attr('id', barsClip)._add('rect.daily-bars-clip-box')
-      .attr('width', chartWidth).attr('y', -marginTop - DAILY_HEAD_ROOM).attr('height', DAILY_HEAD_ROOM + marginTop + chartHeight + marginBottom);
+      .attr('width', chartWidth).attr('y', -marginTop - DAILY_HEAD_ROOM).attr('height', DAILY_HEAD_ROOM + marginTop + chartHeight + footRoom);
     this.setState({ y, price, slot, left, mid, span, barWidth, narrowed, center: mid, clip: `url(#${clip})`, barsClip: `url(#${barsClip})` });
   }
 
@@ -2139,6 +2426,7 @@ function readSavedSwitch(key, fallback = false) {
   if (key === SIMILAR_STORAGE_KEY && EMBED_SIMILAR !== null) return EMBED_SIMILAR;
   if (key === TREND_STORAGE_KEY && EMBED_TREND !== null) return EMBED_TREND;
   if (key === LOG_SCALE_STORAGE_KEY && EMBED_LOG !== null) return EMBED_LOG;
+  if (key === REGULAR_HOURS_STORAGE_KEY && EMBED_REGULAR !== null) return EMBED_REGULAR;
   try {
     const saved = localStorage.getItem(key);
     return saved === null ? fallback : saved === '1';
@@ -2966,29 +3254,60 @@ function showNoDaysNote(none) {
 // not parsed again, and a load with nothing new at all (the same file, no new
 // bar today, the same print, the same day and session state) leaves the page
 // as it stands: on ten years a rebuild is a visible hitch.
+// The fund's extended-hours file for the 23 hours, as text: '' while the data
+// refresh has not written it yet (a 404, from the push that added the 23 hours
+// to the refresh's first run after it), said in the console either way.
+function loadExtendedText(fund) {
+  return d3.text(extendedUrl(fund), { cache: 'no-cache' }).catch(error => {
+    console.warn(/^404\b/.test(error.message)
+      ? `No extended-hours history for ${fund} in the data yet; the 23 hours show today's only. It arrives with the next data refresh.`
+      : `${fund}'s extended-hours history did not load; the 23 hours show today's only:`, error.message);
+    return '';
+  });
+}
+
+// Today's rows from the proxy: the session's, and with the 23 hours the
+// rest. The regular layout (the committed today file, or the proxy without
+// hours=all) has no Session column and is the session alone.
+const isSessionRow = r => !r.Session || r.Session === 'regular';
+
 let loaded = null;
 function loadData() {
-  const asked = ticker;   // a pick made while these load wins over them
+  const asked = ticker, regular = regularOnly;   // a pick or a flip of the hours switch made while these load wins over them
   return Promise.all([
     d3.text(historyUrl(asked), { cache: 'no-cache' }),
     // 404 until the day's first pipeline run has written it.
     d3.text(todayUrl(asked), { cache: 'no-cache' }).catch(() => ''),
     loadLiveQuote(),
-  ]).then(([historyText, todayText, quotes]) => {
-    if (asked !== ticker) return;
+    regular ? Promise.resolve(null) : loadExtendedText(asked),
+  ]).then(([historyText, todayText, quotes, extendedText]) => {
+    if (asked !== ticker || regular !== regularOnly) return;
     const print = extendedPrint(quotes);
     const sameHistory = !!loaded && loaded.fund === asked && loaded.historyText === historyText;
-    // The day and whether a session is open decide how today's rows merge and where "Similar days only" starts.
-    const stamp = JSON.stringify([todayText, print, marketDateNow(), marketMinuteNow() !== null]);
-    if (sameHistory && loaded.stamp === stamp && drawnTicker === asked) return;
+    const sameExtended = sameHistory && loaded.extendedText === extendedText;
+    // The day and whether a session is open decide how today's rows merge and where "Similar days only" starts;
+    // with the 23 hours, the window's day and whether it is open decide which line is today's.
+    const stamp = JSON.stringify([todayText, print, marketDateNow(), marketMinuteNow() !== null, regular, regular || [windowDateOf(new Date()), windowMinuteNow() !== null]]);
+    if (sameHistory && sameExtended && loaded.stamp === stamp && drawnTicker === asked) return;
     const history = sameHistory ? loaded.history : d3.tsvParse(historyText);
+    const extendedRows = extendedText === null ? null : sameExtended ? loaded.extendedRows : d3.tsvParse(extendedText);
     const today = d3.tsvParse(todayText);
-    loaded = { fund: asked, historyText, history, stamp };
+    loaded = { fund: asked, historyText, history, extendedText, extendedRows, stamp };
     drawnTicker = asked;
     showHistoryNote(null);
-    chart.extended(print);
-    const allDays = withMarketState(buildDays(mergeTodayRows(history, today)));
-    const allPct = allDays.flatMap(d => d.points.map(p => p.pct));
+    chart.extended(print).regularOnly(regular);
+    const sessionDays = buildDays(mergeTodayRows(history, today.filter(isSessionRow)));
+    let lines = sessionDays, pending = null;
+    if (!regular) {
+      const extended = mergeExtended(
+        extendedByDay(extendedRows, sessionDays, BAR_MINUTES),
+        extendedByDay(today.filter(row => !isSessionRow(row)), sessionDays, TODAY_BAR_MINUTES));
+      lines = withExtendedHours(sessionDays, extended);
+      pending = pendingDay(sessionDays, extended);
+    }
+    chart.pending(pending);
+    const allDays = withMarketState(lines);
+    const allPct = allDays.concat(pending || []).flatMap(d => d.points.map(p => p.pct));
     // The y extent only ever grows, so a refresh never rescales the plot.
     chart.yLimit(Math.max(chart.yLimit() || 0, Math.ceil(Math.max(-d3.min(allPct), d3.max(allPct)))));
     const latestId = allDays[allDays.length - 1].id;
@@ -3014,10 +3333,14 @@ function loadData() {
       // The chart needs a day to draw: with none it steps aside for a note, and the filters stay in reach.
       showNoDaysNote(days.length === 0);
       if (days.length) {
+        // The lines' opacity is tuned to how many of their kind pass the filters; with the 23 hours the old days and
+        // the 23-hour days are two kinds (restingOpacity).
+        const others = filtered.filter(d => d.id !== latestId);
         chart.data(days).aggregates(buildAggregates(days))
           .referenceId(reference ? reference.id : null).matchCutoff(cutoff)
           .todayId(latestId)
-          .opacityCount(filtered.filter(d => d.id !== latestId).length)
+          .opacityCount(regular ? others.length : others.filter(d => !d.allHours).length)
+          .fullOpacityCount(others.filter(d => d.allHours).length)
           .render();
       }
       if (!EMBED) {
@@ -3064,6 +3387,21 @@ function loadData() {
   });
 }
 
+// The "Regular hours only" switch, off by default: the 23 hours. Saved; a flip
+// loads the fund's days again for the window it asks for (the 23 hours read the
+// extended-hours file and today's whole window too). The y extent and a kept
+// range belong to the window left, so both are dropped, as for a new fund.
+function setupHoursSwitch() {
+  regularOnly = readSavedSwitch(REGULAR_HOURS_STORAGE_KEY, false);
+  d3.select('#toggle-regular').property('checked', regularOnly).on('change', function () {
+    regularOnly = this.checked;
+    writeSavedSwitch(REGULAR_HOURS_STORAGE_KEY, regularOnly);
+    chart.yLimit(null).rangePinned(null);
+    loadData();
+  });
+}
+
+setupHoursSwitch();
 setupTickerPick();
 setupFiltersPanel();
 loadData().then(() => {

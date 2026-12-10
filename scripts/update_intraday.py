@@ -36,6 +36,16 @@ timestamps are the bar's open time in New York local time):
 
     Date                Open    High    Low     Close   Volume
     9/22/2026 9:30:00   38.93   39.10   38.80   39.02   1234567
+
+Every other bar Alpaca serves goes to a second file a fund in the same layout,
+data/intraday/<ticker>-5m-ext.tsv: the pre-market (04:00 to the open), after
+hours (the close to 20:00, from 13:00 on an early close) and, since the
+markets went to 23 hours on 7 December 2026, the overnight session (21:00 to
+04:00, its evening bars stamped with the evening's date). The intraday page
+draws the 23 hours from the two. Alpaca's history of the extended hours is
+thin in the early years (a few TQQQ bars an hour in the 2016 pre-market, none
+for SOXX) and full by 2020. A fund without this file gets the full pull, so
+the ten years of extended hours arrive on the first run after it was added.
 """
 
 import argparse
@@ -79,6 +89,11 @@ CLOSE_COLUMN = COLUMNS.index('Close')
 def out_path(ticker):
     """The fund's file: data/intraday/tqqq-5m.tsv for TQQQ."""
     return os.path.join(OUT_DIR, f'{ticker.lower()}-{BAR_MINUTES}m.tsv')
+
+
+def ext_path(ticker):
+    """The fund's extended-hours file: data/intraday/tqqq-5m-ext.tsv for TQQQ."""
+    return os.path.join(OUT_DIR, f'{ticker.lower()}-{BAR_MINUTES}m-ext.tsv')
 
 
 def in_regular_session(ts):
@@ -141,7 +156,7 @@ def fetch_alpaca(ticker, start):
         # consistent.
         'limit': ALPACA_PAGE_LIMIT, 'adjustment': 'split', 'feed': 'sip', 'sort': 'asc',
     }
-    bars = {}
+    bars, extended = {}, {}
     page = 0
     while True:
         r = requests.get(ALPACA_BARS_URL, headers=headers, params=params, timeout=60)
@@ -151,16 +166,16 @@ def fetch_alpaca(ticker, start):
         page += 1
         for bar in body.get('bars', {}).get(symbol, []):
             ts = datetime.fromisoformat(bar['t'].replace('Z', '+00:00')).astimezone(MARKET_TZ)
-            if in_regular_session(ts) and before_close(ts, close_by_date):
-                bars[ts] = {'Open': bar['o'], 'High': bar['h'], 'Low': bar['l'],
-                            'Close': bar['c'], 'Volume': bar['v']}
-        print(f"  page {page}: {len(bars)} session bars so far")
+            regular = in_regular_session(ts) and before_close(ts, close_by_date)
+            (bars if regular else extended)[ts] = {'Open': bar['o'], 'High': bar['h'], 'Low': bar['l'],
+                                                   'Close': bar['c'], 'Volume': bar['v']}
+        print(f"  page {page}: {len(bars)} session bars and {len(extended)} extended-hours bars so far")
         if not body.get('next_page_token'):
             break
         params['page_token'] = body['next_page_token']
     if not bars:
         raise RuntimeError(f"Alpaca returned no {BAR_MINUTES}m rows for {ticker}")
-    return bars, close_by_date
+    return bars, extended, close_by_date
 
 
 def stored_midnight(date_str):
@@ -169,13 +184,18 @@ def stored_midnight(date_str):
     return midnight.astimezone(timezone.utc)
 
 
-def alpaca_start(existing, args, path):
+def alpaca_start(existing, args, path, ext):
     """UTC instant to fetch from. A full pull starts --years back, no earlier
     than Alpaca's history. Incremental mode restarts at New York midnight of
-    the last day on disk; with nothing on disk, or with a file that starts
-    later than the years wanted, it says so and does the full pull instead."""
+    the last day on disk; with nothing on disk, with a file that starts later
+    than the years wanted, or with no extended-hours file yet, it says so and
+    does the full pull instead. The extended-hours file is judged by being
+    there at all: every run writes it, and a fund can go years without an
+    extended-hours trade (SOXX had none in late 2016), so its first row says nothing."""
     wanted = max(datetime.now(timezone.utc) - timedelta(days=365 * args.years), ALPACA_HISTORY_START)
-    if args.incremental and existing:
+    if args.incremental and existing and not os.path.exists(ext):
+        print(f"  {os.path.relpath(ext)} is not there yet; doing the full {args.years}-year pull for it")
+    elif args.incremental and existing:
         first = stored_midnight(min(existing, key=parse_key))
         if first - wanted <= BACKFILL_SLACK:
             return stored_midnight(max(existing, key=parse_key))
@@ -226,29 +246,41 @@ def basis_changed(existing, fresh):
     return any(apart(key) for key in fresh if key in existing)
 
 
-def refresh(ticker, args):
-    """Fetches one fund's bars and merges them into its file."""
-    path = out_path(ticker)
-    existing = read_existing(path)
-    fetched, close_by_date = fetch_alpaca(ticker, alpaca_start(existing, args, path))
+def as_rows(fetched):
+    """Fetched bars keyed by datetime, as the files' rows keyed by the date string."""
+    return {ts.strftime(DATE_FORMAT): format_row(row) for ts, row in fetched.items()}
 
-    fresh = {ts.strftime(DATE_FORMAT): format_row(row) for ts, row in fetched.items()}
-    if basis_changed(existing, fresh):
+
+def report(path, merged, fresh, existing):
+    dates = sorted(merged, key=parse_key)
+    span = f", {dates[0]} to {dates[-1]}" if dates else ''
+    print(f"  {os.path.relpath(path)}: {len(merged)} bars "
+          f"({len(fresh)} fresh, {len(merged) - len(existing)} new){span}")
+
+
+def refresh(ticker, args):
+    """Fetches one fund's bars and merges them into its two files: the
+    regular session's and the extended hours'."""
+    path, ext = out_path(ticker), ext_path(ticker)
+    existing, existing_ext = read_existing(path), read_existing(ext)
+    fetched, fetched_ext, close_by_date = fetch_alpaca(ticker, alpaca_start(existing, args, path, ext))
+
+    fresh, fresh_ext = as_rows(fetched), as_rows(fetched_ext)
+    if basis_changed(existing, fresh) or basis_changed(existing_ext, fresh_ext):
         print(f"  {ticker} has split since {os.path.relpath(path)} was written; pulling its whole stored span again")
-        fetched, close_by_date = fetch_alpaca(ticker, stored_midnight(min(existing, key=parse_key)))
-        fresh = {ts.strftime(DATE_FORMAT): format_row(row) for ts, row in fetched.items()}
-        existing = {}                     # every stored row is on the old basis
+        fetched, fetched_ext, close_by_date = fetch_alpaca(ticker, stored_midnight(min(existing, key=parse_key)))
+        fresh, fresh_ext = as_rows(fetched), as_rows(fetched_ext)
+        existing, existing_ext = {}, {}   # every stored row is on the old basis
     merged = {**existing, **fresh}        # fresh bars win where the two overlap
     # Rows written by an earlier run can sit past an early close; the calendar
     # fetched this run is the authority for every day it covers.
     merged = {date_str: row for date_str, row in merged.items()
               if before_close(parse_key(date_str), close_by_date)}
+    merged_ext = {**existing_ext, **fresh_ext}
     write_tsv(path, merged)
-
-    dates = sorted(merged, key=parse_key)
-    print(f"  {os.path.relpath(path)}: {len(merged)} bars "
-          f"({len(fresh)} fresh, {len(merged) - len(existing)} new), "
-          f"{dates[0]} to {dates[-1]}")
+    write_tsv(ext, merged_ext)            # written even with no row: its being there marks the extended hours pulled
+    report(path, merged, fresh, existing)
+    report(ext, merged_ext, fresh_ext, existing_ext)
 
 
 argp = argparse.ArgumentParser(description=f'Refresh {BAR_MINUTES}-minute bars from Alpaca, one file a fund.')
