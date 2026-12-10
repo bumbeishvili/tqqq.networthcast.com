@@ -977,28 +977,37 @@
   .sl-fund { font-weight: 600; color: var(--text-muted); }   /* a fund's name; its colour comes inline (slFundHtml), cash keeps this grey */
   .sl-mix-was { color: var(--text-muted); font-weight: 400; }   /* a fund's share after the close before, then "→" and now's */
   .sl-mix-gone > :not(.sl-mix-info) { opacity: 0.55; }   /* a fund held after the close before and not now: "13→0% QLD" */
-  /* A fund's day change after its name in the blend's window (js/strategy-library.js slFundDayHtml): small, a quarter
+  /* A fund's day change after its name in the blend's card (js/strategy-library.js slFundDayHtml): small, a quarter
      of its height under the line's baseline, as a card's (.sc-day). */
   .sl-mix-day { position: relative; top: 0.25em; margin-left: 3px; font-size: calc(9px * var(--ui-scale)); white-space: nowrap; }
   .sl-mix-count, .sl-mix-none { font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
-  /* The day after's words: in amber when its funds differ from now's. A click opens the blend's window, as the ⓘ's
+  /* The day after's words: in amber when its funds differ from now's. A hover opens the blend's card, as the ⓘ's
      does. */
-  .sl-mix-flag { cursor: pointer; outline: none; }
+  .sl-mix-flag { cursor: help; outline: none; }
   .sl-mix-flag.is-now { fill: var(--orange-text); }
   .sl-mix-flag:focus-visible { text-decoration: underline; }
   .sl-mix-body { display: contents; }   /* its label and funds wrap with the bar's other items */
-  .sl-mix-info { cursor: pointer; }
-  /* The blend's window (js/strategy-library.js slOpenMixCard), opened by a click on the ⓘ or the flag: three short
-     lines, the funds, then a table of the strategies in the mix. Its body (.sl-mix-card) scrolls. */
-  .fit-window.sl-mix-window { width: min(600px, calc(100vw - 24px)); }
-  .sl-mix-window .fit-window-head .modal-close { margin-left: auto; }
+  /* The blend's card (js/strategy-library.js slOpenMixCard), opened by a hover over the ⓘ or the flag: three short
+     lines, the funds, then a table of the strategies in the mix. Placed by the script (position: fixed); taller than
+     the room it has, it scrolls. */
   .sl-mix-card {
-    padding-bottom: 12px;
+    position: fixed;
+    z-index: 10000;
+    width: max-content;
+    max-width: min(600px, calc(100vw - 16px));
+    overflow-y: auto;
+    padding: 10px 12px;
+    background: var(--surface2);
     color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: var(--shadow-md);
     font-size: calc(11.5px * var(--ui-scale));
     line-height: 1.45;
     overscroll-behavior: contain;
+    outline: none;
   }
+  .sl-mix-card[hidden] { display: none; }
   .sl-mix-card p { margin: 0 0 6px; max-width: 62ch; }
   .sl-mix-card-note { color: var(--text-muted); }
   .sl-mix-card-rule { padding-left: 8px; border-left: 2px solid var(--accent); }   /* the ranking rule, the card's one line to read */
@@ -1038,6 +1047,11 @@
   .sl-mix-card-table .num { text-align: right; white-space: nowrap; }
   .sl-mix-card-table td.num { font-family: 'JetBrains Mono', monospace; color: var(--text); }   /* the share too, which `table td:first-child` greys */
   .sl-mix-card-table td.sl-mix-card-out { opacity: 0.35; }   /* a return outside that window's top: it gave no share */
+  /* A strategy's row shows it on the main chart and hides it again; its eye, before the name, says which
+     (js/strategy-library.js slToggleStrategyOnChart). */
+  .sl-mix-card-table tbody tr[data-sl-mix-line] { cursor: pointer; }
+  .sl-mix-card-table tbody tr[data-sl-mix-line]:hover td { background: var(--state-hover-bg); }
+  .sl-mix-line-eye { margin-right: 5px; vertical-align: -2px; }
   /* What a strategy holds and its complexity: columns of their own on a wide card, a muted line under the name on a
      narrow screen. */
   .sl-mix-card-sub { display: none; }
@@ -4493,9 +4507,8 @@
      the icon's getBoundingClientRect) so it escapes the strategy-panel-body's
      overflow:auto clipping — otherwise tooltips near the body's top edge
      render behind the panel header. */
-  /* The blend's flag (.sl-mix-flag) wears it too: "Click to open additional details". */
-  :is(.info-icon, .sl-mix-flag)[data-tip]:hover::after,
-  :is(.info-icon, .sl-mix-flag)[data-tip]:focus::after,
+  .info-icon[data-tip]:hover::after,
+  .info-icon[data-tip]:focus::after,
   .info-tip-measure {
     content: attr(data-tip);
     position: fixed;
@@ -4544,8 +4557,8 @@
   }
   /* With no room above the icon the tooltip hangs below it (positionInfoTip
      sets data-tip-below and puts --tip-top at the icon's bottom edge). */
-  :is(.info-icon, .sl-mix-flag)[data-tip-below][data-tip]:hover::after,
-  :is(.info-icon, .sl-mix-flag)[data-tip-below][data-tip]:focus::after {
+  .info-icon[data-tip-below][data-tip]:hover::after,
+  .info-icon[data-tip-below][data-tip]:focus::after {
     transform: translate(-50%, 0);
   }
 

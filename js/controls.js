@@ -340,7 +340,7 @@ function infoTipHeight(icon) {
   return probe.offsetHeight;
 }
 function positionInfoTip(e) {
-  const icon = e.target.closest && e.target.closest('.info-icon[data-tip], .sl-mix-flag[data-tip]');
+  const icon = e.target.closest && e.target.closest('.info-icon[data-tip]');
   if (!icon) return;
   const r = icon.getBoundingClientRect();
   // Half the tooltip's CSS max-width — wider for [data-tip-wide] (380px).

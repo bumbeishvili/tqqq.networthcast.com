@@ -27,7 +27,7 @@
 //
 //   new BlendBumpChart().container(el).data({ columns, items }).render();
 //   columns: [{ id, label, note, opener, accent, ariaLabel, live, liveTitle }]   (note: a second, smaller line under the
-//            label; opener: the label opens the blend's window, with ariaLabel; accent: the label in amber; live: the
+//            label; opener: a hover over the label opens the blend's card, with ariaLabel; accent: the label in amber; live: the
 //            price state of a middle column's figures, 'live' or 'extended' to pulse, else still; liveTitle: that state
 //            in words, their hover)
 //   items:   [{ id, name, color, nodes: [{ col, rank, value, name, move }] }]   (value: "47%"; name: a first or last
@@ -158,7 +158,8 @@ class BlendBumpChart {
     this.setState({ midGroups: groups, midPlaces: { dotX, valueEnd, nameX }, midWidth: width });
   }
 
-  // Each day's words, a note under them when it has one. The last day's open the blend's window when the caller says so.
+  // Each day's words, a note under them when it has one. The last day's open the blend's card on hover when the caller
+  // says so.
   drawColumnLabels() {
     const { labels, data } = this.getState();
     const texts = labels._add('text.bump-col', data.columns)
@@ -169,7 +170,6 @@ class BlendBumpChart {
       .classed('is-now', d => d.accent);
     texts._add('tspan.bump-col-label').text(d => d.label);
     texts._add('tspan.bump-col-note').text(d => d.note || '');
-    texts._add('title.bump-col-title').text(d => d.opener ? 'Click to open additional details' : '');
     // A day's width: its wider line (the label and the note are measured apart: before they are placed they run on),
     // shown again first, as a draw that left them out hid them and hidden text measures nothing.
     texts.attr('display', null);
