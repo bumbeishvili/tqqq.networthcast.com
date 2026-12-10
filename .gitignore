@@ -1,5 +1,3 @@
-.claude/worktrees/
-.claude/settings.local.json
 .venv/
 __pycache__/
 .figma.env
@@ -10,3 +8,7 @@ __pycache__/
 
 # downloaded raw data kept locally, never published
 _raw/
+
+# agent files: local tools and settings, kept out of the repo (.agents/skills links to .claude/skills)
+.claude/
+.agents/
