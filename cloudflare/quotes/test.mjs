@@ -23,6 +23,11 @@ let HALF_DAY = false;   // the chart day closes at 13:00 (the day after Thanksgi
 let PRE_ONLY = false;   // the chart with extended hours holds one bar of the chart day's pre-market, 08:30, and nothing else
 // Alpaca's market calendar for November 2026: weekdays, Thanksgiving (11/26) shut, the day after closing at 13:00.
 const HOLIDAY = '2026-11-26', EARLY_CLOSE = '2026-11-27';
+// The SIP stub's bars, in New York minutes of SIP_DAY: 20:30 the evening before (the break), 21:00 the evening before
+// (the overnight session opens), 03:55, 04:00 (pre-market), 09:30, 09:31, 13:05 (after hours on an early close),
+// 16:05, and 20:05 (past the window).
+const SIP_MINUTES = [-210, -180, 235, 240, 570, 571, 785, 965, 1205];
+let SIP_DAY = '2026-11-05', SIP_UNTIL_MIN = Infinity;
 if (OFFLINE) {
   const open = Date.UTC(2026, 10, 5, 14, 30) / 1000;   // 2026-11-05 09:30 EST
   // Both clocks the worker reads stand at nowFixed: Date.now() and new Date() with
@@ -37,6 +42,23 @@ if (OFFLINE) {
     globalThis.__asked = (globalThis.__asked || []).concat(u.hostname + ' ' + decodeURIComponent(u.pathname.split('/').pop()) + ' ' + (u.searchParams.get('symbols') || ''));
     if (u.hostname === 'data.alpaca.markets') {
       if (globalThis.__alpacaDown) return new Response('forbidden', { status: 403 });
+      if (u.pathname === '/v2/stocks/bars' && u.searchParams.get('feed') === 'sip') {
+        // The many-fund call (tonight's overnight prints): for every fund asked, SIP_DAY's bars as below, from `start`.
+        if (globalThis.__sipDown) return new Response('forbidden', { status: 403 });
+        const midnight = Date.parse(SIP_DAY + 'T05:00:00Z') / 1000, from = Date.parse(u.searchParams.get('start')) / 1000;
+        const list = SIP_MINUTES.filter(m => m <= SIP_UNTIL_MIN).map((m, k) => ({ t: midnight + m * 60, c: 50 + k })).filter(b => b.t >= from)
+          .map(b => ({ t: new RealDate(b.t * 1000).toISOString(), o: b.c, h: b.c + 0.5, l: b.c - 0.5, c: b.c, v: 100 }));
+        const bars = Object.fromEntries(u.searchParams.get('symbols').split(',').map(s => [s, list]));
+        return Response.json({ bars, next_page_token: null });
+      }
+      if (/\/bars$/.test(u.pathname) && u.searchParams.get('feed') === 'sip') {
+        // The consolidated feed (the 23-hour route): a bar at each of SIP_MINUTES of SIP_DAY's window, up to
+        // SIP_UNTIL_MIN, as the free plan stops 15 minutes back; closes 50, 51, ... in that order.
+        if (globalThis.__sipDown) return new Response('forbidden', { status: 403 });
+        const midnight = Date.parse(SIP_DAY + 'T05:00:00Z') / 1000;   // New York midnight, EST
+        const bars = SIP_MINUTES.filter(m => m <= SIP_UNTIL_MIN).map((m, k) => ({ t: new RealDate((midnight + m * 60) * 1000).toISOString(), o: 50 + k, h: 50.5 + k, l: 49.5 + k, c: 50 + k, v: 100 + k }));
+        return Response.json({ bars, symbol: u.pathname.split('/')[3], next_page_token: null });
+      }
       if (/\/bars$/.test(u.pathname)) {
         // two sessions of 1-minute IEX bars: 11/4 (two bars) and 11/5 from 09:30 (three bars, the last in progress)
         const iso = t => new Date(t * 1000).toISOString();
@@ -187,6 +209,28 @@ if (OFFLINE) {
   nowFixed = Date.UTC(2026, 10, 27, 2, 0);   // 21:00 EST, Thanksgiving
   rp = await call('/quotes?symbols=TQQQ,QLD', { origin: site, env: KEYS_CAL }); bp = await rp.json();
   check('Thanksgiving night: Friday trades, so fulldayPrice is the overnight print', sameAs(bp.quotes.TQQQ.extended, { session: 'overnight', price: 44.9, time: '2026-11-27T02:00:00.000Z' }), JSON.stringify(bp.quotes.TQQQ.extended));
+  // Overnight with fulldayPrice stuck at the regular close (SOXL and SOXS on 9 Dec 2026): Alpaca's SIP bar since 20:00
+  // is the print, timed at its end; Yahoo's print wins when it has moved; without the SIP bar the after-hours print
+  // stands. Each call asks for a fund set of its own: the clock goes back from Thanksgiving here, so an earlier
+  // answer for the same set would still be in the cache. Thursday 11/5's bars, Friday 01:40-01:46 EST; the SIP stub's bar since Thursday 20:00 is 20:05, close 58.
+  const thuPost = { session: 'post', price: 43.25, time: '2026-11-05T21:10:00.000Z' }, sipBar = { session: 'overnight', price: 58, time: '2026-11-06T01:06:00.000Z' };
+  CHART_DAY = 0; SIP_DAY = '2026-11-05'; FULLDAY = 44.25;
+  nowFixed = Date.UTC(2026, 10, 6, 6, 40);
+  rp = await call('/quotes?symbols=TQQQ,GLD,PSQ', { origin: site, env: KEYS_CAL }); bp = await rp.json();
+  const sipPrint = bp.quotes.TQQQ.extended;
+  check('overnight, fulldayPrice at the close: the SIP bar is the print, timed at its end, source alpaca, change against the close',
+    sameAs(sipPrint, sipBar) && sipPrint.source === 'alpaca' && Math.abs(sipPrint.changePct - (58 / 44.25 - 1) * 100) < 1e-9 && bp.quotes.TQQQ.price === 44.25, JSON.stringify(bp.quotes.TQQQ));
+  check('overnight, a fund without a fulldayPrice: the SIP bar is its print too', sameAs(bp.quotes.GLD.extended, sipBar), JSON.stringify(bp.quotes.GLD.extended));
+  FULLDAY = 44.9; nowFixed = Date.UTC(2026, 10, 6, 6, 42);
+  rp = await call('/quotes?symbols=TQQQ,GLD,QID', { origin: site, env: KEYS_CAL }); bp = await rp.json();
+  check('overnight, fulldayPrice moved off the close: Yahoo\'s print wins over the SIP bar', sameAs(bp.quotes.TQQQ.extended, { session: 'overnight', price: 44.9, time: '2026-11-06T06:42:00.000Z' }) && bp.quotes.TQQQ.extended.source === undefined, JSON.stringify(bp.quotes.TQQQ.extended));
+  FULLDAY = 44.25; nowFixed = Date.UTC(2026, 10, 6, 6, 44);
+  rp = await call('/quotes?symbols=TQQQ,GLD,SPXL', { origin: site }); bp = await rp.json();
+  check('overnight, fulldayPrice at the close, no keys: no print from it, Thursday\'s after-hours print stands', sameAs(bp.quotes.TQQQ.extended, thuPost), JSON.stringify(bp.quotes.TQQQ.extended));
+  globalThis.__sipDown = true; nowFixed = Date.UTC(2026, 10, 6, 6, 46);
+  rp = await call('/quotes?symbols=TQQQ,GLD,SQQQ', { origin: site, env: KEYS_CAL }); bp = await rp.json();
+  check('overnight, fulldayPrice at the close, SIP down: Thursday\'s after-hours print stands', sameAs(bp.quotes.TQQQ.extended, thuPost) && bp.quotes.GLD.extended === undefined, JSON.stringify(bp.quotes.TQQQ.extended));
+  globalThis.__sipDown = false;
   CHART_DAY = 0; FULLDAY = null; nowFixed = SESSION_CLOCK;
   // with Alpaca keys: its trade is the in-session price for every symbol, Yahoo's prior close kept; a down Alpaca falls back to the path above
   const KEYS = { ALPACA_API_KEY: 'k', ALPACA_API_SECRET: 's' };
@@ -268,6 +312,51 @@ if (OFFLINE) {
   ra = await call('/bars/SPY?range=1d&interval=1m&format=tsv', { origin: site, env: KEYS }); const tsvY = await ra.text();
   check('alpaca down: bars from Yahoo, X-Source yahoo', ra.headers.get('X-Source') === 'yahoo' && tsvY.trim().split('\n').length === 4, 'status ' + ra.status + ' source ' + ra.headers.get('X-Source') + ' cache ' + ra.headers.get('X-Cache') + ' | ' + tsvY.slice(0, 160).replace(/\n/g, ' / '));
   globalThis.__alpacaDown = false;
+
+  // The 23 hours (hours=all): the window from 21:00 the evening before to 20:00, each row with its session. One fund a
+  // check, so no answer comes from the cache of another.
+  const windowRows = async (symbol) => {
+    const res = await call(`/bars/${symbol}?range=1d&interval=1m&format=tsv&hours=all`, { origin: site, env: KEYS });
+    const rows = (await res.text()).trim().split('\n');
+    return { res, head: rows[0], rows: rows.slice(1).map(l => { const f = l.split('\t'); return { stamp: f[0], close: +f[4], session: f[6] }; }) };
+  };
+  const said = rows => rows.map(r => `${r.stamp} ${r.close} ${r.session}`).join(' | ');
+  nowFixed = Date.UTC(2026, 10, 5, 18, 30); SIP_DAY = '2026-11-05'; SIP_UNTIL_MIN = 571;   // 13:30, SIP 15 minutes back
+  let w = await windowRows('QLD');
+  check('hours=all: the TSV header gains a Session column', w.head === 'Date\tOpen\tHigh\tLow\tClose\tVolume\tSession', w.head);
+  check('hours=all in session: SIP from 21:00 the evening before (the 20:30 bar out), IEX after the last SIP bar only',
+    w.res.headers.get('X-Source') === 'alpaca' && said(w.rows) === '11/4/2026 21:00:00 51 overnight | 11/5/2026 03:55:00 52 overnight | 11/5/2026 04:00:00 53 pre | 11/5/2026 09:30:00 54 regular | 11/5/2026 09:31:00 55 regular | 11/5/2026 09:32:00 42 regular', said(w.rows));
+  nowFixed = Date.UTC(2026, 10, 5, 22, 0); SIP_UNTIL_MIN = Infinity;   // 17:00
+  w = await windowRows('SSO');
+  check('hours=all after the close: the after-hours bar is post, the 20:05 bar past the window is out, no IEX bar before the last SIP one',
+    said(w.rows) === '11/4/2026 21:00:00 51 overnight | 11/5/2026 03:55:00 52 overnight | 11/5/2026 04:00:00 53 pre | 11/5/2026 09:30:00 54 regular | 11/5/2026 09:31:00 55 regular | 11/5/2026 13:05:00 56 regular | 11/5/2026 16:05:00 57 post', said(w.rows));
+  nowFixed = Date.UTC(2026, 10, 27, 20, 0); SIP_DAY = '2026-11-27'; SIP_UNTIL_MIN = 785;   // 15:00 on the day after Thanksgiving, closed at 13:00
+  w = await windowRows('SPXL');
+  check('hours=all on an early close: the overnight from Thanksgiving evening, 13:05 already after hours',
+    said(w.rows) === '11/26/2026 21:00:00 51 overnight | 11/27/2026 03:55:00 52 overnight | 11/27/2026 04:00:00 53 pre | 11/27/2026 09:30:00 54 regular | 11/27/2026 09:31:00 55 regular | 11/27/2026 13:05:00 56 post', said(w.rows));
+  nowFixed = Date.UTC(2026, 10, 5, 18, 30); SIP_DAY = '2026-11-05'; SIP_UNTIL_MIN = Infinity;
+  globalThis.__sipDown = true;
+  w = await windowRows('SQQQ');
+  check('hours=all with the SIP feed refused: the IEX bars of the window alone', w.res.headers.get('X-Source') === 'alpaca' && said(w.rows) === '11/5/2026 09:30:00 41 regular | 11/5/2026 09:31:00 41.5 regular | 11/5/2026 09:32:00 42 regular', said(w.rows));
+  globalThis.__alpacaDown = true;
+  w = await windowRows('SOXS');
+  check('hours=all with Alpaca down: Yahoo\'s pre-market to after hours, the 16:00 bar after hours', w.res.headers.get('X-Source') === 'yahoo' && w.rows.map(r => `${r.stamp.split(' ')[1]} ${r.session}`).join(' | ') === '09:30:00 regular | 09:31:00 regular | 09:32:00 regular | 16:00:00 post | 16:10:00 post', said(w.rows));
+  globalThis.__alpacaDown = false; globalThis.__sipDown = false;
+  // The window's trading day, as the JSON names it.
+  const windowDayAt = async (symbol, utc) => { nowFixed = utc; return (await (await call(`/bars/${symbol}?range=1d&interval=5m&hours=all`, { origin: site, env: KEYS })).json()).day; };
+  const days = [
+    ['Thursday 20:30, the break: Thursday', 'PSQ', Date.UTC(2026, 10, 6, 1, 30), '2026-11-05'],
+    ['Thursday 21:30: Friday', 'QID', Date.UTC(2026, 10, 6, 2, 30), '2026-11-06'],
+    ['Saturday noon: Friday', 'BRKB', Date.UTC(2026, 10, 7, 17, 0), '2026-11-06'],
+    ['Sunday 22:00: Monday', 'GLD', Date.UTC(2026, 10, 9, 3, 0), '2026-11-09'],
+    ['the evening before Thanksgiving, 21:30: Wednesday still', 'SOXX', Date.UTC(2026, 10, 26, 2, 30), '2026-11-25'],
+    ['Thanksgiving evening, 21:30: Friday', 'SOXL', Date.UTC(2026, 10, 27, 2, 30), '2026-11-27'],
+  ];
+  for (const [name, symbol, utc, want] of days) { const got = await windowDayAt(symbol, utc); check('hours=all window day, ' + name, got === want, got); }
+  r = await call('/bars/TQQQ?range=5d&interval=5m&hours=all', { origin: site });
+  check('hours=all with a range other than 1d: 400', r.status === 400);
+  r = await call('/bars/TQQQ?hours=some', { origin: site });
+  check('hours other than regular or all: 400', r.status === 400);
 }
 console.log(failed ? failed + ' check(s) failed' : 'all checks passed');
 process.exit(failed ? 1 : 0);

@@ -11,7 +11,12 @@
 //   GET /bars/TQQQ?range=1d&interval=1m             intraday bars as JSON (ranges and intervals in BAR_RANGES)
 //   GET /bars/TQQQ?range=1d&interval=1m&format=tsv  the same bars in the layout of data/intraday/tqqq-today-1m.tsv
 //                                                   (bar open time in New York, regular session only), for the intraday page
-//   Bars come from Alpaca's IEX feed when the keys are present (X-Source: alpaca), else Yahoo.
+//   GET /bars/TQQQ?range=1d&interval=1m&format=tsv&hours=all
+//                                    the latest trading day's 23 hours instead: from 21:00 the evening before, when the
+//                                    overnight session opens, to 20:00, when after hours ends, each row with its Session
+//   Bars come from Alpaca's IEX feed when the keys are present (X-Source: alpaca), else Yahoo. The 23 hours come
+//   from Alpaca's consolidated (SIP) feed, which the free plan serves up to 15 minutes back, and the IEX feed after
+//   that, which trades from 08:00 to 17:00 only: outside those hours the last 15 minutes are missing.
 //
 // Who may call it: pages on https://tqqq.networthcast.com and pages served from
 // localhost or 127.0.0.1 on any port (Live Server, the test server, the desktop
@@ -105,12 +110,13 @@ function quotesRoute(url) {
     build: async (env) => {
       const calendar = await marketCalendar(env), inSession = sessionNow(new Date(), calendar), quotes = {}, errors = {};
       const trades = inSession ? await alpacaTrades(list, env) : {};
+      const sip = !inSession && overnightNow(new Date(), calendar) ? await sipOvernightPrints(list, env, new Date()) : {};
       await Promise.all(list.map(async symbol => {
         try {
           const q = quoteOf(await chart(symbol, '1d', '1d'));
           const quote = trades[symbol] ? withTrade(q, trades[symbol], 'alpaca')
             : inSession && q.time && Date.now() - Date.parse(q.time) > STALE_MS ? await freshen(symbol, q) : q;
-          const extended = inSession ? null : await extendedOf(symbol, q, new Date(), calendar);
+          const extended = inSession ? null : await extendedOf(symbol, q, new Date(), calendar, sip[symbol]);
           quotes[symbol] = extended ? { ...quote, extended } : quote;
         }
         catch (e) { errors[symbol] = String(e.message || e); }
@@ -125,8 +131,12 @@ function barsRoute(url) {
   const symbol = decodeURIComponent(url.pathname.slice('/bars/'.length)).toUpperCase();
   if (!SYMBOLS.includes(symbol)) return { error: 'unknown symbol ' + symbol + '; allowed: ' + SYMBOLS.join(', ') };
   const range = url.searchParams.get('range') || '1d', interval = url.searchParams.get('interval') || '1m', format = url.searchParams.get('format') || 'json';
+  const hours = url.searchParams.get('hours') || 'regular';
   if (!BAR_RANGES[range] || !BAR_RANGES[range].includes(interval)) return { error: 'range/interval must be one of ' + Object.entries(BAR_RANGES).map(([r, is]) => r + ' with ' + is.join(' or ')).join('; ') };
   if (format !== 'json' && format !== 'tsv') return { error: 'format must be json or tsv' };
+  if (hours !== 'regular' && hours !== 'all') return { error: 'hours must be regular or all' };
+  if (hours === 'all' && range !== '1d') return { error: 'hours=all goes with range=1d' };
+  if (hours === 'all') return windowBarsRoute(symbol, interval, format);
   return {
     key: '/bars/' + symbol + '?range=' + range + '&interval=' + interval + '&format=' + format,
     ttl: BARS_TTL,
@@ -138,28 +148,80 @@ function barsRoute(url) {
         let result;
         try { result = await chart(symbol, range, interval); }
         catch (e) { return { ok: false, type: JSON_TYPE, text: JSON.stringify({ fetchedAt: new Date().toISOString(), symbol, error: String(e.message || e) }) }; }
-        const q = result.indicators.quote[0], ts = result.timestamp || [];
-        bars = [];
-        for (let i = 0; i < ts.length; i++) if (q.close[i] != null) bars.push({ t: ts[i], o: q.open[i] == null ? q.close[i] : q.open[i], h: q.high[i] == null ? q.close[i] : q.high[i], l: q.low[i] == null ? q.close[i] : q.low[i], c: q.close[i], v: q.volume[i] || 0 });
+        bars = yahooBars(result);
       }
       if (format === 'tsv') {
-        // One row per minute, as the pipeline's file. Yahoo's last bar is stamped with
-        // the latest trade's second and can share a minute with the bar in progress;
-        // it then updates that row (close, high, low) instead of adding one.
-        const byMinute = new Map();
-        for (const b of bars) {
-          const t = b.t - b.t % 60, ny = newYork(t), minute = ny.hour * 60 + ny.minute;
-          if (minute < SESSION_OPEN_MIN || minute > SESSION_LAST_BAR_MIN) continue;
-          const row = byMinute.get(t);
-          if (!row) byMinute.set(t, { stamp: ny.stamp, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v });
-          else { row.h = Math.max(row.h, b.h); row.l = Math.min(row.l, b.l); row.c = b.c; row.v = Math.max(row.v, b.v); }
-        }
-        const rows = ['Date\tOpen\tHigh\tLow\tClose\tVolume'];
-        for (const r of byMinute.values()) rows.push(r.stamp + '\t' + [r.o, r.h, r.l, r.c].map(v => v.toFixed(4)).join('\t') + '\t' + Math.round(r.v));
-        return { ok: true, type: TSV_TYPE, text: rows.join('\n') + '\n', source };
+        const inSession = b => { const ny = newYork(b.t), minute = ny.hour * 60 + ny.minute; return minute >= SESSION_OPEN_MIN && minute <= SESSION_LAST_BAR_MIN; };
+        return { ok: true, type: TSV_TYPE, text: barsTsv(bars.filter(inSession), false), source };
       }
       return { ok: true, type: JSON_TYPE, source, text: JSON.stringify({ fetchedAt: new Date().toISOString(), symbol, range, interval, timezone: 'America/New_York', source,
         bars: bars.map(b => ({ t: new Date(b.t * 1000).toISOString(), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v })) }) };
+    },
+  };
+}
+
+// The pipeline's TSV layout: one row per minute, bar open time in New York. Yahoo's last bar is stamped with the
+// latest trade's second and can share a minute with the bar in progress; it then updates that row (close, high,
+// low) instead of adding one. withSession adds a Session column from each bar's `session`.
+function barsTsv(bars, withSession) {
+  const byMinute = new Map();
+  for (const b of bars) {
+    const t = b.t - b.t % 60, row = byMinute.get(t);
+    if (!row) byMinute.set(t, { stamp: newYork(t).stamp, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, session: b.session });
+    else { row.h = Math.max(row.h, b.h); row.l = Math.min(row.l, b.l); row.c = b.c; row.v = Math.max(row.v, b.v); }
+  }
+  const rows = ['Date\tOpen\tHigh\tLow\tClose\tVolume' + (withSession ? '\tSession' : '')];
+  for (const r of byMinute.values()) rows.push(r.stamp + '\t' + [r.o, r.h, r.l, r.c].map(v => v.toFixed(4)).join('\t') + '\t' + Math.round(r.v) + (withSession ? '\t' + r.session : ''));
+  return rows.join('\n') + '\n';
+}
+
+// The 23-hour day (the user, 7 December 2026: "from today, trade hours became 23h"): the trading day's bars from
+// 21:00 on the evening before, when the overnight session opens, to 20:00, when after hours ends; the hour between
+// is a break with no trading. Alpaca's SIP feed holds every session's trades, overnight included (bars every
+// 5 minutes from 21:00 Sunday 6 December 2026, none from 20:00 to 21:00); the free plan serves it up to 15 minutes
+// back, and the IEX feed, live, fills in after that. Yahoo's chart (pre-market to after hours, no overnight) when
+// both Alpaca calls fail.
+const WINDOW_FROM = 21 * 60;   // New York minute, on the evening before the trading day
+// The trading day whose window holds `now`: the next one from 21:00 on the evening before it, else the latest one up
+// to today (all day on a weekend or a holiday, and between 20:00 and 21:00).
+function windowDay(now, calendar) {
+  const { day, minute } = nyClock(now);
+  if (minute >= WINDOW_FROM && marketDay(calendar, day + 1)) return day + 1;
+  let back = day;
+  while (!marketDay(calendar, back)) back--;
+  return back;
+}
+// A bar's session in the window of the trading day `day`, by its New York clock and that day's hours; null outside
+// the window.
+function windowSession(epochSeconds, day, calendar) {
+  const c = nyClock(new Date(epochSeconds * 1000)), hours = marketDay(calendar, day) || { open: REGULAR_FROM, close: POST_FROM };
+  if (c.day === day - 1) return c.minute >= WINDOW_FROM ? 'overnight' : null;
+  if (c.day !== day || c.minute >= OVERNIGHT_FROM) return null;
+  return c.minute < PRE_FROM ? 'overnight' : c.minute < hours.open ? 'pre' : c.minute < hours.close ? 'regular' : 'post';
+}
+function windowBarsRoute(symbol, interval, format) {
+  return {
+    key: '/bars/' + symbol + '?range=1d&interval=' + interval + '&format=' + format + '&hours=all',
+    ttl: BARS_TTL,
+    build: async (env) => {
+      const calendar = await marketCalendar(env), day = windowDay(new Date(), calendar);
+      const [sip, iex] = await Promise.all(['sip', 'iex'].map(feed => alpacaWindowBars(symbol, interval, env, day, feed)));
+      let bars, source = 'alpaca';
+      if (sip || iex) {
+        // IEX only after the last SIP bar: the SIP bar is the whole market's minute, the IEX one a single venue's.
+        const lastSip = sip && sip.length ? sip[sip.length - 1].t : -Infinity;
+        bars = (sip || []).concat((iex || []).filter(b => b.t > lastSip));
+      } else {
+        source = 'yahoo';
+        let result;
+        try { result = await chart(symbol, '1d', interval, true); }
+        catch (e) { return { ok: false, type: JSON_TYPE, text: JSON.stringify({ fetchedAt: new Date().toISOString(), symbol, error: String(e.message || e) }) }; }
+        bars = yahooBars(result);
+      }
+      bars = bars.map(b => ({ ...b, session: windowSession(b.t, day, calendar) })).filter(b => b.session);
+      if (format === 'tsv') return { ok: true, type: TSV_TYPE, text: barsTsv(bars, true), source };
+      return { ok: true, type: JSON_TYPE, source, text: JSON.stringify({ fetchedAt: new Date().toISOString(), symbol, range: '1d', interval, hours: 'all', day: isoDay(day), timezone: 'America/New_York', source,
+        bars: bars.map(b => ({ t: new Date(b.t * 1000).toISOString(), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, session: b.session })) }) };
     },
   };
 }
@@ -182,6 +244,13 @@ async function chart(symbol, range, interval, prePost = false) {
   const result = data && data.chart && data.chart.result && data.chart.result[0];
   if (!result) throw new Error((data && data.chart && data.chart.error && data.chart.error.description) || 'upstream returned no result');
   return result;
+}
+// A chart answer's bars as [{ t (epoch seconds, the bar's start), o, h, l, c, v }], a bar with no close left out and
+// a missing open, high or low taken as its close.
+function yahooBars(result) {
+  const q = result.indicators.quote[0], ts = result.timestamp || [], bars = [];
+  for (let i = 0; i < ts.length; i++) if (q.close[i] != null) bars.push({ t: ts[i], o: q.open[i] == null ? q.close[i] : q.open[i], h: q.high[i] == null ? q.close[i] : q.high[i], l: q.low[i] == null ? q.close[i] : q.low[i], c: q.close[i], v: q.volume[i] || 0 });
+  return bars;
 }
 
 // The latest price and the prior close as Yahoo adjusts them today. A page that
@@ -220,7 +289,13 @@ function quoteOf(result) {
 // Thanksgiving, Yahoo's chart still ended at Wednesday 19:55 at 09:00 while the
 // fund traded (the user: "is the live data working currently? can't see
 // anything"); there too fulldayPrice is the print, unless a bar of this
-// pre-market is there. A print stands until a regular session opens after it:
+// pre-market is there. Some funds' fulldayPrice stays at the regular close all
+// night: on 9 Dec 2026 at 02:20 New York Yahoo gave SOXL and SOXS their Tuesday
+// closes (SOXL 32.65) while SOXL traded at 30.94 overnight (the user: "why is not
+// soxl overnight price showing"). A fulldayPrice equal to the regular close is
+// therefore no print; overnight, the latest bar on Alpaca's consolidated feed
+// (`sip`, from sipOvernightPrints) stands in, marked `source: "alpaca"`, and
+// without one the after-hours print stands. A print stands until a regular session opens after it:
 // Thursday's after-hours print is still there after midnight, Friday's all
 // weekend, and Wednesday's all Thanksgiving, as Yahoo's own page shows it; a bar
 // from before the latest open is a lagging feed and no print. The quote keeps the
@@ -292,7 +367,7 @@ function barSession(epochSeconds, calendar) {
   const { day, minute } = nyClock(new Date(epochSeconds * 1000)), hours = marketDay(calendar, day) || { open: REGULAR_FROM, close: POST_FROM };
   return minute >= hours.close && minute < OVERNIGHT_FROM ? 'post' : minute >= PRE_FROM && minute < hours.open ? 'pre' : null;
 }
-async function extendedOf(symbol, q, now = new Date(), calendar = null) {
+async function extendedOf(symbol, q, now = new Date(), calendar = null, sip = null) {
   if (!(q.price > 0)) return null;
   let result;
   try { result = await chart(symbol, '1d', EXTENDED_INTERVAL, true); } catch (e) { return null; }
@@ -301,11 +376,15 @@ async function extendedOf(symbol, q, now = new Date(), calendar = null) {
   while (last >= 0 && !(close[last] > 0)) last--;
   const bar = last >= 0 && !sessionOpenedBetween(new Date(ts[last] * 1000), now, calendar)
     ? { session: barSession(ts[last], calendar), price: close[last], time: new Date(ts[last] * 1000).toISOString() } : null;
-  // Overnight, or in a pre-market with no bar of its own: fulldayPrice, when something traded since the last bar.
+  // Overnight, or in a pre-market with no bar of its own: fulldayPrice, when something traded since the last bar and
+  // it has moved off the regular close; overnight without such a fulldayPrice, the consolidated feed's latest bar.
   const late = overnightNow(now, calendar) ? 'overnight' : preMarketNow(now, calendar) ? 'pre' : null;
-  const fullday = result.meta.fulldayPrice;
-  const fromFullday = late && fullday > 0 && !(bar && bar.session === late) && (!bar || fullday !== bar.price);
-  const print = fromFullday ? { session: late, price: fullday, time: now.toISOString() } : bar && bar.session ? bar : null;
+  const fullday = result.meta.fulldayPrice, yahooMoved = fullday > 0 && fullday !== q.price;
+  const fromFullday = late && yahooMoved && !(bar && bar.session === late) && (!bar || fullday !== bar.price);
+  const fromSip = late === 'overnight' && !yahooMoved && sip && sip.price > 0;
+  const print = fromFullday ? { session: late, price: fullday, time: now.toISOString() }
+    : fromSip ? { session: 'overnight', price: sip.price, time: sip.time, source: 'alpaca' }
+    : bar && bar.session ? bar : null;
   return print && { ...print, changePct: (print.price / q.price - 1) * 100 };
 }
 // New York session hours: a trading day, from its open to its close.
@@ -338,25 +417,61 @@ async function alpacaTrades(symbols, env) {
     return out;
   } catch (e) { return {}; }
 }
+// Tonight's latest print per fund on Alpaca's consolidated feed (SIP, which holds the overnight trades), for the funds
+// whose Yahoo fulldayPrice stays at the close overnight: { symbol: { price, time } }, the latest 1-minute bar since
+// 20:00 New York, timed at that bar's end (the free plan serves SIP 15 minutes behind, so the time is the bar's, not
+// the clock's). One call for every fund: fourteen funds at one bar a minute for eight hours stay under one page of
+// 10,000 bars. {} without the keys or on any failure; a fund with no bar tonight is absent.
+async function sipOvernightPrints(symbols, env, now) {
+  const key = env && env.ALPACA_API_KEY, secret = env && env.ALPACA_API_SECRET;
+  if (!key || !secret) return {};
+  const { minute } = nyClock(now), sinceOpen = (minute - OVERNIGHT_FROM + 24 * 60) % (24 * 60);
+  const start = now.getTime() - sinceOpen * 60000 - now.getTime() % 60000;   // 20:00:00 New York (whole hours from UTC)
+  try {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ALPACA_TIMEOUT_MS);
+    const siteName = Object.fromEntries(symbols.map(symbol => [feedSymbol(symbol, 'alpaca'), symbol]));
+    const res = await fetch(ALPACA_BARS + 'bars?symbols=' + encodeURIComponent(Object.keys(siteName).join(',')) + '&timeframe=1Min&start=' + encodeURIComponent(new Date(start).toISOString()) + '&limit=10000&feed=sip&adjustment=raw&sort=asc',
+      { headers: { 'APCA-API-KEY-ID': key, 'APCA-API-SECRET-KEY': secret, 'Accept': 'application/json' }, signal: ctl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return {};
+    const bars = ((await res.json()) || {}).bars || {}, out = {};
+    for (const [name, list] of Object.entries(bars)) {
+      const last = (Array.isArray(list) ? list : []).filter(b => b && b.c > 0 && b.t && Date.parse(b.t) >= start).at(-1);
+      if (last) out[siteName[name] || name] = { price: last.c, time: new Date(Date.parse(last.t) + 60000).toISOString() };
+    }
+    return out;
+  } catch (e) { return {}; }
+}
 // Alpaca's IEX bars for the sessions a range asks for (the latest session for 1d,
 // the last five for 5d), as [{ t (epoch seconds, the bar's start), o, h, l, c, v }];
 // null without keys, on failure, or when nothing came back. IEX's volume is IEX's
 // share of the day only; the prices are the IEX tape's, printed many times a minute.
 async function alpacaBars(symbol, range, interval, env) {
+  const list = await alpacaBarList(symbol, interval, new Date(Date.now() - ALPACA_LOOKBACK_DAYS[range] * 86400000).toISOString(), 'iex', env);
+  if (!list || !list.length) return null;
+  const sessions = [...new Set(list.map(b => newYork(b.t).stamp.split(' ')[0]))];
+  const keep = new Set(sessions.slice(range === '5d' ? -5 : -1));
+  return list.filter(b => keep.has(newYork(b.t).stamp.split(' ')[0]));
+}
+// One feed's bars (sip or iex) for the window of the trading day `day` and the evening before it, from midnight UTC
+// on that evening's day (19:00 or 20:00 in New York the day before, ahead of the window's 21:00); windowSession picks
+// the window's own. Null without keys or on failure, [] when nothing traded.
+function alpacaWindowBars(symbol, interval, env, day, feed) {
+  return alpacaBarList(symbol, interval, isoDay(day - 1) + 'T00:00:00Z', feed, env);
+}
+// Alpaca's bars of one symbol and feed from `start` (ISO) to the latest the plan serves, as [{ t (epoch seconds, the
+// bar's start), o, h, l, c, v }] in time order; [] when none, null without keys or on any failure. Unadjusted: the
+// day's prices as they traded, as the quotes are.
+async function alpacaBarList(symbol, interval, start, feed, env) {
   const key = env && env.ALPACA_API_KEY, secret = env && env.ALPACA_API_SECRET;
   if (!key || !secret) return null;
   try {
-    const start = new Date(Date.now() - ALPACA_LOOKBACK_DAYS[range] * 86400000).toISOString();
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ALPACA_TIMEOUT_MS);
-    const res = await fetch(ALPACA_BARS + encodeURIComponent(feedSymbol(symbol, 'alpaca')) + '/bars?timeframe=' + ALPACA_TIMEFRAME[interval] + '&start=' + encodeURIComponent(start) + '&limit=10000&feed=iex&adjustment=raw&sort=asc',
+    const res = await fetch(ALPACA_BARS + encodeURIComponent(feedSymbol(symbol, 'alpaca')) + '/bars?timeframe=' + ALPACA_TIMEFRAME[interval] + '&start=' + encodeURIComponent(start) + '&limit=10000&feed=' + feed + '&adjustment=raw&sort=asc',
       { headers: { 'APCA-API-KEY-ID': key, 'APCA-API-SECRET-KEY': secret, 'Accept': 'application/json' }, signal: ctl.signal });
     clearTimeout(timer);
     if (!res.ok) return null;
-    const list = (((await res.json()) || {}).bars || []).filter(b => b && b.c > 0 && b.t).map(b => ({ t: Math.floor(Date.parse(b.t) / 1000), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }));
-    if (!list.length) return null;
-    const sessions = [...new Set(list.map(b => newYork(b.t).stamp.split(' ')[0]))];
-    const keep = new Set(sessions.slice(range === '5d' ? -5 : -1));
-    return list.filter(b => keep.has(newYork(b.t).stamp.split(' ')[0]));
+    return (((await res.json()) || {}).bars || []).filter(b => b && b.c > 0 && b.t).map(b => ({ t: Math.floor(Date.parse(b.t) / 1000), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }));
   } catch (e) { return null; }
 }
 // A Yahoo quote with a newer trade from another feed on it: the price and time
