@@ -5129,13 +5129,12 @@ function buildCustomSignalMetricsHtml(signals, asOfDate) {
 function perComplexityStatsHtml(cfg, m) {
   const c = customComplexity(getCustomSchema(cfg), cfg);
   if (!(c.points > 0)) return '';
-  const { top, points } = slComplexityScale();
-  const pct = Math.round(c.points / points * 100);
-  const whole = v => Number.isFinite(v) ? Math.round(v).toLocaleString('en-US') : '—';
-  const scale = `Complexity ${pct}%: its settings against the most complex library strategy, ${_escHtml(top.name)} (100%).&#10;Over the chart's period. The library's sort uses 2010 to today.`;
+  const pct = complexityPctOf(c.points).toFixed(1);
+  const per = v => Number.isFinite(v) ? fmtPerComplexity(perComplexity(v, c.points)) : '—';
+  const scale = `Complexity ${pct}%: its settings against the most complex library strategy, ${_escHtml(slComplexityScale().top.name)} (100%).&#10;Over the chart's period. The library's sort uses 2010 to today.`;
   const stat = (label, tip, value, sub) => `<div class="custom-stat"><span>${label} <span class="info-icon" tabindex="0" data-tip="${tip}&#10;${scale}">ⓘ</span></span><b>${value}</b>${sub ? `<div class="custom-stat-range">${sub}</div>` : ''}</div>`;
-  return stat('CAGR per complexity', 'CAGR divided by complexity.', whole(perComplexity(m.cagr, c.points)), `complexity ${pct}%`)
-    + stat('Drawdown per complexity', 'Max drawdown divided by complexity.', whole(perComplexity(Math.abs(m.maxDD), c.points)), '');
+  return stat('CAGR per complexity', `CAGR for each 1% of complexity: ${m.cagr.toFixed(1)}% ÷ ${pct}.`, per(m.cagr), `complexity ${pct}%`)
+    + stat('Drawdown per complexity', `Max drawdown for each 1% of complexity: ${Math.abs(m.maxDD).toFixed(1)}% ÷ ${pct}.`, per(Math.abs(m.maxDD)), '');
 }
 
 function renderCustomPanelBody(cfgId) {

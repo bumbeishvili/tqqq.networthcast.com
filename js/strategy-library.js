@@ -1517,11 +1517,14 @@ function slComplexityPct(s) {
 }
 // A window's CAGR or max drawdown per complexity (the user, 2026-12-03: "I want to add a new metric - cagr/drawdown per
 // complexity", "so we can sort based on it", then of one sort for both: "should be two option, no?"): the figure
-// divided by the entry's complexity as a share of the most complex one's (its Complexity figure over 100). Example:
-// 150% a year at a complexity of 25% makes 600; a 40% drawdown there makes 160. null with no complexity.
-// perComplexity is the division alone, at a complexity's points: a code strategy's details use it too
-// (perComplexityStatsHtml in js/saved-configs.js).
-const perComplexity = (figure, points) => figure / (points / slComplexityScale().points);
+// divided by the entry's Complexity %: the figure for each 1% of complexity (the user, 2026-12-10, of the figure over
+// the share, 100 times this: "If cagr is 52, and complexity is 12%, should not cagr be 5? so per percent", "roughly,
+// same with drawdown"). Example: 150% a year at a complexity of 25% makes 6; a 40% drawdown there makes 1.6. The
+// percent is exact, not the whole one shown. null with no complexity. perComplexity is the division alone, at a
+// complexity's points: a code strategy's details use it too (perComplexityStatsHtml in js/saved-configs.js).
+const complexityPctOf = (points) => points / slComplexityScale().points * 100;
+const perComplexity = (figure, points) => figure / complexityPctOf(points);
+const fmtPerComplexity = (v) => v.toFixed(1);   // "4.3": a few units for most strategies, so one decimal
 function slPerComplexity(s, figure) {
   const c = slComplexity(s);
   return c && c.points > 0 && Number.isFinite(figure) ? perComplexity(figure, c.points) : null;
@@ -2894,7 +2897,7 @@ function slFactLines(s, m) {
   const since2010 = m && m['2010'];
   const perLines = SL_PER_COMPLEXITY.map(({ field, label }) => {
     const per = since2010 ? slPerComplexity(s, since2010[field]) : null;
-    return `${label}: ${per === null ? '—' : Math.round(per).toLocaleString('en-US')}`;
+    return `${label}: ${per === null ? '—' : fmtPerComplexity(per)}`;
   });
   return [`Complexity: ${slComplexityPct(s)}, from ${c.settings} ${c.settings === 1 ? 'setting' : 'settings'} in use (100% = ${slComplexityScale().top.name})`].concat(returns, perLines);
 }
@@ -3243,7 +3246,7 @@ let _slPage = 1, _slQuery = '';
 // A sentence in its own panel, its parts dropdowns: "Sort by [Return] over [2010–today], [per complexity], [highest
 // first]." A measure read off a run (`windowed`) takes a period and can be divided by complexity; a new measure starts
 // in its own first direction. The trades are a strategy's own (customRowTraded), a drawdown sort starts with the
-// smallest fall, and "per complexity" divides the figure by the Complexity % over 100 (slPerComplexity).
+// smallest fall, and "per complexity" divides the figure by the Complexity % (slPerComplexity).
 const SL_SORT_MEASURES = [
   { key: 'library', label: 'Library order', first: 'asc', dirs: { asc: 'as listed', desc: 'reversed' } },
   { key: 'name', label: 'Name', first: 'asc', dirs: { asc: 'A to Z', desc: 'Z to A' } },
