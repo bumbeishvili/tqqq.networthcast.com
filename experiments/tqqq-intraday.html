@@ -25,7 +25,7 @@
   }
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;display:flex;align-items:center;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
-  .wrap{width:100%;max-width:1200px;margin:0 auto;padding:16px}
+  .wrap{width:100%;margin:0 auto;padding:16px}   /* the whole window's width (the user, 2026-12-10: "why do we have gaps left and right, use all available space") */
   .back-link{display:inline-block;margin:0 0 10px;font-size:12.5px;color:var(--muted);text-decoration:none}
   .back-link:hover{color:var(--accent)}
   .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px 8px}
@@ -500,6 +500,12 @@ const EXTENDED_SESSIONS = [
   { id: 'pre', from: PRE_MARKET_MIN, to: SESSION_OPEN_MIN, short: 'pre' },
   { id: 'post', from: SESSION_CLOSE_MIN, to: WINDOW_CLOSE_MIN, short: 'after' },
 ];
+// The 23 hours' time axis is not even (the user, 2026-12-10: "We don't care so much for overnight, so can we somehow
+// make the market time enlarged, so it takes at least 70% of space"): each session takes a fixed share of the plot's
+// width, the regular one 70%, the pre-market and after hours about the same px an hour, the overnight half that.
+const SESSION_WIDTH_SHARE = { overnight: 0.08, pre: 0.13, regular: 0.70, post: 0.09 };
+const WINDOW_EDGES = [WINDOW_OPEN_MIN, PRE_MARKET_MIN, SESSION_OPEN_MIN, SESSION_CLOSE_MIN, WINDOW_CLOSE_MIN];
+const WINDOW_EDGE_SHARES = [0].concat(Array.from(d3.cumsum(['overnight', 'pre', 'regular', 'post'].map(id => SESSION_WIDTH_SHARE[id]))));
 // The session an extended-hours bar belongs to, by the window minute it opens at.
 const extendedSessionOf = opens => opens < PRE_MARKET_MIN ? 'overnight' : opens < SESSION_OPEN_MIN ? 'pre' : 'post';
 // Embedded, ?hours=regular asks for the regular session alone; the 23 hours otherwise.
@@ -1215,7 +1221,9 @@ class IntradayOverlayChart extends ChartBase {
     const live = this.liveDay(), print = live ? this.livePrint(live) : null;
     const plotted = live && !data.includes(live) ? data.concat(live) : data;
     const allPct = plotted.flatMap(d => d.points.map(p => p.pct)).concat(print ? [print.pct] : []);
-    const x = d3.scaleLinear().domain(regularOnly ? [SESSION_OPEN_MIN, SESSION_CLOSE_MIN] : [WINDOW_OPEN_MIN, WINDOW_CLOSE_MIN]).range([0, chartWidth]);
+    const x = regularOnly
+      ? d3.scaleLinear().domain([SESSION_OPEN_MIN, SESSION_CLOSE_MIN]).range([0, chartWidth])
+      : d3.scaleLinear().domain(WINDOW_EDGES).range(WINDOW_EDGE_SHARES.map(share => share * chartWidth));   // a piece for each session (SESSION_WIDTH_SHARE)
     // Log: a fixed, symmetric extent from all days, so filtering never
     // rescales. Linear: the extent of the days on screen, since on a linear
     // axis the file's full range would flatten a quiet selection.
@@ -1235,7 +1243,7 @@ class IntradayOverlayChart extends ChartBase {
     }
     const line = d3.line().x(p => x(p.minute)).y(p => y(p.pct));
     // What a day's line stands on: while it is the same, so is the line's text (drawDays).
-    const lineKey = [yScaleType, symlogLinearPct, x.range(), y.domain(), y.range()].join('|');
+    const lineKey = [yScaleType, symlogLinearPct, x.domain(), x.range(), y.domain(), y.range()].join('|');
     this.setState({ x, y, yTicks, line, lineKey });
   }
 
@@ -1244,7 +1252,7 @@ class IntradayOverlayChart extends ChartBase {
     const isWholeHour = m => ((m + minuteOffset) % 60 + 60) % 60 === 0;
     // The window's ends and the sessions' edges first, in this order, then the whole hours (in the viewer's zone)
     // from the left, each where it keeps MIN_HOUR_GAP_PX from every label kept before it.
-    const [from, to] = x.domain();
+    const [from, to] = d3.extent(x.domain());   // with the 23 hours the domain is the sessions' edges
     const edges = regularOnly ? [from, to] : [from, to, SESSION_OPEN_MIN, SESSION_CLOSE_MIN, PRE_MARKET_MIN];
     const kept = [];
     const fits = m => kept.every(k => Math.abs(x(m) - x(k)) >= MIN_HOUR_GAP_PX);
@@ -1422,7 +1430,7 @@ class IntradayOverlayChart extends ChartBase {
     const g = chart._add('g.extended').style('display', shown ? null : 'none');
     this.setState({ extendedLabelBox: null });
     if (!shown) return;
-    const cx = x(x.domain()[0]), cy = Math.max(0, Math.min(chartHeight, y(extended.changePct)));
+    const cx = x(d3.min(x.domain())), cy = Math.max(0, Math.min(chartHeight, y(extended.changePct)));
     this.drawPulse(g, cx, cy);
     const label = g._add('text.extended-label').attr('text-anchor', 'start')
       .html(`${EXTENDED_SESSION_NAMES[extended.session]} ${moveHtml(extended.changePct, extended.price)}`);
@@ -1454,7 +1462,7 @@ class IntradayOverlayChart extends ChartBase {
     // At the plot's right end, where the gutter is, whichever minute the lines end at.
     g._add('text.line-label', labels)
       .attr('class', d => `line-label ${d.id}`)
-      .attr('x', x(x.domain()[1]) + 6).attr('y', d => d.y)
+      .attr('x', x(d3.max(x.domain())) + 6).attr('y', d => d.y)
       .text(d => d.text);
     this.setState({ lineLabelYs: labels.map(l => l.y) });   // the hover end label steers around these
   }
@@ -1522,7 +1530,7 @@ class IntradayOverlayChart extends ChartBase {
     const g = chart._add('g.now').style('display', minute === null ? 'none' : null);
     if (minute === null) return;
     const px = x(minute);
-    const nearRightEdge = px > x(x.domain()[1]) - 90;
+    const nearRightEdge = px > x(d3.max(x.domain())) - 90;
     // A short tick at the top rather than a full-height rule: enough to
     // place "now" without cutting across the paths.
     g._add('line.now-line').attr('x1', px).attr('x2', px).attr('y1', 0).attr('y2', chartHeight * NOW_TICK_SHARE);
