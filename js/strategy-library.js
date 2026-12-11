@@ -997,13 +997,24 @@ STRATEGY_LIBRARY.push(bareTestCard({ n: 145, name: 'Day pattern', pickPrefix: BA
 // #270 "Bare test - Three-way rotation" (the user, 11 December 2026: "let's put three way rotation into the strategy
 // [library], I want to start testing it"; the #270 lines of js/strategy-library-code.js): #95's race with three slots.
 // It starts at Bare Four-way rotation's settings without its fourth slot, and is named "Bare Three-way rotation" once fitted.
-STRATEGY_LIBRARY.push(bareTestCard({ n: 270, name: 'Three-way rotation', through: '9 December',
+STRATEGY_LIBRARY.push(bareTestCard({ n: 270, name: 'Three-way rotation', through: '10 December',
   intro: 'Bare test (11 December 2026): Bare Four-way rotation with three slots. It starts at that entry’s settings without its fourth slot (SQQQ while QQQ leads), until you fit it on 2010–2025.',
-  numbers: [66.2, 69.7, 134, 'TQQQ on 50% of closes, cash on 39%, SOXL on 10%', '−6.3%'],
+  numbers: [66.2, 69.7, 134, 'TQQQ on 50% of closes, cash on 39%, SOXL on 10%', '−15.3%'],
   rules: 'At each close, holds a fund picked by which of SOXX, SSO and GLD is up most.\nReading: returns over the last 480 days.\nHolds: TQQQ while SOXX leads, cash while SSO leads, TQQQ while GLD leads.\nWeak leader: SOXL when the leader is not up more than 17.2%.\nSwitch: sell and buy at the same close.',
-  settings: 'the lookback, each of the three slots’ signal fund (or none) and the fund it holds, the level the leader must beat, the fund held when none does, when it is checked, one trade per day, cash interest and trading cost.',
+  settings: 'the lookback, each of the three slots’ signal fund and the fund it holds, the level the leader must beat, the fund held when it does not, when it is checked, one trade per day, cash interest and trading cost.',
   switchNote: 'A switch between two funds is made at one close.',
   source: 'With the fourth slot back it is Bare Four-way rotation: 89.3% a year, max drawdown 46.8%.' }));
+// #271: Two-way rotation (the user, 11 December 2026: "lets remove none for it and also have two way rotation as a
+// separate strategy"; the #271 lines of js/strategy-library-code.js): the race with two slots. Three-way rotation lost
+// its "none" the same day: a rotation with fewer slots is its own entry. It starts at Three-way rotation's settings
+// without its third slot, and is named "Bare Two-way rotation" once fitted.
+STRATEGY_LIBRARY.push(bareTestCard({ n: 271, name: 'Two-way rotation', through: '10 December',
+  intro: 'Bare test (11 December 2026): Bare Four-way rotation with two slots. It starts at Three-way rotation’s settings without its third slot (TQQQ while GLD leads), until you fit it on 2010–2025.',
+  numbers: [55.1, 69.7, 127, 'cash on 46% of closes, TQQQ on 38%, SOXL on 15%', '−16.9%'],
+  rules: 'At each close, holds a fund picked by which of SOXX and SSO is up more.\nReading: returns over the last 480 days.\nHolds: TQQQ while SOXX leads, cash while SSO leads.\nWeak leader: SOXL when the leader is not up more than 17.2%.\nSwitch: sell and buy at the same close.',
+  settings: 'the lookback, each of the two slots’ signal fund and the fund it holds, the level the leader must beat, the fund held when it does not, when it is checked, one trade per day, cash interest and trading cost.',
+  switchNote: 'A switch between two funds is made at one close.',
+  source: 'With a third slot it is Three-way rotation: 66.2% a year, max drawdown 69.7%.' }));
 // #111: Bare SOXL, out after SPY run-ups with only SOXL and cash (the user, 29 November 2026: "I want just cash and
 // soxl buy and out from the next day, no waiting ... create and I'll test"). Its code is #85's at other defaults.
 // Hidden at the user's word, 29 November 2026: "remove both of them from library now, keep old ones". Its code stays,

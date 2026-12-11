@@ -1566,7 +1566,10 @@ function customWorkerMain() {
               money: mod.money === 'own' ? 'own' : null,
               totalContributed: (res && typeof res.totalContributed === 'number') ? res.totalContributed : null };
     } catch (err) {
-      out = { reqId: msg.reqId, error: (err && err.message) ? err.message : String(err) };
+      // The settings go back with the error when the code itself was read: a setting can be what stopped the run, and
+      // the panel has to show it for it to be changed (a Three-way rotation copy saved with a slot's signal at "none",
+      // after "none" left that entry on 11 December 2026: the panel showed the error and no setting to set right).
+      out = { reqId: msg.reqId, error: (err && err.message) ? err.message : String(err), schema: compiled.code === msg.code ? compiled.schema : null };
     }
     self.postMessage(out);
   };

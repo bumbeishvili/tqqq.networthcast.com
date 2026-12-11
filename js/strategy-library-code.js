@@ -8219,20 +8219,25 @@ ${btMixLoop(`          vol: volAt(i), rung: rung, level1: L1, level2: L2,`)}
   }
 }`;
 
-// #95 Four-way rotation (row 114) and #270 Three-way rotation: at each check the slot whose signal fund has the best
-// return over the lookback is held, through the fund set for that slot; the park when the best did not
-// beat the level. A slot whose signal is "none" is out of the race.
+// #95 Four-way rotation (row 114), #270 Three-way rotation and #271 Two-way rotation: at each check the slot whose
+// signal fund has the best return over the lookback is held, through the fund set for that slot; the park when the
+// best did not beat the level. In #95 a slot whose signal is "none" is out of the race. #270 and #271 have no "none":
+// each is the race with its own count of slots (the user, 11 December 2026: "lets remove none for it and also have two
+// way rotation as a separate strategy").
 const BT_SLOT_SIGNALS = [{ value: "none", label: "none" }].concat(BT_SIGNAL_OPTIONS);
-// Slot k of `count`: its signal fund and the fund it holds, as the sentence reads them.
-const btSlot = (k, sig, hold, count) => [
-  btChoice("sig" + k, "Slot " + k + " signal", "The fund whose return is compared.\nNone takes the slot out of the race.", (k === 1 ? "Compare the returns of {}" : "{}") + (k < count ? "," : "") , sig, BT_SLOT_SIGNALS),
+// Slot k of `count`: its signal fund and the fund it holds, as the sentence reads them. With `none`, "none" is one of
+// the signal funds.
+const btSlot = (k, sig, hold, count, none) => [
+  btChoice("sig" + k, "Slot " + k + " signal", "The fund whose return is compared." + (none ? "\nNone takes the slot out of the race." : ""), (k === 1 ? "Compare the returns of {}" : "{}") + (k < count ? "," : "") , sig, none ? BT_SLOT_SIGNALS : BT_SIGNAL_OPTIONS),
   btChoice("hold" + k, "Slot " + k + " holds", "The fund held when this slot's signal leads.", "(when it leads, hold {})" + (k < count ? "," : "."), hold, BT_OUT_OPTIONS)].join("\n");
-// The rotation under `name`, with one slot for each [signal fund, fund held] of `slots`.
-const btRotation = (name, slots) => `{
+// The rotation under `name`, with one slot for each [signal fund, fund held] of `slots`. With `none`, a slot set to
+// "none" is out of the race. Without it every slot races, and a "none" left in a copy saved while #270 had it stops
+// the run, naming the slot.
+const btRotation = (name, slots, none) => `{
   name: "${BT}${name}",
   params: [
 ${btNum("lookback", "Return over (days)", "How many trading days the returns compared cover.", "Over the last {} days:", 126, BT_DAYS)}
-${slots.map(([sig, hold], k) => btSlot(k + 1, sig, hold, slots.length)).join("\n")}
+${slots.map(([sig, hold], k) => btSlot(k + 1, sig, hold, slots.length, none)).join("\n")}
 ${btNum("level", "The leader must beat (%)", "The leader's return must be above this.\nOtherwise the money goes to Else hold.", "The leader must be up more than {}, else", 0, btSteps(-30, 30, 0.5), "%")}
 ${btChoice("park", "Else hold", "What the money is in when no slot's return is above the level.", "hold {}.", "cash", BT_OUT_OPTIONS)}
 ${btWhenParam("Checked at {}.")}
@@ -8244,8 +8249,8 @@ ${btWhenParam("Checked at {}.")}
   ],
   run(data, p) {
     const log = [], L = Math.max(1, Math.round(+p.lookback) || 126), LEVEL = (+p.level || 0) / 100, PARK = p.park || "cash";
-    const slots = [${slots.map((slot, k) => k + 1).join(", ")}].map(k => ({ sig: p["sig" + k] || "none", hold: p["hold" + k] || "cash" })).filter(s => s.sig !== "none");
-    if (!slots.length) throw new Error("The rotation needs at least one slot with a signal fund");
+    const slots = [${slots.map((slot, k) => k + 1).join(", ")}].map(k => ({ sig: p["sig" + k]${none ? ' || "none"' : ""}, hold: p["hold" + k] || "cash" }))${none ? '.filter(s => s.sig !== "none")' : ""};
+    ${none ? 'if (!slots.length) throw new Error("The rotation needs at least one slot with a signal fund");' : 'slots.forEach((s, k) => { if (!s.sig || s.sig === "none") throw new Error("Slot " + (k + 1) + " needs a signal fund"); });'}
     for (const s of slots) { if (!data[s.sig]) throw new Error("No prices for " + s.sig.toUpperCase() + " (data." + s.sig + ")"); if (s.hold !== "cash" && !data[s.hold]) throw new Error("No prices for " + s.hold.toUpperCase() + " (data." + s.hold + ")"); }
 ${btMixFundCheck("PARK", "PARK.toUpperCase()")}
 ${BT_MIX_HEAD}
@@ -8269,10 +8274,11 @@ ${btMixLoop(`          leader: pick ? pick.leader : null, leadRet: pick ? pick.r
     return { log, holdings, lines: [{ key: "leadRet", label: "Leader's " + L + "-day return", unit: "%" }] };
   }
 }`;
-CODE[95] = btRotation("Four-way rotation", [["qqq", "tqqq"], ["spy", "spxl"], ["soxx", "soxl"], ["gld", "gld"]]);
+CODE[95] = btRotation("Four-way rotation", [["qqq", "tqqq"], ["spy", "spxl"], ["soxx", "soxl"], ["gld", "gld"]], true);
 // #270 (the user, 11 December 2026: "let's put three way rotation into the strategy [library], I want to start testing
-// it"): the same race with three slots.
+// it"): the same race with three slots. #271 (the same day): with two.
 CODE[270] = btRotation("Three-way rotation", [["qqq", "tqqq"], ["soxx", "soxl"], ["gld", "gld"]]);
+CODE[271] = btRotation("Two-way rotation", [["qqq", "tqqq"], ["gld", "gld"]]);
 
 // #100 CPPI, constant-proportion portfolio insurance (row 191): the fund is held in the amount of
 // the multiplier times the cushion, the account's value above a floor; the rest in the park.
@@ -8475,6 +8481,10 @@ CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: FO
 // #270 starts where #95 stands, without its fourth slot (QQQ leads: SQQQ), until the user fits it (11 December 2026:
 // asked which three funds, the answer was SOXX, SSO and GLD, the slots whose loss costs #95 most).
 CODE[270] = withDefaults(CODE[270], { defaults: Object.fromEntries(Object.entries(FOUR_WAY_PICK).filter(([id]) => !/4$/.test(id))) });
+// #271 starts where #270 stands, without its third slot (GLD leads: TQQQ), until the user fits it. Of #270's three
+// slots that one costs least to lose: 55.1% a year on 2010-2025, against 48.0% without the second and 42.0% without
+// the first (11 December 2026).
+CODE[271] = withDefaults(CODE[271], { defaults: Object.fromEntries(Object.entries(FOUR_WAY_PICK).filter(([id]) => !/[34]$/.test(id))) });
 CODE[98] = withDefaults(CODE[98], { name: "Bare Short rate", defaults: { level: 0.2, park: "gld", splitDays: false } });
 // #99 sell over 0.78 (0.8), cash between trades (GLD): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
 // 0.02% ("set these two as default").
