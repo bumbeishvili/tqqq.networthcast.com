@@ -48,6 +48,12 @@
 //      neighbour at 71%).
 //   It is done after MAP_STALL_ROUNDS rounds in a row that had nothing to
 //   check and moved no frontier. Stop holds it, Resume goes on.
+// Funds left out (the "Leave out" list under Freeze; "Fit: funds left out" in js/saved-configs.js): the
+// user (2026-12-11), "Can we have the possibility to mark what funds we don't want to take part in fit?".
+// A search never gives a free setting a fund left out, and a kept run that holds one is no dot. Where the
+// settings as they are hold one in a free setting, they stay on the map as "Now" alone (dot.out): not on a
+// frontier, never the best, no parent of a new set. The search then works from job.base, those settings with
+// each such fund replaced, and a setting that does not show rests there too.
 // A checked set is drawn larger the better it holds (mapHolds): a small dot
 // stands on a cliff, a large one on a plateau; an unchecked one is pale. A
 // picked dot is tied by a dotted line to its worst result among its
@@ -141,6 +147,13 @@ const MAP_FREEZE_TIP = [
   'Tick a value to freeze it: the map keeps it as it is.',
   'The map then only tries settings with that value.',
 ].join('\n');
+const MAP_OUT_TIP = [
+  'Tick a fund to keep it out of the search.',
+  'The map then never puts it in a setting it can change.',
+  'A frozen setting keeps its fund.',
+  'The ticks stay for every map, until you take them off.',
+].join('\n');
+const MAP_OUT_NOW_TEXT = 'They hold a fund you left out, so they cannot be the best.';
 const MAP_LINK_TIP = 'Share a link that opens this map and starts it running.';
 const MAP_CSV_TIP = "Download every dot as a CSV file: CAGR, max drawdown, and each setting's value.";
 const MAP_HOLD_LABEL = 'B&H TQQQ';   // buy and hold TQQQ, the yellow point
@@ -271,14 +284,22 @@ function mapCagr(job, r) {
 // are not as they stand now), flat (its plateau judgement, fitFlatOf, once checked), flatCagr,
 // waits (the first neighbour a check still lacks) }.
 // What a search may not change stays as it is: a kept run with another value for a frozen setting
-// is no dot. Two runs with the very same result are one dot, the one nearer to the settings as
+// is no dot. Nor is one that holds a fund left out (map.barred), but for the settings as they are:
+// those are a dot apart (out: true), on no frontier and no twin of another. Two runs with the very
+// same result are one dot, the one nearer to the settings as
 // they are (a fit's runs can differ in a setting that does not show, which changes nothing).
 function mapSync(map) {
   const { job, dots, byResult } = map;
   if (!job) { map.picked = null; return; }
-  const { cur, store } = job, held = mapHeld(job);
+  const { cur, store } = job, held = mapHeld(job), nowId = fitRunKey(store, cur);
   store.done.forEach((kept, id) => {
-    if (dots.has(id) || map.twins.has(id) || !held.every(([h, now]) => String(kept.values[h]) === String(now))) return;
+    if (dots.has(id) || map.twins.has(id) || map.barred.has(id) || !held.every(([h, now]) => String(kept.values[h]) === String(now))) return;
+    if (job.space.some(s => fitLeftOut(s, kept.values[s.id]))) {
+      if (id !== nowId) { map.barred.add(id); return; }
+      dots.set(id, { id, values: kept.values, r: kept.r, cagr: mapCagr(job, kept.r), differs: 0, flat: null, flatCagr: null, waits: null, away: null, out: true });
+      map.version++;
+      return;
+    }
     const differs = job.space.filter(s => String(kept.values[s.id]) !== String(cur[s.id])).length;
     const same = mapResultKey(kept.r), twin = byResult.get(same);
     if (twin && twin.differs <= differs) { map.twins.add(id); return; }
@@ -331,8 +352,8 @@ function mapBestValue(cagr, dd) {
   return (1 - dd) * Math.pow(Math.max(0, 1 + cagr / 100), MAP_BEST_YEARS);
 }
 const mapDotValue = (dot) => mapBestValue(dot.cagr, dot.r.dd);
-// A dot that can be the best: one with a CAGR of MAP_BEST_MIN_CAGR or more.
-const mapCanBeBest = (dot) => dot.cagr >= MAP_BEST_MIN_CAGR;
+// A dot that can be the best: one with a CAGR of MAP_BEST_MIN_CAGR or more that holds no fund left out.
+const mapCanBeBest = (dot) => dot.cagr >= MAP_BEST_MIN_CAGR && !dot.out;
 // The dot that makes the most of those that can be the best, or null with none. Read off once for each
 // state of the dots (map.version; setMapJob starts it over).
 function mapBestDot(map) {
@@ -357,13 +378,13 @@ const mapShownFlat = (dot) => ({ final: Math.round(dot.flatCagr * MAP_SHOWN), dd
 const MAP_FRONTS = { own: { of: mapOwn, checked: false }, shownOwn: { of: mapShownOwn, checked: false }, flat: { of: mapFlat, checked: true }, shownFlat: { of: mapShownFlat, checked: true } };
 // A new dot takes its place on the frontiers of every set; a dot just checked, on those of the checked sets.
 function mapPlace(map, dot, checked) {
-  if (!map.places) return;   // being worked out again at the next reading (mapFronts)
+  if (!map.places || dot.out) return;   // being worked out again at the next reading (mapFronts); the settings as they are with a fund left out are on no frontier
   Object.entries(MAP_FRONTS).forEach(([name, front]) => { if (front.checked === checked) mapFrontAdd(map.places[name], dot, front.of(dot)); });
 }
 // The frontiers as lists of dots, read off once for each state of the dots (map.version).
 function mapFronts(map) {
   if (!map.places) {
-    const dots = mapDotList(map), checked = dots.filter(mapFlat);
+    const dots = mapDotList(map).filter(dot => !dot.out), checked = dots.filter(mapFlat);
     map.places = Object.fromEntries(Object.entries(MAP_FRONTS).map(([name, front]) => [name, mapFrontPlaces(front.checked ? checked : dots, front.of)]));
     map.fronts = null;
   }
@@ -389,7 +410,7 @@ function mapBreed(map, rand, count) {
   if (!parents.length) return [];
   const breed = (from, upTo) => {
     for (let tries = 0; sets.size < upTo && tries < count * MAP_BREED_TRIES; tries++) {
-      const child = mapChild(map.space, job.cur, from, rand), id = fitRunKey(job.store, child);
+      const child = mapChild(map.space, job.base, from, rand), id = fitRunKey(job.store, child);
       if (!job.store.done.has(id) && !map.failed.has(id)) sets.set(id, child);
     }
   };
@@ -412,7 +433,7 @@ function mapBreed(map, rand, count) {
 // and the frozen values), so a map opened again does not climb from them again.
 // A result under MAP_BEST_MIN_CAGR scores nothing: the search then climbs by the final value alone until it is over.
 const mapBestRule = (job) => ({ goal: 'score', plateau: false, minFinal: -Infinity, maxDd: Infinity, scoreOf: (r) => { const cagr = mapCagr(job, r); return cagr >= MAP_BEST_MIN_CAGR ? mapBestValue(cagr, r.dd) : -Infinity; } });
-const mapClimbKey = (map, dot) => JSON.stringify([dot.id, map.job.space.map(s => s.id), mapHeld(map.job)]);
+const mapClimbKey = (map, dot) => JSON.stringify([dot.id, map.job.space.map(s => s.id), mapHeld(map.job), map.job.out]);
 const mapClimbedOf = (job) => job.store.mapClimbed || (job.store.mapClimbed = new Set());
 // The best dot while the map has not searched from it, else null.
 function mapUnclimbedBest(map) {
@@ -433,13 +454,13 @@ const mapShuffled = (list, rand) => { const out = list.slice(); for (let i = out
 // nothing (or MAP_CLIMB_PASSES). Resolves to where it rests: { values, r }.
 async function mapStepClimb(map, measure, values, rand) {
   const { job, run } = map, rule = mapBestRule(job);
-  let cur = mapSettled(map.space, job.cur, values), r = await measure(cur);
+  let cur = mapSettled(map.space, job.base, values), r = await measure(cur);
   for (let pass = 0; pass < MAP_CLIMB_PASSES && !run.stopped; pass++) {
     let moved = false;
     for (const s of mapShuffled(map.space, rand)) {
       if (run.stopped) break;
       if (s.values.length < 2 || !s.shown(cur)) continue;
-      const tries = mapClimbValues(s, cur[s.id]).map(v => mapSettled(map.space, job.cur, Object.assign({}, cur, { [s.id]: v })));
+      const tries = mapClimbValues(s, cur[s.id]).map(v => mapSettled(map.space, job.base, Object.assign({}, cur, { [s.id]: v })));
       const results = await Promise.all(tries.map(measure));
       let k = -1;
       results.forEach((x, i) => { if (fitBetter(rule, x, k < 0 ? r : results[k])) k = i; });
@@ -468,7 +489,7 @@ function mapKicked(map, values, rand) {
       out[s.id] = s.numbered[Math.max(0, Math.min(s.numbered.length - 1, i + Math.round((rand() * 2 - 1) * span)))].v;
     } else out[s.id] = mapPick(rand, s.values);
   }
-  return mapSettled(map.space, map.job.cur, out);
+  return mapSettled(map.space, map.job.base, out);
 }
 async function mapKick(map, measure, rand) {
   const best = mapBestDot(map);
@@ -500,7 +521,7 @@ function mapStepAway(map, dot, spot) {
   const s = map.space.find(o => o.id === spot.id), own = s.number(dot.values[s.id]), weak = s.number(spot.value);
   const far = s.numbered.filter(o => (own > weak ? o.x > own : o.x < own) && !s.near(o.v).some(v => String(v) === String(spot.value)));
   const to = d3.least(far, o => Math.abs(o.x - own));
-  return to ? mapSettled(map.space, map.job.cur, Object.assign({}, dot.values, { [s.id]: to.v })) : null;
+  return to ? mapSettled(map.space, map.job.base, Object.assign({}, dot.values, { [s.id]: to.v })) : null;
 }
 // The next set to check for the checked sets' own frontier (the one "Plateau" draws): a step
 // away from the weakest neighbour of a set on it, the sets with the highest worst CAGR first.
@@ -526,7 +547,7 @@ const mapResultKey = (r) => r.final + '|' + r.dd;
 // The frozen settings' values a job stands on, [[id, value]]: a code strategy keeps one store of
 // runs whatever they are, so a map's dots, its searches and its end are each for these values.
 const mapHeld = (job) => { const free = new Set(job.space.map(s => s.id)); return Object.entries(job.cur).filter(([id]) => !free.has(id)); };
-const mapPlanKey = (job, plan) => JSON.stringify([job.space.map(s => [s.id, job.cur[s.id]]), plan, mapHeld(job)]);
+const mapPlanKey = (job, plan) => JSON.stringify([job.space.map(s => [s.id, job.base[s.id]]), plan, mapHeld(job), job.out]);
 // The results of the searches run so far on these runs, by mapPlanKey: a result's key among the
 // dots (mapResultKey), or null where nothing met the limit.
 const mapFitsOf = (job) => job.store.mapFits || (job.store.mapFits = {});
@@ -535,7 +556,7 @@ const mapSearched = (map, plan) => mapPlanKey(map.job, plan) in mapFitsOf(map.jo
 // Its result is kept with the runs, so a window opened later on the same choices has it without
 // searching. run.fit is what fitSearch keeps its progress in; it stops with the map.
 async function mapFitStage(map, measure, plan) {
-  const { job, run } = map, rule = fitRuleOf(plan, map.floor), space = fitSpaceOf(plan, job.space), cur = Object.assign({}, job.cur);
+  const { job, run } = map, rule = fitRuleOf(plan, map.floor), space = fitSpaceOf(plan, job.space), cur = Object.assign({}, job.base);
   if (plan.round) space.forEach((s) => { cur[s.id] = s.snap(cur[s.id]); });
   run.fit = { get stopped() { return run.stopped; }, stage: 1, stages: plan.goal === 'dd' ? 2 : 1, phase: 'rounds', round: 1, done: 0, total: 0, base: 0, span: 1 };
   const best = await fitSearch(run.fit, space, cur, { rule, measure, cagrOf: job.cagrOf });
@@ -549,10 +570,11 @@ async function mapFitStage(map, measure, plan) {
 // for MAP_STALL_ROUNDS rounds, or every set there is has been run. map.run carries what the
 // progress reads: step ('star', 'fit', 'rounds'), star { done, all }, searched, fit and stalled.
 async function mapFill(map, measure, over) {
-  const { job, space, run } = map, { cur } = job, rand = mapRandom(job.store.done.size + 1);
+  const { job, space, run } = map, { cur, base } = job, rand = mapRandom(job.store.done.size + 1);
   run.step = 'star';
-  await measure(Object.assign({}, cur));
-  const star = space.filter(s => s.shown(cur)).map(s => s.values.filter(v => String(v) !== String(cur[s.id])).map(v => Object.assign({}, cur, { [s.id]: v })));
+  // The settings as they are, and where the search starts: the same set unless they hold a fund left out.
+  await Promise.all([cur, base].map(values => measure(Object.assign({}, values))));
+  const star = space.filter(s => s.shown(base)).map(s => s.values.filter(v => String(v) !== String(base[s.id])).map(v => Object.assign({}, base, { [s.id]: v })));
   run.star = { done: 0, all: d3.sum(star, sets => sets.length) };
   for (const sets of star) {
     if (over()) return false;
@@ -669,7 +691,8 @@ function stopMapWork(map) {
 function setMapJob(map, found, period) {
   const job = found.job || null;
   Object.assign(map, { job, frozen: !!found.frozen, inverted: !!(period && period.inverted), space: job ? job.space.map(mapSetting) : [], years: period ? period.text : null,
-    dots: new Map(), byResult: new Map(), twins: new Set(), failed: new Set(), version: 0, places: null, fronts: null, best: null, most: 0, drawn: null });
+    dots: new Map(), byResult: new Map(), twins: new Set(), barred: new Set(), failed: new Set(), version: 0, places: null, fronts: null, best: null, most: 0, drawn: null,
+    funds: fitFundsOf(map.key) });
   // Buy and hold TQQQ over the same years with the same money (the user, 2026-11-25: "also include
   // buy hold tqqq point as yellow in the map, for given period whatever was drawdown and cagr").
   const hold = job ? window.previewBhTqqq(period) : null;
@@ -683,8 +706,8 @@ function setMapPlan(map, period) {
   const { job } = map, plan = Object.assign(fitPlanOf(fitChoices()), { fewest: false });
   const floor = job ? fitFloorFor(map.key, plan, job.cagrOf, period) : { lacking: true };
   Object.assign(map, { floor: floor.floor || null, ask: !floor.lacking,
-    // What a done map goes with: the settings that were free, the plan whatever its shape (the rounds do not depend on the shape), and the frozen settings' values.
-    doneKey: job ? job.space.map(s => s.id).join(',') + '|' + JSON.stringify(Object.assign({}, plan, { plateau: null })) + '|' + JSON.stringify(mapHeld(job)) : '',
+    // What a done map goes with: the settings that were free, the plan whatever its shape (the rounds do not depend on the shape), the frozen settings' values, and the funds left out.
+    doneKey: job ? job.space.map(s => s.id).join(',') + '|' + JSON.stringify(Object.assign({}, plan, { plateau: null })) + '|' + JSON.stringify(mapHeld(job)) + '|' + job.out : '',
     plans: plan.plateau ? [plan] : [plan, Object.assign({}, plan, { plateau: true })] });
 }
 const mapTipIcon = (tip, mark = '') => `<span class="info-icon" tabindex="0" data-tip-wide${mark} data-tip="${_escHtml(tip)}">ⓘ</span>`;
@@ -924,7 +947,7 @@ function mapDetailHtml(map) {
     return setting ? fitFreezeValueHtml(map.key, setting, fitFrozen(choices, setting), text, 'data-map-freeze-id') : text;
   };
   const best = dot ? mapBestDot(map) : null;
-  const notes = !dot ? [] : [dot.differs ? '' : 'Your settings now.',
+  const notes = !dot ? [] : [dot.differs ? '' : 'Your settings now.', dot.out ? MAP_OUT_NOW_TEXT : '',
     dot === best ? 'The best on this map.'
       : best ? `Not the best: $1 ends at ${mapMoneyText(mapDotValue(dot))}, the best's at ${mapMoneyText(mapDotValue(best))}.` : '',
     dot.flat ? mapWorstText(job, dot) : (picked || dot === best) && map.run ? `Testing it with each setting ${MAP_NEAR_PCT}% off…` : ''].filter(Boolean);
@@ -945,7 +968,15 @@ function mapDetailHtml(map) {
     // 2026-11-27: "make sure name is also displayed just above freeze, so I can easliy copu paste").
     + `<div class="map-name">${_escHtml(fitKeyName(map.key))}</div>`
     + `<div class="map-strategy"><div class="map-freeze-head"><b>Freeze</b>${mapTipIcon(MAP_FREEZE_TIP)}<span class="fit-freeze-notice">${fitFreezeNotice(changed)}</span></div>`
-    + buildFitStrategyHtml(map.key, value, shownAt) + '</div>';
+    + buildFitStrategyHtml(map.key, value, shownAt) + '</div>' + mapOutHtml(map);
+}
+// The Leave out list under Freeze: the funds the strategy's settings list (map.funds), a tick box each. A
+// ticked fund is left out of the search (fitOutFunds). '' for a strategy whose settings list no fund.
+function mapOutHtml(map) {
+  if (!map.funds.length) return '';
+  const out = fitOutFunds(fitChoices()), left = map.funds.filter(fund => out.has(fund)).length;
+  return `<div class="map-strategy map-out"><div class="map-freeze-head"><b>Leave out</b>${mapTipIcon(MAP_OUT_TIP)}<span class="fit-freeze-notice">${left ? left + ' left out' : ''}</span></div>`
+    + map.funds.map(fund => `<label class="fit-freeze-value"><input type="checkbox" data-map-out="${_escHtml(fund)}"${out.has(fund) ? ' checked' : ''}>${_escHtml(fund.toUpperCase())}</label>`).join(' ') + '</div>';
 }
 // The frozen settings or the years changed: the map is worked out again for the settings that are
 // free now, on the years picked now. The user (2026-11-25): "I want freeze component to also
@@ -968,10 +999,16 @@ async function redoMap(map) {
 }
 // A tick on a value in the column freezes its setting, an empty box lets the map change it, and a
 // frozen setting's dropdown sets it on the strategy. A year picked in the head is kept with the
-// choices (keepFitChoices), so the next map opens on it. Each runs the map again.
+// choices (keepFitChoices), so the next map opens on it; so is a fund ticked under Leave out
+// (setFitOutFund). Each runs the map again.
 function onMapWindowChange(e) {
-  const map = _map, box = e.target.closest('[data-map-freeze-id]'), year = e.target.closest('[data-fit-year]'), set = e.target.closest('[data-fit-set-id]');
+  const map = _map, box = e.target.closest('[data-map-freeze-id]'), year = e.target.closest('[data-fit-year]'), set = e.target.closest('[data-fit-set-id]'), fund = e.target.closest('[data-map-out]');
   if (!map) return;
+  if (fund) {
+    setFitOutFund(fund.getAttribute('data-map-out'), fund.checked);
+    redoMap(map);
+    return;
+  }
   if (set) {
     setFitSettingValue(map.key, set.getAttribute('data-fit-set-id'), set.value);
     redoMap(map);

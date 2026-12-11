@@ -1,0 +1,94 @@
+/*
+ * Funds left out of a fit ("Fit: funds left out" in js/saved-configs.js; the map's "Leave out" list). The user,
+ * 11 December 2026: "Can we have the possibility to mark what funds we don't want to take part in fit?". Pure Node:
+ * the part of js/saved-configs.js that keeps the choice and takes the funds out of a search's settings, run here on
+ * its own. What the map then does with it is checked in the page. Checks:
+ *   1. the choice: none left out to begin with; a fund left out and let back in; kept in the funds' own order;
+ *   2. the share link: the choices carry the funds; a link made before them, and one with a name that is no fund,
+ *      read as none left out;
+ *   3. a setting with funds left out: its values without them, the ones taken away, a setting that lists none
+ *      untouched, one left with no value keeping the value it has;
+ *   4. where a search starts: the settings as they are, a free setting that holds a fund left out at the first
+ *      value it may take; with none left out, the settings as they are;
+ *   5. the funds a strategy's Leave out list shows: those its settings list, in the funds' own order.
+ *
+ *   node tests/fit-funds-left-out.cjs
+ */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+
+let failures = 0;
+const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// The two sections as the page has them, from the first's head to the end of the share link's reader.
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', 'js', file), 'utf8');
+const source = read('saved-configs.js');
+const from = source.indexOf('// ---- Fit: funds left out ----'), to = source.indexOf('// The final value a CAGR stands for');
+if (from < 0 || to < from) throw new Error('js/saved-configs.js: the sections "Fit: funds left out" to the share link\'s reader are not where this test reads them');
+const funds = /const DD_ASSET_KEYS = \{[^}]+\};/.exec(read('metrics.js'));
+if (!funds) throw new Error('js/metrics.js has no DD_ASSET_KEYS');
+
+// A strategy for the Leave out list: two settings that list funds, one that lists numbers.
+const SETTINGS = { hold: ['cash', 'sqqq', 'tqqq', 'gld'], signal: ['soxx', 'qqq', 'tqqq'], days: ['20', '40'] };
+const kept = new Map();
+const page = {
+  localStorage: { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => { kept.set(k, String(v)); } },
+  FIT_PLATEAU_REACH: 0.1,
+  fitSettings: () => Object.keys(SETTINGS).map(id => ({ id })),
+  fitSettingChoices: (key, id) => ({ options: SETTINGS[id].map(value => ({ value, text: value.toUpperCase() })) }),
+};
+vm.createContext(page);
+vm.runInContext(funds[0] + '\n' + source.slice(from, to)
+  + '\nthis.api = { fitFundList, fitOutFunds, fitOutText, setFitOutFund, fitFundsOf, fitWithout, fitLeftOut, fitBase, fitOutKey, fitChoices, keepFitChoices, fitChoicesShareParam, useSharedFitChoices, FIT_SHARED_CHOICES };', page);
+const { fitFundList, fitOutFunds, fitOutText, setFitOutFund, fitFundsOf, fitWithout, fitLeftOut, fitBase, fitOutKey, fitChoices, fitChoicesShareParam, useSharedFitChoices, FIT_SHARED_CHOICES } = page.api;
+const outNow = () => Array.from(fitOutFunds(fitChoices()));
+
+// ---- 1. The choice ----
+ck('the funds are those with a daily price, TQQQ and SQQQ among them', ['tqqq', 'sqqq', 'soxl', 'gld', 'brkb'].every(f => fitFundList().includes(f)), fitFundList().join());
+ck('to begin with no fund is left out', fitChoices().out === '' && outNow().length === 0, fitChoices().out);
+setFitOutFund('soxs', true); setFitOutFund('sqqq', true);
+ck('two funds left out are kept, in the funds\' own order', fitChoices().out === fitFundList().filter(f => ['sqqq', 'soxs'].includes(f)).join(','), fitChoices().out);
+ck('the other choices stay as they were', fitChoices().fromYear === '2010' && fitChoices().toYear === '2025' && fitChoices().goal === 'cagr');
+setFitOutFund('sqqq', true);
+ck('a fund left out twice is there once', outNow().filter(f => f === 'sqqq').length === 1, fitChoices().out);
+
+// ---- 2. The share link ----
+const link = fitChoicesShareParam();
+ck('the link\'s choices end with the funds left out', same(JSON.parse(link).at(-1), fitChoices().out) && FIT_SHARED_CHOICES.at(-1) === 'out', link);
+setFitOutFund('soxs', false); setFitOutFund('sqqq', false);
+ck('let back in, none is left out', fitChoices().out === '', fitChoices().out);
+useSharedFitChoices(link);
+ck('a link brings its funds left out', same(outNow().sort(), ['soxs', 'sqqq']), fitChoices().out);
+useSharedFitChoices(JSON.stringify(JSON.parse(link).slice(0, -1)));
+ck('a link made before this choice: none left out, its years kept', fitChoices().out === '' && fitChoices().fromYear === '2010', fitChoices().out);
+useSharedFitChoices(JSON.stringify(JSON.parse(link).slice(0, -1).concat('sqqq,notafund')));
+ck('a link naming something that is no fund: none left out', fitChoices().out === '', fitChoices().out);
+setFitOutFund('gld', true);   // a change by hand ends the link's say
+ck('a tick after a link is kept for the page', fitChoices().out === 'gld', fitChoices().out);
+setFitOutFund('gld', false);
+
+// ---- 3. A setting with funds left out ----
+const out = new Set(['sqqq', 'tqqq']);
+const hold = { id: 'hold', values: ['cash', 'sqqq', 'tqqq', 'gld'] }, days = { id: 'days', values: ['20', '40'] }, signal = { id: 'signal', values: ['sqqq', 'tqqq'] };
+const holdOut = fitWithout(out, hold, 'sqqq');
+ck('a fund setting loses the funds left out', same(holdOut.values, ['cash', 'gld']) && same(Array.from(holdOut.left).sort(), ['sqqq', 'tqqq']), holdOut.values.join());
+ck('the setting itself is not changed', same(hold.values, ['cash', 'sqqq', 'tqqq', 'gld']) && !hold.left);
+ck('a setting that lists none of them is as it was', fitWithout(out, days, '20') === days);
+ck('with no fund left out every setting is as it was', fitWithout(new Set(), hold, 'sqqq') === hold);
+const signalOut = fitWithout(out, signal, 'tqqq');
+ck('a setting left with no value keeps the value it has', same(signalOut.values, ['tqqq']) && !fitLeftOut(signalOut, 'tqqq'), signalOut.values.join());
+ck('a value taken away reads as left out, another does not', fitLeftOut(holdOut, 'sqqq') && !fitLeftOut(holdOut, 'gld') && !fitLeftOut(days, '20'));
+
+// ---- 4. Where a search starts ----
+const cur = { hold: 'sqqq', signal: 'tqqq', days: '40', cost: '0.02' };
+ck('a free setting that holds a fund left out starts at the first value it may take', same(fitBase(cur, [holdOut, signalOut, days]), { hold: 'cash', signal: 'tqqq', days: '40', cost: '0.02' }), JSON.stringify(fitBase(cur, [holdOut, signalOut, days])));
+ck('the settings as they are stay as they were', cur.hold === 'sqqq');
+ck('one that holds a fund it may keep starts where it is', same(fitBase({ hold: 'gld', days: '20' }, [holdOut, days]), { hold: 'gld', days: '20' }));
+ck('with none left out the search starts at the settings as they are', same(fitBase(cur, [hold, signal, days]), cur));
+ck('what a job is kept under names the values left out, by setting', fitOutKey([holdOut, signalOut, days]) === JSON.stringify([['hold', Array.from(holdOut.left)]]) && fitOutKey([hold, days]) === '[]', fitOutKey([holdOut, signalOut, days]));
+
+// ---- 5. The funds a strategy's list shows ----
+ck('the Leave out list: the funds the settings list, in the funds\' own order', same(fitFundsOf('any'), fitFundList().filter(f => ['sqqq', 'tqqq', 'gld', 'soxx', 'qqq'].includes(f))), fitFundsOf('any').join());
+
+console.log(failures ? `\n${failures} FAILED` : '\nall checks pass');
+process.exit(failures ? 1 : 0);

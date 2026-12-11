@@ -4234,6 +4234,47 @@ function fitBetween(sp, picked) {
   return [...out].map(fitStored);
 }
 
+// ---- Fit: funds left out ----
+// The user (2026-12-11), of a map whose best set held SQQQ while TQQQ led: "Can we have the possibility to mark what
+// funds we don't want to take part in fit?". A fund left out is taken from the values a search may give a free
+// setting, in every setting that lists it. A frozen setting keeps its fund. A free setting that holds a fund left
+// out starts the search at the first value it may take (fitBase): the settings as they are stay on the map as its
+// "Now", but a set that holds a fund left out is never a result. The funds are kept with the window's choices
+// (fitChoices, `out`), for every map and in a share link, as the years are: a fund is left out because the user
+// does not want to hold it, whichever strategy is on the map.
+// The funds there are, in the order the lists show them: those with a daily price (DD_ASSET_KEYS, js/metrics.js).
+const fitFundList = () => Object.keys(DD_ASSET_KEYS);
+// The funds the choices leave out, as a set, and a set as the choices keep it (the funds' own order, so two ways
+// of ticking the same funds are one text). A name that is no fund is not kept.
+const fitOutFunds = (choices) => new Set(String(choices.out || '').split(',').filter(Boolean));
+const fitOutText = (funds) => fitFundList().filter(fund => funds.has(fund)).join(',');
+// One fund left out or let back in, kept with the choices.
+function setFitOutFund(fund, out) {
+  const choices = fitChoices(), funds = fitOutFunds(choices);
+  if (out) funds.add(fund); else funds.delete(fund);
+  keepFitChoices(Object.assign(choices, { out: fitOutText(funds) }));
+}
+// The funds among the choices of a key's settings, in the funds' own order: those its Leave out list shows.
+function fitFundsOf(key) {
+  const listed = new Set(fitSettings(key).flatMap(s => fitSettingChoices(key, s.id).options.map(o => o.value)));
+  return fitFundList().filter(fund => listed.has(fund));
+}
+// A free setting as a search takes it with funds left out: its values without them, and `left`, the ones taken
+// away. A setting that lists none of them is as it was. One with no value to take keeps the value it has (now).
+function fitWithout(out, s, now) {
+  const left = s.values.filter(v => out.has(String(v)));
+  if (!left.length) return s;
+  const values = s.values.filter(v => !out.has(String(v)));
+  return values.length ? Object.assign({}, s, { values, left: new Set(left.map(String)) }) : Object.assign({}, s, { values: [now] });
+}
+// Does a setting hold a fund left out at this value?
+const fitLeftOut = (s, value) => !!s.left && s.left.has(String(value));
+// Where a search starts, and where a setting that does not show rests: the settings as they stand (cur), a free
+// one that holds a fund left out at the first value it may take. With no fund left out it is cur.
+const fitBase = (cur, space) => Object.assign({}, cur, Object.fromEntries(space.filter(s => fitLeftOut(s, cur[s.id])).map(s => [s.id, s.values[0]])));
+// What a job's runs, climbs and end are kept under besides its settings: the values left out, by setting.
+const fitOutKey = (space) => JSON.stringify(space.filter(s => s.left).map(s => [s.id, Array.from(s.left)]));
+
 // ---- What a fit is asked for ----
 // The user (2026-11-25): "Fit is clearly hierarchical, so can we treat it that way, let's make a
 // fit a modal, where, I'll have option what to freeze, then ... first I am choosing what I am
@@ -4257,7 +4298,8 @@ function fitBetween(sp, picked) {
 // 2010-2025"). Choices kept under v1 held '' for both, which was the default then and reads as
 // "the chart's" now, so they are left behind.
 const FIT_CHOICES_KEY = 'tqqq_fit_choices_v2';
-const FIT_CHOICES_DEFAULT = { goal: 'cagr', maxDd: '', minCagr: '', shape: 'cliff', numbers: 'optimal', settings: 'optimal', fromYear: '2010', toYear: '2025' };
+// out: the funds left out of every search ("Fit: funds left out" below), as "sqqq,soxs"; '' for none.
+const FIT_CHOICES_DEFAULT = { goal: 'cagr', maxDd: '', minCagr: '', shape: 'cliff', numbers: 'optimal', settings: 'optimal', fromYear: '2010', toYear: '2025', out: '' };
 // The window's choices as sentences, a dropdown where each choice sits ({}), the way a strategy's
 // settings read. The user (2026-11-25): "let's use similar wording as we do in strategies and
 // similar dropdowns. This will say, fit the current strategy between 2010-2025 period (both
@@ -4302,9 +4344,10 @@ function keepFitChoices(choices) {
   try { localStorage.setItem(FIT_CHOICES_KEY, JSON.stringify(choices)); } catch (e) {}
 }
 // The choices as a share link carries them, in this order, and back. A link is typed by anyone:
-// a choice of two that is neither of them, a limit that is no number and a year that is no year
-// each fall back to the default.
-const FIT_SHARED_CHOICES = ['goal', 'maxDd', 'minCagr', 'shape', 'numbers', 'settings', 'fromYear', 'toYear'];
+// a choice of two that is neither of them, a limit that is no number, a year that is no year and
+// funds left out that are not a list of funds each fall back to the default. A link made before a
+// choice was added ends short of it: that choice takes its default.
+const FIT_SHARED_CHOICES = ['goal', 'maxDd', 'minCagr', 'shape', 'numbers', 'settings', 'fromYear', 'toYear', 'out'];
 const fitChoicesShareParam = () => { const choices = fitChoices(); return JSON.stringify(FIT_SHARED_CHOICES.map(id => choices[id])); };
 function useSharedFitChoices(text) {
   let values;
@@ -4313,6 +4356,7 @@ function useSharedFitChoices(text) {
   const allowed = Object.fromEntries(FIT_ROWS.map(row => [row.id, row.options.map(([value]) => value)]));
   const valid = (id, value) => (id in allowed ? allowed[id].includes(value)
     : /Year$/.test(id) ? value === '' || /^\d{4}$/.test(value)
+    : id === 'out' ? fitOutText(fitOutFunds({ out: value })) === value
     : value === '' || fitLimitOf(value) !== null);
   _fitChoicesShared = Object.assign({}, FIT_CHOICES_DEFAULT, Object.fromEntries(FIT_SHARED_CHOICES.map((id, k) => [id, String(values[k] == null ? '' : values[k])]).filter(([id, value]) => valid(id, value))));
 }
@@ -4674,7 +4718,10 @@ const fitMeasure = (store, run) => {
 // ---- What a search works on ----
 // A key's settings as Fit and the map (js/settings-map.js) search them:
 //   cur      every setting's value as it stands (a panel: the free ones)
-//   space    the settings that may change: { id, label, values, between(v), text(v), number(v), off, shown(values) }
+//   base     where a search starts: cur, a free setting that holds a fund left out at a value it may take (fitBase)
+//   space    the settings that may change: { id, label, values, between(v), text(v), number(v), off, shown(values) };
+//            with funds left out, values without them and `left`, the ones taken away (fitWithout)
+//   out      the values left out, by setting, as one text (fitOutKey): '[]' with none
 //   settings every setting of the strategy, in its order, the frozen ones too: { id, name (the
 //            strategy's own name for it), now (its value as it stands), text(v) }
 //   cagrOf   from a final value to its CAGR on the chart's period and money
@@ -4696,11 +4743,12 @@ function customFitJob(cfg, ctx, free) {
     return v => options.has(String(v)) ? options.get(String(v)) : between(v);
   };
   const store = fitRunStore(cfg.id, [cfg.code, JSON.stringify(globals), customDataStamp(ctx)].join('|'), Object.keys(cur));
+  const out = fitOutFunds(fitChoices());
+  const space = params.map(sp => fitWithout(out, { ...customSettingSpace(schema, sp), label: fitLabel(schema, sp),
+    between: v => fitBetween(sp, v), text: v => customOptionLabel(sp, v), number: numberOf(sp) }, cur[sp.id]));
   return {
-    key: cfg.id, cur, store,
+    key: cfg.id, cur, store, space, base: fitBase(cur, space), out: fitOutKey(space),
     settings: schema.filter(sp => sp && sp.id != null).map(sp => ({ id: sp.id, name: String(sp.label || sp.id), now: cur[sp.id], text: v => customOptionLabel(sp, v) })),
-    space: params.map(sp => ({ ...customSettingSpace(schema, sp), label: fitLabel(schema, sp),
-      between: v => fitBetween(sp, v), text: v => customOptionLabel(sp, v), number: numberOf(sp) })),
     cagrOf: f => cfgMoneyWeightedCAGR(ctx, f),
     // On the strategy as the page has it now: another window's change swaps its object while a search or a map is open.
     apply: (values, changed) => {
@@ -4738,13 +4786,14 @@ function nativeFitJob(type, free, period) {
   // moves its later runs by that much, as it always did within one fit; the next search starts a new store.
   const ids = selects.map(el => el.id);
   const store = fitRunStore(key, [pf.stamp(type, base, Object.fromEntries(selects.map(el => [el.id, optionsOf(el)[0]]))), ids.join(','), _customDataVersion].join('|'), ids);
+  // A select's value can be in another unit than its text ("1 quarter" is 3 months), so a round fit goes by the text.
+  const out = fitOutFunds(fitChoices());
+  const space = selects.map(el => fitWithout(out, { id: el.id, label: pf.name(el.id), values: optionsOf(el),
+    between: () => [], text: v => selectOptionText(el, v), number: v => fitShownNumber(selectOptionText(el, v)),
+    off: pf.off(el.id), shown: values => ruleOn(el.id, values) }, cur[el.id]));
   return {
-    key, cur, store,
+    key, cur, store, space, base: fitBase(cur, space), out: fitOutKey(space),
     settings: pf.settings(type).map(s => document.getElementById(s.id)).filter(Boolean).map(el => ({ id: el.id, name: pf.name(el.id), now: el.value, text: v => selectOptionText(el, v) })),
-    // A select's value can be in another unit than its text ("1 quarter" is 3 months), so a round fit goes by the text.
-    space: selects.map(el => ({ id: el.id, label: pf.name(el.id), values: optionsOf(el),
-      between: () => [], text: v => selectOptionText(el, v), number: v => fitShownNumber(selectOptionText(el, v)),
-      off: pf.off(el.id), shown: values => ruleOn(el.id, values) })),
     cagrOf: period ? fitCagrOfBase(base) : f => window._mwCagrOfFinal(f),
     apply: (values) => {
       applyControlParams(type, Object.assign(captureParams(type), values));
