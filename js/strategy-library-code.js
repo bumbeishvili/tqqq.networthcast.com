@@ -8219,21 +8219,20 @@ ${btMixLoop(`          vol: volAt(i), rung: rung, level1: L1, level2: L2,`)}
   }
 }`;
 
-// #95 Four-way rotation (row 114): at each check the slot whose signal fund has the best return
-// over the lookback is held, through the fund set for that slot; the park when the best did not
+// #95 Four-way rotation (row 114) and #270 Three-way rotation: at each check the slot whose signal fund has the best
+// return over the lookback is held, through the fund set for that slot; the park when the best did not
 // beat the level. A slot whose signal is "none" is out of the race.
 const BT_SLOT_SIGNALS = [{ value: "none", label: "none" }].concat(BT_SIGNAL_OPTIONS);
-const btSlot = (k, sig, hold) => [
-  btChoice("sig" + k, "Slot " + k + " signal", "The fund whose return is compared.\nNone takes the slot out of the race.", (k === 1 ? "Compare the returns of {}" : "{}") + (k < 4 ? "," : "") , sig, BT_SLOT_SIGNALS),
-  btChoice("hold" + k, "Slot " + k + " holds", "The fund held when this slot's signal leads.", "(when it leads, hold {})" + (k < 4 ? "," : "."), hold, BT_OUT_OPTIONS)].join("\n");
-CODE[95] = `{
-  name: "${BT}Four-way rotation",
+// Slot k of `count`: its signal fund and the fund it holds, as the sentence reads them.
+const btSlot = (k, sig, hold, count) => [
+  btChoice("sig" + k, "Slot " + k + " signal", "The fund whose return is compared.\nNone takes the slot out of the race.", (k === 1 ? "Compare the returns of {}" : "{}") + (k < count ? "," : "") , sig, BT_SLOT_SIGNALS),
+  btChoice("hold" + k, "Slot " + k + " holds", "The fund held when this slot's signal leads.", "(when it leads, hold {})" + (k < count ? "," : "."), hold, BT_OUT_OPTIONS)].join("\n");
+// The rotation under `name`, with one slot for each [signal fund, fund held] of `slots`.
+const btRotation = (name, slots) => `{
+  name: "${BT}${name}",
   params: [
 ${btNum("lookback", "Return over (days)", "How many trading days the returns compared cover.", "Over the last {} days:", 126, BT_DAYS)}
-${btSlot(1, "qqq", "tqqq")}
-${btSlot(2, "spy", "spxl")}
-${btSlot(3, "soxx", "soxl")}
-${btSlot(4, "gld", "gld")}
+${slots.map(([sig, hold], k) => btSlot(k + 1, sig, hold, slots.length)).join("\n")}
 ${btNum("level", "The leader must beat (%)", "The leader's return must be above this.\nOtherwise the money goes to Else hold.", "The leader must be up more than {}, else", 0, btSteps(-30, 30, 0.5), "%")}
 ${btChoice("park", "Else hold", "What the money is in when no slot's return is above the level.", "hold {}.", "cash", BT_OUT_OPTIONS)}
 ${btWhenParam("Checked at {}.")}
@@ -8245,7 +8244,7 @@ ${btWhenParam("Checked at {}.")}
   ],
   run(data, p) {
     const log = [], L = Math.max(1, Math.round(+p.lookback) || 126), LEVEL = (+p.level || 0) / 100, PARK = p.park || "cash";
-    const slots = [1, 2, 3, 4].map(k => ({ sig: p["sig" + k] || "none", hold: p["hold" + k] || "cash" })).filter(s => s.sig !== "none");
+    const slots = [${slots.map((slot, k) => k + 1).join(", ")}].map(k => ({ sig: p["sig" + k] || "none", hold: p["hold" + k] || "cash" })).filter(s => s.sig !== "none");
     if (!slots.length) throw new Error("The rotation needs at least one slot with a signal fund");
     for (const s of slots) { if (!data[s.sig]) throw new Error("No prices for " + s.sig.toUpperCase() + " (data." + s.sig + ")"); if (s.hold !== "cash" && !data[s.hold]) throw new Error("No prices for " + s.hold.toUpperCase() + " (data." + s.hold + ")"); }
 ${btMixFundCheck("PARK", "PARK.toUpperCase()")}
@@ -8270,6 +8269,10 @@ ${btMixLoop(`          leader: pick ? pick.leader : null, leadRet: pick ? pick.r
     return { log, holdings, lines: [{ key: "leadRet", label: "Leader's " + L + "-day return", unit: "%" }] };
   }
 }`;
+CODE[95] = btRotation("Four-way rotation", [["qqq", "tqqq"], ["spy", "spxl"], ["soxx", "soxl"], ["gld", "gld"]]);
+// #270 (the user, 11 December 2026: "let's put three way rotation into the strategy [library], I want to start testing
+// it"): the same race with three slots.
+CODE[270] = btRotation("Three-way rotation", [["qqq", "tqqq"], ["soxx", "soxl"], ["gld", "gld"]]);
 
 // #100 CPPI, constant-proportion portfolio insurance (row 191): the fund is held in the amount of
 // the multiplier times the cushion, the account's value above a floor; the rest in the park.
@@ -8467,7 +8470,11 @@ CODE[97] = withDefaults(CODE[97], { name: "Bare Credit spread", defaults: { fund
 //   87.8%, 61.7% (51.3%, 42.2%; the map: 87.9%, 61.7% and 51.4%, 42.2%).
 // #95 since 2 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
 // ("set these two as default"): cash while SSO leads (PSQ), TQQQ while GLD leads (SOXL), up more than 17.2% (17%).
-CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: { lookback: 480, sig1: "soxx", sig2: "sso", hold2: "cash", sig3: "gld", hold3: "tqqq", sig4: "qqq", hold4: "sqqq", level: 17.2, park: "soxl", when: "day", splitDays: false } });
+const FOUR_WAY_PICK = { lookback: 480, sig1: "soxx", sig2: "sso", hold2: "cash", sig3: "gld", hold3: "tqqq", sig4: "qqq", hold4: "sqqq", level: 17.2, park: "soxl", when: "day", splitDays: false };
+CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: FOUR_WAY_PICK });
+// #270 starts where #95 stands, without its fourth slot (QQQ leads: SQQQ), until the user fits it (11 December 2026:
+// asked which three funds, the answer was SOXX, SSO and GLD, the slots whose loss costs #95 most).
+CODE[270] = withDefaults(CODE[270], { defaults: Object.fromEntries(Object.entries(FOUR_WAY_PICK).filter(([id]) => !/4$/.test(id))) });
 CODE[98] = withDefaults(CODE[98], { name: "Bare Short rate", defaults: { level: 0.2, park: "gld", splitDays: false } });
 // #99 sell over 0.78 (0.8), cash between trades (GLD): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
 // 0.02% ("set these two as default").

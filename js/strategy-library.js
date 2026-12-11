@@ -994,6 +994,16 @@ STRATEGY_LIBRARY.push(bareTestCard({ n: 145, name: 'Day pattern', pickPrefix: BA
   settings: 'up to four market states read as If, Else if and Otherwise, each up to eight conditions joined by and or or (and first) and the fund or cash it holds; a condition is a fund’s price against its median or average line, its RSI or its return over 2 to 750 days, or one day’s move (today to 10 days before), under or over a level; the weekday; or the first or last 1 to 15 trading days of the month; the fund or cash held otherwise; one trade per day, cash interest and trading cost.',
   switchNote: 'A switch between two funds is made at one close.',
   source: 'With no state added it is buy and hold of the fund it holds.' }));
+// #270 "Bare test - Three-way rotation" (the user, 11 December 2026: "let's put three way rotation into the strategy
+// [library], I want to start testing it"; the #270 lines of js/strategy-library-code.js): #95's race with three slots.
+// It starts at Bare Four-way rotation's settings without its fourth slot, and is named "Bare Three-way rotation" once fitted.
+STRATEGY_LIBRARY.push(bareTestCard({ n: 270, name: 'Three-way rotation', through: '9 December',
+  intro: 'Bare test (11 December 2026): Bare Four-way rotation with three slots. It starts at that entry’s settings without its fourth slot (SQQQ while QQQ leads), until you fit it on 2010–2025.',
+  numbers: [66.2, 69.7, 134, 'TQQQ on 50% of closes, cash on 39%, SOXL on 10%', '−6.3%'],
+  rules: 'At each close, holds a fund picked by which of SOXX, SSO and GLD is up most.\nReading: returns over the last 480 days.\nHolds: TQQQ while SOXX leads, cash while SSO leads, TQQQ while GLD leads.\nWeak leader: SOXL when the leader is not up more than 17.2%.\nSwitch: sell and buy at the same close.',
+  settings: 'the lookback, each of the three slots’ signal fund (or none) and the fund it holds, the level the leader must beat, the fund held when none does, when it is checked, one trade per day, cash interest and trading cost.',
+  switchNote: 'A switch between two funds is made at one close.',
+  source: 'With the fourth slot back it is Bare Four-way rotation: 89.3% a year, max drawdown 46.8%.' }));
 // #111: Bare SOXL, out after SPY run-ups with only SOXL and cash (the user, 29 November 2026: "I want just cash and
 // soxl buy and out from the next day, no waiting ... create and I'll test"). Its code is #85's at other defaults.
 // Hidden at the user's word, 29 November 2026: "remove both of them from library now, keep old ones". Its code stays,
