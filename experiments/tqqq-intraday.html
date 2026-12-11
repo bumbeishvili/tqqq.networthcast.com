@@ -1938,7 +1938,20 @@ function buildDailyBars(allDays, view, shownDays, extended, measure) {
 // the plot.
 const DAILY_PCT_TICKS = 4;               // about this many % ticks
 const DAILY_PRICE_TICKS = 4;             // and about this many $ ticks, at the plot's right
+const DAILY_PRICE_TICKS_MIN = 3;         // a round series of $ values names the ticks when this many of it are on the plot
+const DAILY_PRICE_STEPS = [[1], [1, 2, 5]];   // the round $ values of a log scale, coarse to fine: each ten; each ten with its 2 and its 5
+const DAILY_PRICE_INSET = 3;             // px kept clear over the highest price and under the lowest: the bold line and a measured end's dot stay whole
 const fmtDailyPrice = d3.format('$,~f'); // a $ tick: "$60", "$1,250", "$12.5"
+// The $ ticks of the price's log scale, from its lowest price to its highest: the coarsest round series that names
+// enough of them ($10 $100 $1,000 over ten years of SQQQ; $5 $10 $20 $50 over TQQQ's). Prices too close for a
+// series take the even steps a straight scale has ($38 $40 $42): a log scale is near straight over them.
+function dailyPriceTicks([low, high]) {
+  const tens = d3.range(Math.floor(Math.log10(low)), Math.ceil(Math.log10(high)) + 1);
+  const round = DAILY_PRICE_STEPS
+    .map(steps => tens.flatMap(ten => steps.map(step => step * 10 ** ten)).filter(value => value >= low && value <= high))
+    .find(values => values.length >= DAILY_PRICE_TICKS_MIN);
+  return round || d3.ticks(low, high, DAILY_PRICE_TICKS);
+}
 // The % scale is fixed, so a bar's height means the same whatever the period
 // and through a zoom (the user, 2026-11-23: "let's keep 30% above and 20%
 // bellow fixed scale and allow bars to go above it, even if it goes outside of
@@ -2027,8 +2040,10 @@ class DailyChangeChart extends ChartBase {
   drawScales() {
     const { chart, svg, id, data, domain, view, chartWidth, chartHeight, marginTop, marginBottom } = this.getState();
     const y = d3.scaleLinear().domain(domain).range([chartHeight, 0]);   // not clamped: a bar past the scale runs out of the plot
-    // The price's own scale, over the plot's whole height: the prices of the days on the plot, out to round values.
-    const price = d3.scaleLinear().domain(d3.extent(data, d => d.price)).nice(DAILY_PRICE_TICKS).range([chartHeight, 0]);
+    // The price's own scale, a log one (the user, 2026-12-11: "make sure intraday line chart is log based"): the same
+    // % move takes the same height at any price. It runs over the prices of the days on the plot, the lowest and the
+    // highest DAILY_PRICE_INSET off the plot's edges.
+    const price = d3.scaleLog().domain(d3.extent(data, d => d.price)).range([chartHeight - DAILY_PRICE_INSET, DAILY_PRICE_INSET]);
     const slot = chartWidth / view.days;                    // px a day takes along the plot
     const left = at => (at - view.first) * slot;            // the left edge of a day's slot, in days of equal width
     const mid = at => left(at) + slot / 2;                  // and its middle
@@ -2101,7 +2116,7 @@ class DailyChangeChart extends ChartBase {
       .attr('x1', 0).attr('x2', chartWidth).attr('y1', tick => y(tick.value)).attr('y2', tick => y(tick.value));
     axes._add('line.daily-zero').attr('x1', 0).attr('x2', chartWidth).attr('y1', y(0)).attr('y2', y(0));
     axes._add('text.daily-pct', pctTicks).attr('x', -6).attr('y', tick => y(tick.value)).text(tick => fmtAxisPct(tick.value));
-    const priceTicks = price.ticks(DAILY_PRICE_TICKS).map(value => ({ id: `price${value}`, value }));
+    const priceTicks = dailyPriceTicks(price.domain()).map(value => ({ id: `price${value}`, value }));
     axes._add('text.daily-price-tick', priceTicks).attr('x', chartWidth + 6).attr('y', tick => price(tick.value)).text(tick => fmtDailyPrice(tick.value));
 
     // The dates. At the plot's bottom corners, always, the first and the last
