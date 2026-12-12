@@ -4691,8 +4691,8 @@
   .map-window { width: min(760px, calc(100vw - 24px)); }
   .map-window .fit-window-head .info-icon { align-self: center; }
   .map-chart { margin: 4px 0; }
-  /* The chart's colours: js/settings-map-chart.js reads them off the plot at every render, and the legend under it draws its marks in them. */
-  .settings-map-plot, .map-legend {
+  /* The chart's colours: js/settings-map-chart.js reads them off the plot at every render. */
+  .settings-map-plot {
     /* Dots are see-through with a thin line around them, so a pile of them reads darker than one. Faint, so that
        tens of thousands still show where they pile up (the user, 2026-11-26, of a map gone solid: "maybe use even
        smaller pacity"; were 0.2 / 0.42 and 0.26 / 0.85). */
@@ -4752,11 +4752,7 @@
   .map-near { margin-top: 4px; }
   .map-name { margin-top: 8px; font-weight: 600; color: var(--text); }
   /* Under the chart: what its marks are, each drawn as the chart draws it (the dots at the chart's own sizes). */
-  /* Three groups, each under its name (Marks, Dots, Lines), set apart by a wider gap than the keys inside one: a group
-     that wraps to the next row starts it with its name, no divider left hanging at the row's start. */
-  .map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 30px; padding: 0 0 8px; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
-  .map-key-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-  .map-key-head { font-size: calc(10px * var(--ui-scale)); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); opacity: 0.8; }
+  .map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 0 0 8px; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
   .map-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .map-key .info-icon { margin: 0; }
   .map-key i { flex: none; }
@@ -4764,12 +4760,7 @@
   .map-key-dot { box-sizing: border-box; border: 1px solid rgba(96, 82, 214, 0.85); border-radius: 50%; background: rgba(134, 118, 255, 0.26); }
   .map-key-dot.is-pale { width: 4px; height: 4px; border-color: rgba(96, 82, 214, 0.42); background: rgba(134, 118, 255, 0.2); }
   .map-key-dot.is-small { width: 7px; height: 7px; }
-  .map-key-dot.is-hold { width: 11px; height: 11px; border: 1.5px solid var(--text); background: var(--map-hold); }
-  .map-key-dot.is-best { width: 11px; height: 11px; border: 1.5px solid var(--text); background: var(--green); }
-  .map-key-tie { width: 18px; border-top: 1.5px dashed var(--map-tie); }
   .map-key-dot.is-big { width: 18px; height: 18px; }
-  .map-key-line { width: 18px; border-top: 1px solid var(--map-frontier); }
-  .map-key-link { width: 18px; border-top: 1px dashed var(--text); }
   /* A picked dot's strategy, as its Settings read: a value it changes struck through, the new one beside it. */
   .map-strategy { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); font-size: calc(11px * var(--ui-scale)); line-height: 2; }   /* the lines apart as in the Fit window's Freeze list: each value sits in a box with its tick */
   .map-freeze-head { display: flex; align-items: center; gap: 2px; font-size: calc(12px * var(--ui-scale)); line-height: 1.6; color: var(--text); }
@@ -4778,12 +4769,13 @@
   .map-new { color: var(--accent-text); font-weight: 700; }
   .map-figure { white-space: nowrap; }   /* a figure now and the dot's stay on one line */
   .map-foot { gap: 10px; }
-  @media (max-width: 420px) { .map-foot { flex-wrap: wrap; } .map-run-btn { flex: 1 1 100%; } }   /* a narrow phone: the count, Link and CSV on one line, the button that runs the map on a line of its own under them */
+  @media (max-width: 420px) { .map-foot { flex-wrap: wrap; } .map-run-btn { flex: 1 1 100%; } }   /* a narrow phone: the count and Share on one line, the button that runs the map on a line of its own under them */
   .map-status { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin-right: auto; }
   .map-count { min-width: 0; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
-  .map-csv-btn { flex: none; padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px; background: none; font: inherit; font-size: calc(13px * var(--ui-scale)); font-weight: 600; color: var(--accent-text); cursor: pointer; }
-  .map-csv-btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(134, 118, 255, 0.08); }
-  .map-csv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* Share, an icon as tall as the button beside it: the icon sits on the text line, so the line sets the height. */
+  .map-link-btn { flex: none; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: none; font: inherit; font-size: calc(13px * var(--ui-scale)); font-weight: 600; color: var(--accent-text); cursor: pointer; }
+  .map-link-btn:hover { border-color: var(--accent); background: rgba(134, 118, 255, 0.08); }
+  .map-link-btn svg { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
   .map-run-btn { flex: none; width: auto; min-width: calc(150px * var(--ui-scale)); }
   .map-run-btn.running { border: 1px solid rgba(134, 118, 255, 0.45); background: linear-gradient(to right, rgba(134, 118, 255, 0.18) var(--fit-pct, 0%), transparent var(--fit-pct, 0%)); color: var(--accent-text); }
   .map-run-btn:disabled { opacity: 0.45; cursor: not-allowed; }

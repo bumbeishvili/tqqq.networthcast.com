@@ -59,7 +59,7 @@
 // picked dot is tied by a dotted line to its worst result among its
 // neighbours, is checked ahead of the others if it was not, shows the whole
 // strategy as its Settings read with each changed value struck through beside
-// the new one, and "Use" sets it. CSV saves every dot with its settings.
+// the new one, and "Use" sets it.
 //
 // The user (2026-11-25), on the second build: "Remove the fuck the shape and
 // its fucking slop language", "Remove plateau tab", "instead of saying pick a
@@ -113,27 +113,9 @@ const MAP_PLATEAU_TIP = [
   'Cliff: a small change makes it much worse.',
 ].join('\n');
 const MAP_UNTESTED_TIP = 'Not tested yet with a setting a little off.\nClick it to test it now.';
-const MAP_TOP_TIP = 'The line joins the dots with the highest CAGR.\nFor the same max drawdown, no dot has a higher one.';
 const MAP_BEST_YEARS = 7;   // the time over which the best is judged: the max drawdown at its start, the CAGR after it (2.5, then 5, then 7 at the user's word, 2026-11-26)
 const MAP_BEST_MIN_CAGR = 12;   // % a year: a dot under this is never the best (the user, 2026-11-26: "make sure the cagr under 12 never wins")
 const MAP_BEST_LABEL = 'Best';   // the combination that makes the most in that time, the green point
-// Told as a story in plain words (the user, 2026-11-26, of a version with the formula: "this is written too
-// shitly, I always say use clear simple words").
-const MAP_BEST_TIP = [
-  'Best: the settings that end with the most money in this test.',
-  `Put in $1. It falls by its max drawdown right away, then grows at its CAGR for ${MAP_BEST_YEARS} years.`,
-  `Example: a 50% fall leaves ${mapMoneyText(0.5)}. Then 100% a year doubles it ${MAP_BEST_YEARS} times: ${mapMoneyText(mapBestValue(100, 0.5))}.`,
-  `Under ${MAP_BEST_MIN_CAGR}% CAGR it is never the best.`,
-].join('\n');
-const MAP_TIE_TIP = [
-  'Every point on this line ends with as much money as the best.',
-  'The closer a dot is to the line, the closer it is to the best.',
-].join('\n');
-const MAP_WORST_TIP = [
-  `Worst case: the lowest result when one setting is ${MAP_NEAR_PCT}% off.`,
-  `Each setting is moved ${MAP_NEAR_PCT}% up and down, one at a time.`,
-  'It shows only after you click a dot: a dotted line from the dot to its worst case.',
-].join('\n');
 // What the map does, in the order it does it, in plain words (the user, 2026-11-26, of a version with "bred",
 // "climbs" and "steps along its list": "what the fuckery slope is this").
 const MAP_RUN_TIP = [
@@ -155,24 +137,13 @@ const MAP_OUT_TIP = [
 ].join('\n');
 const MAP_OUT_NOW_TEXT = 'They hold a fund you left out, so they cannot be the best.';
 const MAP_LINK_TIP = 'Share a link that opens this map and starts it running.';
-const MAP_CSV_TIP = "Download every dot as a CSV file: CAGR, max drawdown, and each setting's value.";
 const MAP_HOLD_LABEL = 'B&H TQQQ';   // buy and hold TQQQ, the yellow point
-const MAP_HOLD_TIP = 'Buy and hold TQQQ over the same years, with the same money.';
-// The legend in three groups, each under its name (the user, 2026-11-26: "Make sure this legend is bettr
-// organized , not just some set"): the named points, what a dot's look says, and the lines over the dots.
-// tipAttr: a key whose tip gets this map's numbers (showMapKeyTips).
+// The legend: what a dot's look says. The named points and the lines over the dots had keys too, each group under
+// its name, until the user marked them out (2026-12-12: "remvoe marked"); the chart names its points itself.
 const MAP_LEGEND = [
-  { group: 'Marks', keys: [
-    { mark: 'dot is-best', name: 'best', tip: MAP_BEST_TIP, tipAttr: 'data-map-best-tip' },
-    { mark: 'dot is-hold', name: MAP_HOLD_LABEL, tip: MAP_HOLD_TIP, tipAttr: 'data-map-hold-tip' } ] },
-  { group: 'Dots', keys: [
-    { mark: 'dot is-pale', name: 'not tested', tip: MAP_UNTESTED_TIP },
-    { mark: 'dot is-small', name: 'cliff' },
-    { mark: 'dot is-big', name: 'plateau', tip: MAP_PLATEAU_TIP } ] },
-  { group: 'Lines', keys: [
-    { mark: 'tie', name: 'ties best', tip: MAP_TIE_TIP },
-    { mark: 'line', name: 'highest CAGR', tip: MAP_TOP_TIP },
-    { mark: 'link', name: 'worst case', tip: MAP_WORST_TIP } ] },
+  { mark: 'dot is-pale', name: 'not tested', tip: MAP_UNTESTED_TIP },
+  { mark: 'dot is-small', name: 'cliff' },
+  { mark: 'dot is-big', name: 'plateau', tip: MAP_PLATEAU_TIP },
 ];
 let _map = null;   // the open window: { el, key, picked, chart, job, space, plans, floor, ask, doneKey, years, dots, byResult, twins, failed, version, places, fronts, most, drawn, run }
 
@@ -347,7 +318,7 @@ const mapNowDot = (map) => (map.job ? map.dots.get(fitRunKey(map.job.store, map.
 // What $1 becomes after MAP_BEST_YEARS with the max drawdown (a share, 0.3) at the start and the CAGR
 // (in percent) after it: (1 − dd) × (1 + CAGR)^years. The most is the best, the least the worst; under
 // $1 the drawdown is not earned back in that time. Over 7 years 42% at a 32% drawdown makes $7.92, 9%
-// at 2.4% $1.78. A declaration, so MAP_BEST_TIP's example can use it.
+// at 2.4% $1.78.
 function mapBestValue(cagr, dd) {
   return (1 - dd) * Math.pow(Math.max(0, 1 + cagr / 100), MAP_BEST_YEARS);
 }
@@ -364,7 +335,7 @@ function mapBestDot(map) {
 // x percent, both in percent. It starts above zero, bends up gently and then steeply toward a 100%
 // drawdown. Every dot lies on it or under it, the best one on it.
 const mapTieCagr = (value) => (x) => (Math.pow(value / (1 - x / 100), 1 / MAP_BEST_YEARS) - 1) * 100;
-function mapMoneyText(value) {   // a declaration, so MAP_BEST_TIP's example can use it
+function mapMoneyText(value) {
   return '$' + (value < 100 ? value.toFixed(2) : Math.round(value).toLocaleString('en-US'));
 }
 const mapValueText = (value) => `$1 becomes ${mapMoneyText(value)} after ${MAP_BEST_YEARS} years`;
@@ -710,7 +681,7 @@ function setMapPlan(map, period) {
     doneKey: job ? job.space.map(s => s.id).join(',') + '|' + JSON.stringify(Object.assign({}, plan, { plateau: null })) + '|' + JSON.stringify(mapHeld(job)) + '|' + job.out : '',
     plans: plan.plateau ? [plan] : [plan, Object.assign({}, plan, { plateau: true })] });
 }
-const mapTipIcon = (tip, mark = '') => `<span class="info-icon" tabindex="0" data-tip-wide${mark} data-tip="${_escHtml(tip)}">ⓘ</span>`;
+const mapTipIcon = (tip) => `<span class="info-icon" tabindex="0" data-tip-wide data-tip="${_escHtml(tip)}">ⓘ</span>`;
 // The head names the strategy and the years it is mapped on, in two year dropdowns (the user,
 // 2026-11-26: "also can you make sure we also have year filters for the map?").
 // choices: the kept choices (fitChoices), which the years are one of.
@@ -721,13 +692,10 @@ function buildMapWindowHtml(key, choices) {
     + `<span class="map-years">${fitYearPickHtml(FIT_YEAR_ENDS[0], choices)} to ${fitYearPickHtml(FIT_YEAR_ENDS[1], choices)}</span>`
     + `<button type="button" class="modal-close" data-map-close aria-label="Close">×</button></div>`
     + `<div class="fit-window-body map-body"><div class="map-main"><div class="map-chart"></div>`
-    + `<div class="map-legend">${MAP_LEGEND.map(group => `<span class="map-key-group"><b class="map-key-head">${group.group}</b>`
-      + group.keys.map(key => `<span class="map-key"><i class="map-key-${key.mark}"></i>${_escHtml(key.name)}${key.tip ? mapTipIcon(key.tip, key.tipAttr ? ' ' + key.tipAttr : '') : ''}</span>`).join('')
-      + '</span>').join('')}</div></div>`
+    + `<div class="map-legend">${MAP_LEGEND.map(key => `<span class="map-key"><i class="map-key-${key.mark}"></i>${_escHtml(key.name)}${key.tip ? mapTipIcon(key.tip) : ''}</span>`).join('')}</div></div>`
     + `<div class="map-side"><div class="map-detail"></div></div></div>`
     + `<div class="fit-window-foot map-foot"><span class="map-status"><span class="map-count"></span>${mapTipIcon(MAP_RUN_TIP)}</span>`
-    + `<button type="button" class="map-csv-btn" data-map-link title="${_escHtml(MAP_LINK_TIP)}">Share</button>`
-    + `<button type="button" class="map-csv-btn" data-map-csv title="${_escHtml(MAP_CSV_TIP)}">CSV</button>`
+    + `<button type="button" class="map-link-btn" data-map-link title="${_escHtml(MAP_LINK_TIP)}" aria-label="Share">${document.getElementById('analytics-share').innerHTML}</button>`
     + `<button type="button" class="fit-run-btn map-run-btn" data-map-run></button></div></div>`
     + `<div class="map-tip" hidden></div>`;
 }
@@ -803,7 +771,6 @@ function onMapWindowClick(e) {
   if (!map) return;
   if (on('[data-map-close]')) { closeMapWindow(); return; }
   if (on('[data-map-run]')) { if (map.run) stopMapWork(map); else startMapFill(map); return; }
-  if (on('[data-map-csv]')) { downloadMapCsv(map); return; }
   if (on('[data-map-link]')) { shareConfig(true); return; }   // the page's share link, which names the open map (mapShareParams), to the share sheet where there is one
   if (on('[data-map-clear]')) { pickMapDot(null); return; }
   if (on('[data-map-use]')) useMapDot(map);
@@ -847,16 +814,8 @@ function useMapDot(map) {
 // The chart, the picked dot's lines and the foot: all that moves while a map fills.
 function showMap() {
   drawMap();
-  showMapKeyTips();
   showMapDetail();
   showMapFoot();
-}
-// The legend's tips for buy & hold TQQQ and for the best dot, with their numbers on these years once they are known.
-function showMapKeyTips() {
-  const map = _map, { hold, job } = map, best = job ? mapBestDot(map) : null;
-  map.el.querySelector('[data-map-hold-tip]').dataset.tip = hold ? `${MAP_HOLD_TIP}\nCAGR ${fitCagrText(job.cagrOf, hold)}, max drawdown ${fitDdText(hold)}.` : MAP_HOLD_TIP;
-  map.el.querySelector('[data-map-best-tip]').dataset.tip = best
-    ? `${MAP_BEST_TIP}\nBest here: $1 becomes ${mapMoneyText(mapDotValue(best))}. CAGR ${fitCagrText(job.cagrOf, best.r)}, max drawdown ${fitDdText(best.r)}.` : MAP_BEST_TIP;
 }
 // Where a dot stands, and where its worst result among its neighbours does, in percent.
 const mapOwnAt = (dot) => ({ x: dot.r.dd * 100, y: dot.cagr });
@@ -948,8 +907,7 @@ function mapDetailHtml(map) {
   };
   const best = dot ? mapBestDot(map) : null;
   const notes = !dot ? [] : [dot.differs ? '' : 'Your settings now.', dot.out ? MAP_OUT_NOW_TEXT : '',
-    dot === best ? 'The best on this map.'
-      : best ? `Not the best: $1 ends at ${mapMoneyText(mapDotValue(dot))}, the best's at ${mapMoneyText(mapDotValue(best))}.` : '',
+    best && dot !== best ? `Not the best: $1 ends at ${mapMoneyText(mapDotValue(dot))}, the best's at ${mapMoneyText(mapDotValue(best))}.` : '',
     dot.flat ? mapWorstText(job, dot) : (picked || dot === best) && map.run ? `Testing it with each setting ${MAP_NEAR_PCT}% off…` : ''].filter(Boolean);
   const changed = fitFreezeChanged(settings, choices);
   // A section shown only while a setting holds (#145's market states), and the settings in it, are listed while they show now or at this dot.
@@ -1023,26 +981,6 @@ function onMapWindowChange(e) {
   setFitFrozen(map.key, fitSettings(map.key).find(s => s.id === box.getAttribute('data-map-freeze-id')), box.checked);
   redoMap(map);
 }
-// The map as a file: a row a dot, the highest CAGR first. The settings' columns carry the
-// strategy's own names for them and the values as its dropdowns read (the user, 2026-11-25:
-// "try the column names to match with the strategy ... and don't rename them as you'd like").
-// A name two settings share gets the setting's id after it, so no two columns read alike.
-function mapCsv(map) {
-  const { job } = map, { settings } = job;
-  const shared = new Set(settings.map(s => s.name).filter((name, i, all) => all.indexOf(name) !== i));
-  const worst = `with one setting ${MAP_NEAR_PCT}% off`;
-  const head = ['CAGR %', 'Max drawdown %', `CAGR % ${worst}`, `Max drawdown % ${worst}`].concat(settings.map(s => (shared.has(s.name) ? `${s.name} (${s.id})` : s.name)));
-  const percent = (v) => v.toFixed(2);
-  const rows = mapDotList(map).sort((a, b) => b.cagr - a.cagr).map(dot => [percent(dot.cagr), percent(dot.r.dd * 100),
-    dot.flat ? percent(dot.flatCagr) : '', dot.flat ? percent(dot.flat.dd * 100) : '']
-    .concat(settings.map(s => s.text(s.id in dot.values ? dot.values[s.id] : s.now))));
-  return rowsToCsv([head].concat(rows));
-}
-function downloadMapCsv(map) {
-  if (!map.job || !map.dots.size) return;
-  const slug = fitKeyName(map.key).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  downloadTextFile(mapCsv(map), `tqqq-map-${slug}-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv');
-}
 // The foot: how many combinations the map has tried, and the button. While the map fills itself
 // it shows the progress and stops it; a held map reads Resume; a done one has no button, since
 // the map ran to its own end.
@@ -1055,5 +993,4 @@ function showMapFoot() {
   button.style.setProperty('--fit-pct', pct + '%');
   button.hidden = !map.job || done;
   button.disabled = !!map.run && !filling;
-  map.el.querySelector('[data-map-csv]').disabled = !tried;
 }
