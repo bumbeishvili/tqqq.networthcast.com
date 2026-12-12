@@ -3202,16 +3202,6 @@ function commitPanelTitle(text) {
     window._pendingConfigName = name || null;
   }
 }
-function focusPanelTitle() {
-  const el = document.getElementById('strategy-panel-title');
-  if (!el) return;
-  el.focus();
-  const range = document.createRange();
-  range.selectNodeContents(el);
-  const sel = window.getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
-}
 (function wirePanelTitle() {
   const el = document.getElementById('strategy-panel-title');
   if (!el) return;
@@ -3222,8 +3212,6 @@ function focusPanelTitle() {
     else if (ev.key === 'Escape') { ev.preventDefault(); el.textContent = focusValue; el.blur(); }
   });
   el.addEventListener('blur', () => commitPanelTitle(el.textContent));
-  const pencil = document.getElementById('strategy-panel-title-edit');
-  if (pencil) pencil.addEventListener('click', focusPanelTitle);
 })();
 
 // --- the panel's star, beside the name ---------------------------------
@@ -5215,13 +5203,12 @@ function renderCustomPanelBody(cfgId) {
   // needs nothing beyond rendering the control here, and its choice persists to
   // cfg.color like any saved strategy's.
   if (typeof buildColorPickerHtml === 'function') html += buildColorPickerHtml(cfg.type);
-  html += `<div class="custom-tickers-note">Your strategy can read these tickers: <code>tqqq</code>, <code>qld</code>, <code>qqq</code>, <code>spy</code>, <code>sso</code>, <code>spxl</code>, <code>sqqq</code>, <code>gld</code>, <code>soxl</code>, <code>soxx</code>, <code>soxs</code>, <code>psq</code>, <code>qid</code>, <code>brkb</code> (daily closes). Base your rules on any of them.</div>`;
   html += `<button type="button" id="custom-edit-builder" class="custom-edit-btn">Edit strategy</button>`;
   // The description stays in the Edit strategy dialog only: the settings read
   // as sentences and library entries show their rules (the user, 2026-11-04).
   if (err) html += `<div class="custom-error"><b>Couldn't run it:</b> ${_escHtml(err)} <span class="custom-error-hint">— click Edit strategy to fix the code.</span></div>`;
 
-  // CAGR / Max DD / End (when the strategy ran successfully).
+  // CAGR / Max DD (when the strategy ran successfully).
   const m = (window._configMetrics || {})[cfgId];
   if (!err && m && Number.isFinite(m.cagr)) {
     const cagrCls = m.cagr >= 0 ? 'positive' : 'negative';
@@ -5233,7 +5220,6 @@ function renderCustomPanelBody(cfgId) {
         <div class="custom-stat"><span>CAGR</span><b class="${cagrCls}">${m.cagr >= 0 ? '+' : ''}${m.cagr.toFixed(1)}%</b></div>
         ${Number.isFinite(m.cagrYear) ? `<div class="custom-stat"><span>${dataYear()} so far</span><b class="${m.cagrYear >= 0 ? 'positive' : 'negative'}">${fmtWholePct(m.cagrYear)}</b></div>` : ''}
         <div class="custom-stat"><span>Max DD</span><b class="negative">${ddStr}</b>${ddRangeHtml}${m.ddYear ? `<div class="custom-stat-range">${dataYear()} so far: ${fmtCardDD(m.ddYear.pct)}</div>` : ''}</div>
-        <div class="custom-stat"><span>End</span><b>${(typeof fmtFull === 'function') ? fmtFull(m.end || 0) : Math.round(m.end || 0)}</b></div>
         ${perComplexityStatsHtml(cfg, m)}
       </div>`;
   }
