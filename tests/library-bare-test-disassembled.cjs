@@ -4,8 +4,9 @@
  * our library, don't forget to name bare test to them"): the four rules of the larger strategies that trade alone and
  * had no bare form. #272 Trend band (the bands and closes in a row of #8, #13 and the SMA engine, the check days of #1
  * and #18), #273 Lagging fund (Min's rule), #274 Fixed mix (a split set back on a schedule), #275 Growth target (9sig
- * without its rails). #272 and #273 are fitted since 12 December 2026 (the user's map picks, "set this as default",
- * "remove test from name"): "Bare Trend band" and "Bare Lagging fund", their defaults moved from the start settings.
+ * without its rails). #272, #273 and #274 are fitted since 12 December 2026 (the user's map picks, "set this as
+ * default", "remove test from name"): "Bare Trend band", "Bare Lagging fund" and "Bare Fixed mix", their defaults moved
+ * from the start settings.
  * Pure Node, on the repo's own price history.
  * Checks:
  *   1. each card: "Bare test - <name>" ("Bare <name>" once fitted, the test name kept as a former name), tag bare,
@@ -65,19 +66,23 @@ const page = { console, window: {}, document: stub, localStorage: stub, setTimeo
 vm.createContext(page);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
 
+// How often a rule checks, as the cards say it.
+const CHECK_SAID = { day: 'every close', week: 'each week’s last close', month: 'each month’s last close', quarter: 'each quarter’s last close', year: 'each year’s last close' };
+const SWITCH_SAID = (d) => `Switch: ${d.splitDays ? 'sell at one close, buy at the next' : 'sell and buy at the same close'}.`;
 // #272's start settings, Siegel's 1% band around QQQ's 200-day average, before the user's fit.
 const TREND_BAND_START = { fund: 'tqqq', signal: 'qqq', buyPct: 1, window: 200, stat: 'mean', buyCloses: 1, sellPct: 1, sellCloses: 1, when: 'day', park: 'cash', splitDays: true };
 // What a fitted card's rules say of its defaults.
 const TREND_BAND_RULES = (d) => [`Buys ${nameOf(d.fund)} when ${nameOf(d.signal)} closes ${d.buyPct}% or more above its ${d.window}-day ${d.stat === 'median' ? 'median' : 'average'} on ${d.buyCloses} checked closes in a row.`,
   `Sells it for ${nameOf(d.park)} when ${nameOf(d.signal)} closes ${d.sellPct}% or more under it on ${d.sellCloses} checked close${d.sellCloses === 1 ? '' : 's in a row'}.`,
-  `Checked: ${{ day: 'every close', week: 'each week’s last close', month: 'each month’s last close', quarter: 'each quarter’s last close', year: 'each year’s last close' }[d.when]}.`,
-  `Switch: ${d.splitDays ? 'sell at one close, buy at the next' : 'sell and buy at the same close'}.`];
+  `Checked: ${CHECK_SAID[d.when]}.`, SWITCH_SAID(d)];
 // #273's start settings, the ones its study found on 24 November 2026, and what a fitted card's rules say of its defaults.
 const LAGGING_START = { fund: 'tqqq', hold: 1, signal: 'soxx', days: 20, versus: 'qqq', gap: 2, day: 3, park: 'sqqq', splitDays: false };
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const LAGGING_RULES = (d) => [`Holds ${nameOf(d.fund)}, and ${nameOf(d.park)} for ${d.hold} session${d.hold === 1 ? '' : 's'} after ${nameOf(d.signal)} lags ${nameOf(d.versus)} at ${d.day ? 'a ' + WEEKDAY_NAMES[d.day] + ' close' : 'any close'}.`,
-  `Lags: ${nameOf(d.signal)}’s return over ${d.days} days is under ${nameOf(d.versus)}’s by more than ${d.gap} points.`,
-  `Switch: ${d.splitDays ? 'sell at one close, buy at the next' : 'sell and buy at the same close'}.`];
+  `Lags: ${nameOf(d.signal)}’s return over ${d.days} days is under ${nameOf(d.versus)}’s by more than ${d.gap} points.`, SWITCH_SAID(d)];
+// #274's start settings, HedgeFundie's 55/45 each quarter with gold for the bonds, and what a fitted card's rules say.
+const FIXED_MIX_START = { share: 55, fund: 'tqqq', park: 'gld', when: 'quarter', splitDays: true };
+const FIXED_MIX_RULES = (d) => [`Holds ${d.share}% in ${nameOf(d.fund)} and ${100 - d.share}% in ${d.park === 'cash' ? 'cash' : nameOf(d.park)}.`, `Reset: at ${CHECK_SAID[d.when]} the split is set back.`, SWITCH_SAID(d)];
 
 // `held`: what the card says of the holdings, from a run's log. `quoted`: the other run its last sentence gives, as
 // [entry, settings, the words before its figures]. `money`: deposits for the check that every setting moves the run
@@ -90,7 +95,7 @@ const ENTRIES = [
   { n: 273, name: 'Lagging fund', ids: ['fund', 'hold', 'signal', 'days', 'versus', 'gap', 'day', 'park', 'splitDays', 'cashRate', 'tradeCost'],
     start: LAGGING_START, rules: LAGGING_RULES },
   { n: 274, name: 'Fixed mix', ids: ['share', 'fund', 'park', 'when', 'splitDays', 'cashRate', 'tradeCost'],
-    held: log => shareRange(log, r => r.share), quoted: [274, { share: 60, park: 'cash' }, 'With 60% in TQQQ and the rest in cash, 9sig’s start'] },
+    held: log => shareRange(log, r => r.share), start: FIXED_MIX_START, rules: FIXED_MIX_RULES },
   { n: 275, name: 'Growth target', ids: ['cashPct', 'parkAsset', 'fund', 'cashRate', 'period', 'growth', 'tradeCost', 'deploy', 'rebalancePoint', 'targetBase'],
     held: log => shareRange(log, r => r.holding / r.value * 100), quoted: [42, {}, 'With the three rails back it is 9sig'], money: { monthly: 500, annualRaise: 0 } },
 ];
@@ -140,7 +145,8 @@ for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules,
     ck(`${tag} card: the start settings' figures in brackets`, says.includes(` (${start.cagr}%, ${start.fall}%); `), `${start.cagr} ${start.fall}`);
     ck(`${tag} card: 2010-17 and 2018-25`, says.includes(`2010–17 ${early}% (${early0}%), 2018–25 ${late}% (${late0}%); `), `${early} ${early0} ${late} ${late0}`);
     ck(`${tag} card: trades`, says.includes(`; ${tradesOf(log)} trades (${tradesOf(startLog)}); `), `${tradesOf(log)} ${tradesOf(startLog)}`);
-    ck(`${tag} card: the closes in each fund`, says.includes(`; ${closes}. `), closes);
+    const holds = held ? held(log) : closes;
+    ck(`${tag} card: ${held ? 'what it held' : 'the closes in each fund'}`, says.includes(`; ${holds}. `), holds);
     ck(`${tag} card: 2026 to the close it names`, says.includes(`2026: ${y2026({})} (${y2026(START)}), `) && yEnd === NOW, `${y2026({})} ${y2026(START)} to ${dates[yEnd]}`);
   } else {
     const log = run(N, {}, { to: Z }).log, { cagr, fall } = figures(log), trades = log.filter(r => TRADES.includes(r.action)).length;
@@ -293,22 +299,27 @@ for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules,
     return values;
   };
   const FREE = { tradeCost: 0, cashRate: 0, splitDays: false };
-  for (const [settings, label] of [[{}, 'at its defaults'], [{ share: 60, park: 'cash', when: 'month' }, '60% TQQQ and cash, each month'], [{ share: 30, fund: 'soxl', park: 'brkb', when: 'year' }, '30% SOXL and BRKB, each year'],
-    [{ share: 75, when: 'week' }, '75%, each week'], [{ share: 50, park: 'sqqq', when: 'day' }, '50% TQQQ and SQQQ, every close']]) {
+  // Each over the start settings but the first.
+  for (const [settings, label] of [[{}, 'at its defaults'], [FIXED_MIX_START, 'at the start settings'], [{ share: 60, park: 'cash', when: 'month' }, '60% TQQQ and cash, each month'], [{ share: 30, fund: 'soxl', park: 'brkb', when: 'year' }, '30% SOXL and BRKB, each year'],
+    [{ share: 75, when: 'week' }, '75%, each week'], [{ share: 50, park: 'sqqq', when: 'day' }, '50% TQQQ and SQQQ, every close']].map(([set, label], k) => [k ? { ...FIXED_MIX_START, ...set } : set, label])) {
     const all = { ...defaultsOf(strategyOf(274)), ...settings }, want = valueFromPrices(all), log = run(274, { ...settings, ...FREE }).log;
     const off = log.filter((r, k) => Math.abs(r.value / want[k] - 1) > 1e-9);
     ck(`#274 ${label}: the account's value at every close, with no cost`, off.length === 0 && log.length === want.length, off.slice(0, 3).map(r => `${r.date} ${r.value.toFixed(2)}`).join('; '));
   }
-  const log = run(274, { splitDays: false, tradeCost: 0 }).log, check = lastOfPeriod('quarter');
+  // The checks below are at the start settings: 55% each quarter.
+  const atStart = (settings = {}) => run(274, { ...FIXED_MIX_START, ...settings }).log;
+  const log = atStart({ splitDays: false, tradeCost: 0 }), check = lastOfPeriod('quarter');
   const resets = log.filter((r, k) => k > 0 && check(A + k));
   ck('#274 at one close per reset, with no cost: every quarter\'s last close trades, and ends at 55%', resets.length >= 67 && resets.every(r => TRADES.includes(r.action) && Math.abs(r.share - 55) < 1e-9), `${resets.length} resets, ${resets.filter(r => Math.abs(r.share - 55) >= 1e-9).length} off`);
   ck('#274: no trade between resets', log.every((r, k) => k === 0 || check(A + k) || !TRADES.includes(r.action)));
   ck('#274: the share drifts between resets', log.some(r => r.share > 60) && log.some(r => r.share < 50));
-  const two = run(274).log, sells = two.filter(r => r.action === 'sell'), buys = two.filter(r => r.action === 'buy');
-  ck('#274 at its defaults: a reset sells at one close and buys at the next', sells.length > 50 && sells.every(r => check(dates.indexOf(r.date))) && buys.every(r => check(dates.indexOf(r.date) - 1)), `${sells.length} sells, ${buys.length} buys`);
-  const hold = run(274, { share: 100, ...FREE }).log, T0 = data.tqqq[A];
+  for (const [from, label, least] of [[FIXED_MIX_START, 'at the start settings', 50], [{}, 'at its defaults', 10]]) {
+    const all = { ...defaultsOf(strategyOf(274)), ...from }, at = lastOfPeriod(all.when), two = run(274, from).log, sells = two.filter(r => r.action === 'sell'), buys = two.filter(r => r.action === 'buy');
+    ck(`#274 ${label}: a reset at ${CHECK_SAID[all.when]} sells at one close and buys at the next`, sells.length > least && sells.every(r => at(dates.indexOf(r.date))) && buys.every(r => at(dates.indexOf(r.date) - 1)), `${sells.length} sells, ${buys.length} buys`);
+  }
+  const hold = atStart({ share: 100, ...FREE }), T0 = data.tqqq[A];
   ck('#274 with 100% in the fund is buy and hold', hold.every((r, k) => Math.abs(r.value / (100000 * data.tqqq[A + k] / T0) - 1) < 1e-9) && !hold.some(r => TRADES.includes(r.action)));
-  ck('#274: a cost lowers the end value', run(274, { tradeCost: 0.5 }).log.at(-1).value < run(274, { tradeCost: 0 }).log.at(-1).value);
+  ck('#274: a cost lowers the end value', run(274, { tradeCost: 0.5 }).log.at(-1).value < run(274, { tradeCost: 0 }).log.at(-1).value && atStart({ tradeCost: 0.5 }).at(-1).value < atStart({ tradeCost: 0 }).at(-1).value);
 }
 
 // ---- 5, #275: 9sig with its rails off ----

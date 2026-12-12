@@ -9999,6 +9999,12 @@ ${btMixLoop(`          share: value > 0 ? (sh[FUND] || 0) * priceOf(FUND, i) / v
     return { log, holdings, lines: [{ key: "share", label: FUND_NAME + " share", unit: "%" }, { key: "target", label: "Share at a reset", unit: "%" }] };
   }
 }`;
+// #274 started at HedgeFundie's 55/45 each quarter, gold in place of the long bond fund. Since 12 December 2026 its
+// defaults are the user's pick on the map of 2010-2025 ("set ths as default"), fitted at a 0.1% trading cost and kept at
+// 0.02% here, three settings moved (the start ones in brackets): 71% in TQQQ (55%), the rest in BRKB (GLD), set back at
+// each year's last close (each quarter's). The map at 0.1%: 36.8% a year, max drawdown 60.5% (30.4%, 57.7%); a setting
+// 10% off, at worst 35.2% and 65.2%.
+CODE[274] = withDefaults(CODE[274], { name: "Bare Fixed mix", defaults: { share: 71, fund: "tqqq", park: "brkb", when: "year", splitDays: true } });
 
 // #275 Growth target: 9sig's engine with its rails off and their settings left out. The rails and the value that turns
 // each off: a fall of 100% never comes, a rally level of 0 is the engine's "off", and a buy may spend all the cash. The
