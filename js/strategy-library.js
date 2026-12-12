@@ -951,7 +951,11 @@ STRATEGY_LIBRARY.push(...[
   { n: 139, name: 'Momentum turning points', intro: BARE_RESEARCH_INTRO('Goulding, Harvey and Mazzoleni (JFE 2023)'), through: '2 December', numbers: ['32.0', 72.3, 113, 'in TQQQ on 68% of closes, QLD on 26%, cash on 5%', '−12.2%'],
     rules: 'Each month’s last close, reads QQQ’s 252-day (slow) and 42-day (fast) returns and holds a fund for the state they make.\nBoth up: TQQQ. Slow up, fast down (a correction): QLD. Slow down, fast up (a rebound): QLD. Both down: cash.',
     settings: 'the fund read, the two windows, the fund for each of the four states, how often it checks (every close, or each week’s or month’s last close), one trade per day, cash interest and trading cost.',
-    source: 'Turning points, where the two speeds disagree, have come more often since 2009 and cost trend following; a fund for each state recovers much of it.' },
+    source: 'Turning points, where the two speeds disagree, have come more often since 2009 and cost trend following; a fund for each state recovers much of it.',
+    // The user's second map of 12 December 2026 ("set this as default, remove test from title", then "sorry, set this
+    // instead"). The settings still call the 48-day return slow and the 63-day one fast; the rules say the days.
+    pick: { rules: 'Each month’s last close, reads QQQ’s returns over the last 48 and 63 trading days and holds a fund for the state they make.\nBoth up: TQQQ. 48-day up, 63-day down: SQQQ. 48-day down, 63-day up: BRKB. Both down: TQQQ.\nSwitch: sell and buy at the same close.',
+      reported: 'Since 12 December 2026 the defaults are your pick on the map of 2010–2025 fitted at a 0.1% trading cost and kept at 0.02% here, with SSO, SOXL, SOXS, PSQ and QID left out of the fit, six settings moved (the paper’s in brackets): the slow return over 48 days (252), the fast over 63 (42), SQQQ when slow up and fast down (QLD), BRKB when slow down and fast up (QLD), TQQQ when both down (cash), a switch at one close (two days). So it is TQQQ on 86% of closes, and a month in BRKB or SQQQ when the two returns disagree at a month end; the slow return is now the shorter one. Your map at 0.1%: 66.2% a year, max drawdown 58.1% (31.3%, 72.5%); with one setting 10% off, at worst 48.2% and 75.8%. Q1 2010 to Q4 2025, $100K once: 67.0% a year, max drawdown 58.1%, 29 August to 24 December 2018 (32.0%, 72.3%); 2010–17 50.8% (36.2%), 2018–25 84.9% (28.0%); 46 trades (113); TQQQ on 3,476 of 4,025 closes, BRKB on 375, SQQQ on 174. January to 11 December 2026: +2.2% (−19.2%), with a 65.0% fall from 2 June to 20 November. On 1995 to 2025, years the fit never saw before 2010: 18.4% a year, max drawdown 100.0%, 27 March 2000 to 20 November 2008 (25.6%, 95.5%); it holds TQQQ while both returns are down, and $100K from the end of 1994 was $886 in November 2008. Before that, the paper’s settings: Goulding, Harvey and Mazzoleni (JFE 2023). Turning points, where the two speeds disagree, have come more often since 2009 and cost trend following; a fund for each state recovers much of it.' } },
   { n: 140, name: 'Market turbulence', intro: BARE_RESEARCH_INTRO('Kritzman and Li (FAJ 2010)'), through: '2 December', numbers: [17.8, '88.0', 144, 'in TQQQ on 84% of closes, cash on 16%', '+21.9%'],
     rules: 'Holds TQQQ while the day’s unusualness across QQQ, SPY, SOXX, GLD and BRKB, averaged over 10 days, is under 1.5; cash otherwise.\nUnusualness: how far the day’s moves are from the last 504 days’ normal, their correlations counted (a Mahalanobis distance); about 1 on a typical day, 10 or more on a crash day.\nChecked: daily.',
     settings: 'the fund held, the level, the credit spread counted too or not, the days that set normal, the days averaged, the fund held while out, one trade per day, cash interest and trading cost.',
@@ -996,25 +1000,29 @@ STRATEGY_LIBRARY.push(bareTestCard({ n: 145, name: 'Day pattern', pickPrefix: BA
   source: 'With no state added it is buy and hold of the fund it holds.' }));
 // #270 "Bare test - Three-way rotation" (the user, 11 December 2026: "let's put three way rotation into the strategy
 // [library], I want to start testing it"; the #270 lines of js/strategy-library-code.js): #95's race with three slots.
-// It starts at Bare Four-way rotation's settings without its fourth slot, and is named "Bare Three-way rotation" once fitted.
+// It started at Bare Four-way rotation's settings without its fourth slot. Since 12 December 2026 its defaults are the
+// user's pick on the map ("set this as default"), and it is named "Bare Three-way rotation".
 STRATEGY_LIBRARY.push(bareTestCard({ n: 270, name: 'Three-way rotation', through: '10 December',
   intro: 'Bare test (11 December 2026): Bare Four-way rotation with three slots. It starts at that entry’s settings without its fourth slot (SQQQ while QQQ leads), until you fit it on 2010–2025.',
   numbers: [66.2, 69.7, 134, 'TQQQ on 50% of closes, cash on 39%, SOXL on 10%', '−15.3%'],
   rules: 'At each close, holds a fund picked by which of SOXX, SSO and GLD is up most.\nReading: returns over the last 480 days.\nHolds: TQQQ while SOXX leads, cash while SSO leads, TQQQ while GLD leads.\nWeak leader: SOXL when the leader is not up more than 17.2%.\nSwitch: sell and buy at the same close.',
   settings: 'the lookback, each of the three slots’ signal fund and the fund it holds, the level the leader must beat, the fund held when it does not, when it is checked, one trade per day, cash interest and trading cost.',
   switchNote: 'A switch between two funds is made at one close.',
-  source: 'With the fourth slot back it is Bare Four-way rotation: 89.3% a year, max drawdown 46.8%.' }));
+  source: 'With the fourth slot back it is Bare Four-way rotation: 89.3% a year, max drawdown 46.8%.',
+  pick: { rules: 'At each close, holds a fund picked by which of SPXL, BRKB and GLD is up most.\nReading: returns over the last 130 days.\nHolds: TQQQ while SPXL leads, SQQQ while BRKB leads, TQQQ while GLD leads.\nWeak leader: BRKB when the leader is not up more than 6.5%.\nSwitch: sell and buy at the same close.',
+    reported: 'Since 12 December 2026 the defaults are your pick on the map of 2010–2025, fitted and kept at a 0.02% trading cost, six settings moved (the start ones in brackets): returns over 130 days (480), TQQQ while SPXL leads (SOXX), SQQQ while BRKB leads (cash while SSO leads), the leader up more than 6.5% (17.2%), else BRKB (SOXL). Your map: 78.5% a year, max drawdown 55.6%; with one setting 10% off, at worst 39.9% and 70.2%. Q1 2010 to Q4 2025, $100K once: 78.5% a year, max drawdown 55.6%, 19 February to 23 March 2020 (66.2%, 69.7%); 2010–17 52.0% (42.6%), 2018–25 109.5% (93.6%); 140 trades (134); TQQQ on 3,279 of 4,025 closes, BRKB on 462, SQQQ on 284. January to 11 December 2026: +34.2% (−12.4%), TQQQ to 29 October, SQQQ from 30 October. On the reconstructed prices 1995–2009: −19.4% a year, max drawdown 99.7%. Before that it started at Bare Four-way rotation’s settings without its fourth slot (SQQQ while QQQ leads).' } }));
 // #271: Two-way rotation (the user, 11 December 2026: "lets remove none for it and also have two way rotation as a
 // separate strategy"; the #271 lines of js/strategy-library-code.js): the race with two slots. Three-way rotation lost
-// its "none" the same day: a rotation with fewer slots is its own entry. It starts at Three-way rotation's settings
-// without its third slot, and is named "Bare Two-way rotation" once fitted.
+// its "none" the same day: a rotation with fewer slots is its own entry. It starts at Bare Four-way rotation's settings
+// without its third and fourth slots (Three-way rotation's start settings without the third; that entry was fitted on
+// 12 December 2026), and is named "Bare Two-way rotation" once fitted.
 STRATEGY_LIBRARY.push(bareTestCard({ n: 271, name: 'Two-way rotation', through: '10 December',
-  intro: 'Bare test (11 December 2026): Bare Four-way rotation with two slots. It starts at Three-way rotation’s settings without its third slot (TQQQ while GLD leads), until you fit it on 2010–2025.',
+  intro: 'Bare test (11 December 2026): Bare Four-way rotation with two slots. It starts at that entry’s settings without its third and fourth slots (TQQQ while GLD leads, SQQQ while QQQ leads), until you fit it on 2010–2025.',
   numbers: [55.1, 69.7, 127, 'cash on 46% of closes, TQQQ on 38%, SOXL on 15%', '−16.9%'],
   rules: 'At each close, holds a fund picked by which of SOXX and SSO is up more.\nReading: returns over the last 480 days.\nHolds: TQQQ while SOXX leads, cash while SSO leads.\nWeak leader: SOXL when the leader is not up more than 17.2%.\nSwitch: sell and buy at the same close.',
   settings: 'the lookback, each of the two slots’ signal fund and the fund it holds, the level the leader must beat, the fund held when it does not, when it is checked, one trade per day, cash interest and trading cost.',
   switchNote: 'A switch between two funds is made at one close.',
-  source: 'With a third slot it is Three-way rotation: 66.2% a year, max drawdown 69.7%.' }));
+  source: 'With the third slot back (TQQQ while GLD leads) it makes 66.2% a year, max drawdown 69.7%.' }));
 // #272-#275 "Bare test - …": rules taken out of the larger strategies (the user, 12 December 2026: "let's explore all
 // strategies we have, check if they can be dissasembled into bare strategies and lets try to disassemble and include as
 // bare test strategies in our library, don't forget to name bare test to them"; the #272-#275 section of

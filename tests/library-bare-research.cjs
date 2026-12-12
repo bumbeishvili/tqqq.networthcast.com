@@ -131,22 +131,30 @@ const fundsOf = D => [D.fund.toUpperCase(), D.park.toUpperCase()];
   ck(`#138: the rate minus its ${W}-day average on every row equals the one computed here`, log.every(r => close(r.reading, ours(dates.indexOf(r.date)), 1e-7)));
   ckRuleBothWays(138, log, r => r.reading !== null && r.reading < P.level, ...fundsOf(P), `the gap is under ${P.level} points`);
 }
-{ // #139 turning points: at each month's last close, the state from the two returns; the fund of that state from the next row on.
-  const q = S('qqq'), log = logs[139], FUNDS = { bull: 'TQQQ', correction: 'QLD', rebound: 'QLD', bear: 'CASH' };
-  const ret = (i, L) => q[i] / q[i - L] - 1, stateAt = i => (ret(i, 252) > 0 ? (ret(i, 42) > 0 ? 'bull' : 'correction') : (ret(i, 42) > 0 ? 'rebound' : 'bear'));
-  const monthEnd = i => dates[i + 1] === undefined || dates[i + 1].slice(0, 7) !== dates[i].slice(0, 7);
-  let state = null, wrongState = 0, wrongHeld = 0, checks = 0;
-  for (let i = 0; i <= B; i++) {
-    if (monthEnd(i) && i >= 252) state = stateAt(i);
-    const r = i >= A ? log[i - A] : null;
-    if (!r || i === A) continue;
-    if (monthEnd(i)) { checks++; if (r.state !== state) wrongState++; }
-    // A two-day switch rests a day in cash: the fund of the state is held from the close after the check at the latest.
-    const prevCheck = monthEnd(i - 1);
-    if (!prevCheck && r.held !== FUNDS[state] && !(r.held === 'CASH')) wrongHeld++;
+{ // #139 turning points, at its defaults (since 12 December 2026 the user's pick): at each check close, the state from
+  // the two returns; that state's fund from that close, or from the next one when a switch takes two days.
+  const D = defaultsOf(strategyOf(139)), q = S(D.signal), log = logs[139], held = f => f.toUpperCase();
+  const FUNDS = { bull: held(D.fundBull), correction: held(D.fundCorrection), rebound: held(D.fundRebound), bear: held(D.fundBear) };
+  const ret = (i, L) => q[i] / q[i - L] - 1, up = (i, L) => ret(i, L) > 0;
+  const stateAt = i => (up(i, D.slowDays) ? (up(i, D.fastDays) ? 'bull' : 'correction') : (up(i, D.fastDays) ? 'rebound' : 'bear'));
+  const lastOf = period => i => period(dates[i + 1]) !== period(dates[i]);
+  const isCheck = { day: () => true, week: lastOf(d => Math.floor((Date.parse(d) / 864e5 + 3) / 7)), month: lastOf(d => d.slice(0, 7)) }[D.when];
+  let state = null, wrongState = 0, wrongHeld = 0, checks = 0; const seen = new Set();
+  for (let i = Math.max(D.slowDays, D.fastDays); i <= B; i++) {
+    const before = state;
+    if (isCheck(i)) state = stateAt(i);
+    const r = i > A ? log[i - A] : null;
+    if (!r) continue;
+    seen.add(r.held);
+    if (isCheck(i)) { checks++; if (r.state !== state) wrongState++; }
+    // A two-day switch rests the close of the check in cash.
+    const resting = D.splitDays && r.held === 'CASH' && isCheck(i) && FUNDS[state] !== FUNDS[before];
+    if (r.held !== FUNDS[state] && !resting) wrongHeld++;
   }
-  ck(`#139: the state at each of ${checks} month ends equals the one computed here`, wrongState === 0, wrongState + ' wrong');
-  ck('#139: the fund held is the state\'s (a day in cash while a switch is under way)', wrongHeld === 0, wrongHeld + ' wrong');
+  const funds = [...new Set(Object.values(FUNDS))];
+  ck(`#139: the state from ${D.signal.toUpperCase()}'s ${D.slowDays}-day and ${D.fastDays}-day returns at each of ${checks} checks (${D.when}) equals the one computed here`, checks > 0 && wrongState === 0, wrongState + ' wrong');
+  ck(`#139: the fund held is the state's on every close${D.splitDays ? ' (a close in cash while a switch is under way)' : ''}`, wrongHeld === 0, wrongHeld + ' wrong');
+  ck(`#139: ${funds.join(', ')} all held since 2010`, funds.every(f => seen.has(f)), [...seen].join());
 }
 // #140 and #142, at their defaults: turbulence from a covariance built here, on 40 rows spread over 2010-2025: the five
 // funds' log returns, and the Baa spread's daily change when the credit setting is on.

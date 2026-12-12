@@ -8482,13 +8482,18 @@ CODE[97] = withDefaults(CODE[97], { name: "Bare Credit spread", defaults: { fund
 // ("set these two as default"): cash while SSO leads (PSQ), TQQQ while GLD leads (SOXL), up more than 17.2% (17%).
 const FOUR_WAY_PICK = { lookback: 480, sig1: "soxx", sig2: "sso", hold2: "cash", sig3: "gld", hold3: "tqqq", sig4: "qqq", hold4: "sqqq", level: 17.2, park: "soxl", when: "day", splitDays: false };
 CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: FOUR_WAY_PICK });
-// #270 starts where #95 stands, without its fourth slot (QQQ leads: SQQQ), until the user fits it (11 December 2026:
-// asked which three funds, the answer was SOXX, SSO and GLD, the slots whose loss costs #95 most).
-CODE[270] = withDefaults(CODE[270], { defaults: Object.fromEntries(Object.entries(FOUR_WAY_PICK).filter(([id]) => !/4$/.test(id))) });
-// #271 starts where #270 stands, without its third slot (GLD leads: TQQQ), until the user fits it. Of #270's three
-// slots that one costs least to lose: 55.1% a year on 2010-2025, against 48.0% without the second and 42.0% without
-// the first (11 December 2026).
-CODE[271] = withDefaults(CODE[271], { defaults: Object.fromEntries(Object.entries(FOUR_WAY_PICK).filter(([id]) => !/[34]$/.test(id))) });
+// #270 started where #95 stands, without its fourth slot (QQQ leads: SQQQ) (11 December 2026: asked which three funds,
+// the answer was SOXX, SSO and GLD, the slots whose loss costs #95 most). Since 12 December 2026 its defaults are the
+// user's pick on the map of 2010-2025 ("set this as default"), fitted and shipped at a 0.02% trading cost, six settings
+// moved (the start ones in brackets): returns over 130 days (480), TQQQ while SPXL leads (SOXX), SQQQ while BRKB leads
+// (cash while SSO leads), the leader up more than 6.5% (17.2%), else BRKB (SOXL). The map: 78.5% a year, max drawdown
+// 55.6%; a setting 10% off, at worst 39.9% and 70.2%.
+const withoutSlots = (pick, slots) => Object.fromEntries(Object.entries(pick).filter(([id]) => !slots.test(id)));
+CODE[270] = withDefaults(CODE[270], { name: "Bare Three-way rotation", defaults: { lookback: 130, sig1: "spxl", hold1: "tqqq", sig2: "brkb", hold2: "sqqq", sig3: "gld", hold3: "tqqq", level: 6.5, park: "brkb", when: "day", splitDays: false } });
+// #271 starts where #95 stands, without its third and fourth slots (where #270 stood until its fit, without its
+// third: GLD leads, TQQQ), until the user fits it. Of that #270's three slots that one cost least to lose: 55.1% a
+// year on 2010-2025, against 48.0% without the second and 42.0% without the first (11 December 2026).
+CODE[271] = withDefaults(CODE[271], { defaults: withoutSlots(FOUR_WAY_PICK, /[34]$/) });
 CODE[98] = withDefaults(CODE[98], { name: "Bare Short rate", defaults: { level: 0.2, park: "gld", splitDays: false } });
 // #99 sell over 0.78 (0.8), cash between trades (GLD): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
 // 0.02% ("set these two as default").
@@ -8733,6 +8738,22 @@ ${btMixLoop(`          slow: at === null ? null : retAt(at, SLOW) * 100, fast: a
     return { log, holdings, lines: [{ key: "slow", label: SIG_NAME + " " + SLOW + "-day return", unit: "%" }, { key: "fast", label: SIG_NAME + " " + FAST + "-day return", unit: "%" }] };
   }
 }`;
+// A pick for an entry whose test copies (the 7-21 and 6-25 sets, at the end of this file) were made before it: the pick
+// becomes its defaults, and BARE_COPIED_AT keeps the values those settings had until then, which its copies go on
+// taking. A copy's own pick names only the settings it moved on its map, so the rest must stay what they were there.
+// A later pick of the same entry leaves the values first kept.
+const BARE_COPIED_AT = {};
+function pickAfterCopies(n, name, pick) {
+  BARE_COPIED_AT[n] = { ...Object.fromEntries(Object.keys(pick).map(id => [id, hostDefault(CODE[n], id)])), ...BARE_COPIED_AT[n] };
+  CODE[n] = withDefaults(CODE[n], { name, defaults: pick });
+}
+// #139 since 12 December 2026: the user's pick on the map of 2010-2025 ("set this as default, remove test from title",
+// then "sorry, set this instead" with a second map), fitted at a 0.1% trading cost and shipped at 0.02%, with SSO, SOXL,
+// SOXS, PSQ and QID left out of the fit. Six settings moved (the paper's in brackets): the slow return over 48 days
+// (252), the fast over 63 (42), SQQQ when slow up and fast down (QLD), BRKB when slow down and fast up (QLD), TQQQ when
+// both down (cash), a switch at one close (two). The map: 66.2% a year, max drawdown 58.1%; a setting 10% off, at worst
+// 48.2% and 75.8%.
+pickAfterCopies(139, "Bare - Momentum turning points", { slowDays: 48, fastDays: 63, fundCorrection: "sqqq", fundRebound: "brkb", fundBear: "tqqq", splitDays: false });
 
 // The day's unusualness across several funds (Kritzman and Li, FAJ 2010): each day's moves (log returns of prices,
 // changes of a spread) against their means and covariance over the W days before it, as a Mahalanobis distance, and the
@@ -10573,7 +10594,7 @@ for (const set of BARE_COPY_SETS) {
     const n = set.first + k, pick = set.picks[n];
     if (!CODE[original]) throw new Error(set.name + " test copies: #" + original + " has no code");
     if (CODE[n]) throw new Error(set.name + " test copies: #" + n + " is taken");
-    CODE[n] = withDefaults(CODE[original], { name: (pick ? set.fittedPrefix : set.prefix) + rest, defaults: pick || {} });
+    CODE[n] = withDefaults(CODE[original], { name: (pick ? set.fittedPrefix : set.prefix) + rest, defaults: { ...BARE_COPIED_AT[original], ...pick } });
   });
   if (Object.keys(set.picks).some(n => !(n - set.first >= 0 && n - set.first < set.copies.length))) throw new Error(set.name + " test copies: a pick for a number that is no copy");
 }
