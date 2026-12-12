@@ -10624,8 +10624,9 @@ const TEST_625_PICKS = {
   269: { fund: "qqq" },
 };
 // Copies not fitted that are named without "test" at the user's word, their settings and cost as copied: #177 and #239,
-// the two Short rate copies (12 December 2026, on their maps: "remove test from this name", "remove test from this").
-const TEST_721_NAMED = [177], TEST_625_NAMED = [239];
+// the two Short rate copies, and #209, the 6-25 Trend line copy (12 December 2026, on their maps: "remove test from
+// this name", "remove test from this", "remove test from this strategy name").
+const TEST_721_NAMED = [177], TEST_625_NAMED = [209, 239];
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 // A copy fitted or `named` takes the fitted prefix.
 const BARE_COPY_SETS = [
