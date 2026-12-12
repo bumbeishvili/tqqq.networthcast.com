@@ -2,17 +2,17 @@
  * Library entries #270 "Three-way rotation" and #271 "Two-way rotation" (the user, 11 December 2026: "let's put three
  * way rotation into the strategy [library], I want to start testing it", then "lets remove none for it and also have
  * two way rotation as a separate strategy"): #95's race with three slots and with two. Each started at #95's settings
- * without the slots it lacks, under "Bare test - …". #270 is fitted since 12 December 2026 (the user: "set this as
- * default"): its defaults are the user's pick on the map and it is named "Bare Three-way rotation". Neither has "none"
- * among a slot's signal funds; #95 keeps it. Pure Node, on the repo's own price history. Checks, for each entry:
- *   1. the card: its name ("Bare …" once fitted, its test name kept as a former name), tag bare, runnable, shown, the
- *      code under the same name;
+ * without the slots it lacks, under "Bare test - …". Both are fitted since 12 December 2026 (the user, for each: "set
+ * this as default"): the defaults are the user's picks on the map and the names "Bare Three-way rotation" and "Bare
+ * Two-way rotation". Neither has "none" among a slot's signal funds; #95 keeps it. Pure Node, on the repo's own price
+ * history. Checks, for each entry:
+ *   1. the card: its name, its test name kept as a former name, tag bare, runnable, shown, the code under the same
+ *      name;
  *   2. its settings: the lookback, its slots (no more), the level, the park, when, one trade per day, cash interest and
- *      trading cost; until fitted its defaults are #95's without the slots it lacks; the card's rules say its
- *      defaults; no slot offers "none";
- *   3. the card's numbers: $100K once Q1 2010 to Q4 2025 (a year, max drawdown, trades, the closes in each fund) and
- *      2026 to the close the card names; a fitted card gives the start settings' figures beside them; one not fitted
- *      gives the figures with the next slot back;
+ *      trading cost; its defaults moved from the start settings (#95's without the slots it lacks); the card's rules
+ *      say its defaults; no slot offers "none";
+ *   3. the card's numbers: $100K once Q1 2010 to Q4 2025 (a year, max drawdown, the two halves, trades, the closes in
+ *      each fund) and 2026 to the close the card names, each with the start settings' figure beside it;
  *   4. what each close holds, worked out here from the prices alone;
  *   5. at its defaults it is #95 with the slots it lacks at none, row for row, and the larger entry with its last slot
  *      a copy of its first;
@@ -28,10 +28,9 @@ let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
 const { dates } = data, at = d => dates.findIndex(x => x >= d), T = dates.length;
 const A = at('2010-01-04') - 1, Z = at('2026-01-01') - 1, NOW = T - 1, FOUR = 95;
-// `larger`: the entry with one slot more. `fitted`: its defaults are the user's pick on the map (#270 since 12
-// December 2026); one not fitted stands at its start settings.
+// `larger`: the entry with one slot more.
 const ENTRIES = [
-  { n: 270, name: 'Three-way rotation', count: 3, larger: 95, fitted: true },
+  { n: 270, name: 'Three-way rotation', count: 3, larger: 95 },
   { n: 271, name: 'Two-way rotation', count: 2, larger: 270 },
 ];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -59,24 +58,23 @@ ck('#95 keeps "none" among its signal funds', FOUR_SIGNALS.includes('none'));
 
 const D95 = defaultsOf(strategyOf(FOUR));
 const signed = (x) => (x < 0 ? '−' : '+') + Math.abs(x).toFixed(1) + '%';
-for (const { n: N, name, count, larger, fitted } of ENTRIES) {
+for (const { n: N, name, count, larger } of ENTRIES) {
   const tag = '#' + N, SLOTS = Array.from({ length: count }, (x, k) => k + 1), st = strategyOf(N), params = settingsOf(st), D = defaultsOf(st);
   console.log(`\n${tag} ${name}`);
   // The start settings: #95's without the slots this entry lacks.
   const START = Object.fromEntries(Object.keys(D).map(id => [id, D95[id]]));
 
   // ---- 1. The card ----
-  const card = page.LIBRARY.find(e => e.n === N), cardName = (fitted ? 'Bare ' : 'Bare test - ') + name;
+  const card = page.LIBRARY.find(e => e.n === N), cardName = 'Bare ' + name;
   ck(`${tag}: card "${cardName}", tag bare, runnable, shown`, !!card && card.name === cardName && st.name === card.name && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
-  if (fitted) ck(`${tag} fitted: its test name is kept as a former name`, JSON.stringify(card.formerNames) === JSON.stringify(['Bare test - ' + name]), JSON.stringify(card.formerNames));
+  ck(`${tag}: its test name is kept as a former name`, JSON.stringify(card.formerNames) === JSON.stringify(['Bare test - ' + name]), JSON.stringify(card.formerNames));
   ck(`${tag}: one card under this number`, page.LIBRARY.filter(e => e.n === N).length === 1);
 
   // ---- 2. The settings and the defaults ----
   const ids = params.map(p => p.id), wantIds = ['lookback', ...SLOTS.flatMap(k => ['sig' + k, 'hold' + k]), 'level', 'park', 'when', 'splitDays', 'cashRate', 'tradeCost'];
   ck(`${tag}: the lookback, ${count} slots, the level, the park, when, one trade per day and the costs`, JSON.stringify(ids) === JSON.stringify(wantIds), ids.join());
   const moved = Object.keys(D).filter(id => D[id] !== START[id]);
-  if (fitted) ck(`${tag} fitted: its defaults moved from the start settings`, moved.length > 0, moved.join());
-  else ck(`${tag}: its defaults are #${FOUR}'s without the slots it lacks`, moved.length === 0 && Object.keys(D).every(id => id in D95), moved.map(id => `${id} ${D[id]} / ${START[id]}`).join());
+  ck(`${tag}: its defaults moved from the start settings`, moved.length > 0 && Object.keys(D).every(id => id in D95), moved.join());
   const said = (fund) => (fund === 'cash' ? 'cash' : fund.toUpperCase());
   const rulesWant = [`Reading: returns over the last ${D.lookback} days.`, `Holds: ${SLOTS.map(k => `${said(D['hold' + k])} while ${said(D['sig' + k])} leads`).join(', ')}.`, `Weak leader: ${said(D.park)} when the leader is not up more than ${D.level}%.`];
   ck(`${tag}: the card's rules say its defaults`, rulesWant.every(line => card.rules.includes(line)), rulesWant.filter(line => !card.rules.includes(line)).join(' | '));
@@ -93,29 +91,17 @@ for (const { n: N, name, count, larger, fitted } of ENTRIES) {
     const y2026 = (settings) => { const y = run(N, settings, { from: Z, to: yEnd }).log; return signed((y.at(-1).value / y[0].value - 1) * 100); };
     const log = run(N, {}, { to: Z }).log, { cagr, fall } = figures(log), trades = tradesOf(log);
     const countsOf = (rows) => [...new Set(rows.map(r => r.held))].map(f => [f === 'CASH' ? 'cash' : f, rows.filter(r => r.held === f).length]).sort((a, b) => b[1] - a[1]);
-    if (fitted) {
-      // The pick's figures, the start settings' in brackets.
-      const startLog = run(N, START, { to: Z }).log, start = figures(startLog), half = lastCloseOn('2017-12-31');
-      const halves = (settings) => [figures(run(N, settings, { to: half }).log).cagr, figures(run(N, settings, { from: half, to: Z }).log).cagr];
-      const [early, late] = halves({}), [early0, late0] = halves(START);
-      const closes = countsOf(log).map(([f, k], at) => `${f} on ${k.toLocaleString('en-US')}${at ? '' : ` of ${log.length.toLocaleString('en-US')} closes`}`).join(', ');
-      ck(`${tag} card: a year and max drawdown, 2010-2025`, says.includes(`$100K once: ${cagr}% a year, max drawdown ${fall}%, `), `${cagr} ${fall}`);
-      ck(`${tag} card: the start settings' figures in brackets`, says.includes(` (${start.cagr}%, ${start.fall}%); `), `${start.cagr} ${start.fall}`);
-      ck(`${tag} card: 2010-17 and 2018-25`, says.includes(`2010–17 ${early}% (${early0}%), 2018–25 ${late}% (${late0}%); `), `${early} ${early0} ${late} ${late0}`);
-      ck(`${tag} card: trades`, says.includes(`; ${trades} trades (${tradesOf(startLog)}); `), `${trades} ${tradesOf(startLog)}`);
-      ck(`${tag} card: the closes in each fund`, says.includes(`; ${closes}. `), closes);
-      ck(`${tag} card: 2026 to the close it names`, says.includes(`2026: ${y2026({})} (${y2026(START)}), `), `${y2026({})} ${y2026(START)}`);
-    } else {
-      const closes = log.slice(1), shares = countsOf(closes).map(([f, k], at) => `${f} on ${Math.round(k / closes.length * 100)}%${at ? '' : ' of closes'}`).join(', ');
-      ck(`${tag} card: a year, 2010-2025`, says.includes(`$100K once: ${cagr}% a year,`), cagr);
-      ck(`${tag} card: max drawdown`, says.includes(`max drawdown ${fall}%;`), fall);
-      ck(`${tag} card: trades`, says.includes(`, ${trades} trades.`), String(trades));
-      ck(`${tag} card: the share of closes in each fund`, says.includes(`; ${shares}, `), shares);
-      ck(`${tag} card: 2026 to the close it names`, says.includes(`2026: ${y2026({})}.`), y2026({}));
-      // With the next slot back as #95 has it.
-      const next = count + 1, back = figures(run(larger, { ...D, ['sig' + next]: D95['sig' + next], ['hold' + next]: D95['hold' + next] }, { to: Z }).log);
-      ck(`${tag} card: the figures with slot ${next} back`, says.includes(`(${said(D95['hold' + next])} while ${said(D95['sig' + next])} leads) it makes ${back.cagr}% a year, max drawdown ${back.fall}%.`), `${back.cagr} ${back.fall}`);
-    }
+    // The pick's figures, the start settings' in brackets.
+    const startLog = run(N, START, { to: Z }).log, start = figures(startLog), half = lastCloseOn('2017-12-31');
+    const halves = (settings) => [figures(run(N, settings, { to: half }).log).cagr, figures(run(N, settings, { from: half, to: Z }).log).cagr];
+    const [early, late] = halves({}), [early0, late0] = halves(START);
+    const closes = countsOf(log).map(([f, k], at) => `${f} on ${k.toLocaleString('en-US')}${at ? '' : ` of ${log.length.toLocaleString('en-US')} closes`}`).join(', ');
+    ck(`${tag} card: a year and max drawdown, 2010-2025`, says.includes(`$100K once: ${cagr}% a year, max drawdown ${fall}%, `), `${cagr} ${fall}`);
+    ck(`${tag} card: the start settings' figures in brackets`, says.includes(` (${start.cagr}%, ${start.fall}%); `), `${start.cagr} ${start.fall}`);
+    ck(`${tag} card: 2010-17 and 2018-25`, says.includes(`2010–17 ${early}% (${early0}%), 2018–25 ${late}% (${late0}%); `), `${early} ${early0} ${late} ${late0}`);
+    ck(`${tag} card: trades`, says.includes(`; ${trades} trades (${tradesOf(startLog)}); `), `${trades} ${tradesOf(startLog)}`);
+    ck(`${tag} card: the closes in each fund`, says.includes(`; ${closes}. `), closes);
+    ck(`${tag} card: 2026 to the close it names`, says.includes(`2026: ${y2026({})} (${y2026(START)}), `), `${y2026({})} ${y2026(START)}`);
     ck(`${tag} card: its text has no "none"`, !/\bnone\b/.test(card.rules + ' ' + says), (/[^.]*\bnone\b[^.]*/.exec(card.rules + ' ' + says) || [''])[0]);
   }
 

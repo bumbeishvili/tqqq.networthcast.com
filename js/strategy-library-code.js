@@ -8488,12 +8488,14 @@ CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: FO
 // moved (the start ones in brackets): returns over 130 days (480), TQQQ while SPXL leads (SOXX), SQQQ while BRKB leads
 // (cash while SSO leads), the leader up more than 6.5% (17.2%), else BRKB (SOXL). The map: 78.5% a year, max drawdown
 // 55.6%; a setting 10% off, at worst 39.9% and 70.2%.
-const withoutSlots = (pick, slots) => Object.fromEntries(Object.entries(pick).filter(([id]) => !slots.test(id)));
 CODE[270] = withDefaults(CODE[270], { name: "Bare Three-way rotation", defaults: { lookback: 130, sig1: "spxl", hold1: "tqqq", sig2: "brkb", hold2: "sqqq", sig3: "gld", hold3: "tqqq", level: 6.5, park: "brkb", when: "day", splitDays: false } });
-// #271 starts where #95 stands, without its third and fourth slots (where #270 stood until its fit, without its
-// third: GLD leads, TQQQ), until the user fits it. Of that #270's three slots that one cost least to lose: 55.1% a
-// year on 2010-2025, against 48.0% without the second and 42.0% without the first (11 December 2026).
-CODE[271] = withDefaults(CODE[271], { defaults: withoutSlots(FOUR_WAY_PICK, /[34]$/) });
+// #271 started where #95 stands, without its third and fourth slots (TQQQ while SOXX leads, cash while SSO leads, the
+// leader up more than 17.2% over 480 days, else SOXL). Since 12 December 2026 its defaults are the user's pick on the
+// map of 2010-2025 ("set this as defaylt"), fitted and shipped at a 0.02% trading cost, six settings moved (the start
+// ones in brackets): returns over 46 days (480), TQQQ while SPY leads (SOXX), SQQQ while BRKB leads (cash while SSO
+// leads), the leader up more than 8.5% (17.2%), else TQQQ (SOXL). The map: 84.7% a year, max drawdown 69.9% (55.1%,
+// 69.7%); a setting 10% off, at worst 51.6% and 74.4%.
+CODE[271] = withDefaults(CODE[271], { name: "Bare Two-way rotation", defaults: { lookback: 46, sig1: "spy", hold1: "tqqq", sig2: "brkb", hold2: "sqqq", level: 8.5, park: "tqqq", when: "day", splitDays: false } });
 CODE[98] = withDefaults(CODE[98], { name: "Bare Short rate", defaults: { level: 0.2, park: "gld", splitDays: false } });
 // #99 sell over 0.78 (0.8), cash between trades (GLD): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
 // 0.02% ("set these two as default").
