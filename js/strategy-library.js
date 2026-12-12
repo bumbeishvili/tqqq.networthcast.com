@@ -1015,6 +1015,35 @@ STRATEGY_LIBRARY.push(bareTestCard({ n: 271, name: 'Two-way rotation', through: 
   settings: 'the lookback, each of the two slots’ signal fund and the fund it holds, the level the leader must beat, the fund held when it does not, when it is checked, one trade per day, cash interest and trading cost.',
   switchNote: 'A switch between two funds is made at one close.',
   source: 'With a third slot it is Three-way rotation: 66.2% a year, max drawdown 69.7%.' }));
+// #272-#275 "Bare test - …": rules taken out of the larger strategies (the user, 12 December 2026: "let's explore all
+// strategies we have, check if they can be dissasembled into bare strategies and lets try to disassemble and include as
+// bare test strategies in our library, don't forget to name bare test to them"; the #272-#275 section of
+// js/strategy-library-code.js says which rules had a bare form already and which trade nothing alone). Each starts at
+// its host's settings and is named "Bare …" once fitted.
+STRATEGY_LIBRARY.push(...[
+  { n: 272, name: 'Trend band', numbers: [32.5, 54.8, 44, 'TQQQ on 84% of closes, cash on 16%', '−24.0%'],
+    intro: 'Bare test (12 December 2026): the buy and sell bands of the trend strategies (Siegel’s band, Hollywood’s +4%/−3%, the SMA strategy’s buffers and wait days) as a rule of its own. It starts at Siegel’s 1% band, until you fit it on 2010–2025.',
+    rules: 'Buys TQQQ when QQQ closes 1% or more above its 200-day average.\nSells to cash when QQQ closes 1% or more under it.\nBetween the two bands it keeps what it holds.\nChecked: daily.',
+    settings: 'the fund bought, the signal fund, the buy band and the sell band (0% to 15%), the line’s days, average or median, how many closes in a row buy and how many sell (1 to 30), when it is checked (every close, or each week’s, month’s, quarter’s or year’s last close), the fund held while out, one trade per day, cash interest and trading cost.',
+    source: 'With both bands at 0% it is the plain 200-day trend line: 30.8% a year, max drawdown 55.5%.' },
+  { n: 273, name: 'Lagging fund', numbers: ['57.0', 73.2, 470, 'TQQQ on 94% of closes, SQQQ on 6%', '+81.5%'],
+    intro: 'Bare test (12 December 2026): the lagging-fund rule of Min and Fit as a rule of its own. It starts at the settings its study found on 24 November 2026, until you fit it on 2010–2025.',
+    rules: 'Holds TQQQ, and SQQQ for 1 session after SOXX lags QQQ at a Wednesday close.\nLags: SOXX’s return over 20 days is under QQQ’s by more than 2 points.\nAnother such close in that time extends the stay.\nSwitch: sell and buy at the same close.',
+    settings: 'the fund held, how many sessions it stays out (1 to 10), the lagging fund, the days both returns cover, the fund it is compared with, the gap (0 to 40 points), the closes it is read at (any, or one weekday’s), the fund held while out, one trade per day, cash interest and trading cost.',
+    switchNote: 'A switch between two funds is made at one close.',
+    source: 'In Min the rule acts only in a down trend with a low RSI. Read at any close it makes 10.7% a year, max drawdown 86.2%.' },
+  { n: 274, name: 'Fixed mix', numbers: [30.5, 57.6, 127, 'TQQQ 32% to 70% of the account', '−3.3%'],
+    intro: 'Bare test (12 December 2026): a split held and set back on a schedule, the rule under HedgeFundie’s 55/45, the Three-phase strategy’s gold share and 9sig’s start, as a rule of its own. It starts at 55/45 each quarter, with gold in place of the long bond fund this app has no prices for, until you fit it on 2010–2025.',
+    rules: 'Holds 55% in TQQQ and 45% in GLD.\nReset: at each quarter’s last close the split is set back.\nBetween resets it drifts with the prices.\nSwitch: sell at one close, buy at the next.',
+    settings: 'the share, the fund it is in, where the rest is (a fund or cash), when the split is reset (every close, or each week’s, month’s, quarter’s or year’s last close), one trade per day, cash interest and trading cost.',
+    source: 'With 60% in TQQQ and the rest in cash, 9sig’s start: 29.5% a year, max drawdown 58.5%.' },
+  { n: 275, name: 'Growth target', numbers: [37.6, 60.4, 63, 'TQQQ 28% to 100% of the account', '+17.1%'],
+    intro: 'Bare test (12 December 2026): 9sig’s target rule without its crash hold, its rally reset and its buying-power cap. It starts at 9sig’s settings, until you fit it on 2010–2025.',
+    rules: 'Starts with 60% in TQQQ and 40% in cash.\nTarget: the TQQQ side’s value, grown 9% each quarter.\nEach quarter: sells what is above the target, buys what is under it with the cash.',
+    settings: 'the cash share at the start and what it is held in, the fund, how often it rebalances (weekly to yearly), the target’s growth, the share of each contribution put straight into the fund, where in the period it rebalances, what the target grows from (the prior holding or the prior target), cash interest and trading cost.',
+    switchNote: 'It trades only at a rebalance.',
+    source: 'With the three rails back it is 9sig: 40.1% a year, max drawdown 60.1%.' },
+].map(card => bareTestCard({ through: '11 December', ...card })));
 // #111: Bare SOXL, out after SPY run-ups with only SOXL and cash (the user, 29 November 2026: "I want just cash and
 // soxl buy and out from the next day, no waiting ... create and I'll test"). Its code is #85's at other defaults.
 // Hidden at the user's word, 29 November 2026: "remove both of them from library now, keep old ones". Its code stays,

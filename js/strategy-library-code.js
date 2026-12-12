@@ -7711,6 +7711,7 @@ ${BT_RETURN_SNIPPET}
 const BT_LINE_SNIPPET = `    const line = new Float64Array(p.endIdx + 1).fill(NaN);
     if (MEDIAN) line.set(rollingMedian(S, W, 0, p.endIdx));
     else { let sum = 0, n = 0; for (let i = 0; i <= p.endIdx; i++) { if (S[i] > 0) { sum += S[i]; n++; } if (i - W >= 0 && S[i - W] > 0) { sum -= S[i - W]; n--; } if (i >= W - 1 && n === W) line[i] = sum / W; } }`;
+const BT_LINE_STATS = [{ value: "mean", label: "average" }, { value: "median", label: "median" }];
 const BT_SESSION_SETS = [["45", "Thursday and Friday"], ["4", "Thursday"], ["5", "Friday"], ["345", "Wednesday to Friday"], ["451", "Thursday to Monday"], ["51", "Friday and Monday"],
   ["1", "Monday"], ["2", "Tuesday"], ["3", "Wednesday"], ["12345", "every weekday"]].map(([value, label]) => ({ value, label }));
 CODE[118] = bareReading({
@@ -7719,7 +7720,7 @@ CODE[118] = bareReading({
     btChoice("sessions", "Out on", "The weekday sessions sat out in a down trend.", "except on {}", "45", BT_SESSION_SETS),
     btSignalParam("when {}", "tqqq", BT_FUND_OPTIONS),
     btNum("days", "Line over (days)", "How many closes the line covers.", "closed under its {}-day", 50, BT_DAYS),
-    btChoice("stat", "Line", "The line the close is read against.", "{} the close before.", "mean", [{ value: "mean", label: "average" }, { value: "median", label: "median" }])],
+    btChoice("stat", "Line", "The line the close is read against.", "{} the close before.", "mean", BT_LINE_STATS)],
   park: btParkOut("cash"), splitDefault: false,
   unit: "%", icon: "trending-down",
   panel: '"Down trend, " + SIG_NAME + " vs its " + W + "-day " + STAT_NAME', readLabel: 'SIG_NAME + " vs its " + W + "-day " + STAT_NAME', levelLabel: '"Level"',
@@ -9634,8 +9635,13 @@ const NINESIG_SETTINGS = [
 ];
 const NINESIG_PARAM_OF_SELECT = Object.fromEntries(NINESIG_SETTINGS.filter(s => s.id).map(s => [s.select, s.id]));
 
-function nineSigStrategyCode(name, defaults) {
-  const params = NINESIG_SETTINGS.map(s => {
+// `bare`: the engine's target rule on its own (#275). `bare.rails` gives the settings left out and the value each
+// runs at, where its rule is off; `bare.title` names the rule in the explanation, which then leaves the rails out.
+function nineSigStrategyCode(name, defaults, bare) {
+  const rails = bare ? bare.rails : {}, unknown = Object.keys(rails).find(id => !NINESIG_SETTINGS.some(s => s.id === id));
+  if (unknown) throw new Error(`nineSigStrategyCode(${name}): no setting ${unknown} to leave out`);
+  const kept = NINESIG_SETTINGS.filter(s => !(s.id in rails));
+  const params = kept.filter((s, k) => s.id || (kept[k + 1] && kept[k + 1].id)).map(s => {   // a section with no setting left goes too
     if (!s.id) return s;
     const { select, ...p } = s;
     if (!(s.id in defaults)) throw new Error(`nineSigStrategyCode(${name}): no default for ${s.id}`);
@@ -9651,7 +9657,7 @@ function nineSigStrategyCode(name, defaults) {
   series: [
     { key: "holding", label: "Holding", dash: "dot" }, { key: "target", label: "Target", dash: "dash" }, { key: "cashValue", label: "Cash", dash: "dashdot" } ],
   run(data, p) {
-    // ---- The app's 9sig engine and what it reads (js/simulate.js, js/data.js, js/utils.js) ----
+${bare ? `    p = Object.assign({}, p, ${JSON.stringify(rails)});   // the rails this rule runs without, each at the value that turns it off\n` : ''}    // ---- The app's 9sig engine and what it reads (js/simulate.js, js/data.js, js/utils.js) ----
 ${NINESIG_ENGINE_SOURCE}
     // ---- Its inputs, rebuilt from the prices as the page builds them (js/init.js) ----
     const daily = data.dates.map((date, i) => ({ date, tqqq: data.tqqq[i], qqq: data.qqq[i], spy: data.spy[i], qld: data.qld[i], sso: data.sso[i], spxl: data.spxl[i], sqqq: data.sqqq[i], gld: data.gld[i], soxl: data.soxl[i], soxx: data.soxx[i], soxs: data.soxs[i], psq: data.psq[i], qid: data.qid[i], brkb: data.brkb[i] }));
@@ -9763,7 +9769,7 @@ ${NINESIG_ENGINE_SOURCE}
       const spikeRule = !(spk > 0) ? "(Spike-reset: off)"
         : "If " + ul + " **gains more than " + spk + "% in a single quarter** and you still hold ≥" + stockP + "% in it, hard-rebalance back to " + stockP + "/" + cashP + " — lock in the windfall.";
       return [
-        "## 9sig explained",
+        "## ${bare ? bare.title : '9sig'} explained",
         "**The idea:** each quarter, " + ul + " should grow by " + g + "%. If it grew faster, sell the excess to cash. If slower, buy more with cash. That's it.",
         "## How it actually works",
         "**1. Start.** Put " + stockP + "% of your money in " + ul + ", " + cashP + "% in cash. Write down the value of the " + ul + " side — that's your **target**.",
@@ -9774,11 +9780,11 @@ ${NINESIG_ENGINE_SOURCE}
         "- **" + ul + " worth more than target?** Sell the excess back to cash.",
         "- **" + ul + " worth less than target?** Buy more from cash to close the gap.",
         "- **Equal?** Hold.",
-        "## Safety rails",
+${bare ? '' : `        "## Safety rails",
         "- **" + bp + "% buying power.** A buy never spends more than " + bp + "% of your cash" + (bp < 100 ? " — you keep some spare cash" : "") + ".",
         "- **30-down no-sell.** " + crashRule,
         "- **Spike reset.** " + spikeRule,
-        "Monthly contributions always go straight to cash (never directly into " + ul + ") — the quarterly rebalance is what moves money into stock. The target rising by half of new cash keeps it honest: half of every dollar you add is \\"expected\\" to flow into " + ul + " eventually.",
+`}        "Monthly contributions always go straight to cash (never directly into " + ul + ") — the quarterly rebalance is what moves money into stock. The target rising by half of new cash keeps it honest: half of every dollar you add is \\"expected\\" to flow into " + ul + " eventually.",
       ].join("\\n\\n");
     }
   }
@@ -9811,6 +9817,154 @@ const NINESIG_LIBRARY = {
 };
 const NINESIG_LIBRARY_NUMBERS = Object.keys(NINESIG_LIBRARY).map(Number);
 for (const n of NINESIG_LIBRARY_NUMBERS) CODE[n] = nineSigStrategyCode(...NINESIG_LIBRARY[n]);
+
+// ===== #272-#275 "Bare test - …": rules taken out of the larger strategies (the user, 12 December 2026: "let's explore
+// all strategies we have, check if they can be dissasembled into bare strategies and lets try to disassemble and include
+// as bare test strategies in our library, don't forget to name bare test to them"). Every rule of every entry was held
+// against the bare entries: most have a bare form already (the list above #57, the Bare test blocks), and some change
+// another rule and trade nothing alone (the same list's "Left out", the 9sig rails, the ease-ins, the Strategy blend,
+// which blends strategies). Four trade alone and had no bare form:
+//   #272 Trend band: the bands around a line and the closes in a row of #8, #13 and the SMA engine, checked at every
+//        close or at a period's last close as #1 and #18 check. With no band it is Bare trend line (#10), but for a
+//        close exactly on the line: at both bands of 0% here, as in #8, and under the line in #10.
+//   #273 Lagging fund: Min's rule for a week its RSI skipped (#72, and Fit after it), with no trend and no RSI in front.
+//   #274 Fixed mix: a split held and set back on a schedule (#5's 55/45 each quarter, #14's gold share, 9sig's start).
+//   #275 Growth target: 9sig's target rule without its crash hold, its rally reset and its buying-power cap.
+// Each starts at its host's published or studied settings, every part a setting, until the user's fit.
+
+// How often a rule acts, the quarter and the year included: at every close, or at a period's last close. As source,
+// after the entry's own next-date function (`nextDate`, its name): WHEN, isCheck(i) and WHEN_SAID, as BT_MIX_HEAD
+// gives them for its three choices. `label`: the setting's name, for a choice it lacks.
+const BT_PERIOD_ENDS = BT_WHEN.concat([{ value: "quarter", label: "each quarter's last close" }, { value: "year", label: "each year's last close" }]);
+const btPeriodSnippet = (nextDate, dates, def, label) => `    const WHEN = p.when || "${def}";
+    const PERIOD_OF = { day: null, week: (d) => Math.floor((Date.parse(d) / 86400000 + 3) / 7), month: (d) => d.slice(0, 7), quarter: (d) => d.slice(0, 4) + "Q" + Math.ceil(+d.slice(5, 7) / 3), year: (d) => d.slice(0, 4) };
+    if (!Object.keys(PERIOD_OF).includes(WHEN)) throw new Error("${label}: no such choice, " + p.when);
+    const isCheck = (i) => WHEN === "day" || PERIOD_OF[WHEN](${nextDate}(i)) !== PERIOD_OF[WHEN](${dates}[i]);
+    const WHEN_SAID = WHEN === "day" ? "the close" : "the " + WHEN + "'s last close";`;
+
+// #272 Trend band: in after the signal closes the buy band or more above its line, out after it closes the sell band or
+// more under it, each on a number of checked closes in a row. The comparisons are #8's and #13's (at or beyond a band).
+const BT_BAND_LEVELS = btSteps(0, 15, 0.1);
+const BT_CLOSES_IN_A_ROW = btSteps(1, 30, 1).map(v => ({ value: v, label: v === 1 ? "1 close" : v + " closes in a row" }));
+CODE[272] = bareReading({
+  name: BT + "Trend band",
+  params: [btFundParam("Buy {}"),
+    btSignalParam("when {} closes"),
+    btNum("buyPct", "Buy band (%)", "How far above its line the close must be to buy.\n0: any close at or above the line.", "{} or more above", 1, BT_BAND_LEVELS, "%"),
+    btNum("window", "Line over (days)", "How many closes the line covers.\n200 is about 10 months.", "its {}-day", 200, BT_DAYS),
+    btChoice("stat", "Line", "The line the close is read against.", "{}", "mean", BT_LINE_STATS),
+    btChoice("buyCloses", "To buy, on", "How many checked closes in a row must be that far above the line.", "on {}.", 1, BT_CLOSES_IN_A_ROW),
+    btNum("sellPct", "Sell band (%)", "How far under its line the close must be to sell.\n0: any close at or under the line.", "Sell when it closes {} or more under it", 1, BT_BAND_LEVELS, "%"),
+    btChoice("sellCloses", "To sell, on", "How many checked closes in a row must be that far under the line.", "on {}.", 1, BT_CLOSES_IN_A_ROW),
+    btChoice("when", "Checked", "How often the rule reads the close.\nBetween checks it keeps what it holds.", "Checked at {}.", "day", BT_PERIOD_ENDS)],
+  park: btParkOut("cash"), rest: '"cash"',
+  unit: "%", icon: "trending-up",
+  panel: '"Trend band, " + SIG_NAME', readLabel: 'SIG_NAME + " vs its " + W + "-day " + STAT_NAME', levelLabel: '"Band"',
+  column: ["Vs line", "The signal fund's close against its line, in percent."], levelColumn: ["Band", "The band the close is read against: the buy band while out, the sell band while in."],
+  setup: `${bareFn(rollingMedian)}
+${BT_CALENDAR_SNIPPET}
+    const W = Math.max(2, Math.round(+p.window) || 200), MEDIAN = p.stat === "median", STAT_NAME = MEDIAN ? "median" : "average";
+    const BUY = Math.max(0, +p.buyPct || 0), SELL = Math.max(0, +p.sellPct || 0), BUY_N = Math.max(1, Math.round(+p.buyCloses) || 1), SELL_N = Math.max(1, Math.round(+p.sellCloses) || 1);
+${btPeriodSnippet("nextDateOf", "dates", "day", "Checked")}
+${BT_LINE_SNIPPET}
+    const readingAt = (i) => (line[i] > 0 && S[i] > 0 ? (S[i] / line[i] - 1) * 100 : null);
+    // In after BUY_N checked closes in a row at or over the buy band, out after SELL_N in a row at or under the sell
+    // band. Between checks, and with no line yet, it keeps what it holds. It starts out.
+    const inAt = new Uint8Array(p.endIdx + 1);
+    for (let i = 0, isIn = false, ups = 0, downs = 0; i <= p.endIdx; i++) {
+      if (isCheck(i)) {
+        const r = readingAt(i);
+        ups = r !== null && r >= BUY ? ups + 1 : 0; downs = r !== null && r <= -SELL ? downs + 1 : 0;
+        if (!isIn && ups >= BUY_N) isIn = true; else if (isIn && downs >= SELL_N) isIn = false;
+      }
+      inAt[i] = isIn ? 1 : 0;
+    }
+    // The band close i is read against: the sell band when the close before held the fund, the buy band otherwise.
+    const levelAt = (i) => (i > 0 && inAt[i - 1] ? -SELL : BUY);
+    const closesSaid = (n) => (n === 1 ? "1 close" : n + " closes in a row");
+    const BUY_SAID = BUY + "% or more above its " + W + "-day " + STAT_NAME + " on " + closesSaid(BUY_N), SELL_SAID = SELL + "% or more under it on " + closesSaid(SELL_N);`,
+  tip: '"Buy " + FUND_NAME + " when " + SIG_NAME + " closes " + BUY_SAID + ".\\nSell when it closes " + SELL_SAID + ".\\nChecked at " + WHEN_SAID + ".\\nWhile out hold " + OUT_NAME + "."',
+  inNote: '"in until a close " + SELL_SAID', outNote: '"out until a close " + BUY_SAID',
+});
+
+// #273 Lagging fund: the fund, and out for a number of sessions after one fund's return trails another's by more than
+// the gap, read at any close or at one weekday's (Min reads Wednesday's). The reading is Min's lagAt.
+const BT_READ_CLOSES = [{ value: 0, label: "any close" }].concat(BT_WEEKDAYS.map(day => ({ value: day.value, label: "a " + day.label + " close" })));
+CODE[273] = bareReading({
+  name: BT + "Lagging fund",
+  params: [btFundParam("Hold {},"),
+    btChoice("hold", "Out for", "How many sessions it stays out after the close that sells. Another such close in that time extends it.", "but step out for {}", 1, BT_SESSIONS),
+    btChoice("signal", "Lagging fund", "The fund whose return is read.", "when {}'s return", "soxx", BT_FUND_OPTIONS),
+    btNum("days", "Return over (days)", "Both returns cover this many days.", "over {} days", 20, btSweep(btSteps(1, 60, 1), btSteps(65, 250, 5))),
+    btChoice("versus", "Against", "The fund it is compared with.", "is under {}'s", "qqq", BT_FUND_OPTIONS),
+    btNum("gap", "By more than", "How far under the other fund's return, in points.", "by more than {}", 2, btSweep(btSteps(0, 20, 0.5), [22, 25, 30, 35, 40]), "%"),
+    btChoice("day", "Read at", "The closes the two returns are read at.", "at {}.", 3, BT_READ_CLOSES)],
+  park: btParkOut("sqqq"), splitDefault: false,
+  unit: "%", icon: "trending-down",
+  panel: 'SIG_NAME + " vs " + VS_NAME + ", " + D + " days"', readLabel: 'SIG_NAME + " return less " + VS_NAME + "\'s, " + D + " days"', levelLabel: '"Level"',
+  column: ["Gap", "The lagging fund's return over the days set less the other fund's, in points."], levelColumn: ["Level", "Under it, at a close the rule reads, the fund is sold."],
+  setup: `${BT_CALENDAR_SNIPPET}
+    const HOLD = Math.max(1, Math.round(+p.hold) || 1), D = Math.max(1, Math.round(+p.days) || 20), GAP = +p.gap || 0, DAY = Math.round(+p.day) || 0;
+    if (!(DAY >= 0 && DAY <= 5)) throw new Error("Read at: no such choice, " + p.day);
+    const VS = p.versus || "qqq", V = data[VS], VS_NAME = VS.toUpperCase(), DAY_SAID = DAY ? "a " + ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][DAY - 1] + " close" : "any close";
+    if (!V) throw new Error("No prices for " + VS_NAME + " (data." + VS + ")");
+    const readingAt = (i) => (i >= D && S[i] > 0 && V[i] > 0 && S[i - D] > 0 && V[i - D] > 0 ? (S[i] / S[i - D] - V[i] / V[i - D]) * 100 : null);
+    const levelAt = (i) => -GAP;
+    const lagsAt = (i) => { const r = readingAt(i); return r !== null && r < -GAP && (!DAY || weekdayOf(dates[i]) === DAY); };
+    const inAt = new Uint8Array(p.endIdx + 1).fill(1);
+    for (let i = 0; i <= p.endIdx; i++) for (let k = 0; k < HOLD && i - k >= 0; k++) if (lagsAt(i - k)) { inAt[i] = 0; break; }
+    const HOLD_SAID = HOLD + (HOLD === 1 ? " session" : " sessions");`,
+  tip: '"Hold " + FUND_NAME + ", and " + OUT_NAME + " for " + HOLD_SAID + " after " + SIG_NAME + "\'s return over " + D + " days is under " + VS_NAME + "\'s by more than " + GAP + "% at " + DAY_SAID + "."',
+  inNote: '"no lag to act on"', outNote: '"a lag within the last " + HOLD_SAID',
+});
+
+// #274 Fixed mix: a share of the account in one fund and the rest in another or in cash, set back to those shares at
+// every close or at a period's last close. On the mixed-fund books, as #100.
+CODE[274] = `{
+  name: "${BT}Fixed mix",
+  params: [
+${btNum("share", "Share in the fund (%)", "The fund's share of the account at each reset.\nBetween resets it drifts with the prices.", "Hold {}", 55, btSteps(0, 100, 1), "%")}
+${btChoice("fund", "Fund", "The fund that share is held in.", "in {}", "tqqq", BT_FUND_OPTIONS)}
+${btChoice("park", "The rest in", "Where the rest of the money goes.", "and the rest in {}.", "gld", BT_OUT_OPTIONS)}
+${btChoice("when", "Reset", "How often the split is set back to its shares.\nA reset sells what grew past its share and buys what fell under.", "Reset the split at {}.", "quarter", BT_PERIOD_ENDS)}
+    ${mixCostParams("Yearly rate earned on money held in cash.")}
+  ],
+  columns: [
+    { key: "share", label: "Share", tip: "The share of the account in the fund at the close, in percent." }
+  ],
+  run(data, p) {
+    const log = [], FUND = p.fund || "tqqq", FUND_NAME = FUND.toUpperCase(), PARK = p.park || "gld", PARK_NAME = PARK === "cash" ? "cash" : PARK.toUpperCase();
+    if (!data[FUND]) throw new Error("No prices for " + FUND_NAME + " (data." + FUND + ")");
+${btMixFundCheck("PARK", "PARK_NAME")}
+${MIX_BOOKS_SNIPPET}
+${NEXT_DATE_SNIPPET}
+${btPeriodSnippet("nextDate", "data.dates", "quarter", "Reset")}
+    const SHARE = +p.share;
+    if (!(SHARE >= 0 && SHARE <= 100)) throw new Error("The share in the fund must be 0 to 100, not " + p.share);
+    // The split: the fund's share, and the rest in the other fund or left as cash.
+    const target = {};
+    if (SHARE > 0) target[FUND] = SHARE / 100;
+    if (PARK !== "cash" && SHARE < 100) target[PARK] = (target[PARK] || 0) + 1 - SHARE / 100;
+    const SPLIT_SAID = SHARE + "% " + FUND_NAME + ", " + (100 - SHARE) + "% " + PARK_NAME;
+    let applied = null, waiting = false, pendingKey = null;
+    for (let i = p.startIdx; i <= p.endIdx; i++) {
+${BT_MIX_DAY_HEAD}
+      const rebalance = applied !== null && isCheck(i);
+      const why = applied === null ? "the split, " + SPLIT_SAID : "the split set back to " + SPLIT_SAID + " at " + WHEN_SAID;
+${btMixLoop(`          share: value > 0 ? (sh[FUND] || 0) * priceOf(FUND, i) / value * 100 : 0, target: SHARE,`)}
+    }
+    return { log, holdings, lines: [{ key: "share", label: FUND_NAME + " share", unit: "%" }, { key: "target", label: "Share at a reset", unit: "%" }] };
+  }
+}`;
+
+// #275 Growth target: 9sig's engine with its rails off and their settings left out. The rails and the value that turns
+// each off: a fall of 100% never comes, a rally level of 0 is the engine's "off", and a buy may spend all the cash. The
+// two that only say where a rail looks or lands keep 9sig's values, unused. The rest starts at 9sig's settings (#42).
+const NINESIG_RAILS_OFF = { crashWindow: NINESIG_LIBRARY[42][1].crashWindow, spikeTarget: NINESIG_LIBRARY[42][1].spikeTarget, crashDrop: 100, spike: 0, buyPower: 100 };
+const NINESIG_BARE = { 275: [BT + "Growth target", NINESIG_LIBRARY[42][1], { rails: NINESIG_RAILS_OFF, title: "Growth target" }] };
+for (const n of Object.keys(NINESIG_BARE)) CODE[n] = nineSigStrategyCode(...NINESIG_BARE[n]);
+// Every entry that runs the 9sig engine, for the tests that treat an engine run apart.
+const NINESIG_ENGINE_NUMBERS = NINESIG_LIBRARY_NUMBERS.concat(Object.keys(NINESIG_BARE).map(Number));
 
 // ---- A trading cost and cash interest for every entry ----
 // The user (2026-11-26): "also make sure all strategies have switching cost and cash percentage", then "and make
@@ -10468,5 +10622,6 @@ if (typeof module !== 'undefined' && module.exports) {
   Object.defineProperty(module.exports, 'codeFingerprint', { value: codeFingerprint });
   Object.defineProperty(module.exports, 'SMA_LIBRARY_NUMBERS', { value: SMA_LIBRARY_NUMBERS });
   Object.defineProperty(module.exports, 'NINESIG_LIBRARY_NUMBERS', { value: NINESIG_LIBRARY_NUMBERS });
+  Object.defineProperty(module.exports, 'NINESIG_ENGINE_NUMBERS', { value: NINESIG_ENGINE_NUMBERS });
   Object.defineProperty(module.exports, 'BLEND_LIBRARY_NUMBER', { value: BLEND_LIBRARY_NUMBER });
 }

@@ -91,7 +91,7 @@ Object.keys(CODE).map(Number).sort((a, b) => a - b).forEach(n => {
   // The SMA and 9sig entries run the app's own engines (smaStrategyCode,
   // nineSigStrategyCode): no hand-written cadence line and no old copies to
   // upgrade, but the same detail run.
-  if (CODE.SMA_LIBRARY_NUMBERS.includes(n) || CODE.NINESIG_LIBRARY_NUMBERS.includes(n)) {
+  if (CODE.SMA_LIBRARY_NUMBERS.includes(n) || CODE.NINESIG_ENGINE_NUMBERS.includes(n)) {
     [{ weeklyDisplay: false }, { weeklyDisplay: true }].forEach(flags => checkDetailRun(`#${n}${flags.weeklyDisplay ? ' (weekly axis)' : ''}`, CODE[n], flags));
     return;
   }

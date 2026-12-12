@@ -87,7 +87,7 @@ const holdings = row => row.value - row.__cash;
 // nineSigStrategyCode), withdrawals included, and tests/sma-code-parity.cjs and
 // tests/ninesig-code-parity.cjs hold them to those engines exactly; the checks
 // here patch the hand-written strategies' bookkeeping lines, which they lack.
-const engineRun = n => CODE.SMA_LIBRARY_NUMBERS.includes(n) || CODE.NINESIG_LIBRARY_NUMBERS.includes(n);
+const engineRun = n => CODE.SMA_LIBRARY_NUMBERS.includes(n) || CODE.NINESIG_ENGINE_NUMBERS.includes(n);
 const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sort((a, b) => a - b);
 
 // ---- 1. Several withdrawals: no borrowing, ever ----
@@ -169,9 +169,9 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
   // #85, #92, #95 and #100 (the Bare test entries on the mixed-fund books, 2026-11-28) the same, and #109, #111
   // (#95 and #85 at other defaults, 2026-11-29), and #112 and #113 (#85 again). #132, the Strategy blend (2026-12-01),
   // keeps the same books. #133, 68-25 - SOXL, TQQQ, QQQ (2026-12-01), is #74's code at other defaults. #139, Bare test -
-  // Momentum turning points (2026-12-03), is on the mixed-fund books.
+  // Momentum turning points (2026-12-03), is on the mixed-fund books, and so is #274, Bare test - Fixed mix (2026-12-12).
   // The test copies (7-21 of 4 December 2026, 6-25 of 5 December) of any of these carry the same code.
-  const AFTER = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132, 133, 139], SETS = CODE.BARE_COPY_SETS;
+  const AFTER = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132, 133, 139, 274], SETS = CODE.BARE_COPY_SETS;
   // A test copy not yet fitted gets its set's cost after withCostAndCash (set.withCost).
   const setOf = (n) => SETS.find(set => n >= set.first && n < set.first + set.copies.length) || null;
   const costed = (n, code) => { const set = setOf(n); return set && !set.picks[n] ? set.withCost(code) : code; };
