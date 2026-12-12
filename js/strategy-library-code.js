@@ -7890,12 +7890,15 @@ ${BT_DIP_MACHINE}`,
 // %R under -90 until a close over the day before's high or a %R over -30.
 CODE[123] = bareReading({
   name: BT + "Williams %R dip",
-  params: [btFundParam("Hold {}"),
-    btSignalParam("from a close of {}", "qqq", bareFundOptions(BT_HL_FUNDS)),
-    btNum("days", "%R over (days)", "How many days' highs and lows the %R covers.", "with its Williams %R over {} days", 5, btSteps(2, 30, 1)),
-    btNum("buyUnder", "Under", "-100 is a close at the period's low, 0 at its high.", "under {}", -90, btSteps(-99, -50, 1)),
-    btNum("sellOver", "Until a %R over", "The %R that sells.", "until a %R over {}", -30, btSteps(-80, -5, 5)),
-    btBool("sellOnHigh", "Or a close over the day before's high", "Yes: a close over the day before's high sells too, as published.", "or a close over the day before's high: {}.", true)],
+  // The sentence (the user, 12 December 2026, of "Hold TQQQ from a close of SPY with its Williams %R over 6 days under -79
+  // until a %R over -80 or a close over the day before's high: Yes": "what the fuck is this text"): what buys, then what
+  // sells, the signal fund the subject of both; the %R's meaning with an example in the tip beside its name.
+  params: [btFundParam("Buy {}"),
+    btSignalParam("when {} closes", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("days", "%R days", "Williams %R: where the close sits between these days' lowest low and highest high.\n-100 at the low, 0 at the high.\nExample: low $90, high $100, close $92: -80.", "with its {}-day Williams %R", 5, btSteps(2, 30, 1)),
+    btNum("buyUnder", "Buy under", "A close with the %R under this buys.", "under {}.", -90, btSteps(-99, -50, 1)),
+    btNum("sellOver", "Sell over", "A close with the %R over this sells.", "Sell when its %R is over {},", -30, btSteps(-80, -5, 5)),
+    btBool("sellOnHigh", "Sell on a close over the day before's high", "Yes: such a close sells too.", "or when it closes over the day before's high: {}.", true)],
   park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
   unit: "num", decimals: 0, icon: "trending-up",
   panel: '"Williams %R of " + SIG_NAME', readLabel: 'SIG_NAME + " %R(" + N + ")"', levelLabel: '"Buy under"',
@@ -7912,7 +7915,7 @@ CODE[123] = bareReading({
     const entryAt = (i) => wr[i] === wr[i] && wr[i] < BUY;
     const exitAt = (i) => (wr[i] === wr[i] && wr[i] > SELL) || (ON_HIGH && i > 0 && HIGH[i - 1] > 0 && S[i] > HIGH[i - 1]);
 ${BT_DIP_MACHINE}`,
-  tip: '"Hold " + FUND_NAME + " from a close with " + SIG_NAME + "\'s %R(" + N + ") under " + BUY + " until a %R over " + SELL + (ON_HIGH ? " or a close over the day before\'s high" : "") + ".\\nBetween trades hold " + OUT_NAME + "."',
+  tip: '"Buy " + FUND_NAME + " when " + SIG_NAME + " closes with its " + N + "-day Williams %R under " + BUY + ".\\nSell when its %R is over " + SELL + (ON_HIGH ? ", or when it closes over the day before\'s high" : "") + ".\\nBetween trades hold " + OUT_NAME + "."',
   inNote: '"in since a %R under " + BUY', outNote: '"no %R under " + BUY + " to act on"',
 });
 
