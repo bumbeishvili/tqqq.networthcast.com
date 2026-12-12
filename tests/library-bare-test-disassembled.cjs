@@ -4,13 +4,17 @@
  * our library, don't forget to name bare test to them"): the four rules of the larger strategies that trade alone and
  * had no bare form. #272 Trend band (the bands and closes in a row of #8, #13 and the SMA engine, the check days of #1
  * and #18), #273 Lagging fund (Min's rule), #274 Fixed mix (a split set back on a schedule), #275 Growth target (9sig
- * without its rails). Pure Node, on the repo's own price history. Checks:
- *   1. each card: "Bare test - <name>", tag bare, runnable, shown, the code under the same name;
+ * without its rails). #272 is fitted since 12 December 2026 (the user's map pick, "set this as default", "remove test
+ * from name"): "Bare Trend band", its defaults moved from the start settings. Pure Node, on the repo's own price history.
+ * Checks:
+ *   1. each card: "Bare test - <name>" ("Bare <name>" once fitted, the test name kept as a former name), tag bare,
+ *      runnable, shown, the code under the same name; a fitted card's rules say its defaults;
  *   2. each entry's settings, its defaults among their options, cash interest and trading cost left to the user;
  *   3. each card's numbers: $100K once Q1 2010 to Q4 2025 (a year, max drawdown, trades, what it held), 2026 to the
- *      close the card names, and the figures of the other run its last sentence quotes;
+ *      close the card names, and the figures of the other run its last sentence quotes; a fitted card's, with the start
+ *      settings' in brackets;
  *   4. what each close holds, worked out here from the prices alone (#272, #273), and the account's value (#274);
- *   5. the hosts: #272 is #10, #1 and #18 with no band, #8 and #13 with theirs; #275 is #42 with its rails off, row
+ *   5. the hosts, from #272's start settings: #272 is #10, #1 and #18 with no band, #8 and #13 with theirs; #275 is #42 with its rails off, row
  *      for row, and takes no rail setting;
  *   6. every setting but the costs changes the run when moved to some other option;
  *   7. a choice an entry lacks stops the run, naming the setting.
@@ -59,12 +63,21 @@ const page = { console, window: {}, document: stub, localStorage: stub, setTimeo
 vm.createContext(page);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
 
+// #272's start settings, Siegel's 1% band around QQQ's 200-day average, before the user's fit.
+const TREND_BAND_START = { fund: 'tqqq', signal: 'qqq', buyPct: 1, window: 200, stat: 'mean', buyCloses: 1, sellPct: 1, sellCloses: 1, when: 'day', park: 'cash', splitDays: true };
+// What a fitted card's rules say of its defaults.
+const TREND_BAND_RULES = (d) => [`Buys ${nameOf(d.fund)} when ${nameOf(d.signal)} closes ${d.buyPct}% or more above its ${d.window}-day ${d.stat === 'median' ? 'median' : 'average'} on ${d.buyCloses} checked closes in a row.`,
+  `Sells it for ${nameOf(d.park)} when ${nameOf(d.signal)} closes ${d.sellPct}% or more under it on ${d.sellCloses} checked close${d.sellCloses === 1 ? '' : 's in a row'}.`,
+  `Checked: ${{ day: 'every close', week: 'each week’s last close', month: 'each month’s last close', quarter: 'each quarter’s last close', year: 'each year’s last close' }[d.when]}.`,
+  `Switch: ${d.splitDays ? 'sell at one close, buy at the next' : 'sell and buy at the same close'}.`];
+
 // `held`: what the card says of the holdings, from a run's log. `quoted`: the other run its last sentence gives, as
 // [entry, settings, the words before its figures]. `money`: deposits for the check that every setting moves the run
-// (#275's share of each contribution does nothing without one).
+// (#275's share of each contribution does nothing without one). `start`: a fitted entry's settings before the fit, and
+// `rules`, what its card's rules say of its defaults.
 const ENTRIES = [
   { n: 272, name: 'Trend band', ids: ['fund', 'signal', 'buyPct', 'window', 'stat', 'buyCloses', 'sellPct', 'sellCloses', 'when', 'park', 'splitDays', 'cashRate', 'tradeCost'],
-    held: closesIn, quoted: [272, { buyPct: 0, sellPct: 0 }, 'With both bands at 0% it is the plain 200-day trend line'] },
+    start: TREND_BAND_START, rules: TREND_BAND_RULES },
   { n: 273, name: 'Lagging fund', ids: ['fund', 'hold', 'signal', 'days', 'versus', 'gap', 'day', 'park', 'splitDays', 'cashRate', 'tradeCost'],
     held: closesIn, quoted: [273, { day: 0 }, 'Read at any close it makes'], verb: '' },
   { n: 274, name: 'Fixed mix', ids: ['share', 'fund', 'park', 'when', 'splitDays', 'cashRate', 'tradeCost'],
@@ -73,14 +86,23 @@ const ENTRIES = [
     held: log => shareRange(log, r => r.holding / r.value * 100), quoted: [42, {}, 'With the three rails back it is 9sig'], money: { monthly: 500, annualRaise: 0 } },
 ];
 
-for (const { n: N, name, ids: wantIds, held, quoted, money } of ENTRIES) {
+for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules } of ENTRIES) {
   const tag = '#' + N, st = strategyOf(N), params = settingsOf(st), D = defaultsOf(st);
   console.log(`\n${tag} ${name}`);
 
   // ---- 1. The card ----
-  const card = page.LIBRARY.find(e => e.n === N);
-  ck(`${tag}: card "Bare test - ${name}", tag bare, runnable, shown`, !!card && card.name === 'Bare test - ' + name && st.name === card.name && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
+  const card = page.LIBRARY.find(e => e.n === N), cardName = (START ? 'Bare ' : 'Bare test - ') + name;
+  ck(`${tag}: card "${cardName}", tag bare, runnable, shown`, !!card && card.name === cardName && st.name === card.name && card.tag === 'bare' && card.runnable === true && !card.hidden, card && card.name);
   ck(`${tag}: one card under this number`, page.LIBRARY.filter(e => e.n === N).length === 1);
+  if (START) {
+    ck(`${tag}: its test name is kept as a former name`, JSON.stringify(card.formerNames) === JSON.stringify(['Bare test - ' + name]), JSON.stringify(card.formerNames));
+    const moved = Object.keys(START).filter(id => D[id] !== START[id]);
+    ck(`${tag}: its defaults moved from the start settings`, moved.length > 0 && Object.keys(START).every(id => id in D), moved.join());
+    const want = rules(D);
+    ck(`${tag}: the card's rules say its defaults`, want.every(line => card.rules.includes(line)), want.filter(line => !card.rules.includes(line)).join(' | '));
+    const parks = params.find(p => p.id === 'park').options.map(optionValue), split = params.find(p => p.id === 'splitDays');
+    ck(`${tag}: one trade per day shows with every fund while out, TQQQ too`, JSON.stringify([...split.when.park].sort()) === JSON.stringify(parks.filter(v => v !== 'cash').sort()), split.when.park.join());
+  }
 
   // ---- 2. The settings and the defaults ----
   const ids = params.map(p => p.id);
@@ -92,7 +114,24 @@ for (const { n: N, name, ids: wantIds, held, quoted, money } of ENTRIES) {
   ck(`${tag}: no option's name is over 26 characters`, long.length === 0, long.join(' | '));
 
   // ---- 3. The card's numbers ----
-  {
+  // A fitted card: the pick's figures, the start settings' in brackets.
+  if (START) {
+    const signed = (x) => (x < 0 ? '−' : '+') + Math.abs(x).toFixed(1) + '%', tradesOf = (log) => log.filter(r => TRADES.includes(r.action)).length;
+    const says = card.reported, to2026 = /January to (\d{1,2}) (\w+) 2026: /.exec(says);
+    const yEnd = lastCloseOn(`2026-${String(MONTHS.indexOf(to2026[2]) + 1).padStart(2, '0')}-${to2026[1].padStart(2, '0')}`);
+    const y2026 = (settings) => { const y = run(N, settings, { from: Z, to: yEnd }).log; return signed((y.at(-1).value / y[0].value - 1) * 100); };
+    const log = run(N, {}, { to: Z }).log, { cagr, fall } = figures(log), startLog = run(N, START, { to: Z }).log, start = figures(startLog), half = lastCloseOn('2017-12-31');
+    const halves = (settings) => [figures(run(N, settings, { to: half }).log).cagr, figures(run(N, settings, { from: half, to: Z }).log).cagr];
+    const [early, late] = halves({}), [early0, late0] = halves(START);
+    const counts = [...new Set(log.map(r => r.held))].map(f => [f === 'CASH' ? 'cash' : f, log.filter(r => r.held === f).length]).sort((a, b) => b[1] - a[1]);
+    const closes = counts.map(([f, k], place) => `${f} on ${k.toLocaleString('en-US')}${place ? '' : ` of ${log.length.toLocaleString('en-US')} closes`}`).join(', ');
+    ck(`${tag} card: a year and max drawdown, 2010-2025`, says.includes(`$100K once: ${cagr}% a year, max drawdown ${fall}%, `), `${cagr} ${fall}`);
+    ck(`${tag} card: the start settings' figures in brackets`, says.includes(` (${start.cagr}%, ${start.fall}%); `), `${start.cagr} ${start.fall}`);
+    ck(`${tag} card: 2010-17 and 2018-25`, says.includes(`2010–17 ${early}% (${early0}%), 2018–25 ${late}% (${late0}%); `), `${early} ${early0} ${late} ${late0}`);
+    ck(`${tag} card: trades`, says.includes(`; ${tradesOf(log)} trades (${tradesOf(startLog)}); `), `${tradesOf(log)} ${tradesOf(startLog)}`);
+    ck(`${tag} card: the closes in each fund`, says.includes(`; ${closes}. `), closes);
+    ck(`${tag} card: 2026 to the close it names`, says.includes(`2026: ${y2026({})} (${y2026(START)}), `) && yEnd === NOW, `${y2026({})} ${y2026(START)} to ${dates[yEnd]}`);
+  } else {
     const log = run(N, {}, { to: Z }).log, { cagr, fall } = figures(log), trades = log.filter(r => TRADES.includes(r.action)).length;
     const says = card.reported, to2026 = /January to (\d{1,2}) (\w+) 2026: /.exec(says);
     const yEnd = lastCloseOn(`2026-${String(MONTHS.indexOf(to2026[2]) + 1).padStart(2, '0')}-${to2026[1].padStart(2, '0')}`);
@@ -109,14 +148,16 @@ for (const { n: N, name, ids: wantIds, held, quoted, money } of ENTRIES) {
 
   // ---- 6. Every setting moves the run ----
   // A setting shown only with another one's choice (one trade per day, with a fund held while out) is moved with it.
+  // A fitted entry is moved from its start settings: at a pick a setting may trade the same at every option (#272's
+  // average or median, read at seven quarter-ends in a row).
   {
-    const COSTS = ['cashRate', 'tradeCost'];
-    const shownWith = (p) => Object.fromEntries(Object.entries(p.when || {}).map(([id, v]) => [id, Array.isArray(v) ? v[0] : v]));
+    const COSTS = ['cashRate', 'tradeCost'], from = { ...D, ...START };
+    const shownWith = (p) => ({ ...START, ...Object.fromEntries(Object.entries(p.when || {}).map(([id, v]) => [id, Array.isArray(v) ? v[0] : v])) });
     const still = params.filter(p => !COSTS.includes(p.id)).filter(p => {
       const base = run(N, shownWith(p), { money }).log;
-      return !p.options.map(optionValue).some(v => v !== D[p.id] && !sameRows(run(N, { ...shownWith(p), [p.id]: v }, { money }).log, base));
+      return !p.options.map(optionValue).some(v => v !== from[p.id] && !sameRows(run(N, { ...shownWith(p), [p.id]: v }, { money }).log, base));
     });
-    ck(`${tag}: every setting but the costs changes the run at some other option`, still.length === 0, still.map(p => p.id).join());
+    ck(`${tag}: every setting but the costs changes the run at some other option${START ? ', from the start settings' : ''}`, still.length === 0, still.map(p => p.id).join());
   }
 }
 
@@ -144,22 +185,27 @@ for (const { n: N, name, ids: wantIds, held, quoted, money } of ENTRIES) {
     }
     return states;
   };
-  const holdsAsPrices = (settings, label) => {
-    const all = { ...D, ...settings }, want = inFromPrices(all), log = run(272, settings).log;
+  // `settings` over the defaults, or over the start settings when `from` is TREND_BAND_START.
+  const holdsAsPrices = (settings, label, from = {}) => {
+    const all = { ...D, ...from, ...settings }, want = inFromPrices(all), log = run(272, { ...from, ...settings }).log;
     const off = log.filter((r, k) => r.held !== nameOf(want[A + k] ? all.fund : all.park));
     ck(`#272 ${label}: every close holds what the prices say`, off.length === 0 && log.length === NOW - A + 1, off.slice(0, 3).map(r => `${r.date} ${r.held}`).join('; '));
     return log;
   };
   const base = holdsAsPrices({}, 'at its defaults');
-  ck('#272 at its defaults: it held TQQQ and cash', ['TQQQ', 'CASH'].every(f => base.some(r => r.held === f)));
-  holdsAsPrices({ signal: 'spy', buyPct: 3, sellPct: 2, window: 100, stat: 'median', buyCloses: 2, sellCloses: 3 }, 'SPY, +3% and −2% around a 100-day median, 2 and 3 closes in a row');
+  ck('#272 at its defaults: it held SQQQ and TQQQ, and switched at quarter ends only', ['SQQQ', 'TQQQ'].every(f => base.some(r => r.held === f)) && base.every((r, k) => !k || r.held === base[k - 1].held || lastOfPeriod('quarter')(A + k)));
+  const startBase = holdsAsPrices({}, 'at the start settings', TREND_BAND_START);
+  ck('#272 at the start settings: it held TQQQ and cash', ['TQQQ', 'CASH'].every(f => startBase.some(r => r.held === f)));
+  holdsAsPrices({ signal: 'spy', buyPct: 3, sellPct: 2, window: 100, stat: 'median', buyCloses: 2, sellCloses: 3 }, 'SPY, +3% and −2% around a 100-day median, 2 and 3 closes in a row', TREND_BAND_START);
   holdsAsPrices({ fund: 'soxl', signal: 'soxx', buyPct: 0.5, sellPct: 4, window: 50, when: 'week', buyCloses: 2, park: 'gld', splitDays: false }, 'SOXL on SOXX, checked weekly, GLD while out');
   holdsAsPrices({ when: 'month', buyPct: 0, sellPct: 0, window: 210 }, 'checked monthly, no band');
   holdsAsPrices({ when: 'quarter', buyPct: 2, sellPct: 0 }, 'checked each quarter');
   holdsAsPrices({ when: 'year', sellCloses: 2 }, 'checked each year, 2 closes to sell');
 
-  // The hosts. A host starts out at the Entry and #272 at what it would hold had it run all along, so the two are
-  // compared from the first close at or beyond a band, where both hold the same.
+  // The hosts, from the start settings (TQQQ on QQQ, cash while out, every close, 1 close each way, over two days). A
+  // host starts out at the Entry and #272 at what it would hold had it run all along, so the two are compared from the
+  // first close at or beyond a band, where both hold the same.
+  const runStart = (settings) => run(272, { ...TREND_BAND_START, ...settings });
   const heldOf = (log) => log.map(r => r.held);
   const sameFrom = (a, b, first, but = () => false) => a.length === b.length && a.every((h, k) => k < first || but(A + k) || h === b[k]);
   const reading = (signal, W, stat) => { const line = lineOf(data[signal], W, stat === 'median'); return (i) => (data[signal][i] / line(i) - 1) * 100; };
@@ -167,23 +213,23 @@ for (const { n: N, name, ids: wantIds, held, quoted, money } of ENTRIES) {
   // A close exactly on the line (a median is often one of the closes) is at both bands of 0%: #272 takes it as #8
   // does, #10 as under the line. The two hold the same again at the next close off the line.
   for (const [signal, W, stat] of [['qqq', 200, 'sma'], ['soxx', 276, 'sma'], ['spy', 120, 'median']]) {
-    const mine = heldOf(run(272, { signal, window: W, stat: stat === 'sma' ? 'mean' : 'median', buyPct: 0, sellPct: 0 }).log), host = heldOf(run(10, { signal, lev: 'tqqq', window: W, stat }).log);
+    const mine = heldOf(runStart({ signal, window: W, stat: stat === 'sma' ? 'mean' : 'median', buyPct: 0, sellPct: 0 }).log), host = heldOf(run(10, { signal, lev: 'tqqq', window: W, stat }).log);
     const r = reading(signal, W, stat), onLine = (i) => r(i) === 0, ties = mine.filter((h, k) => onLine(A + k)).length;
     ck(`#272 with no band is #10 (${signal.toUpperCase()}, ${W}-day ${stat}) at every close off the line`, sameFrom(mine, host, 0, onLine) && ties < 5, `${mine.filter((h, k) => !onLine(A + k) && h !== host[k]).length} closes differ, ${ties} on the line`);
   }
   for (const [band, W, stat] of [[1, 200, 'sma'], [3.2, 166, 'sma'], [5, 60, 'median']]) {
     const first = firstBeyond(reading('spy', W, stat), band, band);
-    const mine = heldOf(run(272, { signal: 'spy', window: W, stat: stat === 'sma' ? 'mean' : 'median', buyPct: band, sellPct: band }).log), host = heldOf(run(8, { band, window: W, stat }).log);
+    const mine = heldOf(runStart({ signal: 'spy', window: W, stat: stat === 'sma' ? 'mean' : 'median', buyPct: band, sellPct: band }).log), host = heldOf(run(8, { band, window: W, stat }).log);
     ck(`#272 is #8 (±${band}% around SPY's ${W}-day ${stat}) from the first close at a band`, first < 300 && sameFrom(mine, host, first), `from row ${first}: ${mine.filter((h, k) => k >= first && h !== host[k]).length} closes differ`);
   }
   for (const [entry, exit, W, stat] of [[4, 3, 200, 'sma'], [3.2, 2.5, 169, 'sma'], [0, 6, 30, 'median']]) {
     const first = firstBeyond(reading('spy', W, stat), entry, exit);
-    const mine = heldOf(run(272, { signal: 'spy', window: W, stat: stat === 'sma' ? 'mean' : 'median', buyPct: entry, sellPct: exit, park: 'qqq', splitDays: false }).log), host = heldOf(run(13, { entry, exit, window: W, stat }).log);
+    const mine = heldOf(runStart({ signal: 'spy', window: W, stat: stat === 'sma' ? 'mean' : 'median', buyPct: entry, sellPct: exit, park: 'qqq', splitDays: false }).log), host = heldOf(run(13, { entry, exit, window: W, stat }).log);
     ck(`#272 with QQQ while out is #13 (+${entry}% / −${exit}% around SPY's ${W}-day ${stat}) from the first close at a band`, first < 300 && sameFrom(mine, host, first), `from row ${first}: ${mine.filter((h, k) => k >= first && h !== host[k]).length} closes differ`);
   }
   for (const [host, when, W, stat] of [[1, 'month', 210, 'sma'], [1, 'month', 530, 'median'], [18, 'week', 200, 'sma'], [18, 'week', 173, 'median']]) {
     const first = firstBeyond(reading('qqq', W, stat), 0, 0, lastOfPeriod(when));
-    const mine = heldOf(run(272, { window: W, stat: stat === 'sma' ? 'mean' : 'median', buyPct: 0, sellPct: 0, when }).log), other = heldOf(run(host, { window: W, stat }).log);
+    const mine = heldOf(runStart({ window: W, stat: stat === 'sma' ? 'mean' : 'median', buyPct: 0, sellPct: 0, when }).log), other = heldOf(run(host, { window: W, stat }).log);
     ck(`#272 with no band, checked each ${when}, is #${host} (QQQ's ${W}-day ${stat}) from its first check`, first < 30 && sameFrom(mine, other, first), `from row ${first}: ${mine.filter((h, k) => k >= first && h !== other[k]).length} closes differ`);
   }
 }

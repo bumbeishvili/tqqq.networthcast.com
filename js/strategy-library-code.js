@@ -9909,6 +9909,20 @@ ${BT_LINE_SNIPPET}
   tip: '"Buy " + FUND_NAME + " when " + SIG_NAME + " closes " + BUY_SAID + ".\\nSell when it closes " + SELL_SAID + ".\\nChecked at " + WHEN_SAID + ".\\nWhile out hold " + OUT_NAME + "."',
   inNote: '"in until a close " + SELL_SAID', outNote: '"out until a close " + BUY_SAID',
 });
+// #272 started at Siegel's 1% band around QQQ's 200-day average, cash while out. Since 12 December 2026 its defaults are
+// the user's pick on the map of 2010-2025 ("set this as default", "remove test from name"), fitted at a 0.1% trading
+// cost and kept at 0.02% here, nine settings moved (the start ones in brackets): SQQQ bought (TQQQ) when QLD (QQQ)
+// closes 12.8% (1%) or more above its 300-day (200) average on 7 checked closes in a row (1), sold for TQQQ (cash) at
+// 5.4% (1%) under it, checked at each quarter's last close (every close), a switch at one close (two days). The map at
+// 0.1%: 76.0% a year, max drawdown 69.9%; a setting 10% off, at worst 64.9% and 69.9%.
+CODE[272] = withDefaults(CODE[272], { name: "Bare Trend band", defaults: { fund: "sqqq", signal: "qld", buyPct: 12.8, window: 300, stat: "mean", buyCloses: 7, sellPct: 5.4, sellCloses: 1, when: "quarter", park: "tqqq", splitDays: false } });
+// One trade per day shows while out is a fund. The builder's list leaves TQQQ out, for rules that hold TQQQ; #272's
+// fund is a setting, and at the pick it holds SQQQ with TQQQ while out, a switch between two funds.
+CODE[272] = editSetting(CODE[272], "splitDays", "#272", (entry) => {
+  const list = `when: { park: ${JSON.stringify(BARE_PARK_FUNDS)} }`;
+  if (!entry.includes(list)) throw new Error("#272: one trade per day no longer shows with " + list);
+  return entry.replace(list, `when: { park: ${JSON.stringify(BARE_PARK_FUNDS.concat("tqqq"))} }`);
+});
 
 // #273 Lagging fund: the fund, and out for a number of sessions after one fund's return trails another's by more than
 // the gap, read at any close or at one weekday's (Min reads Wednesday's). The reading is Min's lagAt.
