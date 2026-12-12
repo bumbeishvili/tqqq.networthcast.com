@@ -157,6 +157,12 @@ function maxDDSoFarThisYear(endDate, measure) {
   return dd ? { pct: dd.pct * 100, peakDate: dd.peakDate, troughDate: dd.troughDate } : null;
 }
 
+// What the contributions over a window add up to: the money paid in, which the money-weighted
+// return falls back on when it has no root.
+function contributionTotal(initial, monthly, annualRaise, startDate, endDate, monthlyRows, schedule) {
+  return -buildContributionFlows(initial, monthly, annualRaise, startDate, endDate, monthlyRows, schedule).reduce((sum, flow) => sum + flow.cf, 0);
+}
+
 // Convenience: money-weighted CAGR (%) for one strategy given its contribution
 // schedule and final value. Falls back to the simple end/contributed CAGR when
 // the IRR can't be solved (degenerate or loss-to-zero streams). `schedule` is

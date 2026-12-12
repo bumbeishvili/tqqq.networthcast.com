@@ -96,6 +96,7 @@ const MAP_CHART_CHROME = 220;      // and at most the screen's height less what 
 const MAP_HIT_PX = { fine: 14, coarse: 22 };   // how near a dot the pointer, or a finger, has to be
 const MAP_FROZEN_TEXT = 'Every setting is frozen.';
 const MAP_INVERTED_TEXT = 'The last year is before the first.';
+const MAP_MONEY_TEXT = 'Set the money: amounts of 0 or more, not both 0.';
 // What the reader sees, in everyday words, a thought a line (a tip keeps its line breaks).
 const MAP_NEAR_PCT = FIT_PLATEAU_REACH * 100;   // how far a setting is moved for a check, in percent
 const MAP_TIP = [
@@ -657,11 +658,11 @@ function stopMapWork(map) {
 // ---- The window ----
 // The window's job and dots, from the settings, the frozen ones and the kept runs as they are now,
 // and the searches it will run (setMapPlan). found: what fitJobFor gave for the key ({} for years
-// that end before they start, which have no job); period: the head's years where they are set
-// (fitPeriodOf), which the job was made for.
+// that end before they start and money that is not set, which have no job); period: the head's years and
+// money (fitPeriodOf), which the job was made for.
 function setMapJob(map, found, period) {
   const job = found.job || null;
-  Object.assign(map, { job, frozen: !!found.frozen, inverted: !!(period && period.inverted), space: job ? job.space.map(mapSetting) : [], years: period ? period.text : null,
+  Object.assign(map, { job, frozen: !!found.frozen, stop: mapStopOf(period), space: job ? job.space.map(mapSetting) : [], on: fitOnNote(period),
     dots: new Map(), byResult: new Map(), twins: new Set(), barred: new Set(), failed: new Set(), version: 0, places: null, fronts: null, best: null, most: 0, drawn: null,
     funds: fitFundsOf(map.key) });
   // Buy and hold TQQQ over the same years with the same money (the user, 2026-11-25: "also include
@@ -683,13 +684,17 @@ function setMapPlan(map, period) {
 }
 const mapTipIcon = (tip) => `<span class="info-icon" tabindex="0" data-tip-wide data-tip="${_escHtml(tip)}">ⓘ</span>`;
 // The head names the strategy and the years it is mapped on, in two year dropdowns (the user,
-// 2026-11-26: "also can you make sure we also have year filters for the map?").
-// choices: the kept choices (fitChoices), which the years are one of.
+// 2026-11-26: "also can you make sure we also have year filters for the map?"), then the money it
+// is mapped with, in two boxes (the user, 2026-12-12: "can you add entry and monthly contribution
+// here too"; "Fit money" in js/saved-configs.js). No boxes while a strategy's own deposits are the
+// money (fitMoneyOf gives none).
+// choices: the kept choices (fitChoices), which the years and the money are part of.
 function buildMapWindowHtml(key, choices) {
   return `<div class="modal-backdrop" data-map-close></div>`
     + `<div class="modal-content fit-window map-window" role="dialog" aria-modal="true" aria-label="Map">`
     + `<div class="fit-window-head"><h3>Map</h3>${mapTipIcon(MAP_TIP)}<span class="fit-window-name">${_escHtml(fitKeyName(key))}</span>`
     + `<span class="map-years">${fitYearPickHtml(FIT_YEAR_ENDS[0], choices)} to ${fitYearPickHtml(FIT_YEAR_ENDS[1], choices)}</span>`
+    + (fitMoneyOf(choices, key) ? `<span class="map-money">${FIT_MONEY.map(part => fitMoneyBoxHtml(part, choices)).join('')}</span>` : '')
     + `<button type="button" class="modal-close" data-map-close aria-label="Close">×</button></div>`
     + `<div class="fit-window-body map-body"><div class="map-main"><div class="map-chart"></div>`
     + `<div class="map-legend">${MAP_LEGEND.map(key => `<span class="map-key"><i class="map-key-${key.mark}"></i>${_escHtml(key.name)}${key.tip ? mapTipIcon(key.tip) : ''}</span>`).join('')}</div></div>`
@@ -730,12 +735,15 @@ function openSharedMap(key, choicesText) {
   };
   attempt();
 }
-// What fitJobFor gives for the key on these years, or {} (no job, the window still opens) for
-// years that end before they start: the head's dropdowns are the way to set them right.
-const mapJobFor = (key, period) => (period && period.inverted ? {} : fitJobFor(key, period));
+// What stops a map before any run, in the words the chart shows: years that end before they start, or money that
+// is no amount. null when nothing does.
+const mapStopOf = (period) => (!period ? null : period.inverted ? MAP_INVERTED_TEXT : period.money && period.money.bad ? MAP_MONEY_TEXT : null);
+// What fitJobFor gives for the key on these years and this money, or {} (no job, the window still opens) while
+// something stops the map: the head's dropdowns and boxes are the way to set it right.
+const mapJobFor = (key, period) => (mapStopOf(period) ? {} : fitJobFor(key, period));
 // Opened by the Fit button. It starts filling itself at once, unless it was done before on the same choices.
 function openMapWindow(key) {
-  const choices = fitChoices(), period = fitPeriodOf(choices), found = mapJobFor(key, period);
+  const choices = fitChoices(), period = fitPeriodOf(choices, key), found = mapJobFor(key, period);
   if (!found) return;   // nothing to map: no such strategy, no setting with a choice, or the chart not drawn yet
   closeMapWindow();
   const el = document.createElement('div');
@@ -805,7 +813,7 @@ function useMapDot(map) {
   const one = (text, was) => (was ? was + ' → ' : '') + text;
   const moved = `CAGR ${one(fitCagrText(job.cagrOf, dot.r), now && fitCagrText(job.cagrOf, now.r))}, max drawdown ${one(fitDdText(dot.r), now && fitDdText(now.r))}`;
   job.apply(dot.values, changed);
-  setFitNoteText(job.key, `${fitYearsNote(map.years)}From the map: ${changed.length} setting${changed.length > 1 ? 's' : ''} changed. ${moved}.${dot.flat ? ' ' + mapWorstText(job, dot) : ''}`);
+  setFitNoteText(job.key, `${map.on}From the map: ${changed.length} setting${changed.length > 1 ? 's' : ''} changed. ${moved}.${dot.flat ? ' ' + mapWorstText(job, dot) : ''}`);
   closeMapWindow();
   render();
 }
@@ -841,7 +849,7 @@ function drawMap() {
     .picked(picked ? picked.id : null)
     // The picked set tied to its worst result among its neighbours.
     .link(picked && picked.flat ? mapFlatAt(picked) : null)
-    .emptyText(map.inverted ? MAP_INVERTED_TEXT : map.frozen ? MAP_FROZEN_TEXT : 'Mapping…')
+    .emptyText(map.stop || (map.frozen ? MAP_FROZEN_TEXT : 'Mapping…'))
     .render();
 }
 // A map on a chart: its dots (a tested one sized by how it holds), the line through the ones with
@@ -950,18 +958,27 @@ async function redoMap(map) {
   const turn = map.turn = (map.turn || 0) + 1;
   await stopMapWork(map);
   if (_map !== map || map.turn !== turn) return;
-  const period = fitPeriodOf(fitChoices());
+  const period = fitPeriodOf(fitChoices(), map.key);
   setMapJob(map, mapJobFor(map.key, period), period);
   showMap();
   if (map.job && !mapIsDone(map)) startMapFill(map);
 }
 // A tick on a value in the column freezes its setting, an empty box lets the map change it, and a
 // frozen setting's dropdown sets it on the strategy. A year picked in the head is kept with the
-// choices (keepFitChoices), so the next map opens on it; so is a fund ticked under Leave out
-// (setFitOutFund). Each runs the map again.
+// choices (keepFitChoices), so the next map opens on it; so are an amount typed in the head, as
+// typed (one that is no amount is marked, and the chart says what is missing), and a fund ticked
+// under Leave out (setFitOutFund). Each runs the map again.
 function onMapWindowChange(e) {
   const map = _map, box = e.target.closest('[data-map-freeze-id]'), year = e.target.closest('[data-fit-year]'), set = e.target.closest('[data-fit-set-id]'), fund = e.target.closest('[data-map-out]');
+  const money = e.target.closest('[data-fit-money]');
   if (!map) return;
+  if (money) {
+    const typed = money.value.trim();
+    keepFitChoices(Object.assign(fitChoices(), { [money.getAttribute('data-fit-money')]: typed }));
+    money.toggleAttribute('aria-invalid', fitAmountOf(typed) === null);
+    redoMap(map);
+    return;
+  }
   if (fund) {
     setFitOutFund(fund.getAttribute('data-map-out'), fund.checked);
     redoMap(map);

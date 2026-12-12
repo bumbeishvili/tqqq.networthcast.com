@@ -67,19 +67,23 @@
   // preview bar reflects what you'd ACTUALLY get, not the quarter-snapped
   // number, whenever an override is active.
   // period: { entryIdx, exitIdx } in place of the chart's Entry and Exit, on
-  // quarter ends with no exact day (the Fit window's years, js/saved-configs.js
+  // quarter ends with no exact day (the map's years, js/saved-configs.js
   // fitPeriodOf): the params as they would be with the sliders moved there.
+  // { chart: true } keeps the chart's own Entry and Exit. period.money
+  // { initial, monthly }: the map's own money in place of the chart's, the
+  // same amount every month and no transaction history ("Fit money" there).
   function readBaseParams(period) {
-    let entryIdx = period ? period.entryIdx : +document.getElementById('slider-entry').value;
-    let exitIdx  = period ? period.exitIdx : +document.getElementById('slider-exit').value;
+    const moved = period && !period.chart, own = period ? period.money : null;
+    let entryIdx = moved ? period.entryIdx : +document.getElementById('slider-entry').value;
+    let exitIdx  = moved ? period.exitIdx : +document.getElementById('slider-exit').value;
     const maxIdx = quarterlyData.length - 1;
     if (!Number.isFinite(entryIdx) || entryIdx < 0) entryIdx = 0;
     if (!Number.isFinite(exitIdx)  || exitIdx  < 0) exitIdx  = maxIdx;
     if (entryIdx > maxIdx) entryIdx = maxIdx;
     if (exitIdx  > maxIdx) exitIdx  = maxIdx;
     const simEntryIdx = entryIdx > 0 ? entryIdx - 1 : entryIdx;
-    let entryOverride = period ? '' : (document.getElementById('entry-exact-date') || {}).value || '';
-    let exitOverride  = period ? '' : (document.getElementById('exit-exact-date')  || {}).value || '';
+    let entryOverride = moved ? '' : (document.getElementById('entry-exact-date') || {}).value || '';
+    let exitOverride  = moved ? '' : (document.getElementById('exit-exact-date')  || {}).value || '';
     if (entryOverride && (!dailyDateToIdx || !dailyDateToIdx.has(entryOverride))) entryOverride = '';
     if (exitOverride  && (!dailyDateToIdx || !dailyDateToIdx.has(exitOverride)))  exitOverride  = '';
     if (entryOverride && exitOverride && entryOverride >= exitOverride) { entryOverride = ''; exitOverride = ''; }
@@ -91,14 +95,14 @@
     // than what the main line is actually showing.
     const _entryDateForSim = entryOverride || (quarterlyData[simEntryIdx] && quarterlyData[simEntryIdx][0]) || null;
     let txEff = null;
-    if (window._txSchedule && typeof txEffectiveForEntry === 'function') {
+    if (!own && window._txSchedule && typeof txEffectiveForEntry === 'function') {
       const _rate = (typeof sliderToRate === 'function' ? sliderToRate(+document.getElementById('slider-rate').value) : 0) / 100;
       txEff = txEffectiveForEntry(window._txSchedule, _entryDateForSim, _rate);
     }
     return {
-      initial:     txEff ? txEff.initial : sliderToInitial(+document.getElementById('slider-initial').value),
-      monthly:     sliderToMonthly(+document.getElementById('slider-monthly').value),
-      annualRaise: +document.getElementById('slider-raise').value / 100,
+      initial:     own ? own.initial : txEff ? txEff.initial : sliderToInitial(+document.getElementById('slider-initial').value),
+      monthly:     own ? own.monthly : sliderToMonthly(+document.getElementById('slider-monthly').value),
+      annualRaise: own ? 0 : +document.getElementById('slider-raise').value / 100,
       schedule:    txEff ? txEff.schedule : undefined,
       simEntryIdx,
       exitIdx,
@@ -233,7 +237,7 @@
     });
   }
   const lastVal = (arr) => (arr && arr.length) ? arr[arr.length - 1].value : 0;
-  // Buy & hold TQQQ with the chart's money over a period: its final value, and its max drawdown
+  // Buy & hold TQQQ over a period, with the chart's money or the map's own: its final value, and its max drawdown
   // revalued at every daily close, as the chart's own Buy & Hold TQQQ line measures it. The
   // settings map marks it (js/settings-map.js).
   function bhTqqq(period) {

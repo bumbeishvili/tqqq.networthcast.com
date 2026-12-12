@@ -2816,13 +2816,22 @@ function render() {
   // contributed dollar by how long it was invested, instead of pretending the
   // whole `totalContributed` was deposited on day one. Same contribution
   // schedule for every strategy — only the final value differs.
+  const _monthRows = (typeof monthlyData !== 'undefined' ? monthlyData : null);
   const _mw = (finalValue) => moneyWeightedCAGR(
     initial, monthly, annualRaise, log[0].date, finalLog.date,
-    years, finalValue, (typeof monthlyData !== 'undefined' ? monthlyData : null), totalContributed,
+    years, finalValue, _monthRows, totalContributed,
     contribSchedule);
   // The same CAGR for any final value on this window and money: the Fit
   // search's result line for the 9sig and SMA panels (js/saved-configs.js).
   window._mwCagrOfFinal = _mw;
+  // The same measure on this window with other money { initial, monthly,
+  // annualRaise, contribSchedule }: a map of a panel on the chart's own period
+  // with its own money (js/saved-configs.js's "Fit money").
+  window._mwCagrOn = (money) => {
+    const paidIn = contributionTotal(money.initial, money.monthly, money.annualRaise, log[0].date, finalLog.date, _monthRows, money.contribSchedule);
+    return (finalValue) => moneyWeightedCAGR(money.initial, money.monthly, money.annualRaise, log[0].date, finalLog.date,
+      years, finalValue, _monthRows, paidIn, money.contribSchedule);
+  };
   const ret9 = _mw(finalLog.total);
   const retBH = _mw(finalBH);
   const retQQQ = _mw(finalQQQ);

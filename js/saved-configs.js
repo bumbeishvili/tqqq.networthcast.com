@@ -4289,7 +4289,8 @@ const fitOutKey = (space) => JSON.stringify(space.filter(s => s.left).map(s => [
 // "the chart's" now, so they are left behind.
 const FIT_CHOICES_KEY = 'tqqq_fit_choices_v2';
 // out: the funds left out of every search ("Fit: funds left out" below), as "sqqq,soxs"; '' for none.
-const FIT_CHOICES_DEFAULT = { goal: 'cagr', maxDd: '', minCagr: '', shape: 'cliff', numbers: 'optimal', settings: 'optimal', fromYear: '2010', toYear: '2025', out: '' };
+// initial, monthly: the money a map runs on, as typed in its head ("Fit money" below).
+const FIT_CHOICES_DEFAULT = { goal: 'cagr', maxDd: '', minCagr: '', shape: 'cliff', numbers: 'optimal', settings: 'optimal', fromYear: '2010', toYear: '2025', out: '', initial: '10000', monthly: '0' };
 // The window's choices as sentences, a dropdown where each choice sits ({}), the way a strategy's
 // settings read. The user (2026-11-25): "let's use similar wording as we do in strategies and
 // similar dropdowns. This will say, fit the current strategy between 2010-2025 period (both
@@ -4307,7 +4308,7 @@ const FIT_LIMITS = {
 // The sentences with one choice of two, in the order they are made; the goal's ends with its limit.
 const FIT_ROWS = [
   { id: 'goal', name: 'Optimize', text: 'Optimize for {}', options: [['cagr', 'the highest CAGR'], ['dd', 'the lowest drawdown']],
-    tip: ['The highest CAGR: the settings that make the most a year.', 'The lowest drawdown: the smallest max drawdown, then the highest CAGR at that drawdown.', "Both use the years above and the chart's money."].join('\n') },
+    tip: ['The highest CAGR: the settings that make the most a year.', 'The lowest drawdown: the smallest max drawdown, then the highest CAGR at that drawdown.', "Both use the map's years and money."].join('\n') },
   { id: 'shape', name: 'Shape', text: 'The shape {}.', options: [['cliff', 'does not matter'], ['plateau', 'must be a plateau']],
     tip: ['Does not matter: the best result, even if a small change ruins it (a cliff).', `A plateau: the best result that still holds with any one setting ${FIT_PLATEAU_REACH * 100}% off.`, 'The limit must hold then too.'].join('\n') },
   { id: 'numbers', name: 'Numbers', text: 'Numbers should be {}.', options: [['optimal', 'optimal'], ['round', 'rounded']],
@@ -4317,6 +4318,8 @@ const FIT_ROWS = [
 ];
 // What was typed as a limit: a number over zero, else none.
 const fitLimitOf = (text) => { const n = parseFloat(String(text).replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };
+// What was typed as an amount of money: a number of 0 or more ("$10,000" reads as 10000), else none.
+const fitAmountOf = (text) => { const typed = String(text).replace(/[$,\s]/g, ''); return /^\d+(\.\d+)?$/.test(typed) ? +typed : null; };
 const fitPlanOf = (choices) => ({ goal: choices.goal, limit: fitLimitOf(choices[FIT_LIMITS[choices.goal].id]),
   plateau: choices.shape === 'plateau', round: choices.numbers === 'round', fewest: choices.settings === 'fewest' });
 // The choices a share link brought with its map (useSharedFitChoices), for this visit: they stand
@@ -4335,9 +4338,9 @@ function keepFitChoices(choices) {
 }
 // The choices as a share link carries them, in this order, and back. A link is typed by anyone:
 // a choice of two that is neither of them, a limit that is no number, a year that is no year and
-// funds left out that are not a list of funds each fall back to the default. A link made before a
-// choice was added ends short of it: that choice takes its default.
-const FIT_SHARED_CHOICES = ['goal', 'maxDd', 'minCagr', 'shape', 'numbers', 'settings', 'fromYear', 'toYear', 'out'];
+// funds left out that are not a list of funds and money that is no amount each fall back to the
+// default. A link made before a choice was added ends short of it: that choice takes its default.
+const FIT_SHARED_CHOICES = ['goal', 'maxDd', 'minCagr', 'shape', 'numbers', 'settings', 'fromYear', 'toYear', 'out', 'initial', 'monthly'];
 const fitChoicesShareParam = () => { const choices = fitChoices(); return JSON.stringify(FIT_SHARED_CHOICES.map(id => choices[id])); };
 function useSharedFitChoices(text) {
   let values;
@@ -4347,6 +4350,7 @@ function useSharedFitChoices(text) {
   const valid = (id, value) => (id in allowed ? allowed[id].includes(value)
     : /Year$/.test(id) ? value === '' || /^\d{4}$/.test(value)
     : id === 'out' ? fitOutText(fitOutFunds({ out: value })) === value
+    : id === 'initial' || id === 'monthly' ? fitAmountOf(value) !== null
     : value === '' || fitLimitOf(value) !== null);
   _fitChoicesShared = Object.assign({}, FIT_CHOICES_DEFAULT, Object.fromEntries(FIT_SHARED_CHOICES.map((id, k) => [id, String(values[k] == null ? '' : values[k])]).filter(([id, value]) => valid(id, value))));
 }
@@ -4377,7 +4381,7 @@ function fitFloor(plan, cagrOf, hold) {
 // does afterwards. A first year starts at the year's
 // start (the chart's Entry on its first quarter), a last year ends at the year's end (Exit on its
 // last quarter), which for the year not over yet is the latest day. A fit on picked years runs
-// as it would with the chart's Entry and Exit moved there: quarter ends, the same money.
+// as it would with the chart's Entry and Exit moved there: quarter ends, and the map's money ("Fit money" below).
 const FIT_YEAR_ENDS = [{ id: 'fromYear', name: 'First year' }, { id: 'toYear', name: 'Last year' }];
 const fitYearOfQuarter = (idx) => +quarterlyData[idx][0].slice(0, 4);
 // The chart's own period as its sliders hold it (render keeps them inside the data and in order).
@@ -4398,18 +4402,21 @@ function fitYearPickHtml(end, choices) {
     + `<option value=""${picked ? '' : ' selected'}>${fitYearOfQuarter(chartEnd)}</option><hr>`
     + years.map(y => `<option value="${y}"${picked === String(y) ? ' selected' : ''}>${y}</option>`).join('') + `</select>`;
 }
-// The period the choices stand for. null: both ends follow the chart, so the fit runs on the
-// chart's period as it is, exact days included. Else { entryIdx, exitIdx } as the chart's sliders
-// would hold it (entryIdx: the first quarter that runs), `text` naming it for the notes, and
-// `inverted` when it ends before it starts (a picked year against an end that follows the chart).
-function fitPeriodOf(choices) {
-  if (!choices.fromYear && !choices.toYear) return null;
+// The period and the money the choices stand for, for the strategy `key`. Years: { entryIdx,
+// exitIdx } as the chart's sliders would hold them (entryIdx: the first quarter that runs), `text`
+// naming them for the notes, and `inverted` when they end before they start (a picked year against
+// an end that follows the chart). Both ends on the chart: { chart: true }, the chart's period as it
+// is, exact days included. `money`: the map's own (fitMoneyOf), or null for the chart's. null in
+// all: the chart's period and the chart's money.
+function fitPeriodOf(choices, key) {
+  const money = fitMoneyOf(choices, key);
+  if (!choices.fromYear && !choices.toYear) return money ? { chart: true, text: null, inverted: false, money } : null;
   const chart = fitChartPeriod(), first = fitFirstQuarter(), quarters = d3.range(first, quarterlyData.length);
   // A first year before the data allowed starts where the data does.
   const entryIdx = choices.fromYear ? (quarters.find(q => fitYearOfQuarter(q) >= +choices.fromYear) ?? quarters[quarters.length - 1]) : chart.entryIdx;
   const exitIdx = choices.toYear ? (d3.max(quarters.filter(q => fitYearOfQuarter(q) <= +choices.toYear)) ?? first) : chart.exitIdx;
   const text = `${choices.fromYear || qLabel(quarterlyData[chart.entryIdx][0])} to ${choices.toYear || qLabel(quarterlyData[chart.exitIdx][0])}`;
-  return { entryIdx, exitIdx, text, inverted: entryIdx > exitIdx || (entryIdx === exitIdx && entryIdx === 0) };
+  return { entryIdx, exitIdx, text, inverted: entryIdx > exitIdx || (entryIdx === exitIdx && entryIdx === 0), money };
 }
 // What the chart measures a CAGR on, for a period (js/chart.js render): the days its main 9sig
 // line's log starts and ends on, the years between them, and that run's paid-in total. At the
@@ -4428,17 +4435,24 @@ function fitChartSpan(money, monthly, annualRaise, simEntryIdx, exitIdx) {
 // would hold with Entry and Exit on those quarters. Only what a search reads is worked out again:
 // the dates, the money for that entry (moneyForEntry), the axis' days, the years and the paid-in
 // total behind the CAGR (fitChartSpan), the log's grain, and whether the period reaches the latest day.
+// With the map's own money (period.money, "Fit money" below) that money stands in for the chart's.
+// On the chart's own period (period.chart) the dates stay as they are and only the money changes.
 function fitPeriodCtx(ctx, period) {
+  const own = period.money, monthly = own ? own.monthly : ctx.monthly, annualRaise = own ? 0 : ctx.annualRaise;
+  if (period.chart) {
+    const paidIn = contributionTotal(own.initial, monthly, annualRaise, ctx.labels[0], ctx.labels[ctx.labels.length - 1], monthlyData);
+    return { ...ctx, initial: own.initial, monthly, annualRaise, contribSchedule: undefined, totalContributed: paidIn };
+  }
   const simEntryIdx = period.entryIdx > 0 ? period.entryIdx - 1 : period.entryIdx, exitIdx = period.exitIdx;
   const entryDate = quarterlyData[simEntryIdx][0], exitDate = quarterlyData[exitIdx][0];
-  const money = moneyForEntry(entryDate, sliderToInitial(+document.getElementById('slider-initial').value), ctx.rate);
-  const span = fitChartSpan(money, ctx.monthly, ctx.annualRaise, simEntryIdx, exitIdx);
+  const money = own ? { initial: own.initial, contribSchedule: undefined } : moneyForEntry(entryDate, sliderToInitial(+document.getElementById('slider-initial').value), ctx.rate);
+  const span = fitChartSpan(money, monthly, annualRaise, simEntryIdx, exitIdx);
   const displayGrain = chartDisplayPeriod(document.getElementById('select-9sig-period').value, _yearsSpan(entryDate, exitDate));
   // The axis the chart would draw: the main line's own days, or a finer grain's when one is shown.
-  const labels = displayGrain === span.grain ? span.dates : fitChartDates(money, ctx.monthly, ctx.annualRaise, simEntryIdx, exitIdx, displayGrain).log.map(row => row.date);
+  const labels = displayGrain === span.grain ? span.dates : fitChartDates(money, monthly, annualRaise, simEntryIdx, exitIdx, displayGrain).log.map(row => row.date);
   const { entryDateOverride, exitDateOverride, ...rest } = ctx;   // a picked year is a quarter's end, never an exact day
   const lastDay = daily[daily.length - 1].date, dayBefore = daily[daily.length - 2].date;
-  return { ...rest, initial: money.initial, contribSchedule: money.contribSchedule,
+  return { ...rest, initial: money.initial, monthly, annualRaise, contribSchedule: money.contribSchedule,
     simEntryIdx, exitIdx, labels, entryDateForSim: entryDate, years: span.years, totalContributed: span.totalContributed,
     displayGrain, isLatestDaySelected: exitDate === lastDay && entryDate < dayBefore };
 }
@@ -4447,6 +4461,31 @@ function fitPeriodCtx(ctx, period) {
 function fitCagrOfBase(base) {
   const span = fitChartSpan({ initial: base.initial, contribSchedule: base.schedule }, base.monthly, base.annualRaise, base.simEntryIdx, base.exitIdx);
   return f => moneyWeightedCAGR(base.initial, base.monthly, base.annualRaise, span.first, span.last, span.years, f, monthlyData, span.totalContributed, base.schedule);
+}
+
+// ---- Fit money ----
+// The user (2026-12-12), of the map's head: "can you add entry and monthly contribution here too ,
+// set it 10000 default, and 0 monthly", "so i can choose fit params here right away". A map runs
+// on its own money, typed in its head beside the years and kept with the other choices: an amount
+// at the start and an amount each month, the same every month (the chart's yearly raise takes no
+// part). It opens on $10,000 and $0 (FIT_CHOICES_DEFAULT). The chart's money sliders and a loaded
+// transaction history take no part in a map.
+const FIT_MONEY = [{ id: 'initial', label: 'Initial', name: 'Initial investment' }, { id: 'monthly', label: 'Monthly', name: 'Monthly contribution' }];
+// One of the two amounts as a box in the map's head. part: one of FIT_MONEY.
+const fitMoneyBoxHtml = (part, choices) => `<label class="fit-money">${part.label} $<input type="text" inputmode="decimal" autocomplete="off" class="fit-money-box"`
+  + ` data-fit-money="${part.id}" value="${_escHtml(choices[part.id])}" aria-label="${part.name}" title="${part.name}"${fitAmountOf(choices[part.id]) === null ? ' aria-invalid="true"' : ''}></label>`;
+const fitDollars = (amount) => '$' + amount.toLocaleString('en-US');
+// The money the choices stand for: { initial, monthly }, `text` naming it for the notes, and `bad`
+// when a box holds no amount or both hold 0 (nothing to invest). null while a strategy that brings
+// its own money funds the chart (ownMoneyStrategy), or the strategy `key` is one: its deposits are
+// the money then, and the head shows no boxes.
+function fitMoneyOf(choices, key) {
+  const result = (window._customResults || {})[key];
+  if (ownMoneyStrategy() || (result && !result.error && result.money === 'own')) return null;
+  const initial = fitAmountOf(choices.initial), monthly = fitAmountOf(choices.monthly);
+  const bad = initial === null || monthly === null || initial + monthly === 0;
+  const text = bad ? null : !monthly ? `${fitDollars(initial)} once` : !initial ? `${fitDollars(monthly)} a month` : `${fitDollars(initial)} and ${fitDollars(monthly)} a month`;
+  return { initial, monthly, bad, text };
 }
 
 // ---- Round fit ----
@@ -4479,7 +4518,7 @@ function fitRoundSetting(s) {
 }
 
 // The drawdown goal's hurdle: buy & hold of the fund the strategy holds most
-// in its current run, with the chart's money (the bar previews' B&H finals),
+// in its current run, with the map's money (the bar previews' B&H finals),
 // over the fit's years when they are set (period, fitPeriodOf).
 function fitHurdle(cfg, period) {
   const rows = {};
@@ -4787,7 +4826,8 @@ function nativeFitJob(type, free, period) {
   return {
     key, cur, store, space, base: fitBase(cur, space), out: fitOutKey(space),
     settings: pf.settings(type).map(s => document.getElementById(s.id)).filter(Boolean).map(el => ({ id: el.id, name: pf.name(el.id), now: el.value, text: v => selectOptionText(el, v) })),
-    cagrOf: period ? fitCagrOfBase(base) : f => window._mwCagrOfFinal(f),
+    // On picked years the chart's measure moved there; on the chart's own, its measure as it is, with the map's money where it has its own.
+    cagrOf: !period ? f => window._mwCagrOfFinal(f) : period.chart ? window._mwCagrOn({ initial: base.initial, monthly: base.monthly, annualRaise: base.annualRaise, contribSchedule: base.schedule }) : fitCagrOfBase(base),
     apply: (values) => {
       applyControlParams(type, Object.assign(captureParams(type), values));
       if (typeof saveSliders === 'function') saveSliders();
@@ -4805,8 +4845,8 @@ function nativeFitJob(type, free, period) {
 }
 // What can be searched for a key right now: { job } (customFitJob / nativeFitJob), { frozen: true }
 // when every setting is frozen, or null when there is nothing to search (no such strategy, no
-// setting with a choice, the chart not drawn yet). period: the map's years where they are set
-// (fitPeriodOf), else the chart's period as it is.
+// setting with a choice, the chart not drawn yet). period: the map's years and money (fitPeriodOf),
+// or null for the chart's period and money as they are.
 function fitJobFor(key, period) {
   const free = fitFreeIds(key);
   if (fitIsPanel(key)) {
@@ -4827,7 +4867,7 @@ function fitFloorFor(key, plan, cagrOf, period) {
   if (hold && !(hold.final > 0)) return { lacking: true, fund: hold.fund };
   return { floor: fitFloor(plan, cagrOf, hold) };
 }
-// Buy & hold of the fund a panel buys, with the chart's money, over the fit's years when they are set.
+// Buy & hold of the fund a panel buys, with the map's money, over the fit's years when they are set.
 function fitPanelHold(type, period) {
   const fund = document.getElementById(FIT_PANELS[type].fund).value;
   return { fund, final: window.previewBhFinals(period)[fund] };
@@ -4857,9 +4897,13 @@ const buildFitChangesHtml = (changes) => changes.length
 function buildFitNoteHtml(note) {
   return `<div class="fit-note">${_escHtml(note.text)}${buildFitChangesHtml(note.changes)}</div>`;
 }
-// What a note says first when the numbers after it are for the Fit window's years and not for the
-// chart's period (years: fitPeriodOf's text, or null).
-const fitYearsNote = (years) => (years ? `On ${years}. ` : '');
+// What a note says first when the numbers after it are not for the chart's period and money: the
+// map's years where they are picked, and its own money (period: fitPeriodOf's).
+function fitOnNote(period) {
+  const years = period && period.text ? `On ${period.text}` : '', money = period && period.money ? `with ${period.money.text}` : '';
+  const said = [years, money].filter(Boolean).join(' ');
+  return said ? said[0].toUpperCase() + said.slice(1) + '. ' : '';
+}
 // A result's two numbers as the notes write them.
 const fitCagrText = (cagrOf, r) => cagrOf(r.final).toFixed(1) + '%';
 const fitDdText = (r) => (r.dd * 100).toFixed(1) + '%';

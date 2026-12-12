@@ -54,15 +54,26 @@ ck('a fund left out twice is there once', outNow().filter(f => f === 'sqqq').len
 
 // ---- 2. The share link ----
 const link = fitChoicesShareParam();
-ck('the link\'s choices end with the funds left out', same(JSON.parse(link).at(-1), fitChoices().out) && FIT_SHARED_CHOICES.at(-1) === 'out', link);
+const outAt = FIT_SHARED_CHOICES.indexOf('out'), moneyAt = FIT_SHARED_CHOICES.indexOf('initial');
+const linkWith = (change) => { const list = JSON.parse(link); change(list); return JSON.stringify(list); };
+ck('the link carries the funds left out, then the map\'s money', same(JSON.parse(link)[outAt], fitChoices().out) && same(FIT_SHARED_CHOICES.slice(outAt), ['out', 'initial', 'monthly']), link);
 setFitOutFund('soxs', false); setFitOutFund('sqqq', false);
 ck('let back in, none is left out', fitChoices().out === '', fitChoices().out);
 useSharedFitChoices(link);
 ck('a link brings its funds left out', same(outNow().sort(), ['soxs', 'sqqq']), fitChoices().out);
-useSharedFitChoices(JSON.stringify(JSON.parse(link).slice(0, -1)));
+useSharedFitChoices(linkWith(list => { list.length = outAt; }));
 ck('a link made before this choice: none left out, its years kept', fitChoices().out === '' && fitChoices().fromYear === '2010', fitChoices().out);
-useSharedFitChoices(JSON.stringify(JSON.parse(link).slice(0, -1).concat('sqqq,notafund')));
+useSharedFitChoices(linkWith(list => { list[outAt] = 'sqqq,notafund'; }));
 ck('a link naming something that is no fund: none left out', fitChoices().out === '', fitChoices().out);
+const moneyNow = () => [fitChoices().initial, fitChoices().monthly].join();
+ck('the map\'s money begins at $10,000 and $0 a month', moneyNow() === '10000,0', moneyNow());
+useSharedFitChoices(linkWith(list => { list[moneyAt] = '40000'; list[moneyAt + 1] = '250'; }));
+ck('a link brings its money', moneyNow() === '40000,250', moneyNow());
+useSharedFitChoices(linkWith(list => { list.length = moneyAt; }));
+ck('a link made before the money: $10,000 and $0, its funds left out kept', moneyNow() === '10000,0' && same(outNow().sort(), ['soxs', 'sqqq']), moneyNow() + ' ' + fitChoices().out);
+useSharedFitChoices(linkWith(list => { list[moneyAt] = 'much'; list[moneyAt + 1] = '-5'; }));
+ck('a link with money that is no amount: $10,000 and $0', moneyNow() === '10000,0', moneyNow());
+useSharedFitChoices(linkWith(list => { list[outAt] = ''; }));
 setFitOutFund('gld', true);   // a change by hand ends the link's say
 ck('a tick after a link is kept for the page', fitChoices().out === 'gld', fitChoices().out);
 setFitOutFund('gld', false);
