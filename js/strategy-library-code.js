@@ -9954,6 +9954,12 @@ CODE[273] = bareReading({
   tip: '"Hold " + FUND_NAME + ", and " + OUT_NAME + " for " + HOLD_SAID + " after " + SIG_NAME + "\'s return over " + D + " days is under " + VS_NAME + "\'s by more than " + GAP + "% at " + DAY_SAID + "."',
   inNote: '"no lag to act on"', outNote: '"a lag within the last " + HOLD_SAID',
 });
+// #273 started at the settings its study found on 24 November 2026. Since 12 December 2026 its defaults are the user's
+// pick on the map of 2010-2025 ("set this as default"), fitted at a 0.1% trading cost and kept at 0.02% here, five
+// settings moved (the start ones in brackets): out for 8 sessions (1) after SOXX's return over 26 days (20) is under
+// QLD's (QQQ's) by more than 9 points (2) at a Tuesday close (Wednesday). The map at 0.1%: 79.7% a year, max drawdown
+// 60.1%; a setting 10% off, at worst 45.9% and 69.0%.
+CODE[273] = withDefaults(CODE[273], { name: "Bare Lagging fund", defaults: { fund: "tqqq", hold: 8, signal: "soxx", days: 26, versus: "qld", gap: 9, day: 2, park: "sqqq", splitDays: false } });
 
 // #274 Fixed mix: a share of the account in one fund and the rest in another or in cash, set back to those shares at
 // every close or at a period's last close. On the mixed-fund books, as #100.

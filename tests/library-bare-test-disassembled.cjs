@@ -4,8 +4,9 @@
  * our library, don't forget to name bare test to them"): the four rules of the larger strategies that trade alone and
  * had no bare form. #272 Trend band (the bands and closes in a row of #8, #13 and the SMA engine, the check days of #1
  * and #18), #273 Lagging fund (Min's rule), #274 Fixed mix (a split set back on a schedule), #275 Growth target (9sig
- * without its rails). #272 is fitted since 12 December 2026 (the user's map pick, "set this as default", "remove test
- * from name"): "Bare Trend band", its defaults moved from the start settings. Pure Node, on the repo's own price history.
+ * without its rails). #272 and #273 are fitted since 12 December 2026 (the user's map picks, "set this as default",
+ * "remove test from name"): "Bare Trend band" and "Bare Lagging fund", their defaults moved from the start settings.
+ * Pure Node, on the repo's own price history.
  * Checks:
  *   1. each card: "Bare test - <name>" ("Bare <name>" once fitted, the test name kept as a former name), tag bare,
  *      runnable, shown, the code under the same name; a fitted card's rules say its defaults;
@@ -13,7 +14,8 @@
  *   3. each card's numbers: $100K once Q1 2010 to Q4 2025 (a year, max drawdown, trades, what it held), 2026 to the
  *      close the card names, and the figures of the other run its last sentence quotes; a fitted card's, with the start
  *      settings' in brackets;
- *   4. what each close holds, worked out here from the prices alone (#272, #273), and the account's value (#274);
+ *   4. what each close holds, worked out here from the prices alone (#272, #273; at the pick and the start settings),
+ *      and the account's value (#274);
  *   5. the hosts, from #272's start settings: #272 is #10, #1 and #18 with no band, #8 and #13 with theirs; #275 is #42 with its rails off, row
  *      for row, and takes no rail setting;
  *   6. every setting but the costs changes the run when moved to some other option;
@@ -70,23 +72,30 @@ const TREND_BAND_RULES = (d) => [`Buys ${nameOf(d.fund)} when ${nameOf(d.signal)
   `Sells it for ${nameOf(d.park)} when ${nameOf(d.signal)} closes ${d.sellPct}% or more under it on ${d.sellCloses} checked close${d.sellCloses === 1 ? '' : 's in a row'}.`,
   `Checked: ${{ day: 'every close', week: 'each week’s last close', month: 'each month’s last close', quarter: 'each quarter’s last close', year: 'each year’s last close' }[d.when]}.`,
   `Switch: ${d.splitDays ? 'sell at one close, buy at the next' : 'sell and buy at the same close'}.`];
+// #273's start settings, the ones its study found on 24 November 2026, and what a fitted card's rules say of its defaults.
+const LAGGING_START = { fund: 'tqqq', hold: 1, signal: 'soxx', days: 20, versus: 'qqq', gap: 2, day: 3, park: 'sqqq', splitDays: false };
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const LAGGING_RULES = (d) => [`Holds ${nameOf(d.fund)}, and ${nameOf(d.park)} for ${d.hold} session${d.hold === 1 ? '' : 's'} after ${nameOf(d.signal)} lags ${nameOf(d.versus)} at ${d.day ? 'a ' + WEEKDAY_NAMES[d.day] + ' close' : 'any close'}.`,
+  `Lags: ${nameOf(d.signal)}’s return over ${d.days} days is under ${nameOf(d.versus)}’s by more than ${d.gap} points.`,
+  `Switch: ${d.splitDays ? 'sell at one close, buy at the next' : 'sell and buy at the same close'}.`];
 
 // `held`: what the card says of the holdings, from a run's log. `quoted`: the other run its last sentence gives, as
 // [entry, settings, the words before its figures]. `money`: deposits for the check that every setting moves the run
 // (#275's share of each contribution does nothing without one). `start`: a fitted entry's settings before the fit, and
-// `rules`, what its card's rules say of its defaults.
+// `rules`, what its card's rules say of its defaults. `splitWithTqqq`: one trade per day shows with TQQQ while out (an
+// entry whose pick holds another fund).
 const ENTRIES = [
   { n: 272, name: 'Trend band', ids: ['fund', 'signal', 'buyPct', 'window', 'stat', 'buyCloses', 'sellPct', 'sellCloses', 'when', 'park', 'splitDays', 'cashRate', 'tradeCost'],
-    start: TREND_BAND_START, rules: TREND_BAND_RULES },
+    start: TREND_BAND_START, rules: TREND_BAND_RULES, splitWithTqqq: true },
   { n: 273, name: 'Lagging fund', ids: ['fund', 'hold', 'signal', 'days', 'versus', 'gap', 'day', 'park', 'splitDays', 'cashRate', 'tradeCost'],
-    held: closesIn, quoted: [273, { day: 0 }, 'Read at any close it makes'], verb: '' },
+    start: LAGGING_START, rules: LAGGING_RULES },
   { n: 274, name: 'Fixed mix', ids: ['share', 'fund', 'park', 'when', 'splitDays', 'cashRate', 'tradeCost'],
     held: log => shareRange(log, r => r.share), quoted: [274, { share: 60, park: 'cash' }, 'With 60% in TQQQ and the rest in cash, 9sig’s start'] },
   { n: 275, name: 'Growth target', ids: ['cashPct', 'parkAsset', 'fund', 'cashRate', 'period', 'growth', 'tradeCost', 'deploy', 'rebalancePoint', 'targetBase'],
     held: log => shareRange(log, r => r.holding / r.value * 100), quoted: [42, {}, 'With the three rails back it is 9sig'], money: { monthly: 500, annualRaise: 0 } },
 ];
 
-for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules } of ENTRIES) {
+for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules, splitWithTqqq } of ENTRIES) {
   const tag = '#' + N, st = strategyOf(N), params = settingsOf(st), D = defaultsOf(st);
   console.log(`\n${tag} ${name}`);
 
@@ -100,8 +109,10 @@ for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules 
     ck(`${tag}: its defaults moved from the start settings`, moved.length > 0 && Object.keys(START).every(id => id in D), moved.join());
     const want = rules(D);
     ck(`${tag}: the card's rules say its defaults`, want.every(line => card.rules.includes(line)), want.filter(line => !card.rules.includes(line)).join(' | '));
-    const parks = params.find(p => p.id === 'park').options.map(optionValue), split = params.find(p => p.id === 'splitDays');
-    ck(`${tag}: one trade per day shows with every fund while out, TQQQ too`, JSON.stringify([...split.when.park].sort()) === JSON.stringify(parks.filter(v => v !== 'cash').sort()), split.when.park.join());
+    if (splitWithTqqq) {
+      const parks = params.find(p => p.id === 'park').options.map(optionValue), split = params.find(p => p.id === 'splitDays');
+      ck(`${tag}: one trade per day shows with every fund while out, TQQQ too`, JSON.stringify([...split.when.park].sort()) === JSON.stringify(parks.filter(v => v !== 'cash').sort()), split.when.park.join());
+    }
   }
 
   // ---- 2. The settings and the defaults ----
@@ -245,19 +256,25 @@ for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules 
     for (let i = 0; i <= NOW; i++) { let o = false; for (let k = 0; k < s.hold && i - k >= 0; k++) o = o || lags(i - k); out.push(o); }
     return out;
   };
-  const holdsAsPrices = (settings, label) => {
-    const all = { ...D, ...settings }, out = outFromPrices(all), log = run(273, settings).log;
+  // `settings` over the defaults, or over the start settings when `from` is LAGGING_START.
+  const holdsAsPrices = (settings, label, from = {}) => {
+    const all = { ...D, ...from, ...settings }, out = outFromPrices(all), log = run(273, { ...from, ...settings }).log;
     const off = log.filter((r, k) => r.held !== nameOf(out[A + k] ? all.park : all.fund));
     ck(`#273 ${label}: every close holds what the prices say`, off.length === 0 && log.length === NOW - A + 1, off.slice(0, 3).map(r => `${r.date} ${r.held}`).join('; '));
     return log;
   };
-  const base = holdsAsPrices({}, 'at its defaults');
-  const outs = base.filter((r, k) => k > 0 && r.held === 'SQQQ' && base[k - 1].held === 'TQQQ');
-  ck('#273 at its defaults: every move out is at a Wednesday close', outs.length > 100 && outs.every(r => weekday(r.date) === 3), `${outs.length} moves, ${outs.filter(r => weekday(r.date) !== 3).length} on other days`);
-  ck('#273 at its defaults: one session out, then back', base.every((r, k) => k < 2 || !(r.held === 'SQQQ' && base[k - 1].held === 'SQQQ')));
-  holdsAsPrices({ day: 0, hold: 3, park: 'cash' }, 'read at any close, 3 sessions out, cash');
-  holdsAsPrices({ signal: 'spxl', days: 2, versus: 'qld', gap: 1.5 }, 'Min\'s fitted pair, SPXL against QLD over 2 days by 1.5');
-  holdsAsPrices({ fund: 'soxl', signal: 'gld', days: 60, versus: 'brkb', gap: 10, day: 5, hold: 5, park: 'gld' }, 'other funds, 60 days, Friday closes, 5 sessions');
+  // Each stay out, as [first row, rows]: it starts at a close on the weekday read and lasts the sessions set or more
+  // (another lag inside it extends it), unless the data ends first.
+  const staysOut = (log, park) => { const stays = []; log.forEach((r, k) => { if (r.held !== park) return; if (k && log[k - 1].held === park) stays[stays.length - 1][1]++; else stays.push([k, 1]); }); return stays; };
+  for (const [from, label] of [[{}, 'at its defaults'], [LAGGING_START, 'at the start settings']]) {
+    const all = { ...D, ...from }, log = holdsAsPrices({}, label, from), stays = staysOut(log, nameOf(all.park)).filter(([k]) => k > 0);
+    ck(`#273 ${label}: every move out is at a ${WEEKDAY_NAMES[all.day]} close`, stays.length > 20 && stays.every(([k]) => weekday(log[k].date) === all.day), `${stays.length} moves, ${stays.filter(([k]) => weekday(log[k].date) !== all.day).length} on other days`);
+    ck(`#273 ${label}: each stay out lasts ${all.hold} session${all.hold === 1 ? '' : 's'} or more`, stays.every(([k, n]) => n >= all.hold || k + n === log.length) && stays.some(([, n]) => n === all.hold), stays.filter(([k, n]) => n < all.hold && k + n < log.length).map(([k]) => log[k].date).join());
+  }
+  ck('#273 at the start settings: one session out, then back', run(273, LAGGING_START).log.every((r, k, log) => k < 2 || !(r.held === 'SQQQ' && log[k - 1].held === 'SQQQ')));
+  holdsAsPrices({ day: 0, hold: 3, park: 'cash' }, 'read at any close, 3 sessions out, cash', LAGGING_START);
+  holdsAsPrices({ signal: 'spxl', days: 2, versus: 'qld', gap: 1.5 }, 'Min\'s fitted pair, SPXL against QLD over 2 days by 1.5', LAGGING_START);
+  holdsAsPrices({ fund: 'soxl', signal: 'gld', days: 60, versus: 'brkb', gap: 10, day: 5, hold: 5, park: 'gld' }, 'other funds, 60 days, Friday closes, 5 sessions', LAGGING_START);
 }
 
 // ---- 4, #274: the account's value from the prices ----
