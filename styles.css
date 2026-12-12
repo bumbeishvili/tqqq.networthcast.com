@@ -1112,7 +1112,8 @@
     margin: 0 0 10px;
   }
   .sl-sort-btn,
-  .sl-starred-btn {
+  .sl-starred-btn,
+  .sl-blend-btn {
     flex: 0 0 auto;
     padding: 7px 10px;
     font-family: inherit;
@@ -1124,9 +1125,11 @@
     cursor: pointer;
   }
   .sl-sort-btn:focus-visible,
-  .sl-starred-btn:focus-visible { outline: none; border-color: var(--accent2); }
+  .sl-starred-btn:focus-visible,
+  .sl-blend-btn:focus-visible { outline: none; border-color: var(--accent2); }
   .sl-sort-btn:hover,
-  .sl-starred-btn:hover { background: var(--surface2); }
+  .sl-starred-btn:hover,
+  .sl-blend-btn:hover { background: var(--surface2); }
   /* The sort's button names the sort; a long one ends in "…" rather than widen the row. */
   .sl-sort-btn { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; white-space: nowrap; }
   .sl-sort-summary { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -1136,8 +1139,9 @@
   /* The sort's panel: one sentence with its dropdowns, under the search row. */
   .sl-sort-panel { margin: -2px 0 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; }
   .sl-sort-line { margin: 0; font-size: calc(13px * var(--ui-scale)); line-height: 2; color: var(--text-secondary, var(--text)); }
-  /* On: only the starred strategies show. */
-  .sl-starred-btn.on { color: var(--accent-text); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+  /* On: only the starred strategies show; the header shows the strategy blend. */
+  .sl-starred-btn.on,
+  .sl-blend-btn.on { color: var(--accent-text); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
   .sl-starred-count { font-variant-numeric: tabular-nums; }
   /* On a narrow window the toggle reads "★ 2" and the sort's dropdown gives way, so the three share the row under
      the search; with the word it took a row of its own on a phone. */

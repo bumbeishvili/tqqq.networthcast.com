@@ -2547,9 +2547,34 @@ const slPriceStateTitle = (state) => SL_PRICE_STATE_TITLE[state.kind](state);
 // It is made again for another set too, or for other members of it (a star): `_slMixVersion` is the data version, the
 // set and its members.
 let _slMixJob = 0, _slMixVersion = null, _slMixMade = null;
+// The header shows the mix only while the library's Blend switch is on (the user, 12 December 2026: "let's hide
+// strategy blend for a time being from the header, only show it if it's activated from strategies panel"). Off to
+// begin with and kept in this browser; where localStorage is missing or throws (private mode) it lasts the visit.
+// Off, nothing of the mix is made: no runs at the page's start or with each minute's prices.
+const SL_MIX_SHOWN_KEY = 'strategyBlendInHeader';
+let _slMixShown = null;
+function slMixShown() {
+  if (_slMixShown === null) {
+    _slMixShown = false;
+    try { _slMixShown = localStorage.getItem(SL_MIX_SHOWN_KEY) === '1'; } catch (e) {}
+  }
+  return _slMixShown;
+}
+function slSetMixShown(shown) {
+  _slMixShown = shown;
+  try { localStorage.setItem(SL_MIX_SHOWN_KEY, shown ? '1' : '0'); } catch (e) {}
+  slUpdateMix();
+}
 async function slUpdateMix() {
-  const box = document.getElementById('home-mix'), st = box && computeLibraryStats();
-  if (!st) return;
+  const box = document.getElementById('home-mix');
+  if (!box) return;
+  if (!slMixShown()) {
+    box.hidden = true;
+    _slMixJob++;            // a mix being made stops at its next pause
+    _slMixVersion = null;   // and is made again when the switch comes back on
+    return;
+  }
+  if (!computeLibraryStats()) return;
   const body = document.getElementById('home-mix-body'), set = slBlendSet(), list = set.members();
   const version = `${_customDataVersion}|${set.id}|${list.map(s => s.n).join()}`;
   if (_slMixVersion === version) {
@@ -3364,6 +3389,7 @@ function buildStrategyLibrary() {
                placeholder="Search strategies — name, tag, or rule text…" aria-label="Search strategies">
         <button type="button" id="sl-sort-btn" class="sl-sort-btn" aria-expanded="false" aria-controls="sl-sort-panel"><span class="sl-sort-word">Sort: </span><span class="sl-sort-summary"></span> <span class="sl-sort-caret" aria-hidden="true">▾</span></button>
         <button type="button" id="sl-starred" class="sl-starred-btn" aria-pressed="false" title="Show only starred strategies" aria-label="Show only starred strategies">★ <span class="sl-starred-word">Starred </span><span class="sl-starred-count"></span></button>
+        <button type="button" id="sl-blend" class="sl-blend-btn" aria-pressed="false" title="Show the strategy blend in the header" aria-label="Show the strategy blend in the header" data-ph-capture-attribute-action="library-blend-switch">Blend</button>
         <span class="sl-sort-status" hidden></span>
       </div>
       <div id="sl-sort-panel" class="sl-sort-panel" hidden></div>
@@ -3384,6 +3410,10 @@ function buildStrategyLibrary() {
     renderLibraryPage(body);
   });
   slUpdateStarredToggle(body);
+  const blend = body.querySelector('#sl-blend');
+  const markBlend = () => { blend.classList.toggle('on', slMixShown()); blend.setAttribute('aria-pressed', String(slMixShown())); };
+  blend.addEventListener('click', () => { slSetMixShown(!slMixShown()); markBlend(); });
+  markBlend();
   // The page buttons sit in the window's title bar (index.html), outside the body.
   document.getElementById('sl-pager').onclick = (e) => {
     const pg = e.target.closest('[data-sl-page]');
