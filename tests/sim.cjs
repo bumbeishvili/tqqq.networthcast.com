@@ -244,6 +244,30 @@ ck('IRR: -100 @t0, +121 @t2 → 10% (compounded 2y)', approx(computeMoneyWeighte
 ck('IRR: two -100 deposits, +231 @t2 → 10%', approx(computeMoneyWeightedReturn([{ t: 0, cf: -100 }, { t: 1, cf: -100 }, { t: 2, cf: 231 }]), 10, 1e-4));
 ck('IRR: all-negative stream → null (no return)', computeMoneyWeightedReturn([{ t: 0, cf: -100 }, { t: 1, cf: -100 }]) === null);
 ck('IRR: total loss to ~0 → strongly negative', computeMoneyWeightedReturn([{ t: 0, cf: -100 }, { t: 1, cf: 1 }]) < -90);
+// Money that all comes years after t = 0: a real account's deposits on a fit that starts decades before them, a
+// $0 start and every deposit a dated flow (js/transactions.js's txEffectiveForEntry). The user, 12 December 2026, on a
+// map of 1995 to 2025: "CAGR 49950.0%" on every dot. Valued at t = 0 the flows came to under the search's stop at its
+// first midpoint, from a first deposit about six years in.
+for (const wait of [0, 1, 5, 6, 10, 29, 70]) {
+  const r = computeMoneyWeightedReturn([{ t: 0, cf: -0 }, { t: wait, cf: -100000 }, { t: wait + 2, cf: 150000 }]);
+  ck(`IRR: $100,000 paid in ${wait} years after the start, $150,000 two years on → 22.47%`, r !== null && approx(r, (Math.sqrt(1.5) - 1) * 100, 1e-6), 'got ' + r);
+}
+{
+  // Several late deposits: the answer is the one the same deposits give with time counted from the first of them.
+  const deposits = [[29.17, 20000], [29.42, 5000], [30.02, 5000], [30.67, 10000]], end = 31, final = 81076;
+  const flows = (shift) => [...deposits.map(([t, amount]) => ({ t: t - shift, cf: -amount })), { t: end - shift, cf: final }];
+  const late = computeMoneyWeightedReturn([{ t: 0, cf: -0 }, ...flows(0)]), early = computeMoneyWeightedReturn(flows(deposits[0][0]));
+  ck('IRR: four deposits 29 years after the start == the same deposits from their first day', late !== null && approx(late, early, 1e-6), 'late ' + late + ' vs ' + early);
+  const grown = deposits.reduce((s, [t, amount]) => s + amount * Math.pow(1 + late / 100, end - t), 0);
+  ck('IRR: at that rate the deposits grow to the final value', approx(grown, final, 1e-6), 'grown ' + grown);
+  ck('IRR: a loss on late deposits is a negative rate', computeMoneyWeightedReturn([{ t: 0, cf: -0 }, { t: 29, cf: -100000 }, { t: 31, cf: 64000 }]) < 0 && approx(computeMoneyWeightedReturn([{ t: 0, cf: -0 }, { t: 29, cf: -100000 }, { t: 31, cf: 64000 }]), -20, 1e-6));
+  // The same through moneyWeightedCAGR with a transaction schedule: $0 at the start, the deposits on their dates.
+  const schedule = { list: [{ date: '2024-03-04', amount: 20000 }, { date: '2024-06-03', amount: 5000 }, { date: '2025-01-06', amount: 5000 }, { date: '2025-09-02', amount: 10000 }] };
+  const years = (new Date('2025-12-31') - new Date('1994-12-30')) / (365.25 * 86400000);
+  const mw = moneyWeightedCAGR(0, 0, 0, '1994-12-30', '2025-12-31', years, final, [], 40000, schedule);
+  const to = (date) => (new Date('2025-12-31') - new Date(date)) / (365.25 * 86400000);
+  ck('moneyWeightedCAGR: a schedule that starts 29 years into the period grows to the final value', approx(schedule.list.reduce((s, row) => s + row.amount * Math.pow(1 + mw / 100, to(row.date)), 0), final, 1e-6), 'CAGR ' + mw);
+}
 
 // moneyWeightedCAGR with no monthly contributions reduces to the simple CAGR
 ck('moneyWeightedCAGR(lump, no DCA) == simple CAGR (1000→2000 / 2y ≈ 41.42%)',

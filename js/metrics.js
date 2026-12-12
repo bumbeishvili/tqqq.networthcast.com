@@ -24,9 +24,17 @@ function computeMoneyWeightedReturn(flows) {
   let hasPos = false, hasNeg = false;
   for (const f of flows) { if (f.cf > 0) hasPos = true; else if (f.cf < 0) hasNeg = true; }
   if (!hasPos || !hasNeg) return null;
+  // The flows are valued at the day the first money moves, not at t = 0: the
+  // rate that zeroes the sum is the same at any day, and the search below stops
+  // on a sum under a billionth of a dollar. Valued at t = 0, a stream whose
+  // money all comes years later (a real account's deposits on a fit that starts
+  // in 1995) is next to nothing at any high rate, and the search's first
+  // midpoint, 49,950%, passed for the answer.
+  let first = Infinity;
+  for (const f of flows) if (f.cf !== 0 && f.t < first) first = f.t;
   const npv = (r) => {
     let s = 0;
-    for (const f of flows) s += f.cf / Math.pow(1 + r, f.t);
+    for (const f of flows) s += f.cf / Math.pow(1 + r, f.t - first);
     return s;
   };
   let lo = -0.999999, hi = 1000;
