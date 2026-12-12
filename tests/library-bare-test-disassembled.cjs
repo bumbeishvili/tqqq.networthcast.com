@@ -4,9 +4,9 @@
  * our library, don't forget to name bare test to them"): the four rules of the larger strategies that trade alone and
  * had no bare form. #272 Trend band (the bands and closes in a row of #8, #13 and the SMA engine, the check days of #1
  * and #18), #273 Lagging fund (Min's rule), #274 Fixed mix (a split set back on a schedule), #275 Growth target (9sig
- * without its rails). #272, #273 and #274 are fitted since 12 December 2026 (the user's map picks, "set this as
- * default", "remove test from name"): "Bare Trend band", "Bare Lagging fund" and "Bare Fixed mix", their defaults moved
- * from the start settings.
+ * without its rails). All four are fitted since 12 December 2026 (the user's map picks, "set this as default", "remove
+ * test from name"): "Bare Trend band", "Bare Lagging fund", "Bare Fixed mix" and "Bare Growth target", their defaults
+ * moved from the start settings.
  * Pure Node, on the repo's own price history.
  * Checks:
  *   1. each card: "Bare test - <name>" ("Bare <name>" once fitted, the test name kept as a former name), tag bare,
@@ -82,6 +82,13 @@ const LAGGING_RULES = (d) => [`Holds ${nameOf(d.fund)}, and ${nameOf(d.park)} fo
   `Lags: ${nameOf(d.signal)}’s return over ${d.days} days is under ${nameOf(d.versus)}’s by more than ${d.gap} points.`, SWITCH_SAID(d)];
 // #274's start settings, HedgeFundie's 55/45 each quarter with gold for the bonds, and what a fitted card's rules say.
 const FIXED_MIX_START = { share: 55, fund: 'tqqq', park: 'gld', when: 'quarter', splitDays: true };
+// #275's start settings, 9sig's, and what a fitted card's rules say.
+const GROWTH_TARGET_START = { cashPct: 40, parkAsset: 'cash', fund: 'tqqq', period: 'quarterly', growth: 9, deploy: 0, rebalancePoint: 0, targetBase: 'holding' };
+const PERIOD_SAID = { weekly: 'week', monthly: 'month', quarterly: 'quarter', yearly: 'year' };
+const GROWTH_TARGET_RULES = (d) => { const rest = d.parkAsset === 'cash' ? 'cash' : nameOf(d.parkAsset), each = PERIOD_SAID[d.period];
+  return [d.cashPct ? `Starts with ${100 - d.cashPct}% in ${nameOf(d.fund)} and ${d.cashPct}% in ${rest}.` : `Starts with all of it in ${nameOf(d.fund)}.`,
+    `Target: the last ${d.targetBase === 'target' ? 'target' : 'holding'}, grown ${d.growth}% each ${each}.`,
+    `Each ${each}: sells what is above the target into ${rest}, buys what is under it with the ${rest}.`]; };
 const FIXED_MIX_RULES = (d) => [`Holds ${d.share}% in ${nameOf(d.fund)} and ${100 - d.share}% in ${d.park === 'cash' ? 'cash' : nameOf(d.park)}.`, `Reset: at ${CHECK_SAID[d.when]} the split is set back.`, SWITCH_SAID(d)];
 
 // `held`: what the card says of the holdings, from a run's log. `quoted`: the other run its last sentence gives, as
@@ -97,7 +104,7 @@ const ENTRIES = [
   { n: 274, name: 'Fixed mix', ids: ['share', 'fund', 'park', 'when', 'splitDays', 'cashRate', 'tradeCost'],
     held: log => shareRange(log, r => r.share), start: FIXED_MIX_START, rules: FIXED_MIX_RULES },
   { n: 275, name: 'Growth target', ids: ['cashPct', 'parkAsset', 'fund', 'cashRate', 'period', 'growth', 'tradeCost', 'deploy', 'rebalancePoint', 'targetBase'],
-    held: log => shareRange(log, r => r.holding / r.value * 100), quoted: [42, {}, 'With the three rails back it is 9sig'], money: { monthly: 500, annualRaise: 0 } },
+    held: log => shareRange(log, r => r.holding / r.value * 100), start: GROWTH_TARGET_START, rules: GROWTH_TARGET_RULES, money: { monthly: 500, annualRaise: 0 } },
 ];
 
 for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules, splitWithTqqq } of ENTRIES) {
@@ -329,22 +336,43 @@ for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules,
   const nine = settingsOf(strategyOf(42)).map(p => p.id), mine = settingsOf(strategyOf(275)).map(p => p.id);
   ck('#275: 9sig\'s settings without the five of its rails, in 9sig\'s order', JSON.stringify(mine) === JSON.stringify(nine.filter(id => !RAIL_IDS.includes(id))), mine.join());
   ck('#275: no section is left without a setting', strategyOf(275).params.every((p, k, all) => p.id != null || (all[k + 1] && all[k + 1].id != null)));
-  const D42 = defaultsOf(strategyOf(42)), D = defaultsOf(strategyOf(275));
-  ck('#275: its defaults are 9sig\'s', Object.keys(D).every(id => D[id] === D42[id]));
+  const D42 = defaultsOf(strategyOf(42)), D = defaultsOf(strategyOf(275)), moved = Object.keys(D).filter(id => D[id] !== D42[id]);
+  ck('#275: its defaults are 9sig\'s but for the five of the pick', JSON.stringify(moved) === JSON.stringify(['cashPct', 'parkAsset', 'period', 'growth', 'targetBase']), moved.join());
+  ck('#275: its start settings are 9sig\'s', Object.keys(GROWTH_TARGET_START).every(id => GROWTH_TARGET_START[id] === D42[id]));
   const same = (a, b) => JSON.stringify(a.log) === JSON.stringify(b.log) && JSON.stringify(a.holdings) === JSON.stringify(b.holdings);
   const MONTHLY = { monthly: 500, annualRaise: 0.05 };
-  for (const [settings, money, label] of [[{}, {}, 'at its defaults'], [{ period: 'monthly', growth: 3, cashPct: 20 }, MONTHLY, 'monthly, 3%, 20% cash, with deposits'],
+  // #42 run at #275's defaults: the comparison is of the engine, whatever the defaults are.
+  for (const [settings, money, label] of [[{}, {}, 'at its defaults'], [GROWTH_TARGET_START, {}, 'at the start settings'], [{ period: 'monthly', growth: 3, cashPct: 20 }, MONTHLY, 'monthly, 3%, 20% cash, with deposits'],
     [{ period: 'yearly', growth: 40, parkAsset: 'qqq', fund: 'soxl', targetBase: 'target' }, {}, 'yearly, SOXL, the rest in QQQ, from the prior target'],
     [{ period: 'weekly', growth: 0.7, deploy: 50, rebalancePoint: 30 }, MONTHLY, 'weekly, half of each deposit straight in']]) {
-    ck(`#275 ${label}: #42 with its rails off, row for row`, same(run(275, settings, { money }), run(42, { ...settings, ...RAILS_OFF }, { money })));
+    ck(`#275 ${label}: #42 with its rails off, row for row`, same(run(275, settings, { money }), run(42, { ...D, ...settings, ...RAILS_OFF }, { money })));
   }
   ck('#275 is not #42 as it stands', !same(run(275), run(42)));
   ck('#275 takes no rail setting: a crash hold, a rally reset and a buying cap passed in change nothing', same(run(275), run(275, { crashDrop: 5, crashWindow: 6, spike: 15, spikeTarget: 10, buyPower: 20 })));
   const explain = run(275).explain, explain42 = run(42).explain;
   ck('#275: its explanation is its own and has no rails', /^## Growth target explained/.test(explain) && !/Safety rails|buying power|Spike reset|30-down/.test(explain), explain.split('\n')[0]);
   ck('#42 keeps its explanation', /^## 9sig explained/.test(explain42) && /## Safety rails/.test(explain42) && /Spike reset/.test(explain42));
-  const log = run(275, {}, { to: Z }).log, trades = log.filter(r => r.action === 'rebalance'), quarterEnd = lastOfPeriod('quarter');
-  ck('#275 at its defaults: it trades at quarter ends only, and at more of them than 9sig', trades.length > run(42, {}, { to: Z }).log.filter(r => r.action === 'rebalance').length && trades.every(r => quarterEnd(dates.indexOf(r.date))), String(trades.length));
+  const tradesOf = (settings) => run(275, settings, { to: Z }).log.filter(r => r.action === 'rebalance'), quarterEnd = lastOfPeriod('quarter'), yearEnd = lastOfPeriod('year');
+  const startTrades = tradesOf(GROWTH_TARGET_START), pickTrades = tradesOf({});
+  ck('#275 at the start settings: it trades at quarter ends only, and at more of them than 9sig', startTrades.length > run(42, {}, { to: Z }).log.filter(r => r.action === 'rebalance').length && startTrades.every(r => quarterEnd(dates.indexOf(r.date))), String(startTrades.length));
+  ck('#275 at its defaults: it trades at year ends only', pickTrades.length >= 10 && pickTrades.every(r => yearEnd(dates.indexOf(r.date))), String(pickTrades.length));
+  // The engine prices a fund on the cash side only when it marks it (the side's value changes); between marks the units
+  // stay. Priced at every close, the card's second drawdown. The units are checked first against the engine's own marks.
+  {
+    const card = page.LIBRARY.find(e => e.n === 275), log = run(275, {}, { to: Z }).log, park = data[D.parkAsset];
+    let mark = A, off = 0, marks = 0;
+    const daily = log.map((r, k) => {
+      const i = A + k;
+      if (k && r.cashValue !== log[k - 1].cashValue && r.action !== 'rebalance' && log[k - 1].cashValue > 0) { marks++; off = Math.max(off, Math.abs(log[k - 1].cashValue / park[mark] * park[i] / r.cashValue - 1)); }
+      if (!k || r.cashValue !== log[k - 1].cashValue || r.action === 'rebalance') { mark = i; return { date: r.date, value: r.value }; }
+      return { date: r.date, value: r.holding + r.cashValue / park[mark] * park[i] };
+    });
+    ck('#275: the GLD side moves by GLD\'s price at each mark', marks > 20 && off < 1e-9, `${marks} marks, worst ${off}`);
+    const fall = figures(daily).fall;
+    ck(`#275 card: with GLD priced at every close the max drawdown is ${fall}%`, card.reported.includes(`priced at every close, the max drawdown is ${fall}%.`), fall);
+    const y = run(275, {}, { from: Z }).log;
+    ck('#275 card: in 2026 all of it in TQQQ', y.every(r => r.cashValue === 0) && card.reported.includes('2026: ') && card.reported.includes('), all of it in TQQQ.'));
+  }
 }
 
 // ---- 7. A choice an entry lacks ----

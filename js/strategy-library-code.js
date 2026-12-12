@@ -10008,9 +10008,16 @@ CODE[274] = withDefaults(CODE[274], { name: "Bare Fixed mix", defaults: { share:
 
 // #275 Growth target: 9sig's engine with its rails off and their settings left out. The rails and the value that turns
 // each off: a fall of 100% never comes, a rally level of 0 is the engine's "off", and a buy may spend all the cash. The
-// two that only say where a rail looks or lands keep 9sig's values, unused. The rest starts at 9sig's settings (#42).
+// two that only say where a rail looks or lands keep 9sig's values, unused. The rest started at 9sig's settings (#42).
+// Since 12 December 2026 the defaults are the user's pick on the map of 2010-2025 ("set this as default"), fitted at a
+// 0.1% trading cost and kept at 0.02% here, five settings moved (9sig's in brackets): all of it in TQQQ at the start
+// (60%), the rest held as GLD (cash), set back each year (quarter), the target grown 36% (9%) from the prior target (the
+// prior holding). The map at 0.1%: 44.2% a year, max drawdown 45.7%; a setting 10% off, at worst 39.7% and 57.1%. The
+// engine prices a fund on the cash side only when it marks it, at quarter ends: with GLD priced at every close the max
+// drawdown is 47.5%.
 const NINESIG_RAILS_OFF = { crashWindow: NINESIG_LIBRARY[42][1].crashWindow, spikeTarget: NINESIG_LIBRARY[42][1].spikeTarget, crashDrop: 100, spike: 0, buyPower: 100 };
-const NINESIG_BARE = { 275: [BT + "Growth target", NINESIG_LIBRARY[42][1], { rails: NINESIG_RAILS_OFF, title: "Growth target" }] };
+const GROWTH_TARGET_PICK = { cashPct: 0, parkAsset: "gld", period: "yearly", growth: 36, targetBase: "target" };
+const NINESIG_BARE = { 275: ["Bare Growth target", { ...NINESIG_LIBRARY[42][1], ...GROWTH_TARGET_PICK }, { rails: NINESIG_RAILS_OFF, title: "Growth target" }] };
 for (const n of Object.keys(NINESIG_BARE)) CODE[n] = nineSigStrategyCode(...NINESIG_BARE[n]);
 // Every entry that runs the 9sig engine, for the tests that treat an engine run apart.
 const NINESIG_ENGINE_NUMBERS = NINESIG_LIBRARY_NUMBERS.concat(Object.keys(NINESIG_BARE).map(Number));
