@@ -70,6 +70,18 @@ for (const n of added) {
   ck(`#${n} the cost alone ends it lower`, costOnly.at(-1).value < base.at(-1).value, `${costOnly.at(-1).value} against ${base.at(-1).value}`);
 }
 
+// A copy fitted, or named without "test" at the user's word (#177), takes its set's fitted prefix; a named one not
+// fitted keeps its set's cost and trades as the copy did.
+for (const set of SETS) {
+  const misnamed = set.copies.filter(([, rest], k) => strategyOf(set.first + k).name !== ((set.picks[set.first + k] || set.named.includes(set.first + k)) ? set.fittedPrefix : set.prefix) + rest);
+  ck(`${set.name} copies: each named with its set's prefix, "test" left out once fitted or named`, misnamed.length === 0, misnamed.map(([o]) => '#' + o).join());
+  for (const n of set.named) {
+    const d = defaultsOf(strategyOf(n));
+    ck(`#${n} named without "test", not fitted: ${set.cost}% cost, as its set's copies`, !set.picks[n] && d.tradeCost === set.cost);
+  }
+}
+ck('#177 is "7-21 bare - Short rate"', strategyOf(177).name === '7-21 bare - Short rate', strategyOf(177).name);
+
 // ---- 4. A close in cash earns a day of the interest ----
 {
   const log = run(strategyOf(1), { tradeCost: 0 }), day = Math.pow(1.04, 1 / 252) - 1;

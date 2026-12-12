@@ -10619,19 +10619,24 @@ const TEST_625_PICKS = {
   // QQQ (TQQQ).
   269: { fund: "qqq" },
 };
+// Copies not fitted that are named without "test" at the user's word, their settings and cost as copied: #177 (12
+// December 2026, on its map: "remove test from this name").
+const TEST_721_NAMED = [177], TEST_625_NAMED = [];
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
+// A copy fitted or `named` takes the fitted prefix.
 const BARE_COPY_SETS = [
-  { name: "7-21", first: TEST_721_FIRST, prefix: TEST_721_PREFIX, fittedPrefix: TEST_721_FITTED_PREFIX, cost: TEST_721_COST, picks: TEST_721_PICKS, copies: TEST_721_COPIES, years: "2007\u20132021", copiedOn: "4 December 2026" },
-  { name: "6-25", first: TEST_625_FIRST, prefix: TEST_625_PREFIX, fittedPrefix: TEST_625_FITTED_PREFIX, cost: TEST_625_COST, picks: TEST_625_PICKS, copies: TEST_721_COPIES, years: "2006\u20132025", copiedOn: "5 December 2026" },
+  { name: "7-21", first: TEST_721_FIRST, prefix: TEST_721_PREFIX, fittedPrefix: TEST_721_FITTED_PREFIX, cost: TEST_721_COST, picks: TEST_721_PICKS, named: TEST_721_NAMED, copies: TEST_721_COPIES, years: "2007\u20132021", copiedOn: "4 December 2026" },
+  { name: "6-25", first: TEST_625_FIRST, prefix: TEST_625_PREFIX, fittedPrefix: TEST_625_FITTED_PREFIX, cost: TEST_625_COST, picks: TEST_625_PICKS, named: TEST_625_NAMED, copies: TEST_721_COPIES, years: "2006\u20132025", copiedOn: "5 December 2026" },
 ];
 for (const set of BARE_COPY_SETS) {
   set.copies.forEach(([original, rest], k) => {
     const n = set.first + k, pick = set.picks[n];
     if (!CODE[original]) throw new Error(set.name + " test copies: #" + original + " has no code");
     if (CODE[n]) throw new Error(set.name + " test copies: #" + n + " is taken");
-    CODE[n] = withDefaults(CODE[original], { name: (pick ? set.fittedPrefix : set.prefix) + rest, defaults: { ...BARE_COPIED_AT[original], ...pick } });
+    CODE[n] = withDefaults(CODE[original], { name: (pick || set.named.includes(n) ? set.fittedPrefix : set.prefix) + rest, defaults: { ...BARE_COPIED_AT[original], ...pick } });
   });
   if (Object.keys(set.picks).some(n => !(n - set.first >= 0 && n - set.first < set.copies.length))) throw new Error(set.name + " test copies: a pick for a number that is no copy");
+  if (set.named.some(n => !(n - set.first >= 0 && n - set.first < set.copies.length) || set.picks[n])) throw new Error(set.name + " test copies: a name without \"test\" for a number that is no copy, or is fitted");
 }
 // The cost of the ones not fitted, once every entry has its cost setting (withCostAndCash below gives it to the
 // entries written without).
@@ -10651,7 +10656,7 @@ for (const set of BARE_COPY_SETS) set.copies.forEach((copy, k) => { const n = se
 if (typeof window !== 'undefined') {
   window.STRATEGY_CODE = CODE;
   // The test copies' library entries and cards (js/strategy-library.js), set by set.
-  window.STRATEGY_CODE_COPIES = BARE_COPY_SETS.map(({ name, first, prefix, fittedPrefix, copies, picks, cost, years, copiedOn }) => ({ name, first, prefix, fittedPrefix, copies, fitted: Object.keys(picks).map(Number), cost, years, copiedOn }));
+  window.STRATEGY_CODE_COPIES = BARE_COPY_SETS.map(({ name, first, prefix, fittedPrefix, copies, picks, named, cost, years, copiedOn }) => ({ name, first, prefix, fittedPrefix, copies, fitted: Object.keys(picks).map(Number), named, cost, years, copiedOn }));
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = CODE;

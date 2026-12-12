@@ -1335,7 +1335,7 @@ const TEST_625_CARDS = {
 };
 const BARE_COPY_CARDS = { '7-21': TEST_721_CARDS, '6-25': TEST_625_CARDS };
 if (typeof window !== 'undefined' && window.STRATEGY_CODE_COPIES) {
-  for (const { name, first, prefix, fittedPrefix, copies, fitted, cost, years, copiedOn } of window.STRATEGY_CODE_COPIES) {
+  for (const { name, first, prefix, fittedPrefix, copies, fitted, named, cost, years, copiedOn } of window.STRATEGY_CODE_COPIES) {
     const cards = BARE_COPY_CARDS[name];
     if (fitted.some(n => !cards[n]) || Object.keys(cards).some(n => !fitted.includes(+n))) throw new Error(`${name} copies: the fitted ones and their cards differ`);
     STRATEGY_LIBRARY.push(...copies.map(([n, rest], k) => {
@@ -1343,7 +1343,7 @@ if (typeof window !== 'undefined' && window.STRATEGY_CODE_COPIES) {
       if (!original) throw new Error(`${name} test copies: no card #${n}`);
       return card
         ? { n: first + k, name: fittedPrefix + rest, formerNames: [prefix + rest], tag: original.tag, runnable: true, blendOut: true, rules: card.rules, here: '\u2014', reported: card.reported }
-        : { n: first + k, name: prefix + rest, tag: original.tag, runnable: true, blendOut: true, rules: original.rules, here: '\u2014',
+        : { n: first + k, ...(named.includes(first + k) ? { name: fittedPrefix + rest, formerNames: [prefix + rest] } : { name: prefix + rest }), tag: original.tag, runnable: true, blendOut: true, rules: original.rules, here: '\u2014',
           reported: `A copy of ${original.name} (#${n}) with its settings of ${copiedOn}, for a fit on ${years} to set against the 10-25 fits, at ${cost}% a trade until then. It holds what ${original.name} holds, and it stays out of the Strategy blend.` };
     }));
   }
