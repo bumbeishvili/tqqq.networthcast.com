@@ -1542,7 +1542,7 @@ function slComplexityPct(s) {
 // the share, 100 times this: "If cagr is 52, and complexity is 12%, should not cagr be 5? so per percent", "roughly,
 // same with drawdown"). Example: 150% a year at a complexity of 25% makes 6; a 40% drawdown there makes 1.6. The
 // percent is exact, not the whole one shown. null with no complexity. perComplexity is the division alone, at a
-// complexity's points: a code strategy's details use it too (perComplexityStatsHtml in js/saved-configs.js).
+// complexity's points.
 const complexityPctOf = (points) => points / slComplexityScale().points * 100;
 const perComplexity = (figure, points) => figure / complexityPctOf(points);
 const fmtPerComplexity = (v) => v.toFixed(1);   // "4.3": a few units for most strategies, so one decimal

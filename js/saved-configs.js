@@ -3973,6 +3973,8 @@ function setFitFreezeChoices(key, choices) {
     const cfg = savedConfigs.find(c => c.id === key);
     if (Object.keys(choices).length) cfg.fitFreeze = choices; else delete cfg.fitFreeze;
     persistSavedConfigs();
+    // The strategy's open panel reads the frozen settings (its per-parameter figures, "Reset to default").
+    if (window._openCustomCfgId === key) renderCustomPanelBody(key);
   }
 }
 // One setting frozen or fitted: kept only where that differs from its default.
@@ -4653,14 +4655,17 @@ function strategyComplexity(space, values) {
   const used = space.filter(s => fitInUse(s, values));
   return { settings: used.length, points: d3.sum(used, s => Math.log2(s.values.length)) };
 }
-// A code strategy's complexity at a config's values (a config with none stored is the strategy at its
-// defaults). Costs and execution (fit: false) are no rule and are left out, as are settings with one choice.
-function customComplexity(schema, cfg) {
+// A code strategy's settings in use at a config's values (a config with none stored is the strategy at its
+// defaults), of those `counts` lets through: how many, and their points (strategyComplexity). A setting with one
+// choice is never one.
+function customSettingsInUse(schema, cfg, counts) {
   const all = schema.filter(sp => sp && sp.id != null);
   const values = Object.fromEntries(all.map(sp => [sp.id, fitStored(customParamValue(cfg, sp))]));
-  const rules = all.filter(sp => sp.fit !== false && customParamOptions(sp).length > 1);
+  const rules = all.filter(sp => counts(sp) && customParamOptions(sp).length > 1);
   return strategyComplexity(rules.map(sp => customSettingSpace(schema, sp)), values);
 }
+// A code strategy's complexity at a config's values. Costs and execution (fit: false) are no rule and are left out.
+const customComplexity = (schema, cfg) => customSettingsInUse(schema, cfg, sp => sp.fit !== false);
 // What a plan asks of the search, as fitBetter reads it. floor: the drawdown goal's floor (fitFloor).
 const fitRuleOf = (plan, floor) => ({ goal: plan.goal, plateau: plan.plateau, minFinal: plan.goal === 'dd' ? floor.final : -Infinity,
   maxDd: plan.goal === 'cagr' && plan.limit != null ? plan.limit / 100 : Infinity });
@@ -5162,19 +5167,21 @@ function buildCustomSignalMetricsHtml(signals, asOfDate) {
   return html;
 }
 
-// The CAGR and the max drawdown beside them, per complexity (the user, 2026-12-10, of the library's two sorts: "I want
-// to understand how much win /drawdowns per complexity", asked to see them in a strategy's details): the catalog's
-// division (perComplexity in js/strategy-library.js) at the settings as they stand, over the chart's period like the
-// figures beside them. Nothing for a strategy with no setting in use.
-function perComplexityStatsHtml(cfg, m) {
-  const c = customComplexity(getCustomSchema(cfg), cfg);
-  if (!(c.points > 0)) return '';
-  const pct = complexityPctOf(c.points).toFixed(1);
-  const per = v => Number.isFinite(v) ? fmtPerComplexity(perComplexity(v, c.points)) : '—';
-  const scale = `Complexity ${pct}%: its settings against the most complex library strategy, ${_escHtml(slComplexityScale().top.name)} (100%).&#10;Over the chart's period. The library's sort uses 2010 to today.`;
-  const stat = (label, tip, value, sub) => `<div class="custom-stat"><span>${label} <span class="info-icon" tabindex="0" data-tip="${tip}&#10;${scale}">ⓘ</span></span><b>${value}</b>${sub ? `<div class="custom-stat-range">${sub}</div>` : ''}</div>`;
-  return stat('CAGR per complexity', `CAGR for each 1% of complexity: ${m.cagr.toFixed(1)}% ÷ ${pct}.`, per(m.cagr), `complexity ${pct}%`)
-    + stat('Drawdown per complexity', `Max drawdown for each 1% of complexity: ${Math.abs(m.maxDD).toFixed(1)}% ÷ ${pct}.`, per(Math.abs(m.maxDD)), '');
+// The CAGR and the max drawdown beside them, per parameter (the user, 2026-12-12: "let's have drawdown per parameter
+// and cagr per parameter , but keep frozen parameters into account"): each divided by how many settings in use a fit
+// may change, over the chart's period like the figures beside them. A frozen setting is no parameter: freezing one
+// (the map's Freeze list) takes it out of the count. Nothing for a strategy with no parameter.
+function perParameterStatsHtml(cfg, m) {
+  const schema = getCustomSchema(cfg), frozen = fitFrozenIds(cfg.id), free = fitFreeIds(cfg.id) || new Set();
+  const inUse = ids => customSettingsInUse(schema, cfg, sp => ids.has(sp.id)).settings;
+  const count = inUse(free), left = inUse(frozen);
+  if (!count) return '';
+  const counted = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  const per = v => Number.isFinite(v) ? `${(v / count).toFixed(1)}%` : '—';
+  const meaning = `Parameters: the settings in use that Fit may change.${left ? `&#10;Not counted: ${counted(left, 'frozen setting')} (Fit, Freeze).` : ''}`;
+  const stat = (label, tip, value, sub) => `<div class="custom-stat"><span>${label} <span class="info-icon" tabindex="0" data-tip="${tip}&#10;${meaning}">ⓘ</span></span><b>${value}</b>${sub ? `<div class="custom-stat-range">${sub}</div>` : ''}</div>`;
+  return stat('CAGR per parameter', `CAGR ÷ parameters: ${m.cagr.toFixed(1)}% ÷ ${count}.`, per(m.cagr), counted(count, 'parameter'))
+    + stat('Drawdown per parameter', `Max drawdown ÷ parameters: ${Math.abs(m.maxDD).toFixed(1)}% ÷ ${count}.`, per(Math.abs(m.maxDD)), '');
 }
 
 function renderCustomPanelBody(cfgId) {
@@ -5220,7 +5227,7 @@ function renderCustomPanelBody(cfgId) {
         <div class="custom-stat"><span>CAGR</span><b class="${cagrCls}">${m.cagr >= 0 ? '+' : ''}${m.cagr.toFixed(1)}%</b></div>
         ${Number.isFinite(m.cagrYear) ? `<div class="custom-stat"><span>${dataYear()} so far</span><b class="${m.cagrYear >= 0 ? 'positive' : 'negative'}">${fmtWholePct(m.cagrYear)}</b></div>` : ''}
         <div class="custom-stat"><span>Max DD</span><b class="negative">${ddStr}</b>${ddRangeHtml}${m.ddYear ? `<div class="custom-stat-range">${dataYear()} so far: ${fmtCardDD(m.ddYear.pct)}</div>` : ''}</div>
-        ${perComplexityStatsHtml(cfg, m)}
+        ${perParameterStatsHtml(cfg, m)}
       </div>`;
   }
 
