@@ -10451,6 +10451,10 @@ const TEST_625_PICKS = {
   // 5 December 2026, the scheduled map run, 97,187 tried in 4 min, the map done: 39.8% (44.3%), 58.5% (95.5%): Window
   // 140 (7), Below line -7.5% (-8.2%), Only if line slope below 90% (Off), Held while out GLD (SOXL).
   220: { window: 140, exitPct: -7.5, slopeGate: 90, park: "gld" },
+  // 12 December 2026, the user's pick on its map of 2006 to 2025 ("set ths as default and remove test from it"):
+  // 63.2% (74.4%), 95.1% (95.1%): Lookback 581 (582), Start averaged over ± 112 (97), TQQQ ahead by at least 91% (89%),
+  // Back to TQQQ at lead ≤ 85% (87%), Held while aside SQQQ (SOXS).
+  221: { lookbackDays: 581, startAvgDays: 112, topLead: 91, backLead: 85, park: "sqqq" },
   // 5 December 2026, the scheduled map run, 109,360 tried in 5 min, the map done: 36.4% (49.5%), 58.1% (97.1%):
   // Lookback 569 (252), Start averaged over ± 1 (51), Sell at lead under 17% (5%), Back at lead ≥ -65% (-66%), Closes
   // in a row 3 (4), Held after the break GLD (SOXL), One trade per day No (Yes).
@@ -10619,9 +10623,9 @@ const TEST_625_PICKS = {
   // QQQ (TQQQ).
   269: { fund: "qqq" },
 };
-// Copies not fitted that are named without "test" at the user's word, their settings and cost as copied: #177 (12
-// December 2026, on its map: "remove test from this name").
-const TEST_721_NAMED = [177], TEST_625_NAMED = [];
+// Copies not fitted that are named without "test" at the user's word, their settings and cost as copied: #177 and #239,
+// the two Short rate copies (12 December 2026, on their maps: "remove test from this name", "remove test from this").
+const TEST_721_NAMED = [177], TEST_625_NAMED = [239];
 // Every set of test copies: each copy is its original's code under the set's name and number, with its pick when fitted.
 // A copy fitted or `named` takes the fitted prefix.
 const BARE_COPY_SETS = [
