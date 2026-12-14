@@ -3358,11 +3358,30 @@ const SL_SORT_WINDOWS = [
 const SL_SORT_PER = [{ value: false, label: 'as it is' }, { value: true, label: 'per complexity' }];
 const SL_SORT_DIRS = { asc: 'lowest first', desc: 'highest first' };
 const SL_YIELD_MS = 25;   // a return sort's runs pause this often, so its count shows and the window responds
-// The picked sort: { measure, window (a windowed measure's period, else null), per }, and its direction.
-let _slSort = { measure: 'library', window: null, per: false }, _slSortDir = 'asc';
-let _slSortWindow = '2010', _slSortPer = false;   // the period and "per complexity" kept while a measure without them is picked
-let _slSortJob = 0;       // the latest sort asked for: runs made for an earlier one stop
 const slSortMeasure = (key) => SL_SORT_MEASURES.find(m => m.key === key);
+// A sort as it is asked for: a measure that is not read off a run has no period and no "per complexity".
+const slSortOf = (measure, window, per) => { const m = slSortMeasure(measure); return { measure, window: m.windowed ? window : null, per: m.windowed ? per : false }; };
+// The sort is kept in this browser, so a reload opens the library in the order it was left in (the user, 2026-12-14:
+// "make sure sort order is retained between refrshes"): the measure, the direction, and the period and "per
+// complexity" last picked. A kept sort this version cannot read whole (a measure or a period it does not have) is
+// dropped, and the library opens in its own order. Storage can be missing or throw (private mode): then the sort
+// lasts the visit.
+const SL_SORT_KEY = 'tqqq_library_sort_v1';
+const SL_SORT_START = { measure: 'library', dir: 'asc', window: '2010', per: false };
+function slKeptSort() {
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(SL_SORT_KEY)); } catch (e) {}
+  const whole = kept && slSortMeasure(kept.measure) && kept.dir in SL_SORT_DIRS && SL_SORT_WINDOWS.some(w => w.key === kept.window) && typeof kept.per === 'boolean';
+  return whole ? kept : SL_SORT_START;
+}
+function slKeepSort() {
+  try { localStorage.setItem(SL_SORT_KEY, JSON.stringify({ measure: _slSort.measure, dir: _slSortDir, window: _slSortWindow, per: _slSortPer })); } catch (e) {}
+}
+const _slSortKept = slKeptSort();
+let _slSortWindow = _slSortKept.window, _slSortPer = _slSortKept.per;   // the period and "per complexity" kept while a measure without them is picked
+// The picked sort: { measure, window (a windowed measure's period, else null), per }, and its direction.
+let _slSort = slSortOf(_slSortKept.measure, _slSortWindow, _slSortPer), _slSortDir = _slSortKept.dir;
+let _slSortJob = 0;       // the latest sort asked for: runs made for an earlier one stop
 const slSortDirWords = (measure) => slSortMeasure(measure).dirs || SL_SORT_DIRS;
 // The sort as words: "Return, 2010–today, per complexity, highest first".
 function slSortSummary() {
@@ -3497,12 +3516,12 @@ function setupLibrarySort(body) {
   panel.addEventListener('change', (e) => {
     const part = e.target.getAttribute('data-sl-sort'), value = e.target.value;
     if (part === 'measure') {
-      const m = slSortMeasure(value);
-      _slSort = { measure: value, window: m.windowed ? _slSortWindow : null, per: m.windowed ? _slSortPer : false };
-      _slSortDir = m.first;
+      _slSort = slSortOf(value, _slSortWindow, _slSortPer);
+      _slSortDir = slSortMeasure(value).first;
     } else if (part === 'window') { _slSortWindow = value; _slSort = { ..._slSort, window: value }; }
     else if (part === 'per') { _slSortPer = value === 'true'; _slSort = { ..._slSort, per: _slSortPer }; }
     else if (part === 'dir') _slSortDir = value;
+    slKeepSort();
     show();
     _slPage = 1;
     renderLibraryPage(body);
