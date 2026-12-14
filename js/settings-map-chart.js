@@ -6,13 +6,19 @@
 // state in one `attrs` object with chainable accessors, _add() so a re-render
 // updates elements instead of appending duplicates, width taken from the
 // container and redrawn on resize. A map holds thousands of dots, so they go
-// on a canvas under the SVG, which carries the axes, the marks and the
+// on canvases under the SVG, which carries the axes, the marks and the
 // pointer. It only draws: what a dot stands for and the tooltip's text belong
 // to the caller, which hears about the pointer through onHover / onLeave /
 // onPick.
 //
 //   new SettingsMapChart().container(el).svgHeight(360).data(dots).now({ x, y }).render();
 //   dots: [{ id, x, y, size }]   x, y in percent; size 0..1 (bigger = larger dot) or null (a plain small dot)
+//
+// A map that fills itself is rendered again and again with a few more dots each
+// time. Keep each dot's object from one render to the next, in the same order,
+// with the new dots at the end: the dots already on a canvas then stay there
+// and only what changed is painted (drawDots, SettingsMapDots). Any other data
+// is drawn right too, by painting everything again.
 //
 // Colours come from CSS custom properties on the plot (.settings-map-plot in
 // styles.css), read at every render. d3 loads deferred (index.html), so
@@ -58,7 +64,8 @@ class SettingsMapChart {
       transform: null,     // the zoom's d3 transform; null until the first render
       zoom: null,          // the d3 zoom behaviour, made on the first render
       hovered: null,       // the id of the dot under the pointer
-      seen: null,          // the dots in view as drawn: [{ d, px, py, r }]
+      painted: null,       // what the dots' canvases hold: { frame, marks, count, plain, sized } (drawDots)
+      spare: null,         // a canvas the size of the others, never shown: a box that is painted again is painted there first (SettingsMapDots)
       firstRender: true,
       chartWidth: null,
       chartHeight: null,
@@ -109,22 +116,35 @@ class SettingsMapChart {
     });
   }
 
-  // A canvas the size of the plot, under an SVG the size of the chart.
+  // Four canvases the size of the plot, one on another, under an SVG the size of the chart. From the
+  // back: the ground (the shaded quarters, the grid, the frontier's line), the plain dots, the sized
+  // dots, and the tie curve. The dots have canvases to themselves: a map holds a hundred thousand of
+  // them and more come every moment, so the ones painted stay and only what changed is painted
+  // (drawDots). Setting a canvas' size wipes it, so it is set only when it changes. A canvas the
+  // browser lost and gave back is empty: the dots are painted again from nothing.
   drawCanvasAndSvg() {
     const { d3Container, svgWidth, svgHeight, marginLeft, marginTop, chartWidth, chartHeight } = this.getState();
     const plot = d3Container._add('div.settings-map-plot').style('position', 'relative').style('height', svgHeight + 'px');
-    const ratio = window.devicePixelRatio || 1;
-    const canvas = plot._add('canvas.settings-map-canvas')
-      .attr('width', Math.round(chartWidth * ratio)).attr('height', Math.round(chartHeight * ratio))
-      .style('position', 'absolute').style('left', marginLeft + 'px').style('top', marginTop + 'px')
-      .style('width', chartWidth + 'px').style('height', chartHeight + 'px');
+    const ratio = window.devicePixelRatio || 1, width = Math.round(chartWidth * ratio), height = Math.round(chartHeight * ratio);
+    const layer = (name) => {
+      const node = plot._add('canvas.settings-map-' + name)
+        .style('position', 'absolute').style('left', marginLeft + 'px').style('top', marginTop + 'px')
+        .style('width', chartWidth + 'px').style('height', chartHeight + 'px')
+        .on('contextrestored', () => { this.setState({ painted: null }); this.draw(); })
+        .node();
+      if (node.width !== width || node.height !== height) { node.width = width; node.height = height; }
+      return node.getContext('2d');
+    };
+    const layers = { ground: layer('ground'), plain: layer('plain'), sized: layer('sized'), tie: layer('tie') };
+    const spare = this.getState().spare || document.createElement('canvas');
+    if (spare.width !== width || spare.height !== height) { spare.width = width; spare.height = height; }
     const svg = plot._add('svg.settings-map-svg')
       .attr('width', svgWidth).attr('height', svgHeight)
       .style('position', 'absolute').style('left', 0).style('top', 0)
       .attr('role', 'img');
     const chart = svg._add('g.chart').attr('transform', `translate(${marginLeft},${marginTop})`);
     const colour = (name) => getComputedStyle(plot.node()).getPropertyValue(name).trim();
-    this.setState({ plot, canvas, svg, chart, ratio, colours: {
+    this.setState({ plot, layers, spare, svg, chart, ratio, colours: {
       dot: colour('--map-dot'), dotEdge: colour('--map-dot-edge'), dotSized: colour('--map-dot-sized'), dotSizedEdge: colour('--map-dot-sized-edge'),
       better: colour('--map-better'), worse: colour('--map-worse'), grid: colour('--map-grid'), frontier: colour('--map-frontier'), tie: colour('--map-tie'),
     } });
@@ -142,13 +162,23 @@ class SettingsMapChart {
       heldX.range([0, chartWidth]); heldY.range([chartHeight, 0]);
       return;
     }
-    const points = (data || []).concat(now || [], link || [], flags || []);
-    const spread = (values, floor) => {
-      const lo = d3.min(values), hi = d3.max(values), pad = Math.max((hi - lo) * padShare, 1);
+    // One pass over the points with nothing built: a filling map asks this of every dot at every redraw.
+    let xLow = Infinity, xHigh = -Infinity, yLow = Infinity, yHigh = -Infinity;
+    const take = (p) => {
+      const px = p.x, py = p.y;
+      if (px != null) { if (px < xLow) xLow = px; if (px > xHigh) xHigh = px; }
+      if (py != null) { if (py < yLow) yLow = py; if (py > yHigh) yHigh = py; }
+    };
+    const dots = data || [];
+    for (let i = 0; i < dots.length; i++) take(dots[i]);
+    [].concat(now || [], link || [], flags || []).forEach(take);
+    const spread = (lo, hi, floor) => {
+      if (!(lo <= hi)) return [0, 100];   // no point
+      const pad = Math.max((hi - lo) * padShare, 1);
       return [Math.max(floor, lo - pad), hi + pad];
     };
-    const x0 = d3.scaleLinear().domain(points.length ? spread(points.map(p => p.x), 0) : [0, 100]).range([0, chartWidth]);
-    const y0 = d3.scaleLinear().domain(points.length ? spread(points.map(p => p.y), -Infinity) : [0, 100]).range([chartHeight, 0]);
+    const x0 = d3.scaleLinear().domain(spread(xLow, xHigh, 0)).range([0, chartWidth]);
+    const y0 = d3.scaleLinear().domain(spread(yLow, yHigh, -Infinity)).range([chartHeight, 0]);
     this.setState({ x0, y0 });
   }
 
@@ -160,20 +190,95 @@ class SettingsMapChart {
     this.setState({ transform, x: transform.rescaleX(x0), y: transform.rescaleY(y0) });
   }
 
-  // On the canvas, back to front: the two shaded quarters, the grid, the
-  // frontier's step line, the plain dots, the sized ones (the largest first,
-  // so a small one is never hidden under a large one), the tie curve.
+  // On the canvases, back to front: the two shaded quarters, the grid and the frontier's step line
+  // (the ground); the plain dots; the sized ones; the tie curve.
+  //
+  // What the dots' canvases hold is kept (painted): the frame it was painted in, a mark for every
+  // dot of the data, in its order ({ d, x, y, size (the dot as it was read), px, py, r, shown (in
+  // view), seq (its place in the data's order) }), and the two canvases' dots (SettingsMapDots).
+  // While the frame holds, a dot that is still as it was keeps its mark and is not painted again;
+  // the dots that came, left, moved or took a size are painted in or wiped off where they lie.
+  // Everything is painted again when the frame changed (a zoom, another size, a dot outside the
+  // axes), and when a new dot stands before one that was there (the marks' places are then counted
+  // again). A canvas is painted again by itself when that is less work than its changes
+  // (SettingsMapDots.again).
   drawDots() {
-    const { canvas, ratio, data, now, frontier, x, y, chartWidth, chartHeight, colours, dotRadius, sizeRadius, edgeWidth } = this.getState();
-    const cx = canvas.node().getContext('2d');
+    const { layers, spare, data, x, y, ratio, chartWidth, chartHeight, colours, dotRadius, sizeRadius, edgeWidth, painted } = this.getState();
+    this.drawGround();
+    this.drawTie();
+    const radius = d3.scaleSqrt().domain([0, 1]).range(sizeRadius).clamp(true);
+    const frame = [x.domain(), y.domain(), chartWidth, chartHeight, ratio, dotRadius, sizeRadius, edgeWidth, colours.dot, colours.dotEdge, colours.dotSized, colours.dotSizedEdge].join('|');
+    const held = painted && painted.frame === frame && painted.plain.cx === layers.plain && painted.sized.cx === layers.sized ? painted : null;
+    const markOf = (d, seq) => {
+      const px = x(d.x), py = y(d.y), r = d.size == null ? dotRadius : radius(d.size);
+      return { d, x: d.x, y: d.y, size: d.size, px, py, r, seq, shown: px >= -r && px <= chartWidth + r && py >= -r && py <= chartHeight + r };
+    };
+    // The old marks are gone through once, in step with the data. A dot found among them, as it was or changed, keeps
+    // its place (seq); a new one takes the next. A dot found among them after a new one: the order broke.
+    // A map that fills itself gives every old dot in its place and the new ones after them: the marks' list is
+    // then kept and added to, with nothing built for a dot that is as it was.
+    const dots = data || [], came = [], left = [];
+    let marks = [], count = 0, whole = !held;
+    const inPlace = (old) => { if (old.length > dots.length) return false; for (let i = 0; i < old.length; i++) if (old[i].d !== dots[i]) return false; return true; };
+    if (held && inPlace(held.marks)) {
+      ({ marks, count } = held);
+      const kept = marks.length;
+      for (let i = 0; i < kept; i++) {
+        const was = marks[i], d = dots[i];
+        if (was.x === d.x && was.y === d.y && was.size === d.size) continue;
+        left.push(was); came.push(marks[i] = markOf(d, was.seq));
+      }
+      for (let i = kept; i < dots.length; i++) { const mark = markOf(dots[i], count++); came.push(mark); marks.push(mark); }
+    } else if (held) {
+      const old = held.marks;
+      let at = 0, late = false;
+      ({ count } = held);
+      for (const d of dots) {
+        let mark = null, seq = null;
+        while (at < old.length && !mark && seq === null) {
+          const was = old[at++];
+          if (was.d === d && was.x === d.x && was.y === d.y && was.size === d.size) mark = was;
+          else { left.push(was); if (was.d === d) seq = was.seq; }
+        }
+        if (mark || seq !== null) whole = whole || late;
+        else { seq = count++; late = true; }
+        if (!mark) { mark = markOf(d, seq); came.push(mark); }
+        marks.push(mark);
+      }
+      while (at < old.length) left.push(old[at++]);
+    }
+    if (whole) { marks = dots.map((d, i) => markOf(d, i)); count = marks.length; }
+    const look = { ratio, width: chartWidth, height: chartHeight };
+    const canvases = {
+      plain: { on: m => m.shown && m.size == null, look: { fill: colours.dot, edge: colours.dotEdge, lineWidth: edgeWidth[0], reach: dotRadius } },
+      sized: { on: m => m.shown && m.size != null, look: { fill: colours.dotSized, edge: colours.dotSizedEdge, lineWidth: edgeWidth[1], reach: sizeRadius[1] } },
+    };
+    const now = { frame, marks, count };
+    Object.entries(canvases).forEach(([name, canvas]) => {
+      now[name] = whole ? new SettingsMapDots(layers[name], spare.getContext('2d'), Object.assign({}, look, canvas.look)) : held[name];
+      if (whole || !now[name].change(left.filter(canvas.on), came.filter(canvas.on))) now[name].all(marks.filter(canvas.on));
+    });
+    this.setState({ painted: now });
+  }
+
+  // A layer's context, set to the plot's own px.
+  layerContext(name) {
+    const { layers, ratio } = this.getState(), cx = layers[name];
     cx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return cx;
+  }
+
+  // The ground: the two shaded quarters and, once there is a dot, the grid and the frontier's step line.
+  drawGround() {
+    const { data, now, frontier, x, y, chartWidth, chartHeight, colours } = this.getState();
+    const cx = this.layerContext('ground');
     cx.clearRect(0, 0, chartWidth, chartHeight);
     if (now) {
       const nx = Math.max(0, Math.min(chartWidth, x(now.x))), ny = Math.max(0, Math.min(chartHeight, y(now.y)));
       cx.fillStyle = colours.better; cx.fillRect(0, 0, nx, ny);
       cx.fillStyle = colours.worse; cx.fillRect(nx, ny, chartWidth - nx, chartHeight - ny);
     }
-    if (!(data && data.length)) { this.setState({ seen: [] }); return; }
+    if (!(data && data.length)) return;
     cx.strokeStyle = colours.grid; cx.lineWidth = 1;
     cx.beginPath();
     x.ticks(6).forEach((t) => { const px = Math.round(x(t)) + 0.5; cx.moveTo(px, 0); cx.lineTo(px, chartHeight); });
@@ -189,30 +294,18 @@ class SettingsMapChart {
       });
       cx.stroke();
     }
-    const radius = d3.scaleSqrt().domain([0, 1]).range(sizeRadius).clamp(true);
-    const seen = data.map(d => ({ d, px: x(d.x), py: y(d.y), r: d.size == null ? dotRadius : radius(d.size) }))
-      .filter(m => m.px >= -m.r && m.px <= chartWidth + m.r && m.py >= -m.r && m.py <= chartHeight + m.r);
-    // Each dot is painted by itself, see-through, with a thin line around it, so dots lying on one
-    // another add up: the darker a spot, the more results meet there (the user, 2026-11-25: "Is it
-    // possible them to have a opacity of stroke or something so I can clearly see where they
-    // converge?"). One fill for them all would paint a pile of fifty like a single dot.
-    const paint = (dots, fill, edge, width) => {
-      cx.fillStyle = fill; cx.strokeStyle = edge; cx.lineWidth = width;
-      dots.forEach((m) => { cx.beginPath(); cx.arc(m.px, m.py, m.r, 0, 2 * Math.PI); cx.fill(); cx.stroke(); });
-    };
-    paint(seen.filter(m => m.d.size == null), colours.dot, colours.dotEdge, edgeWidth[0]);
-    paint(seen.filter(m => m.d.size != null).sort((a, b) => b.r - a.r), colours.dotSized, colours.dotSizedEdge, edgeWidth[1]);   // the largest first, so a small one on a large one shows
-    this.drawTie(cx);
-    this.setState({ seen });
   }
 
-  // The tie curve, worked out at every few px across the plot as it is zoomed, so it stays smooth at
+  // The tie curve, over the dots on a canvas of its own (none while the plot has no dot). It is worked
+  // out at every few px across the plot as it is zoomed, so it stays smooth at
   // any zoom. Where it has no value (a drawdown of 100% or more) it breaks. A point far off the plot
   // is held a plot's height past its edge: the canvas cuts the line there, and its slope inside
   // the plot changes over one step at most.
-  drawTie(cx) {
-    const { tie, tieStep, x, y, chartWidth, chartHeight, colours } = this.getState();
-    if (!tie) return;
+  drawTie() {
+    const { data, tie, tieStep, x, y, chartWidth, chartHeight, colours } = this.getState();
+    const cx = this.layerContext('tie');
+    cx.clearRect(0, 0, chartWidth, chartHeight);
+    if (!tie || !(data && data.length)) return;
     cx.strokeStyle = colours.tie; cx.lineWidth = 1.5; cx.setLineDash([5, 3]);
     cx.beginPath();
     let on = false;
@@ -322,9 +415,10 @@ class SettingsMapChart {
   // but if big circle area covers click area, activate big circle, so priority"). A point outside
   // every dot is the dot whose centre is nearest among those whose edge is within hitRadius.
   dotAt(px, py) {
-    const { seen, hitRadius } = this.getState();
+    const { painted, hitRadius } = this.getState();
     let inside = null, insideAway = Infinity, near = null, least = Infinity;
-    for (const m of seen || []) {   // a plain loop: this runs on every pointer move, over every dot in view
+    for (const m of painted ? painted.marks : []) {   // a plain loop: this runs on every pointer move, over every dot
+      if (!m.shown) continue;
       const away = Math.hypot(m.px - px, m.py - py);
       if (away <= m.r && (!inside || m.r > inside.r || (m.r === inside.r && away < insideAway))) { inside = m; insideAway = away; }
       if (away - m.r <= hitRadius && away < least) { least = away; near = m.d; }
@@ -439,5 +533,138 @@ class SettingsMapChart {
       this.render();
     });
     this.setState({ d3Container });
+  }
+}
+
+// One canvas' dots, kept up as dots come and go.
+//
+// Each dot is painted by itself, see-through, with a thin line around it, so dots lying on one another
+// add up: the darker a spot, the more results meet there (the user, 2026-11-25: "Is it possible them to
+// have a opacity of stroke or something so I can clearly see where they converge?"). One fill for them
+// all would paint a pile of fifty like a single dot. The order they are painted in is one: the larger
+// first, so a small one is never hidden under a large one, and of two as large the one that comes first
+// in the data (a mark's seq).
+//
+// The canvas always holds what painting every dot in that order onto a blank canvas gives:
+//   - a dot that comes with none to be painted after it where it lies is painted on top;
+//   - any other dot that comes, and a dot that leaves, has its box painted again (again): a box is a
+//     dot's reach in the canvas' own pixels, a pixel wider all round.
+// The dots lie in a grid of cells as wide as the largest dot's box, so the dots that can reach a dot's
+// box are those of its cell and the eight around it. A cell knows its smallest dot and its last one,
+// which mostly tells without a look at its dots that none is painted after a new one.
+//
+// cx: the canvas' context. spare: the context of a canvas of the same size that is never shown. look:
+// { ratio (canvas pixels to a px), fill, edge, lineWidth, reach (the largest radius a dot can have, px),
+// width, height (the plot's, px) }. A mark: { px, py, r, seq }.
+class SettingsMapDots {
+  constructor(cx, spare, look) {
+    // How far apart two dots' centres can be, on either axis, with their boxes still meeting: each box is rounded outward by under two pixels a side.
+    const slack = look.lineWidth + 4 / look.ratio;
+    Object.assign(this, { cx, spare, look, slack, cell: 2 * look.reach + slack, cells: new Map(), count: 0 });   // count: the dots on the canvas
+    this.dress(cx);
+    cx.imageSmoothingEnabled = false;   // a box comes over from the spare canvas pixel for pixel
+  }
+
+  // The order the dots are painted in, as a sort takes it: under zero when a is painted before b.
+  static order(a, b) { return b.r - a.r || a.seq - b.seq; }
+
+  // A context set to paint this canvas' dots: the plot's px, the dots' colours.
+  dress(cx) {
+    const { look } = this;
+    cx.setTransform(look.ratio, 0, 0, look.ratio, 0, 0);
+    cx.fillStyle = look.fill; cx.strokeStyle = look.edge; cx.lineWidth = look.lineWidth;
+  }
+
+  paint(cx, m) {
+    cx.beginPath(); cx.arc(m.px, m.py, m.r, 0, 2 * Math.PI); cx.fill(); cx.stroke();
+  }
+
+  // A dot's cell, by its place across and down (a dot in view lies no further than one cell outside the plot).
+  cellAt(across, down) { return (across + 1) * 65536 + down + 1; }
+  placeOf(m) { return [Math.floor(m.px / this.cell), Math.floor(m.py / this.cell)]; }
+  put(m) {
+    const [across, down] = this.placeOf(m), key = this.cellAt(across, down), cell = this.cells.get(key);
+    this.count++;
+    if (!cell) { this.cells.set(key, { marks: [m], least: m.r, last: m.seq }); return; }
+    cell.marks.push(m); cell.least = Math.min(cell.least, m.r); cell.last = Math.max(cell.last, m.seq);
+  }
+  take(m) {
+    const [across, down] = this.placeOf(m), key = this.cellAt(across, down), cell = this.cells.get(key), at = cell ? cell.marks.indexOf(m) : -1;
+    if (at < 0) throw new Error('Settings map: a dot to wipe off is not on its canvas.');
+    cell.marks.splice(at, 1);
+    this.count--;
+    if (!cell.marks.length) { this.cells.delete(key); return; }
+    cell.least = Infinity; cell.last = -Infinity;
+    for (const o of cell.marks) { cell.least = Math.min(cell.least, o.r); cell.last = Math.max(cell.last, o.seq); }
+  }
+  // The dots whose box can meet m's, m itself among them once it is put. after: only those painted after m.
+  near(m, after) {
+    const [across, down] = this.placeOf(m), found = [];
+    for (let i = across - 1; i <= across + 1; i++) for (let j = down - 1; j <= down + 1; j++) {
+      const cell = this.cells.get(this.cellAt(i, j));
+      if (!cell || (after && (cell.least > m.r || (cell.least === m.r && cell.last < m.seq)))) continue;
+      for (const o of cell.marks) {
+        const reach = m.r + o.r + this.slack;
+        if (Math.abs(o.px - m.px) < reach && Math.abs(o.py - m.py) < reach && (!after || SettingsMapDots.order(m, o) < 0)) found.push(o);
+      }
+    }
+    return found;
+  }
+
+  // Every dot painted onto the blank canvas, in order.
+  all(marks) {
+    const { cx, look } = this;
+    cx.clearRect(0, 0, look.width, look.height);
+    this.cells.clear();
+    this.count = 0;
+    marks.slice().sort(SettingsMapDots.order).forEach((m) => { this.paint(cx, m); this.put(m); });
+  }
+
+  // The dots that left are wiped off and the dots that came are painted in. False, with the canvas left
+  // for all() to paint, when painting every dot again is no more work than that (again).
+  change(left, came) {
+    const boxes = left.slice();   // the dots whose boxes are painted again
+    if (boxes.length >= this.count) return false;   // every dot leaves (other data): nothing to keep
+    left.forEach(m => this.take(m));
+    for (const m of came) {
+      const under = this.near(m, true).length > 0;
+      this.put(m);
+      if (under) boxes.push(m); else this.paint(this.cx, m);
+    }
+    return !boxes.length || this.again(boxes);
+  }
+
+  // The boxes of these dots painted again, from the dots as they lie now. Every dot that reaches into
+  // one of the boxes is painted in order onto the spare canvas, which is as large as this one and
+  // takes the same px, so a dot gets there the very pixels it gets here; then each box is wiped here
+  // and copied over from the spare, pixel for pixel. Only the boxes are read off the spare, and they
+  // are wiped there first: what the dots leave around them stays, and is never read. (Painting the
+  // dots here, inside the boxes alone, cuts them at a box's edge, and a cut dot's edge pixels come
+  // out rounded another way than a whole dot's: measured on 13 December 2026, up to 33 of 255 off in
+  // a colour where many dots lie on one another.)
+  // The work is a dot painted for each that reaches into a box, and a copy for each box. False, with
+  // nothing painted, once that is as much as painting every dot of the canvas: in a pile a box holds
+  // thousands of dots, and a few hundred boxes there are the whole pile many times over.
+  again(marks) {
+    const { cx, spare, look } = this, { width, height } = cx.canvas;
+    const boxes = marks.map((m) => {
+      const reach = m.r + look.lineWidth / 2;
+      const x = Math.max(0, Math.floor((m.px - reach) * look.ratio) - 1), y = Math.max(0, Math.floor((m.py - reach) * look.ratio) - 1);
+      return { x, y, w: Math.min(width, Math.ceil((m.px + reach) * look.ratio) + 1) - x, h: Math.min(height, Math.ceil((m.py + reach) * look.ratio) + 1) - y };
+    }).filter(b => b.w > 0 && b.h > 0);
+    const reaching = new Set();
+    for (const m of marks) {
+      this.near(m, false).forEach(o => reaching.add(o));
+      if (reaching.size + boxes.length >= this.count) return false;
+    }
+    spare.setTransform(1, 0, 0, 1, 0, 0);
+    boxes.forEach(b => spare.clearRect(b.x, b.y, b.w, b.h));
+    this.dress(spare);
+    Array.from(reaching).sort(SettingsMapDots.order).forEach(o => this.paint(spare, o));
+    cx.save();
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    boxes.forEach((b) => { cx.clearRect(b.x, b.y, b.w, b.h); cx.drawImage(spare.canvas, b.x, b.y, b.w, b.h, b.x, b.y, b.w, b.h); });
+    cx.restore();
+    return true;
   }
 }

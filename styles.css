@@ -4653,6 +4653,9 @@
   .map-window .fit-window-name { flex: 0 1 auto; }
   .map-window .fit-window-head .modal-close { margin-left: auto; }
   .map-years { flex: none; display: inline-flex; align-items: baseline; gap: 6px; font-size: calc(11.5px * var(--ui-scale)); color: var(--text-muted); }
+  /* The calendar button for an end's exact day (js/saved-configs.js's fitYearPickHtml): the chart's own .date-pick-btn,
+     set on the line's middle since the head's words sit on a baseline, and close to its year. */
+  .map-years .fit-day-pick { flex: none; align-self: center; margin-left: -2px; }
   /* The money a map runs on, after its years: two boxes (js/saved-configs.js's "Fit money"); one that holds no amount is edged red. */
   .map-money { flex: none; display: inline-flex; align-items: baseline; gap: 10px; font-size: calc(11.5px * var(--ui-scale)); color: var(--text-muted); }
   .fit-money { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
@@ -4786,6 +4789,51 @@
   .map-run-btn { flex: none; width: auto; min-width: calc(150px * var(--ui-scale)); }
   .map-run-btn.running { border: 1px solid rgba(134, 118, 255, 0.45); background: linear-gradient(to right, rgba(134, 118, 255, 0.18) var(--fit-pct, 0%), transparent var(--fit-pct, 0%)); color: var(--accent-text); }
   .map-run-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* The window's views: the ones not shown are out of the way, whatever their own display. */
+  .map-chart[hidden], .map-legend[hidden], .map-start[hidden], .daily-fit[hidden], .daily-fit [hidden] { display: none; }
+  /* The window as the Fit button opens it (js/settings-map.js showMapStart): its two runs as two cards, each with
+     what it will do under its name. One under the other on a phone. On the cards the foot is away (.is-cards, set
+     in showMap), and while both can run so is all else but the window's name and its close button (.is-alone). */
+  .map-modal.is-cards .map-foot { display: none; }   /* the foot's button runs a view, and the cards are none */
+  .map-modal.is-alone .map-years, .map-modal.is-alone .map-money, .map-modal.is-alone .map-side { display: none; }   /* the cards alone: the rest waits for one to be picked */
+  .map-modal.is-alone .map-body { display: block; }
+  .map-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; gap: 14px; min-height: calc(220px * var(--ui-scale)); padding: 18px 2px; }
+  @media (max-width: 560px) { .map-start { grid-template-columns: minmax(0, 1fr); } }
+  .map-start-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: calc(120px * var(--ui-scale)); padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font: inherit; text-align: left; color: var(--text); cursor: pointer; }
+  .map-start-card:hover:not(:disabled), .map-start-card:focus-visible { outline: none; border-color: var(--accent); background: rgba(134, 118, 255, 0.06); }
+  .map-start-card:disabled { cursor: not-allowed; }
+  .map-start-card:disabled b { color: var(--text-muted); }
+  .map-start-card b { font-size: calc(15px * var(--ui-scale)); font-weight: 600; }
+  .map-start-card span { font-size: calc(12px * var(--ui-scale)); line-height: 1.45; color: var(--text-muted); }
+  /* Fit every day (js/daily-fit.js): what colours a cell, notes, the strip (js/daily-fit-chart.js) and its legend.
+     The strip is one line for the whole year: the rows' names stay and the days scroll sideways. Rows taller than
+     the window scroll in their own column. Coloured by performance a cell takes the analytics grid's heat colours
+     (heatRgb in js/analytics.js); the colours that are neither those nor a fund's are named here (--daily-*): cash,
+     a fund not known, and the two inks a cell's text takes. */
+  @media (min-width: 900px) { .map-main { overflow-y: auto; } }
+  .daily-fit { --daily-cash: #c9cbd9; --daily-unknown: #8484a0; --daily-ink-light: #ffffff; --daily-ink-dark: #0b0b1e; padding: 4px 0 8px; }
+  .daily-fit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  .daily-fit-years { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-width: 0; font-size: calc(11.5px * var(--ui-scale)); color: var(--text-muted); }
+  .daily-fit-all { padding: 0 3px; border: 0; background: none; font: inherit; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
+  .daily-fit-tools { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+  .daily-fit-color { display: inline-flex; align-items: center; gap: 6px; font-size: calc(12px * var(--ui-scale)); color: var(--text-muted); }
+  .daily-fit-note { padding: 2px 0; font-size: calc(12px * var(--ui-scale)); line-height: 1.45; color: var(--text-muted); }
+  .daily-fit-note.is-bad { color: var(--red-text); }
+  .daily-fit-chart { display: flex; margin: 6px 0 2px; }
+  .daily-fit-chart .strip-names { flex: none; }
+  .daily-fit-chart .strip-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; padding-bottom: 6px; }
+  .daily-fit-grid, .daily-fit-names { display: block; }
+  .daily-fit-chart text { font-family: inherit; fill: var(--text-muted); }
+  .daily-fit-chart .month-title { font-size: calc(11px * var(--ui-scale)); font-weight: 600; fill: var(--text); }
+  .daily-fit-chart .day-number { font-size: calc(9px * var(--ui-scale)); }
+  .daily-fit-chart .row-name { font-size: calc(11px * var(--ui-scale)); fill: var(--text); }
+  .daily-fit-chart .fit-cell.is-waiting { fill: none; stroke: var(--border); }
+  .daily-fit-chart .cell-fund, .daily-fit-chart .cell-change { font-size: calc(10px * var(--ui-scale)); pointer-events: none; }
+  .daily-fit-chart .cell-fund { font-weight: 600; }
+  .daily-fit-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 8px; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
+  .daily-fit-swatch { box-sizing: border-box; width: 11px; height: 11px; border-radius: 2px; }
+  .daily-fit-swatch.is-waiting { border: 1px solid var(--border); }
+  .daily-fit-ramp { flex: none; width: calc(120px * var(--ui-scale)); height: 11px; border-radius: 2px; }
   /* "Strategy trades only", on every log table: only the rows the strategy
      itself traded on stay (js/utils.js toggleLogTradesOnly). */
   .log-section.trades-only tbody tr:not(.log-row-trade) { display: none; }

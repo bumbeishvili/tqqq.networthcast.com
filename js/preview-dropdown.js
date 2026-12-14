@@ -67,8 +67,9 @@
   // preview bar reflects what you'd ACTUALLY get, not the quarter-snapped
   // number, whenever an override is active.
   // period: { entryIdx, exitIdx } in place of the chart's Entry and Exit, on
-  // quarter ends with no exact day (the map's years, js/saved-configs.js
-  // fitPeriodOf): the params as they would be with the sliders moved there.
+  // quarter ends, or on the exact days it holds (entryDay, exitDay; the map's
+  // years and days, js/saved-configs.js fitPeriodOf): the params as they would
+  // be with the sliders moved there and those days picked.
   // { chart: true } keeps the chart's own Entry and Exit. period.money
   // { initial, monthly }: the map's own money in place of the chart's, the
   // same amount every month and no transaction history ("Fit money" there).
@@ -82,8 +83,8 @@
     if (entryIdx > maxIdx) entryIdx = maxIdx;
     if (exitIdx  > maxIdx) exitIdx  = maxIdx;
     const simEntryIdx = entryIdx > 0 ? entryIdx - 1 : entryIdx;
-    let entryOverride = moved ? '' : (document.getElementById('entry-exact-date') || {}).value || '';
-    let exitOverride  = moved ? '' : (document.getElementById('exit-exact-date')  || {}).value || '';
+    let entryOverride = moved ? period.entryDay || '' : (document.getElementById('entry-exact-date') || {}).value || '';
+    let exitOverride  = moved ? period.exitDay || ''  : (document.getElementById('exit-exact-date')  || {}).value || '';
     if (entryOverride && (!dailyDateToIdx || !dailyDateToIdx.has(entryOverride))) entryOverride = '';
     if (exitOverride  && (!dailyDateToIdx || !dailyDateToIdx.has(exitOverride)))  exitOverride  = '';
     if (entryOverride && exitOverride && entryOverride >= exitOverride) { entryOverride = ''; exitOverride = ''; }

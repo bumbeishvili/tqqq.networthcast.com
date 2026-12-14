@@ -6,6 +6,49 @@
 // Browser: exposes window.STRATEGY_CODE. Node: module.exports (for the backtest).
 const CODE = {};
 
+// The day number of a date written YYYY-MM-DD, as source: the days since 1970-01-01, the number
+// Date.parse(date) / 86400000 gives, worked out from the digits (the year taken from March, so a leap day is
+// its last day). A rule asks a date's weekday or week at thousands of closes a run, and reading the text as a
+// date each time was up to four fifths of a run (#116 Bare Strong Friday, measured 13 December 2026).
+// A weekday is ((dayNumber + 4) % 7 + 7) % 7, Sunday 0: 1970-01-01 was a Thursday. A week from Monday is
+// Math.floor((dayNumber + 3) / 7). tests/library-day-number.cjs holds it to Date.parse on every day of 1900-2100.
+const DAY_NUMBER_FN = `(iso) => {
+      if (iso.length !== 10 || iso.charCodeAt(4) !== 45 || iso.charCodeAt(7) !== 45) throw new Error("Not a date as YYYY-MM-DD: " + iso);
+      const year = iso.charCodeAt(0) * 1000 + iso.charCodeAt(1) * 100 + iso.charCodeAt(2) * 10 + iso.charCodeAt(3) - 53328;
+      const month = iso.charCodeAt(5) * 10 + iso.charCodeAt(6) - 528, day = iso.charCodeAt(8) * 10 + iso.charCodeAt(9) - 528;
+      const y = month > 2 ? year : year - 1, m = month > 2 ? month - 3 : month + 9, era = Math.floor(y / 400), ofEra = y - era * 400;
+      return era * 146097 + ofEra * 365 + Math.floor(ofEra / 4) - Math.floor(ofEra / 100) + Math.floor((153 * m + 2) / 5) + day - 719469;
+    }`;
+// A run's own dayNumber, for the snippets and entries that read weekdays and weeks.
+const DAY_NUMBER_SNIPPET = `    const dayNumber = ${DAY_NUMBER_FN};`;
+
+// What a run keeps for the next run on the same prices, as source. run's third argument is an object its caller
+// holds while the code and the prices stay the same (the worker of a Fit search or a map, js/saved-configs.js
+// customWorkerMain: one strategy on hundreds of thousands of sets), or nothing for a run on its own.
+// keptSeries(name, series, key, make): what make() gives for one of data's own series and a key, made once
+// while the memo holds it. A search moves a few settings at a time, so most runs ask for a median or an RSI an
+// earlier run worked out: a third of #72's run was its trend line's median (13 December 2026). A name keeps
+// its MEMO_KEEPS newest, so a long search does not fill the memory (a kept series is 150 KB). What is kept is
+// shared between runs: it is read, never written to. `series` is one of data's arrays, never one a run made
+// (a run's own array is new each time and would only push the useful ones out).
+const MEMO_KEEPS = 16;
+const MEMO_SNIPPET = `    const keptSeries = (name, series, key, make) => {
+      if (!memo) return make();
+      const ids = memo.seriesIds || (memo.seriesIds = new WeakMap()), shelf = memo[name] || (memo[name] = new Map());
+      if (!ids.has(series)) ids.set(series, (memo.seriesCount = (memo.seriesCount || 0) + 1));
+      const id = ids.get(series) + "|" + key;
+      if (shelf.has(id)) return shelf.get(id);
+      const made = make();
+      if (shelf.size >= ${MEMO_KEEPS}) shelf.delete(shelf.keys().next().value);
+      shelf.set(id, made);
+      return made;
+    };`;
+// A run method's first lines in a code text: run(data, p), or for a run that keeps series run(data, p, memo) with
+// keptSeries. A transform that adds to the top of a run adds after these lines (runHeadOf), so keptSeries stays
+// the run's own and everything the transform adds can use it.
+const RUN_HEAD = '  run(data, p) {\n', RUN_HEAD_KEEPING = `  run(data, p, memo) {\n${MEMO_SNIPPET}\n`;
+const runHeadOf = (text) => (text.includes(RUN_HEAD_KEEPING) ? RUN_HEAD_KEEPING : RUN_HEAD);
+
 // Shared SOURCE text for every strategy's weekly-vs-monthly log-density
 // check (see CUSTOM_PROMPT's p.weeklyDisplay docs, js/saved-configs.js).
 // Each CODE[n] below still needs its OWN literal copy of this at RUNTIME —
@@ -23,9 +66,10 @@ const WEEKLY_MONTH_END_SNIPPET = `      // Whether today gets a plain "hold" row
       // chartDisplayPeriod), so this line renders as smoothly as the built-in
       // engines instead of a sparse once-a-month log getting step-resampled
       // onto a much finer axis; month end otherwise.
+      const logDayNumber = p.weeklyDisplay ? ${DAY_NUMBER_FN} : null;   // made on a weekly chart alone: this text sits inside the daily loop
       const logDay = p.dailyDisplay
         || (p.weeklyDisplay
-          ? (i === p.endIdx || Math.floor((Date.parse(data.dates[i]) / 86400000 + 3) / 7) !== Math.floor((Date.parse(data.dates[i + 1]) / 86400000 + 3) / 7))
+          ? (i === p.endIdx || Math.floor((logDayNumber(data.dates[i]) + 3) / 7) !== Math.floor((logDayNumber(data.dates[i + 1]) + 3) / 7))
           : (i === p.endIdx || data.dates[i + 1].slice(0, 7) !== month));`;
 
 // The last day's action: "end" when nothing else happened that day, else its
@@ -247,7 +291,7 @@ function upgradeWithdrawalHandling(code) {
 // the same condition could be part of a rule there.
 const ROW_CONDITION = new RegExp(sourcePattern('if (contributed !== 0 ||').source, 'g');
 function upgradeDailyDisplay(code) {
-  if (code.includes('dailyDisplay') || !/run\(data,\s*p\)/.test(code) || !sourcePattern('const monthEnd =').test(code)) return code;
+  if (code.includes('dailyDisplay') || !/run\(data,\s*p[,)]/.test(code) || !sourcePattern('const monthEnd =').test(code)) return code;   // its settings are `p`, whatever follows them (a bare entry's run also takes a memo)
   return code.replace(ROW_CONDITION, 'if (contributed !== 0 || p.dailyDisplay ||');
 }
 // Every upgrade a saved copy may need, in one call for js/saved-configs.js.
@@ -700,7 +744,8 @@ ${CENTER_LINE_SNIPPET}
     let cash = p.initial, sh = 0, invested = false, prevMonth = null;
     const y0 = parseInt(data.dates[p.startIdx].slice(0, 4));
     const lineName = W + "-day " + (useMed ? "median" : "average");
-    const dow = (ds) => new Date(Date.UTC(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8, 10))).getUTCDay();
+${DAY_NUMBER_SNIPPET}
+    const dow = (ds) => ((dayNumber(ds) + 4) % 7 + 7) % 7;
 ${NEXT_DATE_SNIPPET}
     for (let i = p.startIdx; i <= p.endIdx; i++) {
       const month = data.dates[i].slice(0, 7);
@@ -1204,8 +1249,9 @@ ${END_ROW_ACTION}
 // Shared SOURCE like the snippets above, interpolated into each run() so the
 // executed text stays self-contained. It carries WITHDRAWAL_RULE's text, so
 // upgradeWithdrawalHandling leaves these strategies alone.
-const MIX_BOOKS_SNIPPET = `    const cost = (p.tradeCost || 0) / 100;
-    const dayRate = Math.pow(1 + (p.cashRate || 0) / 100, 1 / 252) - 1;
+const MIX_RATES_SNIPPET = `    const cost = (p.tradeCost || 0) / 100;
+    const dayRate = Math.pow(1 + (p.cashRate || 0) / 100, 1 / 252) - 1;`;
+const MIX_BOOKS_SNIPPET = `${MIX_RATES_SNIPPET}
     const priceOf = (id, i) => (id === "cash" || !data[id]) ? 0 : (data[id][i] || 0);
     const sh = {}, holdings = [];
     let cash = p.initial, invested = p.initial, feesPaid = 0;
@@ -1427,7 +1473,8 @@ ${CENTER_LINE_SNIPPET}
 ${MIX_BOOKS_SNIPPET}
     const lineName = W + "-day " + (useMed ? "median" : "average");
     const fund2 = p.fund2 || "qld", g2 = (+p.gold2 || 0) / 100, g3 = (+p.gold3 || 0) / 100;
-    const daysSince = (i, d0) => Math.round((Date.parse(data.dates[i]) - Date.parse(d0)) / 86400000);
+${DAY_NUMBER_SNIPPET}
+    const daysSince = (i, d0) => dayNumber(data.dates[i]) - dayNumber(d0);
     const weights = (w) => Object.fromEntries(Object.entries(w).filter(([, x]) => x > 0));
     const targetOf = (ph) => ph === "one" ? { tqqq: 1 } : ph === "two" ? weights({ [fund2]: 1 - g2, gld: g2 }) : weights({ gld: g3 });
     const PHASE = { one: "phase one", two: "phase two", defense: "defensive" };
@@ -3022,21 +3069,30 @@ const STRETCH_LEAD_SNIPPET = `    // The lead: TQQQ's growth over the lookback d
     // mean) over the W closes either side of the day L back, or that day's
     // close when W is 0. With one day's close, lookbacks a week apart made 80%
     // to 141% a year (2010-2025): the lead swung with the day it started on.
-    const lead = new Float64Array(n).fill(NaN), gT = new Float64Array(n).fill(NaN), gQ = new Float64Array(n).fill(NaN);
-    const baseT = new Float64Array(n).fill(NaN), baseQ = new Float64Array(n).fill(NaN);
-    const logT = new Float64Array(n + 1), logQ = new Float64Array(n + 1), priced = new Int32Array(n + 1);
-    for (let i = 0; i < n; i++) {
-      const ok = T[i] > 0 && Q[i] > 0;
-      logT[i + 1] = logT[i] + (ok ? Math.log(T[i]) : 0); logQ[i + 1] = logQ[i] + (ok ? Math.log(Q[i]) : 0); priced[i + 1] = priced[i] + (ok ? 1 : 0);
-    }
-    for (let i = L + W; i < n; i++) {
-      const a = i - L - W, b = i - L + W + 1;
-      if (!(T[i] > 0 && Q[i] > 0) || priced[b] - priced[a] !== b - a) continue;
-      baseT[i] = W ? Math.exp((logT[b] - logT[a]) / (b - a)) : T[i - L];
-      baseQ[i] = W ? Math.exp((logQ[b] - logQ[a]) / (b - a)) : Q[i - L];
-      gT[i] = T[i] / baseT[i]; gQ[i] = Q[i] / baseQ[i];
-      lead[i] = (Math.exp(Math.log(gT[i]) - Math.log(gQ[i])) - 1) * 100;
-    }`;
+    // Both steps run over the whole history and neither reads the rules' levels, so a search finds them
+    // made (keptSeries): the sums of the log closes whatever the settings, the lead by its lookback and width.
+    // They were a tenth of the 1983 fit's run (13 December 2026).
+    const { logT, logQ, priced } = keptSeries("leadSums", T, "all", () => {
+      const logT = new Float64Array(n + 1), logQ = new Float64Array(n + 1), priced = new Int32Array(n + 1);
+      for (let i = 0; i < n; i++) {
+        const ok = T[i] > 0 && Q[i] > 0;
+        logT[i + 1] = logT[i] + (ok ? Math.log(T[i]) : 0); logQ[i + 1] = logQ[i] + (ok ? Math.log(Q[i]) : 0); priced[i + 1] = priced[i] + (ok ? 1 : 0);
+      }
+      return { logT, logQ, priced };
+    });
+    const { lead, gT, gQ, baseT, baseQ } = keptSeries("lead", T, L + "|" + W, () => {
+      const lead = new Float64Array(n).fill(NaN), gT = new Float64Array(n).fill(NaN), gQ = new Float64Array(n).fill(NaN);
+      const baseT = new Float64Array(n).fill(NaN), baseQ = new Float64Array(n).fill(NaN);
+      for (let i = L + W; i < n; i++) {
+        const a = i - L - W, b = i - L + W + 1;
+        if (!(T[i] > 0 && Q[i] > 0) || priced[b] - priced[a] !== b - a) continue;
+        baseT[i] = W ? Math.exp((logT[b] - logT[a]) / (b - a)) : T[i - L];
+        baseQ[i] = W ? Math.exp((logQ[b] - logQ[a]) / (b - a)) : Q[i - L];
+        gT[i] = T[i] / baseT[i]; gQ[i] = Q[i] / baseQ[i];
+        lead[i] = (Math.exp(Math.log(gT[i]) - Math.log(gQ[i])) - 1) * 100;
+      }
+      return { lead, gT, gQ, baseT, baseQ };
+    });`;
 const STRETCH_STATE_SNIPPET = `    const leadTxt = (x) => x === x ? (x >= 0 ? x.toFixed(0) + "% ahead" : (-x).toFixed(0) + "% behind") : "n/a";
     // State on the lead: "in" (TQQQ), "top" (stepped aside at the ceiling),
     // "brk" (floor broken), "deep" (bought back far behind).
@@ -3048,21 +3104,21 @@ const STRETCH_STATE_SNIPPET = `    const leadTxt = (x) => x === x ? (x >= 0 ? x.
     const advance = (i) => {
       const v = lead[i];
       if (!(v === v)) return;
-      const prev = state, now = "TQQQ is " + leadTxt(v);
+      const prev = state, now = () => "TQQQ is " + leadTxt(v);   // written on a change of state alone: made at every close it was 4% of a run
       if (state === "in") {
-        if (topOn && v >= top) { state = "top"; why = now + ", at or past the ceiling (" + top + "%)"; }
-        else if (floorOn && v < floor) { state = "brk"; closes = 0; backCloses = 0; why = now + ", under the floor (" + floor + "%)"; }
+        if (topOn && v >= top) { state = "top"; why = now() + ", at or past the ceiling (" + top + "%)"; }
+        else if (floorOn && v < floor) { state = "brk"; closes = 0; backCloses = 0; why = now() + ", under the floor (" + floor + "%)"; }
       } else if (state === "top") {
-        if (floorOn && v < floor) { state = "brk"; closes = 0; backCloses = 0; why = now + ", under the floor (" + floor + "%)"; }
-        else if (band ? v <= back : v < top) { state = "in"; why = now + (band ? ", at or under " + back + "%" : ", under the ceiling (" + top + "%)"); }
+        if (floorOn && v < floor) { state = "brk"; closes = 0; backCloses = 0; why = now() + ", under the floor (" + floor + "%)"; }
+        else if (band ? v <= back : v < top) { state = "in"; why = now() + (band ? ", at or under " + back + "%" : ", under the ceiling (" + top + "%)"); }
       } else if (state === "brk") {
         backCloses = backOpen() && v >= backLevel ? backCloses + 1 : 0;
-        if (deepOn && v <= deep) { state = "deep"; deepPx = T[i]; deepPaused = false; why = now + ", at or past the deep buy (" + deep + "%)"; }
+        if (deepOn && v <= deep) { state = "deep"; deepPx = T[i]; deepPaused = false; why = now() + ", at or past the deep buy (" + deep + "%)"; }
         else if (backCloses >= backNeeded) { state = "in"; why = backNeeded + (backNeeded > 1 ? " closes in a row" : " close") + " at " + backLevel + "% or more within " + backDays + " days of the break"; }
         else { closes = v >= reentry ? closes + 1 : 0; if (closes >= closesNeeded) { state = "in"; why = closesNeeded + (closesNeeded > 1 ? " closes in a row" : " close") + " at " + reentry + "% or more"; } }
       } else {
-        if (topOn && v >= top) { state = "top"; why = now + ", at or past the ceiling (" + top + "%)"; }
-        else if (v >= reentry) { state = "in"; why = now + ", back at " + reentry + "% or more"; }
+        if (topOn && v >= top) { state = "top"; why = now() + ", at or past the ceiling (" + top + "%)"; }
+        else if (v >= reentry) { state = "in"; why = now() + ", back at " + reentry + "% or more"; }
       }
       days = state === prev ? days + 1 : 0;
       if (state !== prev) whyIdx = i;
@@ -3221,8 +3277,7 @@ CODE[47] = `{
     { key: "overPct", label: "TQQQ vs median", tip: "How far TQQQ's close sits above (+) or below (−) its own median. Blank when the overextended line is off." },
     { key: "sqqqRun", label: "SQQQ days", tip: "Days in a row the rules have wanted SQQQ. Past the limit the money sits in cash." }
   ],
-  run(data, p) {
-    const log = [], dates = data.dates, n = dates.length, T = data.tqqq, Q = data.qqq;
+${RUN_HEAD_KEEPING}    const log = [], dates = data.dates, n = dates.length, T = data.tqqq, Q = data.qqq;
 ${STRETCH_SETTINGS_SNIPPET}
     const over = (+p.overPct || 0) / 100, OW = +p.overWindow || 250;
     const cost = (p.tradeCost || 0) / 100;
@@ -3234,16 +3289,19 @@ ${STRETCH_LEAD_SNIPPET}
     // overextended line or the deep buy guard is on).
     const sqMax = +p.sqqqMaxDays || 0;
     const dGuard = (+p.deepGuard || 0) / 100, nfTh = +p.nfciVeto || 0;
-    const rel = new Float64Array(n).fill(NaN);
-    if (over > 0 || dGuard) {
-      const win = [];
+    // Kept between runs by its window and the rows it covers (keptSeries, relKey): a search changes neither often.
+    const relFrom = Math.max(0, p.startIdx - L - OW - 1), relKey = OW + "|" + relFrom + "|" + p.endIdx;
+    const relOf = () => {
+      const rel = new Float64Array(n).fill(NaN), win = [];
       const lb = (v) => { let lo = 0, hi = win.length; while (lo < hi) { const m = (lo + hi) >> 1; if (win[m] < v) lo = m + 1; else hi = m; } return lo; };
-      for (let i = Math.max(0, p.startIdx - L - OW - 1); i <= p.endIdx; i++) {
+      for (let i = relFrom; i <= p.endIdx; i++) {
         if (T[i] > 0) win.splice(lb(T[i]), 0, T[i]);
         if (i - OW >= 0 && T[i - OW] > 0) { const k = lb(T[i - OW]); if (win[k] === T[i - OW]) win.splice(k, 1); }
         if (win.length >= OW && T[i] > 0) { const c = win.length, med = c % 2 ? win[(c - 1) >> 1] : (win[c / 2 - 1] + win[c / 2]) / 2; rel[i] = T[i] / med - 1; }
       }
-    }
+      return rel;
+    };
+    const rel = over > 0 || dGuard ? keptSeries("rel", T, relKey, relOf) : new Float64Array(n).fill(NaN);
 ${STRETCH_STATE_SNIPPET}
     // What the rules want to hold at a close, and which of the chart's panels
     // holds the rule that settles it: the stretch rules on the lead, a line set
@@ -3432,6 +3490,9 @@ ${WEEKLY_MONTH_END_SNIPPET}
       if (i === p.startIdx) { action = "start"; if (!note) note = "Holding " + lbl(held) + ": " + reason(i, held); }
 ${END_ROW_ACTION}
       if (contributed !== 0 || logDay || action !== "hold") {
+        // A search (p.scoreOnly) keeps a run's end value and worst fall, read from these five alone.
+        if (p.scoreOnly) log.push({ date: dates[i], value: holdingsValue + cash, held: held.toUpperCase(), shares: shares, cash: cash });
+        else
         log.push({
           date: dates[i], value: holdingsValue + cash, action: action, note: note,
           held: held.toUpperCase(), price: hp, shares: shares, holdingsValue: holdingsValue,
@@ -3445,6 +3506,7 @@ ${END_ROW_ACTION}
         });
       }
     }
+    if (p.scoreOnly) return { log: log };   // a search reads no dashboard
     const e = p.endIdx, wantE = capSq(e, wantNow(e)), v = lead[e];
     const cashNow = wantE === "cash" ? cashWhy(e).replace(/; $/, "") : "";
     const pctTxt = (x) => x === x ? (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(0) + "%" : "n/a";
@@ -3533,9 +3595,10 @@ const turnaroundMondayRuleSnippet = (from, day = "1") => `    if (tmHL && !(tmHi
     const tmLevelName = (arr, i, word) => (tmHL && arr[i] > 0 ? "the prior day's " + word : "the prior close");
     const tmIn = new Uint8Array(p.endIdx + 1);   // 1 = the rule is in a trade at that close
     const tmMonday = new Uint8Array(p.endIdx + 1);   // 1 = a Monday close under the level, the rule's entry signal
+    const tmDayNumber = ${DAY_NUMBER_FN};
     for (let i = ${from}, inT = false; i <= p.endIdx; i++) {
       const c = data[tmSig][i], prev = i > 0 ? data[tmSig][i - 1] : 0;
-      const wd = ((Math.floor(Date.parse(data.dates[i]) / 86400000) + 4) % 7 + 7) % 7;   // 1 = Monday (1970-01-01 was a Thursday)
+      const wd = ((tmDayNumber(data.dates[i]) + 4) % 7 + 7) % 7;   // 1 = Monday (1970-01-01 was a Thursday)
       if (c > 0 && prev > 0) { if (inT) { if (c > tmLevel(tmHigh, i - 1)) inT = false; } else if (wd === ${day} && c < tmLevel(tmLow, i - 1)) inT = true; }
       tmIn[i] = inT ? 1 : 0; tmMonday[i] = wd === ${day} && c > 0 && prev > 0 && c < tmLevel(tmLow, i - 1) ? 1 : 0;
     }`;
@@ -3627,7 +3690,7 @@ ${turnaroundMondayRuleSnippet("p.startIdx")}
 `;
   let t = base.replace(/^(\s*name:\s*)"[^"]+"/m, (m, pre) => `${pre}"${spec.name}"`);
   t = once(t, '  columns: [\n', '  columns: [\n    { key: "tmTrade", label: "Monday trade", tip: "The day an open Turnaround Monday trade was bought. Blank when none is open." },\n', 'the columns list');
-  t = once(t, '  run(data, p) {\n', '  run(data, p) {\n    const res = (function (data, p) {\n', 'run(data, p)');
+  t = once(t, runHeadOf(t), runHeadOf(t) + '    const res = (function (data, p) {\n', 'run(data, p)');
   t = once(t, '    for (let i = p.startIdx; i <= p.endIdx; i++) {', setup + '    for (let i = p.startIdx; i <= p.endIdx; i++) {', 'the main loop');
   // On every row: the signal fund against the prior close, in percent, and the
   // prior day's high and low on the same scale (a Monday close under the low
@@ -3639,7 +3702,7 @@ ${turnaroundMondayRuleSnippet("p.startIdx")}
   t = once(t, END_ROW_ACTION + '\n', '      if (tmKept) { if (action === "hold") action = "keep"; note = note ? note + "; " + tmWhy : tmWhy; }   // a sale the Monday trade held off\n' + END_ROW_ACTION + '\n', 'the end-of-run action');
   for (const [find, repl, what] of spec.hooks) t = once(t, find, repl, what);
   if (!t.endsWith('\n  }\n}')) throw new Error(`withTurnaroundMonday(${spec.name}): the base must end with its run method`);
-  return t.slice(0, -'\n  }\n}'.length) + '\n    })(data, p);\n' + dashboard + '    return res;\n  }\n}';
+  return t.slice(0, -'\n  }\n}'.length) + '\n    })(data, p);\n    if (p.scoreOnly) return res;   // a search reads no dashboard\n' + dashboard + '    return res;\n  }\n}';
 }
 CODE[48] = withTurnaroundMonday(CODE[44], { name: "NFCI veto + Turnaround Monday", signal: "tqqq", levels: "close", hooks: [
   ['        if (vetoOn) want = "cash";\n', '        if (vetoOn) want = "cash";\n        want = tmHold(i, want);\n', 'the credit-veto line'],
@@ -3746,6 +3809,7 @@ function withSoxlPile(base, spec) {
     const soxlAt = (i) => data.soxl && dates[i] >= SOXL_FROM ? (data.soxl[i] || 0) : 0;
     let pileSh = 0, pileCash = 0, pilePut = 0, pileDeposits = 0, pileAwait = false, rallyPrev = false, pileTransfer = 0;
     const holdings = [];   // daily control points, the pile included, for the app's revaluation (drawdown, cards)
+    const control = { cash: NaN, held: "", shares: NaN, pile: NaN };   // what the last control point of a search holds
     const money = (x) => "$" + (x >= 1e6 ? (x / 1e6).toFixed(2) + "M" : x >= 1e3 ? (x / 1e3).toFixed(1) + "K" : x.toFixed(0));
     const pileCount = () => pileDeposits + (pileDeposits === 1 ? " contribution" : " contributions");
     // SOXL instead of TQQQ: the condition at each close over the run and its warm-up,
@@ -3814,7 +3878,9 @@ function withSoxlPile(base, spec) {
   const atClose = `      // The SOXL pile at this close, settled before the strategy's own trade
       // below, so money handed over at this close is in its cash for that trade.
       const rally = pileOn && baseWant === "tqqq" && soxlPx > 0;
-      const pileWas = money(pileSh * soxlPx + pileCash) + " from " + pileCount();
+      // What the pile was worth, for the note of a close that moves it (the branches below): made at every close it was 3% of a run.
+      const pileMoves = pileAwait || (rallyPrev && !rally && (pileSh > 0 || pileCash > 0));
+      const pileWas = pileMoves ? money(pileSh * soxlPx + pileCash) + " from " + pileCount() : "";
       const sellPile = () => { const gross = pileSh * soxlPx, f = gross * cost; fee += f; pileSh = 0; const got = gross - f + pileCash; pileCash = 0; return got; };
       const pileEmptied = () => { pilePut = 0; pileDeposits = 0; };
       if (pileAwait) {   // yesterday's SQQQ signal: what did the strategy buy?
@@ -3843,8 +3909,15 @@ function withSoxlPile(base, spec) {
       }
       if (pileNote) note = note ? note + "; " + pileNote : pileNote;
       const pileValue = pileSh * soxlPx + pileCash + pileTransfer;
-      const h = {}; if (held !== "cash" && shares > 0) h[held] = shares; if (pileSh > 0) h.soxl = (h.soxl || 0) + pileSh;   // the strategy and the pile can both hold SOXL
-      holdings.push({ date: dates[i], cash: cash + pileCash + pileTransfer, h });
+      // A search (p.scoreOnly) reads the worst fall alone, valued at each close on the last control point at or
+      // before it: a close that holds what the last point holds writes none, and the fall comes out the same.
+      // The first and the last close always write one: they bound the days that are valued.
+      const controlCash = cash + pileCash + pileTransfer, controlHeld = held !== "cash" && shares > 0 ? held : "cash", controlShares = controlHeld === "cash" ? 0 : shares;
+      if (!p.scoreOnly || i === p.startIdx || i === p.endIdx || controlCash !== control.cash || controlHeld !== control.held || controlShares !== control.shares || pileSh !== control.pile) {
+        const h = {}; if (held !== "cash" && shares > 0) h[held] = shares; if (pileSh > 0) h.soxl = (h.soxl || 0) + pileSh;   // the strategy and the pile can both hold SOXL
+        holdings.push({ date: dates[i], cash: controlCash, h });
+        control.cash = controlCash; control.held = controlHeld; control.shares = controlShares; control.pile = pileSh;
+      }
 `;
   const card = `    // This entry's panel order (the user, 2026-11-05: "move this chart up so it
     // is just down of price chart", then "put turnaround monday between these
@@ -3920,6 +3993,8 @@ function withSoxlPile(base, spec) {
     + '    else if (data.soxl && soxlWhen !== "never" && soxlWhen !== "always") lines.push({ key: "soxlPrice", label: "SOXL price", group: SOXL_PANEL, tall: true }, soxlWhen === "belowAvg" ? { key: "soxlAvgLine", label: SW + "-day average", group: SOXL_PANEL } : { key: "soxlLine", label: Math.round(soxlDrop * 100) + "% under the " + SW + "-day high", group: SOXL_PANEL });\n', 'the chart lines');
   t = once(t, '      const hp = priceOf(held, i), holdingsValue = shares * hp;\n', '      const hp = priceOf(held, i), holdingsValue = shares * hp;\n' + joined, 'the holdings value line');
   t = once(t, '      log: log, lines: lines,\n', '      log: log, holdings: holdings, lines: lines,\n', 'the result object');
+  t = once(t, '    if (p.scoreOnly) return { log: log };', '    if (p.scoreOnly) return { log: log, holdings: holdings };', 'a search\'s result');
+  t = once(t, 'if (p.scoreOnly) log.push({ date: dates[i], value: holdingsValue + cash, held:', 'if (p.scoreOnly) log.push({ date: dates[i], value: holdingsValue + cash + pileValue, held:', 'a search\'s row');
   t = once(t, '          date: dates[i], value: holdingsValue + cash, action: action, note: note,\n',
     '          date: dates[i], value: holdingsValue + cash + pileValue, action: action, note: note,\n          soxlPile: pileValue > 0 ? pileValue : null, soxlPut: pilePut > 0 ? pilePut : null,\n          soxlPrice: soxlPx > 0 && soxlHi[i] > 0 ? soxlPx : null, soxlLine: soxlHi[i] > 0 ? soxlHi[i] * (1 - soxlDrop) : null, soxlAvgLine: soxlAvg[i] > 0 ? soxlAvg[i] : null,\n          soxlLead: soxlLead[i] === soxlLead[i] ? soxlLead[i] : null, soxlLeadIn: soxlLead[i] === soxlLead[i] ? leadIn : null, soxlLeadOut: soxlLead[i] === soxlLead[i] ? leadOut : null,\n          soxlLeadInPx: soxlCrossAt(i, leadIn), soxlLeadOutPx: soxlCrossAt(i, leadOut),\n', 'the log row');
   if (!t.endsWith('    return res;\n  }\n}')) throw new Error(`withSoxlPile(${spec.name}): the base must end with its dashboard`);
@@ -4037,19 +4112,20 @@ function withSpreadStart(base) {
     // the two ends count once. Prefix sums of log close and of day index times
     // log close give every day's start in constant time.
 `, 'the lead comment');
-  t = once(t, `    for (let i = L + W; i < n; i++) {
-      const a = i - L - W, b = i - L + W + 1;
-      if (!(T[i] > 0 && Q[i] > 0) || priced[b] - priced[a] !== b - a) continue;
-      baseT[i] = W ? Math.exp((logT[b] - logT[a]) / (b - a)) : T[i - L];
-      baseQ[i] = W ? Math.exp((logQ[b] - logQ[a]) / (b - a)) : Q[i - L];
-`, `    const sT = new Float64Array(n + 1), sQ = new Float64Array(n + 1);
-    for (let i = 0; i < n; i++) { const ok = T[i] > 0 && Q[i] > 0; sT[i + 1] = sT[i] + (ok ? i * Math.log(T[i]) : 0); sQ[i + 1] = sQ[i] + (ok ? i * Math.log(Q[i]) : 0); }
-    const triSum = (P1, P2, c, s1, s2) => (S - c) * (P1[c + 1] - P1[s1]) + (P2[c + 1] - P2[s1]) + (S + c) * (P1[s2 + 1] - P1[c + 1]) - (P2[s2 + 1] - P2[c + 1]);
-    for (let i = L + S; i < n; i++) {
-      const c = i - L, s1 = c - S + 1, s2 = c + S - 1;   // the centre of the start and its first and last day
-      if (!(T[i] > 0 && Q[i] > 0) || priced[s2 + 1] - priced[s1] !== s2 - s1 + 1) continue;
-      baseT[i] = Math.exp(triSum(logT, sT, c, s1, s2) / (S * S));
-      baseQ[i] = Math.exp(triSum(logQ, sQ, c, s1, s2) / (S * S));
+  t = once(t, `keptSeries("lead", T, L + "|" + W, () => {`, `keptSeries("lead", T, L + "|" + S, () => {`, 'the kept lead\'s key');
+  t = once(t, `      for (let i = L + W; i < n; i++) {
+        const a = i - L - W, b = i - L + W + 1;
+        if (!(T[i] > 0 && Q[i] > 0) || priced[b] - priced[a] !== b - a) continue;
+        baseT[i] = W ? Math.exp((logT[b] - logT[a]) / (b - a)) : T[i - L];
+        baseQ[i] = W ? Math.exp((logQ[b] - logQ[a]) / (b - a)) : Q[i - L];
+`, `      const sT = new Float64Array(n + 1), sQ = new Float64Array(n + 1);
+      for (let i = 0; i < n; i++) { const ok = T[i] > 0 && Q[i] > 0; sT[i + 1] = sT[i] + (ok ? i * Math.log(T[i]) : 0); sQ[i + 1] = sQ[i] + (ok ? i * Math.log(Q[i]) : 0); }
+      const triSum = (P1, P2, c, s1, s2) => (S - c) * (P1[c + 1] - P1[s1]) + (P2[c + 1] - P2[s1]) + (S + c) * (P1[s2 + 1] - P1[c + 1]) - (P2[s2 + 1] - P2[c + 1]);
+      for (let i = L + S; i < n; i++) {
+        const c = i - L, s1 = c - S + 1, s2 = c + S - 1;   // the centre of the start and its first and last day
+        if (!(T[i] > 0 && Q[i] > 0) || priced[s2 + 1] - priced[s1] !== s2 - s1 + 1) continue;
+        baseT[i] = Math.exp(triSum(logT, sT, c, s1, s2) / (S * S));
+        baseQ[i] = Math.exp(triSum(logQ, sQ, c, s1, s2) / (S * S));
 `, 'the lead loop');
   // The SOXL-vs-SOXX lead: the one close LD back becomes the same triangle, with its own spread setting.
   t = once(t, `tip: "How many trading days back SOXL's growth is compared with SOXX's.\\n380 is about 18 months.", text: "The lead is SOXL's growth against SOXX's over the last {} trading days."`,
@@ -4455,7 +4531,7 @@ ${MONTH_END_LINES_SNIPPET}      const at = res.lines.findIndex(l => l.group === 
 `;
   let t = once(base, '    { section: "Execution & costs" },\n', params + '    { section: "Execution & costs" },\n', 'the costs section');
   t = once(t, '  columns: [\n', '  columns: [\n    { key: "dipTrade", label: "Month-end trade", tip: "The day the open Month-end dip window opened, while the rule holds TQQQ. Blank otherwise." },\n', 'the columns list');
-  t = once(t, '  run(data, p) {\n', '  run(data, p) {\n' + windows, 'the run method');
+  t = once(t, runHeadOf(t), runHeadOf(t) + windows, 'the run method');
   t = once(t, '    for (let i = p.startIdx; i <= p.endIdx; i++) {', setup + '    for (let i = p.startIdx; i <= p.endIdx; i++) {', 'the main loop');
   t = once(t, '          bigDay: bigWhy ? bigWas : null,\n', '          bigDay: bigWhy ? bigWas : null,\n          dipTrade: dipOn ? dates[dip.since[i]] : null,\n          ...dipChartRow(i),\n', 'the log row');
   t = once(t, '          ...(tmWhy ? { firedBy: tmPanel(null) } : {}),\n', '          ...(tmWhy ? { firedBy: tmPanel(null) } : {}),\n          ...(dipKept ? { firedBy: DIP_PANEL } : {}),\n', 'the kept sale\'s panel');
@@ -4542,7 +4618,10 @@ function withBearExit(base, spec) {
     const medianAt = (i) => i >= 0 && rel[i] === rel[i] ? T[i] / (1 + rel[i]) : 0;
     const bearLevel = (i) => medianAt(i) * (1 - bearUnder);
     // The median's rise over those closes as a yearly rate, in percent; 0 until there is an earlier median to compare with.
-    const medianSlope = (i) => { const now = medianAt(i), was = medianAt(i - BEAR_SLOPE_DAYS); return now > 0 && was > 0 ? (Math.pow(now / was, 252 / BEAR_SLOPE_DAYS) - 1) * 100 : 0; };
+    // Every close's is kept with the median it is read from (keptSeries, relKey): the loop below asks at each close, and worked it out again each run.
+    const slopeOf = (i) => { const now = medianAt(i), was = medianAt(i - BEAR_SLOPE_DAYS); return now > 0 && was > 0 ? (Math.pow(now / was, 252 / BEAR_SLOPE_DAYS) - 1) * 100 : 0; };
+    const slopes = bearOn ? keptSeries("medianSlope", T, relKey, () => { const all = new Float64Array(p.endIdx + 1); for (let i = 0; i <= p.endIdx; i++) all[i] = slopeOf(i); return all; }) : null;
+    const medianSlope = (i) => (slopes && i >= 0 && i <= p.endIdx ? slopes[i] : slopeOf(i));
     // The same for the chart, blank until there is an earlier median.
     const medianRise = (i) => medianAt(i) > 0 && medianAt(i - BEAR_SLOPE_DAYS) > 0 ? medianSlope(i) : null;
     const bear = new Uint8Array(n), bearArmed = new Uint8Array(n);
@@ -4565,7 +4644,7 @@ function withBearExit(base, spec) {
   t = once(t, '    const floor = p.floorLead == null ? 5 : +p.floorLead, floorOn = floor > -9999, floorHold = p.floorHold || "sqqq";\n',
     '    const floor = -9999, floorOn = false, floorHold = "cash";   // no floor here: the bear exit sells instead\n', 'the floor setting');
   t = once(t, '    const dGuard = (+p.deepGuard || 0) / 100, nfTh = +p.nfciVeto || 0;\n', '    const dGuard = (+p.deepGuard || 0) / 100, nfTh = +p.nfciVeto || 0;\n' + settings, 'the defence settings');
-  t = once(t, '    if (over > 0 || dGuard) {\n', '    if (over > 0 || dGuard || bearOn) {\n', 'the median loop');
+  t = once(t, '    const rel = over > 0 || dGuard ? keptSeries(', '    const rel = over > 0 || dGuard || bearOn ? keptSeries(', 'the median loop');
   t = once(t, '    const leadTxt = (x) =>', state + '    const leadTxt = (x) =>', 'the lead wording');
   t = once(t, '      if (w === "tqqq" && vetoNow) w = "cash";\n      return { w, base, overNow, vetoNow };\n',
     '      if (w === "tqqq" && vetoNow) w = "cash";\n'
@@ -4901,7 +4980,8 @@ ${rules}`;
     if (LATE_ON && (!LATE_DAYS[lateOutDay - 1] || !LATE_DAYS[lateBackDay - 1])) throw new Error("The late-week days must be 1 (Monday) to 5 (Friday), not " + p.lateOutDay + " and " + p.lateBackDay);
     const LATE_OUT = LATE_DAYS[lateOutDay - 1], LATE_BACK = LATE_DAYS[lateBackDay - 1];
     const lateSpan = (lateBackDay - lateOutDay + 5) % 5;   // the sessions the fund is held over; none with the same day twice
-    const lateWeekdayOf = (ymd) => ((Math.floor(Date.parse(ymd) / 86400000) + 4) % 7 + 7) % 7;   // 1 = Monday (1970-01-01 was a Thursday)
+    const lateDayNumber = ${DAY_NUMBER_FN};
+    const lateWeekdayOf = (ymd) => ((lateDayNumber(ymd) + 4) % 7 + 7) % 7;   // 1 = Monday (1970-01-01 was a Thursday)
     // The date of the session after row i: the data's next row, or past its last row the next market day by the calendar.
     const lateNextDate = (i) => {
       if (i + 1 < data.dates.length) return data.dates[i + 1];
@@ -4923,8 +5003,8 @@ ${bareFn(wilderRsi)}
     const LATE_TREND_DAYS = Math.max(2, Math.round(+p.lateTrendDays || ${spec.trendDays}));
     if (LATE_ON && LATE_LAG && !(data.soxx && data.qqq)) throw new Error("No prices for SOXX and QQQ (data.soxx, data.qqq)");
     const lateT = data.tqqq;
-    const lateRsi = LATE_ON && LATE_RSI_SKIP ? wilderRsi(lateT, LATE_RSI_DAYS, p.endIdx) : null;
-    const lateMedian = LATE_ON && LATE_TREND ? rollingMedian(lateT, LATE_TREND_DAYS, 0, p.endIdx) : null;   // lateMedian[j]: the median of the closes ending at row j
+    const lateRsi = LATE_ON && LATE_RSI_SKIP ? keptSeries("rsi", lateT, LATE_RSI_DAYS + "|" + p.endIdx, () => wilderRsi(lateT, LATE_RSI_DAYS, p.endIdx)) : null;
+    const lateMedian = LATE_ON && LATE_TREND ? keptSeries("median", lateT, LATE_TREND_DAYS + "|0|" + p.endIdx, () => rollingMedian(lateT, LATE_TREND_DAYS, 0, p.endIdx)) : null;   // lateMedian[j]: the median of the closes ending at row j
     const lateLow = (s) => LATE_RSI_SKIP && lateRsi[s] <= LATE_RSI_LEVEL;   // false while there is no RSI yet
     const lateLags = (s) => LATE_LAG && s >= LATE_LAG_DAYS && data.soxx[s - LATE_LAG_DAYS] > 0 && data.qqq[s - LATE_LAG_DAYS] > 0
       && (data.soxx[s] / data.soxx[s - LATE_LAG_DAYS] - data.qqq[s] / data.qqq[s - LATE_LAG_DAYS]) * 100 < -LATE_LAG_BY;
@@ -4993,7 +5073,7 @@ ${bareFn(wilderRsi)}
 `;
   let t = replacedOnce(base, '    { section: "Execution & costs" },\n', params + '    { section: "Execution & costs" },\n', what('the costs section'));
   t = replacedOnce(t, '  columns: [\n', '  columns: [\n    { key: "lateTrade", label: "Late-week trade", tip: "The day the open late-week trade was bought, while the rule holds its fund. Blank otherwise." },\n', what('the columns list'));
-  t = replacedOnce(t, '  run(data, p) {\n', '  run(data, p) {\n' + top, what('the run method'));
+  t = replacedOnce(t, RUN_HEAD_KEEPING, RUN_HEAD_KEEPING + top, what('the run method, one that keeps series (the rule\'s median and RSI are kept)'));
   t = replacedOnce(t, '    for (let i = p.startIdx; i <= p.endIdx; i++) {', setup + '    for (let i = p.startIdx; i <= p.endIdx; i++) {', what('the main loop'));
   t = replacedOnce(t, '      want = bigDay(i, want);\n', '      want = bigDay(i, want);\n      want = lateWeek(i, want);\n', what('the holding decision'));
   t = replacedOnce(t, '      const trigger = dipPanel(bigPanel(i, soxlSwitch ? SOXL_PANEL : tmPanel(triggerAt(i))));\n', '      const trigger = latePanel(dipPanel(bigPanel(i, soxlSwitch ? SOXL_PANEL : tmPanel(triggerAt(i)))));\n', what('the trade panel'));
@@ -5435,7 +5515,10 @@ ${WEEKLY_MONTH_END_SNIPPET}
 //                     its "One trade per day" setting says otherwise (#72, at the user's word);
 //   trips             a rule's own way of counting its round trips on the dashboard;
 //   setup             what the rule works out before the first day;
-//   rule              at each close: `want` ("tqqq" or "cash") and `why`, the note of a trade there;
+//   rule              at each close: `want` ("tqqq" or "cash");
+//   why               the note of a trade there, as one expression: it is worked out only at a close whose
+//                     row writes it (a trade for the rule's reason, the Entry row), as its words read the
+//                     day's numbers as text, which at every close took up to half of a run (#66, 13 December 2026);
 //   row               the log row's fields for the rule's chart panel;
 //   panel             that panel's name, where the rule's trades are marked;
 //   dashboard         after the last day: `lines` (the rule's panel), `card` (the rule's dashboard
@@ -5499,8 +5582,7 @@ ${part(spec.columns)}
     { key: "assetPrice", label: "${spec.fund ? 'Fund' : 'TQQQ'}", tip: "${spec.fund ? "The traded fund's closing price." : "TQQQ's closing price."}" },
     { key: "fee", label: "Fee", tip: "Trading cost paid on this row's trade." }
   ],
-  run(data, p) {
-    const log = [], dates = data.dates, T = data.tqqq;
+${RUN_HEAD_KEEPING}    const log = [], dates = data.dates, T = data.tqqq;
     const cost = (p.tradeCost || 0) / 100;
     const dayRate = Math.pow(1 + (p.cashRate || 0) / 100, 1 / 252) - 1;
     const priceOf = (id, i) => (id === "cash" || !data[id]) ? 0 : (data[id][i] || 0);
@@ -5536,7 +5618,10 @@ ${part(spec.rule)}
       const dest = ${spec.destOf || `want === "tqqq" ? ${fundId} : OUT`};
       const twoDays = SPLIT && dest !== held && held !== "cash" && dest !== "cash";
       const target = twoDays ? "cash" : dest;
-      if (target !== held && (target === "cash" || priceOf(target, i) > 0)) {
+      const trades = target !== held && (target === "cash" || priceOf(target, i) > 0);
+      // The rule's reason, for the two rows that write it: a trade made for it, and the Entry row. A search writes no words.
+      const why = !p.scoreOnly && (i === p.startIdx || (trades && !(held === "cash" && pending === target))) ? (${part(spec.why)}) : "";
+      if (trades) {
         const soldPx = priceOf(held, i);
         if (held !== "cash" && soldPx > 0) { const gross = shares * soldPx, f = gross * cost; cash += gross - f; fee += f; shares = 0; }
         if (target !== "cash") { const f = cash * cost; shares = (cash - f) / priceOf(target, i); fee += f; cash = 0; }
@@ -5560,6 +5645,9 @@ ${part(spec.rule)}
 ${WEEKLY_MONTH_END_SNIPPET}
 ${END_ROW_ACTION}
       if (contributed !== 0 || logDay || action !== "hold") {
+        // A search (p.scoreOnly) keeps a run's end value and worst fall, read from these five alone.
+        if (p.scoreOnly) log.push({ date: dates[i], value: stockVal + cash, held: held.toUpperCase(), shares: shares, cash: cash });
+        else
         log.push({
           date: dates[i], value: stockVal + cash, action: action, note: note,
           held: held.toUpperCase(), price: px, shares: shares, holdingsValue: stockVal,
@@ -5570,6 +5658,7 @@ ${part(spec.row)}
         });
       }
     }
+    if (p.scoreOnly) return { log: log };   // a search reads no dashboard
     // The round trips on the dashboard, over the whole run and over its last 252 trading days: how
     // many, the share that paid, and TQQQ's average move over one. A rule that buys is paid by a
     // rise while it is in; a rule that sells, by a fall while it is out. A card's second line stays
@@ -5626,11 +5715,11 @@ CODE[57] = bareStrategy({
 ${turnaroundMondayRuleSnippet("1", "tmDay")}
     // The close the trade open at close i was bought at.
     const tmSince = (i) => { let k = i; while (tmIn[k - 1]) k--; return dates[k]; };`,
-  rule: `      const want = tmIn[i] ? "tqqq" : "cash";
-      const why = tmIn[i] && !tmIn[i - 1] ? TM_RULE + ", " + tmSigName + " closed a " + tmDayName + " under " + tmLevelName(tmLow, i - 1, "low")
+  rule: `      const want = tmIn[i] ? "tqqq" : "cash";`,
+  why: `tmIn[i] && !tmIn[i - 1] ? TM_RULE + ", " + tmSigName + " closed a " + tmDayName + " under " + tmLevelName(tmLow, i - 1, "low")
         : tmIn[i] ? TM_RULE + " trade open since " + tmSince(i)
         : wasIn ? TM_RULE + " exit, " + tmSigName + " closed above " + tmLevelName(tmHigh, i - 1, "high")
-        : "waiting for " + tmSigName + " to close a " + tmDayName + " under " + (tmHL ? "the prior day's low" : "the prior close");`,
+        : "waiting for " + tmSigName + " to close a " + tmDayName + " under " + (tmHL ? "the prior day's low" : "the prior close")`,
   row: `          tmTrade: tmIn[i] ? tmSince(i) : null,
 ${TM_CHART_ROW}`,
   dashboard: `    const tmOpen = tmIn[p.endIdx] === 1, tmFrom = tmOpen ? tmSince(p.endIdx) : "";
@@ -5677,10 +5766,10 @@ CODE[58] = bareStrategy({
     const nfTh = p.nfciVeto == null ? -0.76 : +p.nfciVeto;
     const vetoAt = (i) => isFinite(data.nfci[i]) && data.nfci[i] > nfTh;`,
   rule: `      const nf = data.nfci[i], veto = vetoAt(i);
-      const want = veto ? "cash" : "tqqq";
-      const why = veto ? "Credit veto, NFCI " + nf.toFixed(2) + " above " + nfTh
+      const want = veto ? "cash" : "tqqq";`,
+  why: `veto ? "Credit veto, NFCI " + nf.toFixed(2) + " above " + nfTh
         : !isFinite(nf) ? "no NFCI reading yet"
-        : (!wasIn && i > p.startIdx ? "Credit veto lifted, " : "") + "NFCI " + nf.toFixed(2) + " at or under " + nfTh;`,
+        : (!wasIn && i > p.startIdx ? "Credit veto lifted, " : "") + "NFCI " + nf.toFixed(2) + " at or under " + nfTh`,
   row: `          nfci: isFinite(nf) ? nf : null, nfciVeto: isFinite(nf) ? nfTh : null,`,
   dashboard: `    const nfNow = data.nfci[p.endIdx], vetoNow = vetoAt(p.endIdx);
     const nfText = isFinite(nfNow) ? (nfNow >= 0 ? "+" : "") + nfNow.toFixed(2) : "n/a";
@@ -5703,8 +5792,8 @@ CODE[59] = bareStrategy({
   park: BARE_PARK_BETWEEN_TRADES,
   panel: '"Month-end dip"',
   setup: MONTH_END_WINDOWS_SNIPPET + MONTH_END_CHART_ROW_SNIPPET,
-  rule: `      const want = dip.open[i] ? "tqqq" : "cash";
-      const why = dip.open[i] ? "Month-end dip, " + dip.windowWhy(i) : wasIn ? dip.exitWhy : dip.day > 0 ? "no window open" : "the rule is off";`,
+  rule: `      const want = dip.open[i] ? "tqqq" : "cash";`,
+  why: `dip.open[i] ? "Month-end dip, " + dip.windowWhy(i) : wasIn ? dip.exitWhy : dip.day > 0 ? "no window open" : "the rule is off"`,
   row: `          dipTrade: dip.open[i] ? dates[dip.since[i]] : null,
           ...dipChartRow(i),`,
   dashboard: `    const lines = [];
@@ -5744,8 +5833,8 @@ CODE[60] = bareStrategy({
     const REST = p.rest === "cash" ? "cash" : "tqqq";
     p = Object.assign({}, p, REST === "tqqq" ? { bigDrop: 0 } : { bigRise: 0 });
 ${bigDaySetupSnippet({ fund: '"tqqq"', long: 'want === "tqqq"' })}`,
-  rule: `      const want = bigDay(i, REST);
-      const why = bigWhy ? bigWhy : bigAfter(i) ? bigAfter(i) + ": back in " + (REST === "tqqq" ? "TQQQ" : "cash") : "between big days";`,
+  rule: `      const want = bigDay(i, REST);`,
+  why: `bigWhy ? bigWhy : bigAfter(i) ? bigAfter(i) + ": back in " + (REST === "tqqq" ? "TQQQ" : "cash") : "between big days"`,
   row: `          bigDay: bigWhy ? bigWas : null,
           ...bigChartRow(i),`,
   dashboard: `    const sells = REST === "tqqq", bigLevel = sells ? bigUp : bigDown, bigActed = bigAt === p.endIdx;
@@ -5886,9 +5975,9 @@ CODE[61] = bareStrategy({
       }
       crashOut[i] = out ? 1 : 0;
     }`,
-  rule: `      const want = crashOut[i] ? "cash" : "tqqq";
-      const why = crashOut[i] ? "Crash exit, TQQQ " + relText(i) + " against its " + W + "-day median (exit level " + (p.exitPct || 0) + "%)"
-        : (!wasIn && i > p.startIdx ? "Back above the crash exit level, " : "") + "TQQQ " + relText(i) + " against its " + W + "-day median";`,
+  rule: `      const want = crashOut[i] ? "cash" : "tqqq";`,
+  why: `crashOut[i] ? "Crash exit, TQQQ " + relText(i) + " against its " + W + "-day median (exit level " + (p.exitPct || 0) + "%)"
+        : (!wasIn && i > p.startIdx ? "Back above the crash exit level, " : "") + "TQQQ " + relText(i) + " against its " + W + "-day median"`,
   row: `          medRel: relAt(i), exitLevel: med[i] > 0 ? (+p.exitPct || 0) : null, exitPx: med[i] > 0 ? med[i] * (1 + exitB) : null,`,
   dashboard: `    const outNow = crashOut[p.endIdx] === 1;
     const lines = [{ key: "medRel", label: "TQQQ vs median", unit: "%", priceKey: "assetPrice" }, { key: "exitLevel", label: "Crash exit", unit: "%", priceKey: "exitPx" }];
@@ -5924,9 +6013,9 @@ CODE[62] = bareStrategy({
       soldAt[i] = sold ? 1 : 0; aboveAt[i] = above;
     }
     const closesText = confirmDays + (confirmDays > 1 ? " closes in a row" : " close");`,
-  rule: `      const want = soldAt[i] ? "cash" : "tqqq";
-      const why = soldAt[i] ? (wasIn ? "Closed under the sell line, " : "Sold, " + aboveAt[i] + " of " + confirmDays + " closes above the sell line, ") + "TQQQ " + relText(i) + " against its " + W + "-day median"
-        : (!wasIn && i > p.startIdx ? closesText + " above the sell line, " : "") + "TQQQ " + relText(i) + " against its " + W + "-day median";`,
+  rule: `      const want = soldAt[i] ? "cash" : "tqqq";`,
+  why: `soldAt[i] ? (wasIn ? "Closed under the sell line, " : "Sold, " + aboveAt[i] + " of " + confirmDays + " closes above the sell line, ") + "TQQQ " + relText(i) + " against its " + W + "-day median"
+        : (!wasIn && i > p.startIdx ? closesText + " above the sell line, " : "") + "TQQQ " + relText(i) + " against its " + W + "-day median"`,
   row: `          medRel: relAt(i), sellLevel: med[i] > 0 ? (+p.exitPct || 0) : null, sellPx: med[i] > 0 ? med[i] * (1 + exitB) : null,
           ...(soldAt[i] ? { closesAbove: Math.min(aboveAt[i], confirmDays) } : {}),`,
   dashboard: `    const soldNow = soldAt[p.endIdx] === 1;
@@ -5978,9 +6067,9 @@ CODE[63] = bareStrategy({
       }
       boughtAt[i] = bought ? 1 : 0;
     }`,
-  rule: `      const want = boughtAt[i] ? "tqqq" : "cash", openBefore = boughtAt[i - 1] === 1;   // the prior close, so the Entry row of a trade opened earlier says so
-      const why = boughtAt[i] ? (openBefore ? "Buy-back trade open, " : "At or under the buy-back line (" + bbPct + "%), ") + "TQQQ " + relText(i) + " against its " + W + "-day median"
-        : (openBefore ? "Back above the sell line (" + (p.exitPct || 0) + "%), " : "") + "TQQQ " + relText(i) + " against its " + W + "-day median";`,
+  rule: `      const want = boughtAt[i] ? "tqqq" : "cash", openBefore = boughtAt[i - 1] === 1;   // the prior close, so the Entry row of a trade opened earlier says so`,
+  why: `boughtAt[i] ? (openBefore ? "Buy-back trade open, " : "At or under the buy-back line (" + bbPct + "%), ") + "TQQQ " + relText(i) + " against its " + W + "-day median"
+        : (openBefore ? "Back above the sell line (" + (p.exitPct || 0) + "%), " : "") + "TQQQ " + relText(i) + " against its " + W + "-day median"`,
   row: `          medRel: relAt(i), buyBackLevel: med[i] > 0 ? bbPct : null, buyBackPx: med[i] > 0 ? med[i] * (1 + bbB) : null,
           sellLevel: med[i] > 0 ? (+p.exitPct || 0) : null, sellPx: med[i] > 0 ? med[i] * (1 + exitB) : null,`,
   dashboard: `    const inNow = boughtAt[p.endIdx] === 1;
@@ -6023,8 +6112,8 @@ CODE[64] = bareStrategy({
   rest: '"tqqq"',
   panel: 'LEAD_PANEL',
   setup: bareLeadSetup(`    // The ceiling on its own: the floor and the deep buy are off.`, { floorLead: -9999, deepLead: -9999, floorHold: "cash", floorBackDays: 0 }),
-  rule: `      const want = stateAt[i] === 1 ? "cash" : "tqqq";
-      const why = said.get(i) || leadSays(i) + (stateAt[i] === 1 ? ", stepped aside at the ceiling" : "");`,
+  rule: `      const want = stateAt[i] === 1 ? "cash" : "tqqq";`,
+  why: `said.get(i) || leadSays(i) + (stateAt[i] === 1 ? ", stepped aside at the ceiling" : "")`,
   row: `          lead: leadAt(i), ceilingLine: lead[i] === lead[i] ? (stateAt[i] === 1 && band ? back : top) : null,`,
   dashboard: `    const asideNow = stateAt[p.endIdx] === 1, levelNow = asideNow && band ? back : top, leadNow = leadAt(p.endIdx);
     const leadVs = leadNow === null ? "no lead yet" : "lead " + leadNow.toFixed(0) + "% vs " + levelNow + "%";
@@ -6046,8 +6135,8 @@ CODE[65] = bareStrategy({
   rest: '"tqqq"',
   panel: 'LEAD_PANEL',
   setup: bareLeadSetup(`    // The floor on its own: the ceiling and the deep buy are off. The way back needs "cash after the break" in #47; here it runs with any out holding.`, { topLead: 9999, deepLead: -9999, floorHold: "cash" }),
-  rule: `      const want = stateAt[i] === 2 ? "cash" : "tqqq";
-      const why = said.get(i) || leadSays(i) + (stateAt[i] === 2 ? ", the floor is broken" : "");`,
+  rule: `      const want = stateAt[i] === 2 ? "cash" : "tqqq";`,
+  why: `said.get(i) || leadSays(i) + (stateAt[i] === 2 ? ", the floor is broken" : "")`,
   row: `          lead: leadAt(i), floorLine: lead[i] === lead[i] ? (backLiveAt[i] ? backLevel : stateAt[i] === 2 ? reentry : floor) : null,`,
   dashboard: `    // The level the lead is read against: the way back's while it can still buy (as #47 draws its floor line), else the re-entry level or the floor.
     const brokenNow = stateAt[p.endIdx] === 2, wayBackNow = backLiveAt[p.endIdx] === 1, levelNow = wayBackNow ? backLevel : brokenNow ? reentry : floor, leadNow = leadAt(p.endIdx);
@@ -6076,8 +6165,8 @@ CODE[66] = bareStrategy({
   panel: 'LEAD_PANEL',
   setup: bareLeadSetup(`    // The deep buy on its own: the ceiling is off; the floor runs, with #53's way back and closes, to say when a deep buy can be made.`,
     { topLead: 9999, floorHold: "cash", floorBackDays: hostDefault(FIT_WITH_FLOOR, "floorBackDays"), floorBackOver: hostDefault(FIT_WITH_FLOOR, "floorBackOver"), floorBackCloses: hostDefault(FIT_WITH_FLOOR, "floorBackCloses"), reentryCloses: hostDefault(FIT_WITH_FLOOR, "reentryCloses") }),
-  rule: `      const want = stateAt[i] === 3 ? "tqqq" : "cash";
-      const why = said.get(i) || leadSays(i) + (stateAt[i] === 3 ? ", deep buy held" : stateAt[i] === 2 ? ", armed: the floor is broken" : "");`,
+  rule: `      const want = stateAt[i] === 3 ? "tqqq" : "cash";`,
+  why: `said.get(i) || leadSays(i) + (stateAt[i] === 3 ? ", deep buy held" : stateAt[i] === 2 ? ", armed: the floor is broken" : "")`,
   row: `          lead: leadAt(i), deepLine: lead[i] === lead[i] ? deep : null, soldLine: lead[i] === lead[i] ? reentry : null,`,
   dashboard: `    const stateNow = stateAt[p.endIdx], inNow = stateNow === 3, leadNow = leadAt(p.endIdx);
     const leadVs = leadNow === null ? "no lead yet" : "lead " + leadNow.toFixed(0) + "% vs " + (inNow ? reentry : deep) + "%";
@@ -6129,8 +6218,8 @@ CODE[67] = bareStrategy({
       soxlOnAt[i] = on ? 1 : 0;
     }
     const soxlSays = (i) => (soxlLead[i] === soxlLead[i] ? "SOXL's lead over SOXX is " + soxlLead[i].toFixed(0) + "%" : "no SOXL lead yet");`,
-  rule: `      const want = soxlOnAt[i] ? "cash" : "tqqq";   // "cash" is out of TQQQ: in SOXL
-      const why = soxlSays(i) + (soxlOnAt[i] ? (wasIn && i > p.startIdx ? ", under " + leadIn + "%" : ", SOXL held") : !wasIn && i > p.startIdx ? ", over " + leadOut + "%" : "");`,
+  rule: `      const want = soxlOnAt[i] ? "cash" : "tqqq";   // "cash" is out of TQQQ: in SOXL`,
+  why: `soxlSays(i) + (soxlOnAt[i] ? (wasIn && i > p.startIdx ? ", under " + leadIn + "%" : ", SOXL held") : !wasIn && i > p.startIdx ? ", over " + leadOut + "%" : "")`,
   row: `          soxlLead: soxlLead[i] === soxlLead[i] ? soxlLead[i] : null, soxlLeadIn: soxlLead[i] === soxlLead[i] ? leadIn : null, soxlLeadOut: soxlLead[i] === soxlLead[i] ? leadOut : null,`,
   dashboard: `    const soxlNow = soxlOnAt[p.endIdx] === 1, leadNow = soxlLead[p.endIdx];
     const leadVs = leadNow === leadNow ? "lead " + leadNow.toFixed(0) + "% vs " + (soxlNow ? leadOut : leadIn) + "%" : "no lead yet";
@@ -6168,8 +6257,8 @@ CODE[68] = bareStrategy({
       if (rsi[i] === rsi[i]) { if (!hot) hot = rsi[i] >= oh; else if (rsi[i] < cool && rsi[i] < oh) hot = false; }
       hotAt[i] = hot ? 1 : 0;
     }`,
-  rule: `      const want = hotAt[i] ? "cash" : "tqqq";
-      const why = rsiSays(i) + (hotAt[i] ? (wasIn && i > p.startIdx ? ", at or over " + oh : ", waiting for it under " + cool) : !wasIn && i > p.startIdx ? ", under " + cool : "");`,
+  rule: `      const want = hotAt[i] ? "cash" : "tqqq";`,
+  why: `rsiSays(i) + (hotAt[i] ? (wasIn && i > p.startIdx ? ", at or over " + oh : ", waiting for it under " + cool) : !wasIn && i > p.startIdx ? ", under " + cool : "")`,
   row: `          rsi: rsi[i] === rsi[i] ? rsi[i] : null, overheatLine: rsi[i] === rsi[i] ? oh : null, coolLine: rsi[i] === rsi[i] ? cool : null,`,
   dashboard: `    const hotNow = hotAt[p.endIdx] === 1, rsiNow = rsi[p.endIdx];
     const rsiVs = rsiNow === rsiNow ? "RSI " + rsiNow.toFixed(0) + " vs " + (hotNow ? cool : oh) : "no RSI yet";
@@ -6197,8 +6286,8 @@ CODE[69] = bareStrategy({
       if (rsi[i] === rsi[i]) { if (!held) held = rsi[i] < buyUnder; else if (rsi[i] > sellOver) held = false; }
       dipAt[i] = held ? 1 : 0;
     }`,
-  rule: `      const want = dipAt[i] ? "tqqq" : "cash", openBefore = dipAt[i - 1] === 1;   // the prior close, so the Entry row of a trade opened earlier says so
-      const why = rsiSays(i) + (dipAt[i] ? (openBefore ? ", trade open until it is over " + sellOver : ", under " + buyUnder) : openBefore ? ", over " + sellOver : "");`,
+  rule: `      const want = dipAt[i] ? "tqqq" : "cash", openBefore = dipAt[i - 1] === 1;   // the prior close, so the Entry row of a trade opened earlier says so`,
+  why: `rsiSays(i) + (dipAt[i] ? (openBefore ? ", trade open until it is over " + sellOver : ", under " + buyUnder) : openBefore ? ", over " + sellOver : "")`,
   row: `          rsi: rsi[i] === rsi[i] ? rsi[i] : null, rsiBuyLine: rsi[i] === rsi[i] ? buyUnder : null, rsiSellLine: rsi[i] === rsi[i] ? sellOver : null,`,
   dashboard: `    const inNow = dipAt[p.endIdx] === 1, rsiNow = rsi[p.endIdx];
     const rsiVs = rsiNow === rsiNow ? "RSI " + rsiNow.toFixed(0) + " vs " + (inNow ? sellOver : buyUnder) : "no RSI yet";
@@ -6254,8 +6343,8 @@ CODE[70] = bareStrategy({
       }
     }
     const macdSays = (i) => (macdAt[i] === macdAt[i] ? "QQQ's MACD " + macdAt[i].toFixed(2) + ", signal line " + signalAt[i].toFixed(2) : "no MACD yet");`,
-  rule: `      const want = bullAt[i] ? "tqqq" : "cash";
-      const why = macdSays(i) + (bullAt[i] ? (wasIn ? "" : ": above its signal line and zero") : wasIn ? (macdAt[i] > 0 ? ": under its signal line" : ": under zero") : "");`,
+  rule: `      const want = bullAt[i] ? "tqqq" : "cash";`,
+  why: `macdSays(i) + (bullAt[i] ? (wasIn ? "" : ": above its signal line and zero") : wasIn ? (macdAt[i] > 0 ? ": under its signal line" : ": under zero") : "")`,
   row: `          macd: macdAt[i] === macdAt[i] ? macdAt[i] : null, macdSignal: signalAt[i] === signalAt[i] ? signalAt[i] : null, macdZero: macdAt[i] === macdAt[i] ? 0 : null,`,
   dashboard: `    const bullNow = bullAt[p.endIdx] === 1;
     const macdVs = macdAt[p.endIdx] === macdAt[p.endIdx] ? macdAt[p.endIdx].toFixed(2) + " vs " + signalAt[p.endIdx].toFixed(2) : "no MACD yet";
@@ -6393,7 +6482,7 @@ ${bareFn(rollingMedian)}
     const LINE = p.trendLine === "average" ? "average" : "median";
     const lineBefore = new Float64Array(p.endIdx + 1).fill(NaN);
     if (LINE === "median") {
-      const med = rollingMedian(S, N, 0, p.endIdx);   // med[j]: the median of the N closes ending at row j
+      const med = keptSeries("median", S, N + "|0|" + p.endIdx, () => rollingMedian(S, N, 0, p.endIdx));   // med[j]: the median of the N closes ending at row j
       for (let i = N; i <= p.endIdx; i++) lineBefore[i] = med[i - 1];
     } else {
       // The average of the N closes before each row. The sum is taken afresh every N rows and slid in between:
@@ -6417,13 +6506,13 @@ ${bareFn(rsiLevel)}
     const RSI_SKIP = p.rsiSkip !== false, RSI_FUND = p.rsiFund || "tqqq", RSI_DAYS = Math.max(2, Math.round(+p.rsiDays || 10)), RSI_LEVEL = p.rsiLevel == null ? 40 : +p.rsiLevel;
     if (RSI_SKIP && !data[RSI_FUND]) throw new Error("No prices for " + RSI_FUND.toUpperCase() + " (data." + RSI_FUND + ")");
     const R = data[RSI_FUND];
-    const rsi = RSI_SKIP ? wilderRsi(R, RSI_DAYS, p.endIdx) : null;
+    const rsi = RSI_SKIP ? keptSeries("rsi", R, RSI_DAYS + "|" + p.endIdx, () => wilderRsi(R, RSI_DAYS, p.endIdx)) : null;
     const RSI_NAME = RSI_FUND.toUpperCase() + "'s RSI(" + RSI_DAYS + ")";
     // The RSI on the chart, in a panel of its own (the user, 2026-11-23: "why is not rsi visible in the
     // short strat chart"): the reading and the level a week is skipped at, with the close of the RSI's
     // fund that would put the RSI on that level today, from the day before's close and averages.
     const RSI_PANEL = RSI_FUND.toUpperCase() + " RSI(" + RSI_DAYS + ")";
-    const rsiAverages = RSI_SKIP ? wilderGainLoss(R, RSI_DAYS, p.endIdx) : null;
+    const rsiAverages = RSI_SKIP ? keptSeries("gainLoss", R, RSI_DAYS + "|" + p.endIdx, () => wilderGainLoss(R, RSI_DAYS, p.endIdx)) : null;
     const skipClose = (i) => { const at = i > 0 ? rsiLevel(R[i - 1], rsiAverages.gains[i - 1], rsiAverages.losses[i - 1], RSI_DAYS, RSI_LEVEL) : null; return at > 0 ? at : null; };
     const rsiRow = (i) => (RSI_SKIP && rsi[i] === rsi[i] ? { rsi: rsi[i], rsiSkipLevel: RSI_LEVEL, rsiClose: R[i], rsiSkipClose: skipClose(i) } : {});
     const lowAt = (i) => RSI_SKIP && rsi[i] <= RSI_LEVEL;   // false while there is no RSI yet
@@ -6442,9 +6531,11 @@ ${bareFn(rsiLevel)}
     const NO_DAYS = outSpan === 0 ? "both closes are set to " + OUT_DAY + "'s" : OUT === FUND ? FUND_NAME + " is also the fund held in between" : "", NONE_OUT = NO_DAYS !== "";
     const outWeekday = (weekday) => { const after = (weekday - outDay + 5) % 5; return after >= 1 && after <= outSpan; };
     // The weekday (1 = Monday) of the session at row j: the date's own, or past the data's last date the weekdays in a row.
-    const weekdayOf = (ds) => ((Math.floor(Date.parse(ds) / 86400000) + 4) % 7 + 7) % 7;   // 1970-01-01 was a Thursday
+${DAY_NUMBER_SNIPPET}
+    const weekdayOf = (ds) => ((dayNumber(ds) + 4) % 7 + 7) % 7;   // 1970-01-01 was a Thursday
     const lastRow = dates.length - 1;
-    const sessionDay = (j) => (j <= lastRow ? weekdayOf(dates[j]) : (weekdayOf(dates[lastRow]) - 1 + (j - lastRow)) % 5 + 1);
+    const weekdays = keptSeries("weekdays", dates, "all", () => Uint8Array.from(dates, weekdayOf));   // every row's weekday: the rule asks for a row's many times a close
+    const sessionDay = (j) => (j <= lastRow ? weekdays[j] : (weekdays[lastRow] - 1 + (j - lastRow)) % 5 + 1);
     const outSession = (j) => j >= 0 && outWeekday(sessionDay(j));
     // A leg is one week's stretch of days out. It starts at the close before its first session (the first
     // day's close, or the last close before it in a week short of that day) and ends at the close of its last,
@@ -6542,14 +6633,6 @@ ${bareFn(rsiLevel)}
     const rsiSays = (i) => RSI_NAME + " " + (rsi[i] === rsi[i] ? rsi[i].toFixed(0) : "n/a");
     const trendSays = (i) => SIG_NAME + " " + gapText(i) + " against its " + N + "-day " + LINE + (UNDER > 0 ? ", the down trend starts " + UNDER + "% under it" : UNDER < 0 ? ", the down trend starts " + -UNDER + "% over it" : "") + (RSI_SKIP ? ", " + rsiSays(i) : "");`,
   rule: `      const want = outAt(i) ? "cash" : "tqqq";   // the skeleton's two words: "tqqq" is in the fund, "cash" out of it, in the holding picked
-      const why = outAt(i) ? (lagOut(i) ? "A skipped week taken for " + LAG_STAY + ": " + lagSays(startClose(i)) + ", more than " + LAG_BY + "% under (" + trendSays(i) + ")" : "The week's " + OUT_NAME + " days in a down trend (" + trendSays(i) + ")")
-        : NONE_OUT ? "No days out of " + FUND_NAME + ": " + NO_DAYS + " (" + trendSays(i) + ")"
-        : backBefore(i) ? "Back before the weekend: " + FUND_NAME + " " + signedPct(weekendMove(startClose(i))) + " against " + dates[startClose(i)] + "'s close, where it was sold (" + trendSays(i) + ")"
-        : lagBack(i) ? "Back from the stay for " + LAG_NAME + "'s lag, " + LAG_STAY + " (" + trendSays(i) + ")"
-        : RSI_SKIP && outSession(i + 1) && skippedBy(startClose(i)) >= 0 ? "Week skipped: " + rsiSays(skippedBy(startClose(i))) + " at " + dates[skippedBy(startClose(i))] + "'s close, at " + RSI_LEVEL + " or under (" + trendSays(i) + ")"
-        : !downAt(i) ? "No down trend: " + trendSays(i)
-        : outSession(i + 1) ? "The down trend began after this week's close out of " + FUND_NAME + " (" + trendSays(i) + ")"
-        : "Down trend, the week's " + FUND_NAME + " days (" + trendSays(i) + ")";
       // The same reason as one plain sentence, for the ⓘ on the strategy's card (a trade row's why): the note has the readings.
       const brief = outAt(i) ? (lagOut(i) ? LAG_NAME + " is " + Math.round(Math.abs(lagAt(startClose(i)))) + "% behind " + LAG_VS_NAME + " over " + LAG_DAYS + " days" : "Down trend: the week's days in " + OUT_NAME + " begin")
         : NONE_OUT ? "No days out of " + FUND_NAME + " are set"
@@ -6559,6 +6642,14 @@ ${bareFn(rsiLevel)}
         : !downAt(i) ? "The down trend is over"
         : outSession(i + 1) ? "The down trend began too late for this week"
         : "The week's days in " + OUT_NAME + " are over";`,
+  why: `outAt(i) ? (lagOut(i) ? "A skipped week taken for " + LAG_STAY + ": " + lagSays(startClose(i)) + ", more than " + LAG_BY + "% under (" + trendSays(i) + ")" : "The week's " + OUT_NAME + " days in a down trend (" + trendSays(i) + ")")
+        : NONE_OUT ? "No days out of " + FUND_NAME + ": " + NO_DAYS + " (" + trendSays(i) + ")"
+        : backBefore(i) ? "Back before the weekend: " + FUND_NAME + " " + signedPct(weekendMove(startClose(i))) + " against " + dates[startClose(i)] + "'s close, where it was sold (" + trendSays(i) + ")"
+        : lagBack(i) ? "Back from the stay for " + LAG_NAME + "'s lag, " + LAG_STAY + " (" + trendSays(i) + ")"
+        : RSI_SKIP && outSession(i + 1) && skippedBy(startClose(i)) >= 0 ? "Week skipped: " + rsiSays(skippedBy(startClose(i))) + " at " + dates[skippedBy(startClose(i))] + "'s close, at " + RSI_LEVEL + " or under (" + trendSays(i) + ")"
+        : !downAt(i) ? "No down trend: " + trendSays(i)
+        : outSession(i + 1) ? "The down trend began after this week's close out of " + FUND_NAME + " (" + trendSays(i) + ")"
+        : "Down trend, the week's " + FUND_NAME + " days (" + trendSays(i) + ")"`,
   row: `          trendClose: S[i] > 0 ? S[i] : null, lineRel: gapAt(i), trendLevel: lineBefore[i] > 0 ? -UNDER : null, trendPx: lineBefore[i] > 0 ? levelAt(i) : null,
           ...rsiRow(i), soldAt: soldAt(i), lag: lagAt(i), lagLevel: lagAt(i) === null ? null : -LAG_BY,
           // A trade is marked where its rule reads: a purchase the weekend check made on the fund's price, where its
@@ -6628,7 +6719,7 @@ ${hostParam(spec.host, "overWindow", { ...shown, label: "Median over (days)", te
     if (OVER_TAKE && OVER_HOLD !== "cash" && !data[OVER_HOLD]) throw new Error("No prices for " + OVER_HOLD.toUpperCase() + " (data." + OVER_HOLD + ")");
     const OVER_ON = OVER_TAKE && OVER_HOLD !== FUND;   // nothing to trade where the fund held while overextended is the fund itself
     const OV = data[OVER_FUND], OVER_HOLD_NAME = nameOf(OVER_HOLD), OVER_PANEL = OVER_NAME + " vs its " + OVER_DAYS + "-day median";
-    const overMed = OVER_TAKE ? rollingMedian(OV, OVER_DAYS, 0, p.endIdx) : null;   // overMed[j]: the median of the closes ending at row j, that close included
+    const overMed = OVER_TAKE ? keptSeries("median", OV, OVER_DAYS + "|0|" + p.endIdx, () => rollingMedian(OV, OVER_DAYS, 0, p.endIdx)) : null;   // overMed[j]: the median of the closes ending at row j, that close included
     // The close against that median, in percent; null with the rule off and before the fund has that many closes.
     const overRel = (i) => (OVER_TAKE && i >= OVER_DAYS - 1 && OV[i - OVER_DAYS + 1] > 0 && OV[i] > 0 ? (OV[i] / overMed[i] - 1) * 100 : null);
     const overAt = (i) => { const x = OVER_ON ? overRel(i) : null; return x !== null && x > OVER_PCT; };
@@ -6644,9 +6735,9 @@ ${hostParam(spec.host, "overWindow", { ...shown, label: "Median over (days)", te
   t = once(t, '      const want = outAt(i) ? "cash" : "tqqq";', `      const overHeld = overAt(i) && !outAt(i);
       const overEnded = !overAt(i) && !outAt(i) && i > p.startIdx && overAt(i - 1) && !outAt(i - 1);
       const want = outAt(i) || overHeld ? "cash" : "tqqq";`, 'the rule\'s choice');
-  t = once(t, '      const why = outAt(i) ? ', `      const why = overHeld ? "Overextended: " + overSays(i) + ", more than " + OVER_PCT + "% above it"
+  t = once(t, ' ? (outAt(i) ? (lagOut(i) ? ', ` ? (overHeld ? "Overextended: " + overSays(i) + ", more than " + OVER_PCT + "% above it"
         : overEnded ? "Back under the overextended level: " + overSays(i) + ", the level is " + OVER_PCT + "% above it"
-        : outAt(i) ? `, 'the rule\'s note');
+        : outAt(i) ? (lagOut(i) ? `, 'the rule\'s note');
   t = once(t, '      const dest = want === "tqqq" ? FUND : OUT;', '      const dest = want === "tqqq" ? FUND : overHeld ? OVER_HOLD : OUT;', 'the holding');
   t = once(t, 'lagOut(i) || lagBack(i) ? { firedBy: LAG_PANEL } : {}),', `lagOut(i) || lagBack(i) ? { firedBy: LAG_PANEL } : {}),
           overRel: overRel(i), overLevel: overRel(i) === null ? null : OVER_PCT, overClose: OVER_TAKE && OV[i] > 0 ? OV[i] : null, overPx: overRel(i) === null ? null : overMed[i] * (1 + OVER_PCT / 100),
@@ -7052,8 +7143,8 @@ ${spec.setup}
     const READ_LABEL = ${spec.readLabel}, LEVEL_LABEL = ${spec.levelLabel || "null"}, UNIT = ${JSON.stringify(unit)}, fmt = ${fmt};
     const readText = (i) => fmt(readingAt(i)), levelText = (i) => fmt(levelAt(i));`,
     rule: `      const want = inAt[i] ? "tqqq" : "cash";
-      const crossed = i > 0 && inAt[i] !== inAt[i - 1];
-      const why = (crossed ? (inAt[i] ? "Back in: " : "Out: ") : "") + READ_LABEL + " " + readText(i) + (LEVEL_LABEL ? " against " + levelText(i) : "");`,
+      const crossed = i > 0 && inAt[i] !== inAt[i - 1];`,
+    why: `(crossed ? (inAt[i] ? "Back in: " : "Out: ") : "") + READ_LABEL + " " + readText(i) + (LEVEL_LABEL ? " against " + levelText(i) : "")`,
     row: `          reading: readingAt(i), level: levelAt(i),` + (spec.row ? "\n" + spec.row : ""),
     dashboard: `    const inNow = inAt[p.endIdx] === 1;
     const lines = [{ key: "reading", label: READ_LABEL, unit: UNIT }].concat(LEVEL_LABEL ? [{ key: "level", label: LEVEL_LABEL, unit: UNIT }] : [], ${spec.lines || "[]"});
@@ -7590,7 +7681,8 @@ CODE[107] = bareReading({
 // two days would buy after the session it is for), the setting kept. The calendar: a close's next session is the next
 // row's date (the exchange calendar is known ahead); after the data's last row it is the next weekday, so a holiday
 // there is not known.
-const BT_CALENDAR_SNIPPET = `    const weekdayOf = (iso) => new Date(iso + "T12:00:00Z").getUTCDay();
+const BT_CALENDAR_SNIPPET = `${DAY_NUMBER_SNIPPET}
+    const weekdayOf = (iso) => ((dayNumber(iso) + 4) % 7 + 7) % 7;   // Sunday 0
     // Session s: a row's date, or past the last row the weekdays after it.
     const sessionDate = (s) => { if (s < dates.length) return dates[s]; const d = new Date(dates[dates.length - 1] + "T12:00:00Z");
       for (let k = dates.length - 1; k < s; k++) do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6); return d.toISOString().slice(0, 10); };
@@ -7661,7 +7753,8 @@ CODE[116] = bareReading({
     if (!DAY_NAME) throw new Error("Closes on a: no such choice, " + p.day);
     const HIGH = data[SIG + "High"];
     if (BY_HIGH && !HIGH) throw new Error("No daily highs for " + SIG_NAME + " (data." + SIG + "High)");
-    const readingAt = (i) => { if (i < 1 || new Date(dates[i] + "T12:00:00Z").getUTCDay() !== DAY) return null; const ref = BY_HIGH ? HIGH[i - 1] : S[i - 1]; return S[i] > 0 && ref > 0 ? (S[i] / ref - 1) * 100 : null; };
+${DAY_NUMBER_SNIPPET}
+    const readingAt = (i) => { if (i < 1 || ((dayNumber(dates[i]) + 4) % 7 + 7) % 7 !== DAY) return null; const ref = BY_HIGH ? HIGH[i - 1] : S[i - 1]; return S[i] > 0 && ref > 0 ? (S[i] / ref - 1) * 100 : null; };
     const levelAt = (i) => 0;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) for (let k = 0; k < HOLD && i - k >= 0; k++) { const r = readingAt(i - k); if (r !== null && r > 0) { inAt[i] = 1; break; } }`,
@@ -7709,7 +7802,7 @@ ${BT_RETURN_SNIPPET}
 // The signal's line over W closes, its median or its average (MEDIAN), for every row to the Exit: NaN until W closes exist.
 // Needs W, MEDIAN, S and rollingMedian in scope (#118, #145).
 const BT_LINE_SNIPPET = `    const line = new Float64Array(p.endIdx + 1).fill(NaN);
-    if (MEDIAN) line.set(rollingMedian(S, W, 0, p.endIdx));
+    if (MEDIAN) line.set(keptSeries("median", S, W + "|0|" + p.endIdx, () => rollingMedian(S, W, 0, p.endIdx)));
     else { let sum = 0, n = 0; for (let i = 0; i <= p.endIdx; i++) { if (S[i] > 0) { sum += S[i]; n++; } if (i - W >= 0 && S[i - W] > 0) { sum -= S[i - W]; n--; } if (i >= W - 1 && n === W) line[i] = sum / W; } }`;
 const BT_LINE_STATS = [{ value: "mean", label: "average" }, { value: "median", label: "median" }];
 const BT_SESSION_SETS = [["45", "Thursday and Friday"], ["4", "Thursday"], ["5", "Friday"], ["345", "Wednesday to Friday"], ["451", "Thursday to Monday"], ["51", "Friday and Monday"],
@@ -7827,7 +7920,7 @@ CODE[121] = bareReading({
     if (p.period !== "week" && p.period !== "month") throw new Error("For the next: no such choice, " + p.period);
     if (p.direction !== "down" && p.direction !== "up") throw new Error("Ended: no such choice, " + p.direction);
     // A row is its period's last when the next session is in another week (Monday to Friday) or month.
-    const weekOf = (iso) => Math.floor((Date.parse(iso) / 86400000 + 3) / 7);
+    const weekOf = (iso) => Math.floor((dayNumber(iso) + 3) / 7);
     const lastAt = (i) => (MONTH ? nextDateOf(i).slice(0, 7) !== dates[i].slice(0, 7) : weekOf(nextDateOf(i)) !== weekOf(dates[i]));
     const ret = new Float64Array(p.endIdx + 1).fill(NaN), inAt = new Uint8Array(p.endIdx + 1);
     let prevEnd = -1, state = 0, lastRet = NaN;
@@ -8070,13 +8163,97 @@ CODE[126] = withDefaults(CODE[126], { name: "Bare Down days in a row", defaults:
 
 // ---- The four that hold a share of the money or pick among funds, on the mixed-fund books ----
 // What they share: the books, the check days, and the move to today's target with the log row.
-const BT_MIX_HEAD = `${MIX_BOOKS_SNIPPET}
-${NEXT_DATE_SNIPPET}
+const BT_MIX_CHECKS = `${NEXT_DATE_SNIPPET}
     const WHEN = p.when || "month";
-    const weekOf = (d) => Math.floor((Date.parse(d) / 86400000 + 3) / 7);
-    const isCheck = (i) => WHEN === "day" || (WHEN === "week" ? weekOf(nextDate(i)) !== weekOf(data.dates[i]) : nextDate(i).slice(0, 7) !== data.dates[i].slice(0, 7));
+${DAY_NUMBER_SNIPPET}
+    const weekOf = (d) => Math.floor((dayNumber(d) + 3) / 7);
+    const isCheck = (i) => WHEN === "day" || (WHEN === "week" ? weekOf(nextDate(i)) !== weekOf(data.dates[i]) : nextDate(i).slice(0, 7) !== data.dates[i].slice(0, 7));`;
+const BT_MIX_HEAD = `${MIX_BOOKS_SNIPPET}
+${BT_MIX_CHECKS}
     const WHEN_SAID = WHEN === "day" ? "the close" : WHEN === "week" ? "the week's last close" : "the month's last close";
     const pct = (x) => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + "%";`;
+// ---- A lean score: the same rule for a search that reads only a run's end value and worst fall ----
+// The Fit search and the map keep two numbers of a run (fitScore: the final value and the max drawdown), yet run()
+// also writes each day's holdings, the log's rows and their words. A strategy with score(data, p, memo) is asked
+// for the two numbers alone (js/saved-configs.js customWorkerMain); it walks the same days with the same sums and
+// writes nothing. It must give what run gives, to the last digit: tests/library-lean-score.cjs holds every entry
+// with a score to that. memo is an object the caller keeps between calls on the same prices, for what does not
+// depend on the settings (here, which closes are check days).
+// The mixed-fund books for a rule that holds one fund at a time: each fund's shares in the order the funds were
+// first bought, which is the order run's worth() adds them up in, so each sum comes out as run's does.
+const BT_LEAN_BOOKS = `${MIX_RATES_SNIPPET}
+    const funds = [], prices = [], shares = [];
+    let cash = p.initial;
+    const worth = (i) => { let s = cash; for (let k = 0; k < funds.length; k++) s += shares[k] * (prices[k][i] || 0); return s; };
+    const buy = (f, spend, px) => {
+      let k = funds.indexOf(f);
+      if (k < 0) { k = funds.length; funds.push(f); prices.push(data[f]); shares.push(0); }
+      shares[k] = shares[k] + (spend - spend * cost) / px; cash -= spend;
+    };
+    // moveTo for a target of the one fund f, or cash. True when the buy waits for the next close.
+    const moveTo = (f, i, oneTradePerDay, buysOnly) => {
+      const total = worth(i), at = f === "cash" ? -1 : funds.indexOf(f);
+      let sold = false;
+      if (!buysOnly) for (let k = 0; k < funds.length; k++) {
+        const px = prices[k][i] || 0, keep = k === at ? total : 0, over = shares[k] * px - keep;
+        if (px > 0 && shares[k] > 0 && over > total * 1e-9) { shares[k] = keep > 0 ? shares[k] - over / px : 0; cash += over - over * cost; sold = true; }
+      }
+      if (f === "cash") return false;
+      const total2 = worth(i), px = data[f][i] || 0, under = total2 - (at < 0 ? 0 : shares[at]) * px;
+      if (!(px > 0 && under > total2 * 1e-9)) return false;
+      if (oneTradePerDay && sold) return true;
+      const spend = Math.min(cash, under);
+      if (spend > 0) buy(f, spend, px);
+      return false;
+    };
+    const deploy = (amt, f, i) => {
+      if (f === "cash") return;
+      const px = data[f][i] || 0, spend = Math.min(cash, amt);
+      if (px > 0 && spend > 0) buy(f, spend, px);
+    };
+    const cover = (i) => {
+      let held = 0;
+      for (let k = 0; k < funds.length; k++) held += shares[k] * (prices[k][i] || 0);
+      const frac = held > 0 ? Math.min(1, -cash / (held * (1 - cost))) : 0;
+      for (let k = 0; k < funds.length; k++) {
+        const gross = shares[k] * frac * (prices[k][i] || 0);
+        if (gross > 0) { cash += gross * (1 - cost); shares[k] = frac >= 1 ? 0 : shares[k] * (1 - frac); }
+      }
+      if (cash < 0) cash = 0;
+    };`;
+// The lean walk over the period for such a rule: decide(i) names the fund the rule wants at close i (null: no
+// answer yet), on the check days; before the first, PARK. The worst fall is taken as the page takes a run's, at
+// every close on what is held (js/metrics.js computeDailyMaxDrawdownMulti); a period without a day gives no score,
+// as a run without a row gives none.
+const BT_LEAN_WALK = `    const checks = memo.checks || (memo.checks = {}), check = checks[WHEN] || (checks[WHEN] = Uint8Array.from(data.dates, (d, i) => (isCheck(i) ? 1 : 0)));
+    const flows = p.contributions && Object.keys(p.contributions).length ? p.contributions : null;
+    let pick = null;
+    for (let j = p.startIdx - 1; j >= 0; j--) if (check[j]) { pick = decide(j); break; }
+    let applied = null, waiting = false, pending = null, peak = -Infinity, fall = 0, value = null;
+    for (let i = p.startIdx; i <= p.endIdx; i++) {
+      let contributed = 0;
+      if (i > p.startIdx) cash *= 1 + dayRate;
+      if (flows && flows[data.dates[i]]) {
+        const amt = flows[data.dates[i]];
+        cash += amt; contributed = amt;
+        if (cash < 0) cover(i);
+      }
+      if (check[i]) { const d = decide(i); if (d !== null) pick = d; }
+      const fund = pick === null ? PARK : pick;
+      if (fund !== applied || waiting) {
+        waiting = moveTo(fund, i, p.splitDays, waiting && fund === pending);
+        pending = waiting ? fund : null;
+        if (!waiting) applied = fund;
+      } else if (contributed > 0) deploy(contributed, fund, i);
+      value = worth(i);
+      if (Number.isFinite(value) && value > 0) {
+        if (value > peak) peak = value;
+        if (peak > 0) { const dd = (peak - value) / peak; if (dd > fall) fall = dd; }
+      }
+    }
+    if (value === null) return null;
+    if (!Number.isFinite(value)) throw new Error("The lean score ended on a value that is not a number");
+    return { final: value, dd: fall };`;
 // The day's move to `target` (fund: weight) with the reason `why`, then the row. A check day
 // rebalances to the target even when it has not changed (the weights drifted with the prices).
 const btMixLoop = (rowExtra) => `      const key = JSON.stringify(target);
@@ -8234,10 +8411,34 @@ const BT_SLOT_SIGNALS = [{ value: "none", label: "none" }].concat(BT_SIGNAL_OPTI
 const btSlot = (k, sig, hold, count, none) => [
   btChoice("sig" + k, "Slot " + k + " signal", "The fund whose return is compared." + (none ? "\nNone takes the slot out of the race." : ""), (k === 1 ? "Compare the returns of {}" : "{}") + (k < count ? "," : "") , sig, none ? BT_SLOT_SIGNALS : BT_SIGNAL_OPTIONS),
   btChoice("hold" + k, "Slot " + k + " holds", "The fund held when this slot's signal leads.", "(when it leads, hold {})" + (k < count ? "," : "."), hold, BT_OUT_OPTIONS)].join("\n");
+// What run and score both start from: the settings, the slots in the race and their price checks, and a fund's
+// return over the lookback.
+const BT_ROTATION_SETTINGS = `L = Math.max(1, Math.round(+p.lookback) || 126), LEVEL = (+p.level || 0) / 100, PARK = p.park || "cash"`;
+const btRotationSlots = (slots, none) => `    const slots = [${slots.map((slot, k) => k + 1).join(", ")}].map(k => ({ sig: p["sig" + k]${none ? ' || "none"' : ""}, hold: p["hold" + k] || "cash" }))${none ? '.filter(s => s.sig !== "none")' : ""};
+    ${none ? 'if (!slots.length) throw new Error("The rotation needs at least one slot with a signal fund");' : 'slots.forEach((s, k) => { if (!s.sig || s.sig === "none") throw new Error("Slot " + (k + 1) + " needs a signal fund"); });'}
+    for (const s of slots) { if (!data[s.sig]) throw new Error("No prices for " + s.sig.toUpperCase() + " (data." + s.sig + ")"); if (s.hold !== "cash" && !data[s.hold]) throw new Error("No prices for " + s.hold.toUpperCase() + " (data." + s.hold + ")"); }
+${btMixFundCheck("PARK", "PARK.toUpperCase()")}`;
+const BT_ROTATION_RET = `    const ret = (arr, i) => (i - L >= 0 && arr[i - L] > 0 && arr[i] > 0 ? arr[i] / arr[i - L] - 1 : NaN);`;
+// The race as a lean score (BT_LEAN_BOOKS): the fund the leader's slot holds, the park when the leader is not over
+// the level, no answer while a signal fund has no full lookback. The first of two equal returns leads, as in run.
+const btRotationScore = (slots, none) => `  score(data, p, memo) {
+    const ${BT_ROTATION_SETTINGS};
+${btRotationSlots(slots, none)}
+${BT_LEAN_BOOKS}
+${BT_MIX_CHECKS}
+${BT_ROTATION_RET}
+    const decide = (i) => {
+      let best = null, lead = 0;
+      for (const s of slots) { const r = ret(data[s.sig], i); if (r !== r) return null; if (!best || r > lead) { best = s; lead = r; } }
+      return lead > LEVEL ? best.hold : PARK;
+    };
+${BT_LEAN_WALK}
+  }`;
 // The rotation under `name`, with one slot for each [signal fund, fund held] of `slots`. With `none`, a slot set to
 // "none" is out of the race. Without it every slot races, and a "none" left in a copy saved while #270 had it stops
-// the run, naming the slot.
-const btRotation = (name, slots, none) => `{
+// the run, naming the slot. With `lean`, the strategy has a score beside its run (the user, 12 December 2026, of
+// Bare Four-way rotation: "Can you change it with lean, I'll test it locally").
+const btRotation = (name, slots, none, lean) => `{
   name: "${BT}${name}",
   params: [
 ${btNum("lookback", "Return over (days)", "How many trading days the returns compared cover.", "Over the last {} days:", 126, BT_DAYS)}
@@ -8252,13 +8453,10 @@ ${btWhenParam("Checked at {}.")}
     { key: "leadRet", label: "Leader's return", tip: "The leader's return over the lookback, in percent." }
   ],
   run(data, p) {
-    const log = [], L = Math.max(1, Math.round(+p.lookback) || 126), LEVEL = (+p.level || 0) / 100, PARK = p.park || "cash";
-    const slots = [${slots.map((slot, k) => k + 1).join(", ")}].map(k => ({ sig: p["sig" + k]${none ? ' || "none"' : ""}, hold: p["hold" + k] || "cash" }))${none ? '.filter(s => s.sig !== "none")' : ""};
-    ${none ? 'if (!slots.length) throw new Error("The rotation needs at least one slot with a signal fund");' : 'slots.forEach((s, k) => { if (!s.sig || s.sig === "none") throw new Error("Slot " + (k + 1) + " needs a signal fund"); });'}
-    for (const s of slots) { if (!data[s.sig]) throw new Error("No prices for " + s.sig.toUpperCase() + " (data." + s.sig + ")"); if (s.hold !== "cash" && !data[s.hold]) throw new Error("No prices for " + s.hold.toUpperCase() + " (data." + s.hold + ")"); }
-${btMixFundCheck("PARK", "PARK.toUpperCase()")}
+    const log = [], ${BT_ROTATION_SETTINGS};
+${btRotationSlots(slots, none)}
 ${BT_MIX_HEAD}
-    const ret = (arr, i) => (i - L >= 0 && arr[i - L] > 0 && arr[i] > 0 ? arr[i] / arr[i - L] - 1 : NaN);
+${BT_ROTATION_RET}
     const decide = (i) => {
       let best = null;
       for (const s of slots) { const r = ret(data[s.sig], i); if (r !== r) return null; if (!best || r > best.r) best = { sig: s.sig, hold: s.hold, r: r }; }
@@ -8276,9 +8474,9 @@ ${BT_MIX_DAY_HEAD}
 ${btMixLoop(`          leader: pick ? pick.leader : null, leadRet: pick ? pick.r * 100 : null,`)}
     }
     return { log, holdings, lines: [{ key: "leadRet", label: "Leader's " + L + "-day return", unit: "%" }] };
-  }
+  }${lean ? ",\n" + btRotationScore(slots, none) : ""}
 }`;
-CODE[95] = btRotation("Four-way rotation", [["qqq", "tqqq"], ["spy", "spxl"], ["soxx", "soxl"], ["gld", "gld"]], true);
+CODE[95] = btRotation("Four-way rotation", [["qqq", "tqqq"], ["spy", "spxl"], ["soxx", "soxl"], ["gld", "gld"]], true, true);
 // #270 (the user, 11 December 2026: "let's put three way rotation into the strategy [library], I want to start testing
 // it"): the same race with three slots. #271 (the same day): with two.
 CODE[270] = btRotation("Three-way rotation", [["qqq", "tqqq"], ["soxx", "soxl"], ["gld", "gld"]]);
@@ -8424,7 +8622,8 @@ CODE[114] = withDefaults([
     const ENTRY_DAY = String(p.entryDay);
     if (!${JSON.stringify(OVER_DAYS)}.includes(ENTRY_DAY)) throw new Error("Switch day: no such choice, " + p.entryDay);
     const DAY_NAME = ${JSON.stringify(OVER_DAY_NAMES)}[ENTRY_DAY];
-    const onEntryDay = (i) => ENTRY_DAY === "any" || String(new Date(data.dates[i] + "T12:00:00Z").getUTCDay()) === ENTRY_DAY;
+    const entryDayNumber = ${DAY_NUMBER_FN};
+    const onEntryDay = (i) => ENTRY_DAY === "any" || String(((entryDayNumber(data.dates[i]) + 4) % 7 + 7) % 7) === ENTRY_DAY;
 `, 'the cost line'],
   ['      if (median > 0 && px[i] > 0) want = over > thr ? p.park : p.asset;\n', `      // Over the line, the switch into the fund held when out waits for the switch day's close; the way back does not wait.
       const waiting = median > 0 && px[i] > 0 && over > thr && held !== p.park && !onEntryDay(i);
@@ -9224,8 +9423,8 @@ ${BT_LINE_SNIPPET}
     const PANEL_NAME = "Market states";
     const stateName = (s) => (s ? "State " + s : "Otherwise");
     const stateSays = (s) => (s ? "State " + s + " acts: " + STATES.find(st => st.k === s).words : ANY_STATE ? "No state's conditions hold: Otherwise acts" : "No market state is added");`,
-  rule: `      const s = stateAt[i], want = "tqqq";
-      const why = stateSays(s) + "; it holds " + nameOf(heldBy[s]);`,
+  rule: `      const s = stateAt[i], want = "tqqq";`,
+  why: `stateSays(s) + "; it holds " + nameOf(heldBy[s])`,
   destOf: 'heldBy[stateAt[i]]',
   awayOf: 'stateAt[i] !== 0',
   trips: { price: "tradeIdx[i]", up: true, word: "up", label: "Stays in a state", lastLabel: "Stays, last year",
@@ -9860,7 +10059,8 @@ for (const n of NINESIG_LIBRARY_NUMBERS) CODE[n] = nineSigStrategyCode(...NINESI
 // gives them for its three choices. `label`: the setting's name, for a choice it lacks.
 const BT_PERIOD_ENDS = BT_WHEN.concat([{ value: "quarter", label: "each quarter's last close" }, { value: "year", label: "each year's last close" }]);
 const btPeriodSnippet = (nextDate, dates, def, label) => `    const WHEN = p.when || "${def}";
-    const PERIOD_OF = { day: null, week: (d) => Math.floor((Date.parse(d) / 86400000 + 3) / 7), month: (d) => d.slice(0, 7), quarter: (d) => d.slice(0, 4) + "Q" + Math.ceil(+d.slice(5, 7) / 3), year: (d) => d.slice(0, 4) };
+    const periodDayNumber = ${DAY_NUMBER_FN};
+    const PERIOD_OF = { day: null, week: (d) => Math.floor((periodDayNumber(d) + 3) / 7), month: (d) => d.slice(0, 7), quarter: (d) => d.slice(0, 4) + "Q" + Math.ceil(+d.slice(5, 7) / 3), year: (d) => d.slice(0, 4) };
     if (!Object.keys(PERIOD_OF).includes(WHEN)) throw new Error("${label}: no such choice, " + p.when);
     const isCheck = (i) => WHEN === "day" || PERIOD_OF[WHEN](${nextDate}(i)) !== PERIOD_OF[WHEN](${dates}[i]);
     const WHEN_SAID = WHEN === "day" ? "the close" : "the " + WHEN + "'s last close";`;

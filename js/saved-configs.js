@@ -1300,20 +1300,106 @@ function customWorkerMain() {
   // A run's final value and max drawdown, as the main thread's fitScore reads them off a full answer: the last
   // finite value among the rows with a date; the drawdown of the returned holdings revalued at every daily
   // close, else of the rows' held, shares and cash so revalued, else of the rows' values. Null with no value.
-  function scoreOf(rawLog, res) {
+  // What a run returned as its rows, and of them the ones with a date.
+  function rawLogOf(res) {
+    var rawLog = Array.isArray(res) ? res : (res && Array.isArray(res.log) ? res.log : null);
+    if (!rawLog) throw new Error('Your function must return an array of { date, value } (or { log: [...] }).');
+    return rawLog;
+  }
+  function datedRows(rawLog) {
+    var rows = [], ri;
+    for (ri = 0; ri < rawLog.length; ri++) if (rawLog[ri] && rawLog[ri].date != null) rows.push(rawLog[ri]);
+    return rows;
+  }
+  function needDrawdownMeasures() {
     if (typeof computeDailyMaxDrawdownMulti !== 'function' || typeof buildCustomDDControls !== 'function' || typeof computeMaxDrawdown !== 'function') {
       throw new Error('This page cannot score a run in its worker: the drawdown measures (js/metrics.js, js/analytics.js) are not loaded.');
     }
-    var rows = [], ri;
-    for (ri = 0; ri < rawLog.length; ri++) if (rawLog[ri] && rawLog[ri].date != null) rows.push(rawLog[ri]);
-    var final = null;
+  }
+  // The last finite value among dated rows, or null.
+  function finalOf(rows) {
+    var final = null, ri;
     for (ri = rows.length - 1; ri >= 0 && final == null; ri--) { var fv = rows[ri].value; if (typeof fv === 'number' && isFinite(fv)) final = fv; }
+    return final;
+  }
+  function scoreOf(rawLog, res) {
+    needDrawdownMeasures();
+    var rows = datedRows(rawLog), final = finalOf(rows);
     if (final == null) return null;
     var dd = null;
     if (res && Array.isArray(res.holdings) && res.holdings.length) dd = computeDailyMaxDrawdownMulti(res.holdings, dataRows());
     if (!dd) { var controls = buildCustomDDControls(rows); if (controls) dd = computeDailyMaxDrawdownMulti(controls, dataRows()); }
     if (!dd) dd = computeMaxDrawdown(rows.map(function (r) { return r.value; }), rows.map(function (r) { return r.date; }));
     return { final: final, dd: dd.pct };
+  }
+  // One run's two numbers at several last days (js/daily-fit.js fits the same settings on a run of last days).
+  // p.scoreEnds: rows of the price history, rising, the last one the run's own last day. The answer holds two
+  // numbers for each of them: the final value and the max drawdown scoreOf gives the run that stops on that day
+  // (the day's own run).
+  //   A run to a later day writes the rows of a run to an earlier one up to that day: a rule reads nothing
+  //   after the close it is at. The own run writes one row more, on its last day.
+  //   The own run's drawdown is its holdings valued at each close, its last close by that last row. So the
+  //   closes before a day are valued here on the long run's holdings, and the day itself on what the own
+  //   run holds at its end.
+  //   What it holds at its end is known from the long run where the holdings in force are of that very day or
+  //   hold no cash: cash earns interest day by day, and a run books it only where it writes a row. For a
+  //   strategy whose holdings are read off its rows, any other day's last row comes from a second run that
+  //   writes a row every day (p.dailyDisplay: the same days and sums, more rows).
+  //   A strategy that returns its holdings has its final value read off its last row all the same (scoreOf),
+  //   and that row can be days old (9sig as code writes one a quarter: its own run's final value is then the
+  //   value of days ago). So such a run answers a day only where the long run wrote a row on that very day,
+  //   with that row's value; any other day is answered with [NaN, -1], "ask the day's own run".
+  //   A day before the run's first value is [NaN, the fall so far].
+  // tests/daily-fit-shared-runs.cjs holds library entries to this, answer by answer.
+  function scoresAtEnds(mod, p, memo) {
+    needDrawdownMeasures();
+    var ends = p.scoreEnds, k;
+    if (!Array.isArray(ends) || !ends.length || ends[ends.length - 1] !== p.endIdx) throw new Error('scoreEnds must end on the run\'s own last day.');
+    for (k = 1; k < ends.length; k++) if (!(ends[k] > ends[k - 1])) throw new Error('scoreEnds must rise.');
+    var res = mod.run(DATA, p, memo), rows = datedRows(rawLogOf(res));
+    var fromRows = !(res && Array.isArray(res.holdings) && res.holdings.length);
+    var controls = fromRows ? buildCustomDDControls(rows) : res.holdings;
+    if (!controls || !controls.length) throw new Error('This run cannot be scored at several last days: it does not say what it holds.');
+    // Holdings at a close, as computeDailyMaxDrawdownMulti values them.
+    function worth(c, row) { var v = c.cash || 0, h = c.h || {}, a; for (a in h) { var px = row[a]; if (px > 0) v += h[a] * px; } return v; }
+    var daily = dataRows(), startDate = controls[0].date, out = [], open = [];
+    var ci = 0, di = 0, peak = -Infinity, maxDD = 0, final = NaN, rowValue = {};
+    if (!fromRows) for (k = 0; k < rows.length; k++) if (typeof rows[k].value === 'number' && isFinite(rows[k].value)) rowValue[rows[k].date] = rows[k].value;
+    for (k = 0; k < ends.length; k++) {
+      var day = DATA.dates[ends[k]], before = null;
+      for (; di < daily.length && daily[di].date <= day; di++) {
+        var row = daily[di];
+        if (row.date === day) before = { peak: peak, maxDD: maxDD };   // the walk up to the close before
+        if (row.date < startDate) continue;
+        while (ci + 1 < controls.length && controls[ci + 1].date <= row.date) ci++;
+        var v = worth(controls[ci], row);
+        if (!isFinite(v) || v <= 0) continue;
+        final = v;
+        if (v > peak) peak = v;
+        if (peak > 0 && (peak - v) / peak > maxDD) maxDD = (peak - v) / peak;
+      }
+      var held = controls[ci].date === day || !controls[ci].cash, known = !isFinite(final) || (held && (fromRows || day in rowValue));
+      out.push(known ? (fromRows || !isFinite(final) ? final : rowValue[day]) : NaN, known ? maxDD : -1);
+      if (!known) open.push({ k: k, day: day, row: daily[ends[k]], before: before });
+    }
+    if (!open.length || !fromRows) return out;
+    var everyDay = {}, key;
+    for (key in p) everyDay[key] = p[key];
+    everyDay.dailyDisplay = true;
+    var daysRows = datedRows(rawLogOf(mod.run(DATA, everyDay, memo))), byDate = {}, bi;
+    for (bi = 0; bi < daysRows.length; bi++) byDate[daysRows[bi].date] = daysRows[bi];
+    for (k = 0; k < open.length; k++) {
+      var o = open[k], last = byDate[o.day], own = last ? buildCustomDDControls([last]) : null;
+      if (!own || typeof last.value !== 'number' || !isFinite(last.value)) continue;   // no row of that day: its own run is asked
+      var value = worth(own[0], o.row), top = o.before.peak, fall = o.before.maxDD;
+      if (isFinite(value) && value > 0) {
+        if (value > top) top = value;
+        if (top > 0 && (top - value) / top > fall) fall = (top - value) / top;
+      }
+      out[2 * o.k] = last.value;
+      out[2 * o.k + 1] = fall;
+    }
+    return out;
   }
   function sanitize(raw) {
     var s = String(raw || '').trim();
@@ -1325,7 +1411,7 @@ function customWorkerMain() {
   }
   function asMod(m) {
     if (typeof m === 'function') return { name: null, run: m, params: undefined };
-    if (m && typeof m.run === 'function') return { name: m.name || null, run: m.run, params: m.params, columns: m.columns, lines: m.lines, series: m.series, money: m.money };
+    if (m && typeof m.run === 'function') return { name: m.name || null, run: m.run, params: m.params, columns: m.columns, lines: m.lines, series: m.series, money: m.money, score: typeof m.score === 'function' ? m.score : null };
     return null;
   }
   // Column metadata ({ key, label, tip }) the strategy declares for its log —
@@ -1475,10 +1561,22 @@ function customWorkerMain() {
     if (numeric) { var n = Number(raw); return isFinite(n) ? n : (sp.default != null ? sp.default : 0); }
     return raw != null ? String(raw) : (sp.default != null ? String(sp.default) : '');
   }
-  var compiled = { code: null, mod: null, schema: null };   // the last code text read, its strategy and its settings
+  // A strategy asks for the day's money by date at every close (p.contributions[date]) and nearly every answer is
+  // none. V8 answers "none" slowly from a small plain object (no amount to a dozen: 0.40 ms over sixteen years of
+  // closes, a fifth of a short strategy's run) and quickly from an object it keeps as a hash table (0.06 ms), which
+  // an object becomes when a property that is not its newest is deleted. What the object holds stays as it was.
+  var TABLE_KEYS = [Symbol('first'), Symbol('second')];
+  function asLookupTable(o) {
+    o[TABLE_KEYS[0]] = 0; o[TABLE_KEYS[1]] = 0;
+    delete o[TABLE_KEYS[0]]; delete o[TABLE_KEYS[1]];
+    return o;
+  }
+  // The last code text read, its strategy and its settings; memo is what that strategy's run and its score keep
+  // between calls on these prices (new with the code, and with the prices): each takes it as its third argument.
+  var compiled = { code: null, mod: null, schema: null, memo: {} };
   self.onmessage = function (e) {
     var msg = e.data || {};
-    if (msg.type === 'data') { DATA = msg.data; DATA_ROWS = null; return; }
+    if (msg.type === 'data') { DATA = msg.data; DATA_ROWS = null; compiled.memo = {}; return; }
     if (msg.type !== 'run') return;
     var out;
     try {
@@ -1487,25 +1585,57 @@ function customWorkerMain() {
       if (msg.code !== compiled.code) {
         var fresh = evalMod(msg.code), copy = Array.isArray(fresh.params) ? fresh.params : [];
         try { copy = JSON.parse(JSON.stringify(copy)); } catch (e0) { copy = []; }
-        compiled = { code: msg.code, mod: fresh, schema: copy };
+        compiled = { code: msg.code, mod: fresh, schema: copy, memo: {} };
       }
       var mod = compiled.mod, schema = compiled.schema;
       var p = {}, g = msg.globals || {}, key;
       for (key in g) p[key] = g[key];
+      if (p.contributions && typeof p.contributions === 'object') asLookupTable(p.contributions);
       var raw = msg.rawParams || {};
       for (var si = 0; si < schema.length; si++) {
         var sp = schema[si];
         if (sp && sp.id != null) p[sp.id] = coerce(sp, (raw && (sp.id in raw)) ? raw[sp.id] : sp.default);
       }
-      var res = mod.run(DATA, p);
-      var rawLog = Array.isArray(res) ? res : (res && Array.isArray(res.log) ? res.log : null);
-      if (!rawLog) throw new Error('Your function must return an array of { date, value } (or { log: [...] }).');
+      // A caller that keeps a run's final value and max drawdown alone says so to the run (p.scoreOnly). A run may
+      // then write only what scoreOf reads: each row's date and value and, when it returns no holdings, the
+      // row's held, shares and cash; with holdings, a control point only where they change. The rows' words
+      // and chart readings were half of a run and most of its objects, and seven workers clearing those away
+      // at once ran no faster than five (13 December 2026).
+      if (msg.answer === 'score') p.scoreOnly = true;
+      // A caller that names several last days (p.scoreEnds) gets the two numbers at each from the one run
+      // (scoresAtEnds). Always by run(): a score of its own answers for one last day.
+      if (msg.answer === 'score' && p.scoreEnds) {
+        self.postMessage({ reqId: msg.reqId, ends: scoresAtEnds(mod, p, compiled.memo) });
+        return;
+      }
+      // A strategy with a score of its own (score(data, p, memo): the same rule as its run, walked for the end
+      // value and the worst fall alone; js/strategy-library-code.js, "A lean score") answers a 'score' call with
+      // it: no rows, no holdings and no words are written for a search that would drop them. null is a run
+      // without a row; anything else must be the two numbers scoreOf gives for that run.
+      if (msg.answer === 'score' && mod.score) {
+        var lean = mod.score(DATA, p, compiled.memo);
+        if (lean !== null && !(lean && typeof lean.final === 'number' && isFinite(lean.final) && typeof lean.dd === 'number' && isFinite(lean.dd))) {
+          throw new Error('score(data, p, memo) must return { final, dd } as two numbers, or null.');
+        }
+        self.postMessage({ reqId: msg.reqId, score: lean === null ? null : { final: lean.final, dd: lean.dd } });
+        return;
+      }
+      var res = mod.run(DATA, p, compiled.memo);
+      var rawLog = rawLogOf(res);
       // A caller that keeps only the final value and the max drawdown (the Fit search and the map) asks
       // for those alone (answer: 'score'), measured as the main thread's fitScore measures a full answer:
       // two numbers go back where most of a megabyte went, and the pool's workers stop waiting on the
       // main thread to unpack them.
       if (msg.answer === 'score') {
         self.postMessage({ reqId: msg.reqId, score: scoreOf(rawLog, res) });
+        return;
+      }
+      // A caller that follows one set of settings from day to day (js/daily-fit.js) asks for the run's end
+      // alone (answer: 'end'): its final value, and what it holds then (runEndHoldings; null where the rows
+      // do not say).
+      if (msg.answer === 'end') {
+        var endRows = datedRows(rawLog);
+        self.postMessage({ reqId: msg.reqId, end: { final: finalOf(endRows), holdings: runEndHoldings(res, endRows, DATA) } });
         return;
       }
       // A caller that reads only each row's value asks for that alone
@@ -4056,7 +4186,9 @@ function restoreFitFreezeFromShare(text) {
 // message, or null when the run failed, timed out or the pool was closed.
 // run(code, globals, rawParams, answer): answer 'values' asks the worker for
 // each row's date and value alone (see customWorkerMain). data: the prices the
-// workers run on (buildCustomData), as they stood when the search was set up.
+// workers run on (buildCustomData), as they stood when the search was set up. size: how many it has.
+// ask(): the same run with the worker's message whole, a failed run's too ({ error }), for a caller
+// that has to say why a run failed; null when it timed out or the pool was closed.
 function fitPool(data) {
   const size = Math.max(1, (navigator.hardwareConcurrency || 4) - 1);   // every core but one (was at most 6, 2026-11-26)
   const spawn = () => { const w = newCustomWorker(); w.postMessage({ type: 'data', data }); return w; };
@@ -4069,16 +4201,19 @@ function fitPool(data) {
       const job = queue.shift(), reqId = ++seq;
       const timer = setTimeout(() => { slot.w.terminate(); slot.w = spawn(); slot.finish(null); }, FIT_JOB_TIMEOUT_MS);
       slot.finish = (msg) => { clearTimeout(timer); slot.finish = null; job.resolve(msg); pump(); };
-      slot.w.onmessage = (e) => { if (e.data && e.data.reqId === reqId && slot.finish) slot.finish(e.data.error ? null : e.data); };
+      slot.w.onmessage = (e) => { if (e.data && e.data.reqId === reqId && slot.finish) slot.finish(e.data); };
       slot.w.postMessage({ type: 'run', reqId, code: job.code, globals: job.globals, rawParams: job.rawParams, answer: job.answer });
     }
   };
+  const ask = (code, globals, rawParams, answer) => new Promise(resolve => {
+    if (closed) { resolve(null); return; }
+    queue.push({ code, globals, rawParams, answer, resolve });
+    pump();
+  });
   return {
-    run: (code, globals, rawParams, answer) => new Promise(resolve => {
-      if (closed) { resolve(null); return; }
-      queue.push({ code, globals, rawParams, answer, resolve });
-      pump();
-    }),
+    size,
+    ask,
+    run: (code, globals, rawParams, answer) => ask(code, globals, rawParams, answer).then(msg => (msg && msg.error ? null : msg)),
     close: () => {
       if (closed) return;
       closed = true;
@@ -4290,7 +4425,11 @@ const fitOutKey = (space) => JSON.stringify(space.filter(s => s.left).map(s => [
 const FIT_CHOICES_KEY = 'tqqq_fit_choices_v2';
 // out: the funds left out of every search ("Fit: funds left out" below), as "sqqq,soxs"; '' for none.
 // initial, monthly: the money a map runs on, as typed in its head ("Fit money" below).
-const FIT_CHOICES_DEFAULT = { goal: 'cagr', maxDd: '', minCagr: '', shape: 'cliff', numbers: 'optimal', settings: 'optimal', fromYear: '2010', toYear: '2025', out: '', initial: '10000', monthly: '0' };
+// fromDay, toDay: an exact day in the place of an end's year ("Fit years" below), '' for none.
+// colorBy: what colours a cell of the daily fits (DAILY_COLOR_BY in js/daily-fit.js). yearsOut: the start
+// years the daily fits leave out, as "2011,2012" (dailyYearsOut there); '' for none. Neither changes a fit
+// nor rides in a link (FIT_SHARED_CHOICES).
+const FIT_CHOICES_DEFAULT = { goal: 'cagr', maxDd: '', minCagr: '', shape: 'cliff', numbers: 'optimal', settings: 'optimal', fromYear: '2010', toYear: '2025', out: '', initial: '10000', monthly: '0', fromDay: '', toDay: '', colorBy: 'performance', yearsOut: '' };
 // The window's choices as sentences, a dropdown where each choice sits ({}), the way a strategy's
 // settings read. The user (2026-11-25): "let's use similar wording as we do in strategies and
 // similar dropdowns. This will say, fit the current strategy between 2010-2025 period (both
@@ -4337,10 +4476,11 @@ function keepFitChoices(choices) {
   try { localStorage.setItem(FIT_CHOICES_KEY, JSON.stringify(choices)); } catch (e) {}
 }
 // The choices as a share link carries them, in this order, and back. A link is typed by anyone:
-// a choice of two that is neither of them, a limit that is no number, a year that is no year and
-// funds left out that are not a list of funds and money that is no amount each fall back to the
-// default. A link made before a choice was added ends short of it: that choice takes its default.
-const FIT_SHARED_CHOICES = ['goal', 'maxDd', 'minCagr', 'shape', 'numbers', 'settings', 'fromYear', 'toYear', 'out', 'initial', 'monthly'];
+// a choice of two that is neither of them, a limit that is no number, a year that is no year, a
+// day that is no date, funds left out that are not a list of funds and money that is no amount
+// each fall back to the default. A link made before a choice was added ends short of it: that
+// choice takes its default.
+const FIT_SHARED_CHOICES = ['goal', 'maxDd', 'minCagr', 'shape', 'numbers', 'settings', 'fromYear', 'toYear', 'out', 'initial', 'monthly', 'fromDay', 'toDay'];
 const fitChoicesShareParam = () => { const choices = fitChoices(); return JSON.stringify(FIT_SHARED_CHOICES.map(id => choices[id])); };
 function useSharedFitChoices(text) {
   let values;
@@ -4349,6 +4489,7 @@ function useSharedFitChoices(text) {
   const allowed = Object.fromEntries(FIT_ROWS.map(row => [row.id, row.options.map(([value]) => value)]));
   const valid = (id, value) => (id in allowed ? allowed[id].includes(value)
     : /Year$/.test(id) ? value === '' || /^\d{4}$/.test(value)
+    : /Day$/.test(id) ? value === '' || /^\d{4}-\d{2}-\d{2}$/.test(value)
     : id === 'out' ? fitOutText(fitOutFunds({ out: value })) === value
     : id === 'initial' || id === 'monthly' ? fitAmountOf(value) !== null
     : value === '' || fitLimitOf(value) !== null);
@@ -4382,7 +4523,18 @@ function fitFloor(plan, cagrOf, hold) {
 // start (the chart's Entry on its first quarter), a last year ends at the year's end (Exit on its
 // last quarter), which for the year not over yet is the latest day. A fit on picked years runs
 // as it would with the chart's Entry and Exit moved there: quarter ends, and the map's money ("Fit money" below).
-const FIT_YEAR_ENDS = [{ id: 'fromYear', name: 'First year' }, { id: 'toYear', name: 'Last year' }];
+// An exact day (the user, 2026-12-14: "apart from the years, I have the option to set specific
+// day, if I want, not by default, but some kind of advanced option or something, like we have for
+// slider"): the small calendar button beside each year, the one the chart's Entry and Exit have
+// (js/date-picker.js). A picked day stands in the place of that end's year: the first day is the
+// close the run starts at, the last day the close it ends at, as the chart's own exact days are.
+// Picking a year again (or the foot of the calendar) drops the day.
+const FIT_YEAR_ENDS = [
+  { id: 'fromYear', name: 'First year', day: 'fromDay', dayName: 'first day' },
+  { id: 'toYear', name: 'Last year', day: 'toDay', dayName: 'last day' },
+];
+// The value of a year dropdown's first choice while an exact day stands in the year's place.
+const FIT_DAY_OPTION = 'day';
 const fitYearOfQuarter = (idx) => +quarterlyData[idx][0].slice(0, 4);
 // The chart's own period as its sliders hold it (render keeps them inside the data and in order).
 const fitChartPeriod = () => ({ entryIdx: +document.getElementById('slider-entry').value, exitIdx: +document.getElementById('slider-exit').value });
@@ -4391,48 +4543,105 @@ const fitChartPeriod = () => ({ entryIdx: +document.getElementById('slider-entry
 const fitFirstQuarter = () => (typeof effectiveEntryMinQIdx === 'function' ? effectiveEntryMinQIdx() : 0);
 // The years to pick from: from the first quarter allowed to the data's last.
 const fitYearList = () => d3.range(fitYearOfQuarter(fitFirstQuarter()), fitYearOfQuarter(quarterlyData.length - 1) + 1);
-// One end of the years as a dropdown, in the Fit window's Years row and in the map's head: its
+// The first close a period may start at: the one before the first quarter allowed.
+const fitFirstClose = () => quarterlyData[Math.max(fitFirstQuarter() - 1, 0)][0];
+// The exact day kept for an end, or '' for none. A day the price data does not hold (a link typed
+// by hand) counts as none, as the chart takes its own exact days; a first day from before the
+// data allowed reads as the first close there is, as a kept first year does.
+function fitDayOf(choices, end) {
+  const day = choices[end.day];
+  if (!day || !dailyDateToIdx.has(day)) return '';
+  return end.id === 'fromYear' && day < fitFirstClose() ? fitFirstClose() : day;
+}
+// One end of the years as a dropdown, in the map's head: its
 // first choice the chart's own Entry or Exit, set off from the years by a line. It reads as its
 // year alone (the user, 2026-11-25: "just say years, no chart"). A kept first year from before
-// the data allowed reads as the first year there is. end: one of FIT_YEAR_ENDS.
+// the data allowed reads as the first year there is. After it the calendar button for an exact
+// day (its picture is the one beside the chart's Entry); with a day picked the dropdown reads as
+// that day, ahead of its other choices, and the button is lit. end: one of FIT_YEAR_ENDS.
 function fitYearPickHtml(end, choices) {
   const chart = fitChartPeriod(), years = fitYearList(), chartEnd = end.id === 'fromYear' ? chart.entryIdx : chart.exitIdx;
-  const picked = choices[end.id] ? String(Math.max(+choices[end.id], years[0])) : '';
-  return `<select class="inline-select fit-year" data-fit-year="${end.id}" aria-label="${end.name}" title="${end.name}${choices[end.id] ? '' : ': follows the chart, ' + qLabel(quarterlyData[chartEnd][0])}">`
+  const day = fitDayOf(choices, end), picked = day ? FIT_DAY_OPTION : choices[end.id] ? String(Math.max(+choices[end.id], years[0])) : '';
+  const follows = !day && !choices[end.id], dayTitle = `Pick an exact ${end.dayName}`;
+  return `<select class="inline-select fit-year" data-fit-year="${end.id}" aria-label="${end.name}" title="${end.name}${follows ? ': follows the chart, ' + qLabel(quarterlyData[chartEnd][0]) : ''}">`
+    + (day ? `<option value="${FIT_DAY_OPTION}" selected>${fmtDayMonthYear(day)}</option><hr>` : '')
     + `<option value=""${picked ? '' : ' selected'}>${fitYearOfQuarter(chartEnd)}</option><hr>`
-    + years.map(y => `<option value="${y}"${picked === String(y) ? ' selected' : ''}>${y}</option>`).join('') + `</select>`;
+    + years.map(y => `<option value="${y}"${picked === String(y) ? ' selected' : ''}>${y}</option>`).join('') + `</select>`
+    + `<button type="button" class="date-pick-btn fit-day-pick${day ? ' is-active' : ''}" data-fit-day="${end.id}" title="${dayTitle}" aria-label="${dayTitle}">${document.getElementById('entry-date-pick').innerHTML}</button>`;
+}
+// A year picked in an end's dropdown, as the choices keep it: the year stands and the end's exact
+// day goes. The day's own choice (FIT_DAY_OPTION) changes nothing.
+function fitChoicesWithYear(choices, endId, value) {
+  const end = FIT_YEAR_ENDS.find(e => e.id === endId);
+  return value === FIT_DAY_OPTION ? choices : Object.assign({}, choices, { [end.id]: value, [end.day]: '' });
+}
+// An end's exact day for the calendar (js/date-picker.js's target), for the strategy `key`: it
+// opens on the close that end stands on now, offers the trading days on its side of the other
+// end from the first close allowed, and keeps the day picked with the choices. Its foot's button
+// goes back to the year. changed(): what the window does once the choices are kept.
+function fitDayTarget(end, key, changed) {
+  const first = end.id === 'fromYear';
+  // The two closes the choices stand on now; with both ends on the chart, the chart's own quarters.
+  const closes = () => { const period = fitPeriodOf(fitChoices(), key); return fitPeriodDates(period && !period.chart ? period : fitChartPeriod()); };
+  const keep = (day) => { keepFitChoices(Object.assign(fitChoices(), { [end.day]: day })); changed(); };
+  return {
+    id: end.day,
+    picked: () => fitDayOf(fitChoices(), end),
+    opensOn: () => { const { entryDate, exitDate } = closes(); return first ? entryDate : exitDate; },
+    allows: (day) => { const { entryDate, exitDate } = closes(); return first ? day >= fitFirstClose() && day < exitDate : day > entryDate; },
+    pick: keep,
+    clear: () => keep(''),
+    clearText: 'use the year',
+  };
 }
 // The period and the money the choices stand for, for the strategy `key`. Years: { entryIdx,
 // exitIdx } as the chart's sliders would hold them (entryIdx: the first quarter that runs), `text`
 // naming them for the notes, and `inverted` when they end before they start (a picked year against
-// an end that follows the chart). Both ends on the chart: { chart: true }, the chart's period as it
+// an end that follows the chart). An end with an exact day: `entryDay` / `exitDay` hold it ('' for
+// none) and its index is the quarter the day is in, where the chart's slider stands for such a day.
+// Both ends on the chart: { chart: true }, the chart's period as it
 // is, exact days included. `money`: the map's own (fitMoneyOf), or null for the chart's. null in
 // all: the chart's period and the chart's money.
 function fitPeriodOf(choices, key) {
-  const money = fitMoneyOf(choices, key);
-  if (!choices.fromYear && !choices.toYear) return money ? { chart: true, text: null, inverted: false, money } : null;
+  const money = fitMoneyOf(choices, key), [entryDay, exitDay] = FIT_YEAR_ENDS.map(end => fitDayOf(choices, end));
+  if (!choices.fromYear && !choices.toYear && !entryDay && !exitDay) return money ? { chart: true, text: null, inverted: false, money } : null;
   const chart = fitChartPeriod(), first = fitFirstQuarter(), quarters = d3.range(first, quarterlyData.length);
   // A first year before the data allowed starts where the data does.
-  const entryIdx = choices.fromYear ? (quarters.find(q => fitYearOfQuarter(q) >= +choices.fromYear) ?? quarters[quarters.length - 1]) : chart.entryIdx;
-  const exitIdx = choices.toYear ? (d3.max(quarters.filter(q => fitYearOfQuarter(q) <= +choices.toYear)) ?? first) : chart.exitIdx;
-  const text = `${choices.fromYear || qLabel(quarterlyData[chart.entryIdx][0])} to ${choices.toYear || qLabel(quarterlyData[chart.exitIdx][0])}`;
-  return { entryIdx, exitIdx, text, inverted: entryIdx > exitIdx || (entryIdx === exitIdx && entryIdx === 0), money };
+  const entryIdx = entryDay ? quarterIdxForDate(entryDay) : choices.fromYear ? (quarters.find(q => fitYearOfQuarter(q) >= +choices.fromYear) ?? quarters[quarters.length - 1]) : chart.entryIdx;
+  const exitIdx = exitDay ? quarterIdxForDate(exitDay) : choices.toYear ? (d3.max(quarters.filter(q => fitYearOfQuarter(q) <= +choices.toYear)) ?? first) : chart.exitIdx;
+  const named = (day, year, chartEnd) => (day ? fmtDayMonthYear(day) : year || qLabel(quarterlyData[chartEnd][0]));
+  const text = `${named(entryDay, choices.fromYear, chart.entryIdx)} to ${named(exitDay, choices.toYear, chart.exitIdx)}`;
+  const { entryDate, exitDate } = fitPeriodDates({ entryIdx, exitIdx, entryDay, exitDay });
+  return { entryIdx, exitIdx, entryDay, exitDay, text, inverted: entryDate >= exitDate, money };
+}
+// The two closes a period runs between, and the quarter index its run starts on (the one before
+// its first quarter, as for the chart's Entry): an end's exact day, else its quarter's end.
+function fitPeriodDates(period) {
+  const simEntryIdx = period.entryIdx > 0 ? period.entryIdx - 1 : period.entryIdx;
+  return { simEntryIdx, entryDate: period.entryDay || quarterlyData[simEntryIdx][0], exitDate: period.exitDay || quarterlyData[period.exitIdx][0] };
 }
 // What the chart measures a CAGR on, for a period (js/chart.js render): the days its main 9sig
 // line's log starts and ends on, the years between them, and that run's paid-in total. At the
 // quarterly grain those days are the period's own; at a finer one they are that grain's days
 // around it. A fit on picked years takes them from the same dates-only run the chart makes, so
 // its numbers are the ones the chart shows when its period is moved there.
-const fitChartDates = (money, monthly, annualRaise, simEntryIdx, exitIdx, grain) =>
-  simulate(money.initial, monthly, 0, simEntryIdx, exitIdx, annualRaise, { rebalancePeriod: grain, skipBH: true, schedule: money.contribSchedule });
-function fitChartSpan(money, monthly, annualRaise, simEntryIdx, exitIdx) {
+// days: { entryDate, exitDate } for a period with an exact day (both closes, as the chart hands
+// both on once one end is exact), else null. The main line's run then steps on its grain's days
+// between the two closes (buildExactRangeQData), as render's does; the run for a finer axis
+// (ownSteps) gets the two closes alone and finds its steps itself, as render's does.
+const fitChartDates = (money, monthly, annualRaise, simEntryIdx, exitIdx, grain, days, ownSteps) => {
+  const steps = days && !ownSteps ? buildExactRangeQData(grain, days.entryDate, days.exitDate) : [];
+  return simulate(money.initial, monthly, 0, simEntryIdx, exitIdx, annualRaise, { rebalancePeriod: grain, skipBH: true, schedule: money.contribSchedule,
+    ...(days ? { entryDateOverride: days.entryDate, exitDateOverride: days.exitDate } : {}), ...(steps.length >= 2 ? { qData: steps } : {}) });
+};
+function fitChartSpan(money, monthly, annualRaise, simEntryIdx, exitIdx, days) {
   const grain = window._editingConfigId ? 'quarterly' : document.getElementById('select-9sig-period').value;
-  const run = fitChartDates(money, monthly, annualRaise, simEntryIdx, exitIdx, grain), dates = run.log.map(row => row.date);
+  const run = fitChartDates(money, monthly, annualRaise, simEntryIdx, exitIdx, grain, days, false), dates = run.log.map(row => row.date);
   const first = dates[0], last = dates[dates.length - 1];
   return { grain, dates, first, last, totalContributed: run.totalContributed, years: dates.length > 1 ? (new Date(last) - new Date(first)) / (365.25 * 86400000) : 1 };
 }
 // The chart's context for a strategy's runs (js/chart.js's cfgCtx), moved to a period: what it
-// would hold with Entry and Exit on those quarters. Only what a search reads is worked out again:
+// would hold with Entry and Exit on those quarters, or on the exact days picked. Only what a search reads is worked out again:
 // the dates, the money for that entry (moneyForEntry), the axis' days, the years and the paid-in
 // total behind the CAGR (fitChartSpan), the log's grain, and whether the period reaches the latest day.
 // With the map's own money (period.money, "Fit money" below) that money stands in for the chart's.
@@ -4443,23 +4652,26 @@ function fitPeriodCtx(ctx, period) {
     const paidIn = contributionTotal(own.initial, monthly, annualRaise, ctx.labels[0], ctx.labels[ctx.labels.length - 1], monthlyData);
     return { ...ctx, initial: own.initial, monthly, annualRaise, contribSchedule: undefined, totalContributed: paidIn };
   }
-  const simEntryIdx = period.entryIdx > 0 ? period.entryIdx - 1 : period.entryIdx, exitIdx = period.exitIdx;
-  const entryDate = quarterlyData[simEntryIdx][0], exitDate = quarterlyData[exitIdx][0];
+  const { simEntryIdx, entryDate, exitDate } = fitPeriodDates(period), exitIdx = period.exitIdx;
+  const days = period.entryDay || period.exitDay ? { entryDate, exitDate } : null;
   const money = own ? { initial: own.initial, contribSchedule: undefined } : moneyForEntry(entryDate, sliderToInitial(+document.getElementById('slider-initial').value), ctx.rate);
-  const span = fitChartSpan(money, monthly, annualRaise, simEntryIdx, exitIdx);
+  const span = fitChartSpan(money, monthly, annualRaise, simEntryIdx, exitIdx, days);
   const displayGrain = chartDisplayPeriod(document.getElementById('select-9sig-period').value, _yearsSpan(entryDate, exitDate));
   // The axis the chart would draw: the main line's own days, or a finer grain's when one is shown.
-  const labels = displayGrain === span.grain ? span.dates : fitChartDates(money, monthly, annualRaise, simEntryIdx, exitIdx, displayGrain).log.map(row => row.date);
-  const { entryDateOverride, exitDateOverride, ...rest } = ctx;   // a picked year is a quarter's end, never an exact day
+  const labels = displayGrain === span.grain ? span.dates : fitChartDates(money, monthly, annualRaise, simEntryIdx, exitIdx, displayGrain, days, true).log.map(row => row.date);
+  // The chart's own exact days give way to the period's: a picked year is a quarter's end, a picked day both closes.
+  const { entryDateOverride, exitDateOverride, ...rest } = ctx;
   const lastDay = daily[daily.length - 1].date, dayBefore = daily[daily.length - 2].date;
   return { ...rest, initial: money.initial, monthly, annualRaise, contribSchedule: money.contribSchedule,
+    ...(days ? { entryDateOverride: entryDate, exitDateOverride: exitDate } : {}),
     simEntryIdx, exitIdx, labels, entryDateForSim: entryDate, years: span.years, totalContributed: span.totalContributed,
     displayGrain, isLatestDaySelected: exitDate === lastDay && entryDate < dayBefore };
 }
 // The CAGR of a final value on a built-in panel's params for a period (window.previewFit.base):
 // the chart's own measure for the panels (js/chart.js's _mwCagrOfFinal), on that period's span.
 function fitCagrOfBase(base) {
-  const span = fitChartSpan({ initial: base.initial, contribSchedule: base.schedule }, base.monthly, base.annualRaise, base.simEntryIdx, base.exitIdx);
+  const days = base.hasExactOverride ? { entryDate: base.entryDateOverride, exitDate: base.exitDateOverride } : null;
+  const span = fitChartSpan({ initial: base.initial, contribSchedule: base.schedule }, base.monthly, base.annualRaise, base.simEntryIdx, base.exitIdx, days);
   return f => moneyWeightedCAGR(base.initial, base.monthly, base.annualRaise, span.first, span.last, span.years, f, monthlyData, span.totalContributed, base.schedule);
 }
 
@@ -4725,10 +4937,10 @@ function fitSpaceOf(plan, space) {
 // may have been cut short by Stop. A long map is tens of thousands of runs, so a run is kept under
 // its values alone (fitRunKey) and only the last FIT_RUN_STORES keys worked on keep their runs.
 const FIT_RUN_STORES = 4;
-const _fitRuns = new Map();   // key -> { stamp, ids, done: Map(fitRunKey -> { values, r: { final, dd } }) }, the last used last
+const _fitRuns = new Map();   // key -> { stamp, ids, done: Map(fitRunKey -> { values, r: { final, dd } }), log: the runs' keys in the order they were kept }, the last used last
 // ids: the settings a run's values hold, in the order its key lists them.
 function fitRunStore(key, stamp, ids) {
-  const kept = _fitRuns.get(key), store = kept && kept.stamp === stamp ? kept : { stamp, ids, done: new Map() };
+  const kept = _fitRuns.get(key), store = kept && kept.stamp === stamp ? kept : { stamp, ids, done: new Map(), log: [] };
   _fitRuns.delete(key);
   _fitRuns.set(key, store);
   while (_fitRuns.size > FIT_RUN_STORES) _fitRuns.delete(_fitRuns.keys().next().value);
@@ -4743,10 +4955,17 @@ const fitMeasure = (store, run) => {
   return (values) => {
     const k = fitRunKey(store, values), kept = store.done.get(k);
     if (kept) return Promise.resolve(kept.r);
-    if (!asked.has(k)) asked.set(k, Promise.resolve(run(values)).then((r) => { if (r) store.done.set(k, { values: Object.assign({}, values), r }); return r; }));
+    if (!asked.has(k)) asked.set(k, Promise.resolve(run(values)).then((r) => { if (r) fitKeepRun(store, k, values, r); return r; }));
     return asked.get(k);
   };
 };
+// A run kept in a store: under its key, and at the end of the store's list of keys. The list is for a
+// reader that follows a store as it grows (the map, mapSync in js/settings-map.js): it knows how far
+// it has read, and reads the new runs alone.
+function fitKeepRun(store, k, values, r) {
+  if (!store.done.has(k)) store.log.push(k);
+  store.done.set(k, { values: Object.assign({}, values), r });
+}
 // ---- What a search works on ----
 // A key's settings as Fit and the map (js/settings-map.js) search them:
 //   cur      every setting's value as it stands (a panel: the free ones)
@@ -4759,14 +4978,25 @@ const fitMeasure = (store, run) => {
 //   cagrOf   from a final value to its CAGR on the chart's period and money
 //   store    the key's kept runs (fitRunStore)
 //   apply    (values, changed settings): sets them on the strategy
-//   start    (live) opens the runs: { measure(values) -> { final, dd } or null, close() }. live()
-//            tells whether the search still goes on; a panel's runs end when it does not.
+//   start    (live) opens the runs: { measure(values) -> { final, dd } or null, close(), wide }. live()
+//            tells whether the search still goes on; a panel's runs end when it does not. wide: how
+//            many runs it makes at once (a pool's workers; 1 for a panel, whose engine runs on the page).
 // A code strategy's runs go to the sandbox worker pool, on the prices as they stood when the job
 // was set up.
-function customFitJob(cfg, ctx, free) {
-  const schema = getCustomSchema(cfg), params = schema.filter(sp => sp && sp.id != null && free.has(sp.id));
+// own: for a caller that keeps and makes the runs itself (a fit made again every day, js/daily-fit.js):
+// own(globals, ids) gives the job's { store, start }, in the place of the key's kept runs and a pool of
+// its own (customFitRuns). The job also says what its runs are on (globals).
+function customFitRuns(cfg, ctx, globals, ids) {
   // The prices as they stand now: every run of this job is on them, also one started after a live price came in.
-  const globals = computeCustomGlobals(cfg, ctx), data = buildCustomData(), cur = {};
+  const data = buildCustomData(), store = fitRunStore(cfg.id, [cfg.code, JSON.stringify(globals), customDataStamp(ctx)].join('|'), ids);
+  return { store, start: () => {
+    const pool = fitPool(data);
+    return { measure: fitMeasure(store, p => pool.run(cfg.code, globals, p, 'score').then(fitScore)), close: pool.close, wide: pool.size };
+  } };
+}
+function customFitJob(cfg, ctx, free, own) {
+  const schema = getCustomSchema(cfg), params = schema.filter(sp => sp && sp.id != null && free.has(sp.id));
+  const globals = computeCustomGlobals(cfg, ctx), cur = {};
   schema.forEach(sp => { if (sp && sp.id != null) cur[sp.id] = fitStored(customParamValue(cfg, sp)); });
   // The number a value stands for: a plain numeric option's own value, a number between the options, or null for a named choice.
   const numberOf = (sp) => {
@@ -4774,12 +5004,12 @@ function customFitJob(cfg, ctx, free) {
     const between = (v) => typeof v === 'string' && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
     return v => options.has(String(v)) ? options.get(String(v)) : between(v);
   };
-  const store = fitRunStore(cfg.id, [cfg.code, JSON.stringify(globals), customDataStamp(ctx)].join('|'), Object.keys(cur));
+  const { store, start } = (own || ((g, ids) => customFitRuns(cfg, ctx, g, ids)))(globals, Object.keys(cur));
   const out = fitOutFunds(fitChoices());
   const space = params.map(sp => fitWithout(out, { ...customSettingSpace(schema, sp), label: fitLabel(schema, sp),
     between: v => fitBetween(sp, v), text: v => customOptionLabel(sp, v), number: numberOf(sp) }, cur[sp.id]));
   return {
-    key: cfg.id, cur, store, space, base: fitBase(cur, space), out: fitOutKey(space),
+    key: cfg.id, cur, store, space, base: fitBase(cur, space), out: fitOutKey(space), globals, start,
     settings: schema.filter(sp => sp && sp.id != null).map(sp => ({ id: sp.id, name: String(sp.label || sp.id), now: cur[sp.id], text: v => customOptionLabel(sp, v) })),
     cagrOf: f => cfgMoneyWeightedCAGR(ctx, f),
     // On the strategy as the page has it now: another window's change swaps its object while a search or a map is open.
@@ -4789,10 +5019,6 @@ function customFitJob(cfg, ctx, free) {
       now.params = now.params || {};
       changed.forEach(s => { now.params[s.id] = values[s.id]; });
       persistSavedConfigs();
-    },
-    start: () => {
-      const pool = fitPool(data);
-      return { measure: fitMeasure(store, p => pool.run(cfg.code, globals, p, 'score').then(fitScore)), close: pool.close };
     },
   };
 }
@@ -4839,24 +5065,26 @@ function nativeFitJob(type, free, period) {
         if (!live()) return null;
         try { return pf.measure(type, base, values); } catch (e) { console.error('Fit: a run failed', e); return null; }
       }));
-      return { measure: fitMeasure(store, runOne), close: () => {} };
+      return { measure: fitMeasure(store, runOne), close: () => {}, wide: 1 };
     },
   };
 }
 // What can be searched for a key right now: { job } (customFitJob / nativeFitJob), { frozen: true }
 // when every setting is frozen, or null when there is nothing to search (no such strategy, no
 // setting with a choice, the chart not drawn yet). period: the map's years and money (fitPeriodOf),
-// or null for the chart's period and money as they are.
-function fitJobFor(key, period) {
+// or null for the chart's period and money as they are. own: a code strategy's runs kept and made by
+// the caller (customFitJob); a panel's engine runs on the page and has no such runs.
+function fitJobFor(key, period, own) {
   const free = fitFreeIds(key);
   if (fitIsPanel(key)) {
     const type = key.slice(6);
+    if (own) throw new Error('Fit: a built-in panel\'s runs cannot be made by the caller');
     if (!FIT_PANELS[type] || !window.previewFit || free === null) return null;
     return free.size ? { job: nativeFitJob(type, free, period) } : { frozen: true };
   }
   const cfg = savedConfigs.find(c => c.id === key), ctx = window._customCtx;
   if (!cfg || !cfg.code || !ctx || free === null) return null;
-  return free.size ? { job: customFitJob(cfg, period ? fitPeriodCtx(ctx, period) : ctx, free) } : { frozen: true };
+  return free.size ? { job: customFitJob(cfg, period ? fitPeriodCtx(ctx, period) : ctx, free, own) } : { frozen: true };
 }
 // The drawdown goal's floor for a key and a plan: the least CAGR typed, else buy & hold of the
 // fund a code strategy holds most, or of the fund a panel buys. { floor } (null for the CAGR goal), or

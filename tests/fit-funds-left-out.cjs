@@ -56,7 +56,18 @@ ck('a fund left out twice is there once', outNow().filter(f => f === 'sqqq').len
 const link = fitChoicesShareParam();
 const outAt = FIT_SHARED_CHOICES.indexOf('out'), moneyAt = FIT_SHARED_CHOICES.indexOf('initial');
 const linkWith = (change) => { const list = JSON.parse(link); change(list); return JSON.stringify(list); };
-ck('the link carries the funds left out, then the map\'s money', same(JSON.parse(link)[outAt], fitChoices().out) && same(FIT_SHARED_CHOICES.slice(outAt), ['out', 'initial', 'monthly']), link);
+ck('the link carries the funds left out, then the map\'s money, then the exact days', same(JSON.parse(link)[outAt], fitChoices().out) && same(FIT_SHARED_CHOICES.slice(outAt), ['out', 'initial', 'monthly', 'fromDay', 'toDay']), link);
+// The exact days of a map's ends ("Fit years" in js/saved-configs.js): none to begin with; a link brings them; one
+// made before them, or with a day that is no date, has none.
+const dayAt = FIT_SHARED_CHOICES.indexOf('fromDay'), daysNow = () => [fitChoices().fromDay, fitChoices().toDay].join();
+ck('to begin with no end has an exact day', daysNow() === ',', daysNow());
+useSharedFitChoices(linkWith(list => { list[dayAt] = '2010-03-15'; list[dayAt + 1] = '2025-08-20'; }));
+ck('a link brings its exact days', daysNow() === '2010-03-15,2025-08-20', daysNow());
+useSharedFitChoices(linkWith(list => { list.length = dayAt; }));
+ck('a link made before the exact days: none, its money kept', daysNow() === ',' && fitChoices().initial === '10000', daysNow());
+useSharedFitChoices(linkWith(list => { list[dayAt] = '15 March 2010'; list[dayAt + 1] = '2025-8-20'; }));
+ck('a link with days that are no dates: none', daysNow() === ',', daysNow());
+useSharedFitChoices(link);
 setFitOutFund('soxs', false); setFitOutFund('sqqq', false);
 ck('let back in, none is left out', fitChoices().out === '', fitChoices().out);
 useSharedFitChoices(link);

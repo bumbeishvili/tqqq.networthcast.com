@@ -686,14 +686,7 @@ async function downloadChartImage(modalId, wrapId, filename) {
       windowWidth:  fullW,
       windowHeight: fullH,
     });
-    canvas.toBlob((blob) => {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.download = filename;
-      link.href = url;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 200);
-    }, 'image/png');
+    canvas.toBlob(blob => downloadBlob(blob, filename), 'image/png');
   } catch (err) {
     console.error('Download failed:', err);
     alert('Download failed: ' + err.message);
@@ -2602,6 +2595,28 @@ const _wcagLum = (c) => {
 };
 const _wcagRatio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
+// The heat colour of a ratio among the ratios on show, as [r, g, b]: the heatmap's cells, and the daily
+// fits' strip (js/daily-fit.js). ld: the ratio's log; minLogD (0 or under) and maxLogD (0 or over): the
+// lowest and the highest log on show. A diverging palette anchored at a ratio of 1: red-500 (#ff2d2e) →
+// slate-600 (#475569) → green-500 (#00b929), log-spaced, each side reaching its own extreme. A sqrt-based
+// curve makes small deviations from the midpoint produce strong visible color shifts — "slight red" and
+// "slight green" cells are clearly distinguishable from each other and from the neutral midpoint.
+function heatRgb(ld, minLogD, maxLogD) {
+  let intensity = 0.5;
+  if (ld >= 0 && maxLogD > 0) intensity = 0.5 + 0.5 * (ld / maxLogD);
+  else if (ld < 0 && minLogD < 0) intensity = 0.5 - 0.5 * (ld / minLogD);
+  intensity = Math.max(0, Math.min(1, intensity));
+  const delta = intensity - 0.5;
+  const curvedDelta = Math.sign(delta) * Math.pow(Math.abs(delta) * 2, 0.5) * 0.5;
+  const t = 0.5 + curvedDelta;
+  if (t < 0.5) {
+    const u = t * 2;
+    return [Math.round(239 + (71 - 239) * u), Math.round(68 + (85 - 68) * u), Math.round(68 + (105 - 68) * u)];
+  }
+  const u = (t - 0.5) * 2;
+  return [Math.round(71 + (34 - 71) * u), Math.round(85 + (197 - 85) * u), Math.round(105 + (94 - 105) * u)];
+}
+
 // The heatmap's cells: one per (start year, years held) the data covers.
 //   yearMin, yearMax: the start years to keep (null = the data's own end)
 //   keys: the lines drawn from them — no cell starts before one's history does
@@ -2894,18 +2909,6 @@ async function buildHeatmap() {
   for (const c of cells) {
     const td = cellRefs.get(c.year + ':' + c.period);
     if (!td) continue;
-    let intensity = 0.5;
-    if (c.derived > 0) {
-      const ld = Math.log(c.derived);
-      if (ld >= 0 && maxLogD > 0) {
-        intensity = 0.5 + 0.5 * (ld / maxLogD);
-      } else if (ld < 0 && minLogD < 0) {
-        intensity = 0.5 - 0.5 * (ld / minLogD);
-      } else {
-        intensity = 0.5;
-      }
-    }
-    intensity = Math.max(0, Math.min(1, intensity));
     let r, g, b;
     if (analyticsBaseline === 'custom') {
       // Binary mode for "Custom Target": flat green if the cell hit the goal,
@@ -2925,25 +2928,8 @@ async function buildHeatmap() {
       if (prevValue > 0 && c.value >= threshold) { r = 34;  g = 197; b = 94;  } // green
       else                                       { r = 239; g = 68;  b = 68;  } // red
     } else {
-      // Diverging palette: red-500 (#ff2d2e) → slate-600 (#475569) → green-500
-      // (#00b929). Pre-apply a sqrt-based curve so small deviations from the
-      // 0.5 midpoint produce strong visible color shifts — "slight red" and
-      // "slight green" cells are clearly distinguishable from each other
-      // and from the neutral midpoint.
-      const delta = intensity - 0.5;
-      const curvedDelta = Math.sign(delta) * Math.pow(Math.abs(delta) * 2, 0.5) * 0.5;
-      const t = 0.5 + curvedDelta;
-      if (t < 0.5) {
-        const u = t * 2;
-        r = Math.round(239 + (71  - 239) * u);
-        g = Math.round(68  + (85  - 68)  * u);
-        b = Math.round(68  + (105 - 68)  * u);
-      } else {
-        const u = (t - 0.5) * 2;
-        r = Math.round(71  + (34  - 71)  * u);
-        g = Math.round(85  + (197 - 85)  * u);
-        b = Math.round(105 + (94  - 105) * u);
-      }
+      // The diverging palette (heatRgb); a cell with no ratio sits at the neutral midpoint.
+      [r, g, b] = heatRgb(c.derived > 0 ? Math.log(c.derived) : 0, minLogD, maxLogD);
     }
     td.style.background = `rgb(${r},${g},${b})`;
     // Every stop on these palettes (red 239,68,68 · slate 71,85,105 · green

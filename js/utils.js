@@ -486,14 +486,17 @@ function tableToCsv(table) {
     .map(tr => Array.from(tr.children).map(td => clean(td.textContent)));
   return rowsToCsv([header, ...rows]);
 }
-function downloadTextFile(content, filename, mime) {
-  const blob = new Blob([content], { type: mime + ';charset=utf-8;' });
+// Hands a blob to the browser as a file to save.
+function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 200);
+}
+function downloadTextFile(content, filename, mime) {
+  downloadBlob(new Blob([content], { type: mime + ';charset=utf-8;' }), filename);
 }
 // `btn` is the download button inside a `.log-section` wrapper (see
 // logSectionHeaderHtml) that also contains the <table> to export — walking

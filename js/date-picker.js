@@ -9,13 +9,25 @@
 // Structurally a port of preview-dropdown.js's singleton-popup pattern
 // (open/close/position/outside-click/Escape/scroll-reposition) rather than a
 // new interaction model — see that file for the original.
+//
+// The calendar serves any place a day is picked for (a target): the chart's
+// Entry and Exit (chartTarget below) and the two ends of a map's period
+// (js/saved-configs.js's fitDayTarget, opened through window.openDatePicker).
+// A target:
+//   id          tells it from the others (a second click on its button closes the calendar)
+//   picked()    the exact day set now, or ''
+//   opensOn()   the day whose month the calendar opens on
+//   allows(day) whether this trading day can be picked
+//   pick(day)   a click on a day
+//   clear()     the foot's button
+//   clearText   the foot button's words
 (function () {
   const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
   // Reuses utils.js's abbreviated month names (Jan, Feb, …) so the month
   // <select> stays narrow enough to sit next to the year <select>.
   const MONTHS = _LOG_MONTHS;
 
-  let openState = null; // { side, popup, trigger, viewYear, viewMonth }
+  let openState = null; // { target, popup, trigger, viewYear, viewMonth }
 
   function closePopup() {
     if (!openState) return;
@@ -110,8 +122,40 @@
     return { y: year, m: month };
   }
 
-  function renderGrid(popup, side, year, month) {
-    const boundDate = side === 'entry' ? effectiveExitDate() : effectiveEntryDate();
+  // The chart's Entry or Exit as a target: the hidden input holds the exact
+  // day, and a day past the other end (its exact day, else its quarter's) can't be picked.
+  const CHART_SIDES = {
+    entry: { input: 'entry-exact-date', slider: 'slider-entry', own: effectiveEntryDate, other: effectiveExitDate, allows: (day, bound) => day < bound },
+    exit:  { input: 'exit-exact-date',  slider: 'slider-exit',  own: effectiveExitDate,  other: effectiveEntryDate, allows: (day, bound) => day > bound },
+  };
+  function chartTarget(side) {
+    const at = CHART_SIDES[side];
+    const redraw = () => {
+      if (typeof saveSliders === 'function') saveSliders();
+      if (typeof render === 'function') render();
+    };
+    return {
+      id: side,
+      picked: () => (document.getElementById(at.input) || {}).value,
+      opensOn: at.own,
+      allows: (day) => { const bound = at.other(); return !bound || at.allows(day, bound); },
+      pick: (day) => {
+        document.getElementById(at.input).value = day;
+        // Move the coarse slider's thumb to the quarter containing the picked
+        // day — without this it stays wherever it last was, which can end up
+        // nowhere near a label that just jumped decades. updateUI() only
+        // repaints the thumb position from the (now-updated) hidden inputs;
+        // it doesn't clear the override the way onChanged() would.
+        document.getElementById(at.slider).value = quarterIdxForDate(day);
+        if (window._dualRange && typeof window._dualRange.updateUI === 'function') window._dualRange.updateUI();
+        redraw();
+      },
+      clear: () => { document.getElementById(at.input).value = ''; redraw(); },
+      clearText: 'use quarter default',
+    };
+  }
+
+  function renderGrid(popup, target, year, month) {
     const dataMin = daily && daily.length ? ymFromDate(daily[0].date) : null;
     const dataMax = daily && daily.length ? ymFromDate(daily[daily.length - 1].date) : null;
 
@@ -126,25 +170,24 @@
     const startDow = first.getUTCDay();
     const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 
-    const cells = [];
+    const cells = [], picked = target.picked();
     for (let i = 0; i < startDow; i++) cells.push('<span></span>');
     for (let d = 1; d <= daysInMonth; d++) {
       const dateStr = year + '-' + pad2(month + 1) + '-' + pad2(d);
       const isTradingDay = dailyDateToIdx && dailyDateToIdx.has(dateStr);
-      const valid = isTradingDay && (side === 'entry' ? (!boundDate || dateStr < boundDate) : (!boundDate || dateStr > boundDate));
-      const curOverride = (document.getElementById(side === 'entry' ? 'entry-exact-date' : 'exit-exact-date') || {}).value;
-      const isSel = curOverride === dateStr;
+      const valid = isTradingDay && target.allows(dateStr);
+      const isSel = picked === dateStr;
       cells.push(`<button type="button" class="datecal-day${isSel ? ' is-sel' : ''}" data-date="${dateStr}" ${valid ? '' : 'disabled'}>${d}</button>`);
     }
     popup.querySelector('.datecal-grid').innerHTML = cells.join('');
   }
 
-  function openPopup(side, trigger) {
-    if (openState && openState.side === side) { closePopup(); return; }
+  function openPopup(target, trigger) {
+    if (openState && openState.target.id === target.id) { closePopup(); return; }
     closePopup();
     if (typeof daily === 'undefined' || !daily || !daily.length) return; // data not loaded yet
 
-    const anchorDate = side === 'entry' ? effectiveEntryDate() : effectiveExitDate();
+    const anchorDate = target.opensOn();
     const { y, m } = anchorDate ? ymFromDate(anchorDate) : ymFromDate(daily[daily.length - 1].date);
     const dataMinY = ymFromDate(daily[0].date).y;
     const dataMaxY = ymFromDate(daily[daily.length - 1].date).y;
@@ -168,13 +211,14 @@
       </div>
       <div class="datecal-weekdays">${WEEKDAYS.map(w => `<span>${w}</span>`).join('')}</div>
       <div class="datecal-grid"></div>
-      <div class="datecal-footer"><button type="button" class="datecal-clear">use quarter default</button></div>
+      <div class="datecal-footer"><button type="button" class="datecal-clear"></button></div>
     `;
+    popup.querySelector('.datecal-clear').textContent = target.clearText;
     document.body.appendChild(popup);
     positionPopup(popup, trigger);
     trigger.classList.add('date-pick-open');
-    openState = { side, popup, trigger, viewYear: y, viewMonth: m };
-    renderGrid(popup, side, y, m);
+    openState = { target, popup, trigger, viewYear: y, viewMonth: m };
+    renderGrid(popup, target, y, m);
 
     popup.addEventListener('click', (e) => {
       const nav = e.target.closest('.datecal-nav');
@@ -184,32 +228,18 @@
         if (viewMonth < 0) { viewMonth = 11; viewYear--; }
         else if (viewMonth > 11) { viewMonth = 0; viewYear++; }
         openState.viewYear = viewYear; openState.viewMonth = viewMonth;
-        renderGrid(popup, side, viewYear, viewMonth);
+        renderGrid(popup, target, viewYear, viewMonth);
         return;
       }
       const dayBtn = e.target.closest('.datecal-day');
       if (dayBtn && !dayBtn.disabled) {
-        const id = side === 'entry' ? 'entry-exact-date' : 'exit-exact-date';
-        document.getElementById(id).value = dayBtn.dataset.date;
-        // Move the coarse slider's thumb to the quarter containing the picked
-        // day — without this it stays wherever it last was, which can end up
-        // nowhere near a label that just jumped decades. updateUI() only
-        // repaints the thumb position from the (now-updated) hidden inputs;
-        // it doesn't clear the override the way onChanged() would.
-        const sliderId = side === 'entry' ? 'slider-entry' : 'slider-exit';
-        document.getElementById(sliderId).value = quarterIdxForDate(dayBtn.dataset.date);
-        if (window._dualRange && typeof window._dualRange.updateUI === 'function') window._dualRange.updateUI();
         closePopup();
-        if (typeof saveSliders === 'function') saveSliders();
-        if (typeof render === 'function') render();
+        target.pick(dayBtn.dataset.date);
         return;
       }
       if (e.target.closest('.datecal-clear')) {
-        const id = side === 'entry' ? 'entry-exact-date' : 'exit-exact-date';
-        document.getElementById(id).value = '';
         closePopup();
-        if (typeof saveSliders === 'function') saveSliders();
-        if (typeof render === 'function') render();
+        target.clear();
       }
     });
 
@@ -221,7 +251,7 @@
       const rawMonth = +popup.querySelector('.datecal-month-select').value;
       const { y: viewYear, m: viewMonth } = clampYearMonth(rawYear, rawMonth);
       openState.viewYear = viewYear; openState.viewMonth = viewMonth;
-      renderGrid(popup, side, viewYear, viewMonth);
+      renderGrid(popup, target, viewYear, viewMonth);
     });
 
     document.addEventListener('mousedown', onDocDown, true);
@@ -233,7 +263,11 @@
   document.addEventListener('click', (e) => {
     const entryBtn = e.target.closest('#entry-date-pick');
     const exitBtn = e.target.closest('#exit-date-pick');
-    if (entryBtn) { openPopup('entry', entryBtn); return; }
-    if (exitBtn) { openPopup('exit', exitBtn); return; }
+    if (entryBtn) { openPopup(chartTarget('entry'), entryBtn); return; }
+    if (exitBtn) { openPopup(chartTarget('exit'), exitBtn); return; }
   });
+  // For the other places a day is picked for. closeDatePicker tells whether a
+  // calendar was open, so a window's own Escape can close the calendar alone.
+  window.openDatePicker = openPopup;
+  window.closeDatePicker = () => { const wasOpen = !!openState; closePopup(); return wasOpen; };
 })();
