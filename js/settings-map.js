@@ -991,6 +991,7 @@ async function closeMapWindow() {
   if (!map) return;
   _map = null;
   map.el.remove();
+  [map.chart, map.dailyChart].filter(Boolean).forEach(chart => chart.release());   // else the page keeps every closed window's charts, dots and boxes
   document.body.classList.remove('modal-open');
   document.removeEventListener('keydown', _mapWindowKey, true);
   await Promise.all([stopMapWork(map), stopDailyFit(map)]);

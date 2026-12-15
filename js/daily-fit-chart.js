@@ -217,4 +217,11 @@ class DailyFitChart {
     });
     this.setState({ d3Container });
   }
+
+  // The chart's window is closed: it stops following the page's size. Until then the page holds the chart by
+  // that listener, and with it all it drew and the window it stood in (15 December 2026: three windows opened
+  // and closed, three charts, maps and windows still in memory).
+  release() {
+    d3.select(window).on('resize.' + this.getState().id, null);
+  }
 }

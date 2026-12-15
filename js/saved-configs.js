@@ -1727,6 +1727,7 @@ const customRunInFlight = (cfgId) => !!_customRunTimers[cfgId] || Object.values(
 
 // A fresh sandbox worker running customWorkerMain: the live line's worker and
 // each of the Fit search's pool (fitPool).
+let _customWorkerSource = { src: null, url: null };   // the worker's source text and its blob address
 function newCustomWorker() {
   // The drawdown measures go in as their source (js/metrics.js, js/analytics.js), so a strategy's returned
   // holdings are measured as the chart's own lines are, and a 'score' answer (fitScore's two numbers) is
@@ -1737,7 +1738,10 @@ function newCustomWorker() {
     typeof computeMaxDrawdown === 'function' ? computeMaxDrawdown.toString() : '',
     runEndHoldings.toString()].join('\n') + '\n';
   const src = dd + '(' + customWorkerMain.toString() + ')()';
-  return new Worker(URL.createObjectURL(new Blob([src], { type: 'application/javascript' })));
+  // One address for the page while the source stays the same: an address made for each worker was never let
+  // go, and a Fit pool makes a worker for every core at each start.
+  if (_customWorkerSource.src !== src) _customWorkerSource = { src, url: URL.createObjectURL(new Blob([src], { type: 'application/javascript' })) };
+  return new Worker(_customWorkerSource.url);
 }
 function ensureCustomWorker() {
   if (_customWorker) return _customWorker;

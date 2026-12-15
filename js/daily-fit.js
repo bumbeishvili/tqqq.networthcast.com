@@ -260,13 +260,18 @@ async function dailyFitCell(ctx, turn, date) {
   const { block } = turn, k = block.at.get(date);
   await dailyFitDay(ctx, row, block, k, block.jobs[k]);
   if (!ctx.live() || ctx.restart) return;
+  // The day's job goes with its cell: its store holds every set the day's search tried, as many as a map's.
+  // Kept to the month's end they filled the tab's memory (the user, 2026-12-15, of a tab that died after 55
+  // minutes of five start years: "something leaking"; two start years of 6-25 bare - Ceiling held 110 MB more
+  // after each cell).
+  block.jobs[k] = null;
   block.runs.forEach((kept, key) => { if (kept.asked <= k - DAILY_KEEP_DAYS) block.runs.delete(key); });
 }
 // A row's block for days of one month: as many of them, from the first, as can share a long run. Those are
 // days whose runs are told the same but for their last day (a period that grows past ten years changes the
 // rows a run writes). block: { shared, runs: Map(set -> { ends, asked }), long (what the run to the block's
-// last day is told), jobs (a day's fit job each), at: Map(day -> its place) }. null when it was stopped or
-// the runs turned out not to share.
+// last day is told), jobs (a day's fit job each, null once its cell is made: dailyFitCell), at: Map(day -> its
+// place) }. null when it was stopped or the runs turned out not to share.
 async function dailyOpenBlock(ctx, row, days) {
   const { state, data, at } = ctx, slot = { block: null }, all = [];
   for (const [k, day] of days.entries()) {
