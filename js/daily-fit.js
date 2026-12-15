@@ -27,6 +27,11 @@
 // few sets are run both ways on its days (dailyFitProbe), and after each day the best set, the settings as
 // they are and a few more are run again the day's own way (dailyFitDay). One number off, and every day
 // is run on its own from the start, which the window says.
+// A long run is read two ways (scoresAtEnds). As it is, a strategy that returns its holdings answers only
+// the days it wrote a row on: 10-25 - SOXL, TQQQ, QQQ writes one on a trade and at a month's end, so a day's
+// fit ran most of its sets again. Told to write a row every day (scoreEveryDay) it answers every day. A block
+// reads its runs that way when the probe finds it right and worth it; one number off that way, and the fits
+// made that way are made again from runs read as they are (dailyShareLess).
 //
 // What is made is kept while the page lives (_dailyRows), by all it stands on, so a run that was stopped
 // goes on, and a year added keeps the other rows. Nothing is stored and nothing rides in a share link.
@@ -106,7 +111,8 @@ function dailyFitStamp(map, plan) {
 // are; null: nothing was fitted, in the row that keeps the settings and on a day with no day to fit on), cagr,
 // dd, tried (of the day's fit), gain (the day's, as a ratio), held
 // and after ({ fund: share of the money } at the close before and at the day's close; null where the run does
-// not say), live (made while its close was the latest one) }.
+// not say), live (made while its close was the latest one), everyDay (its fit read its shared runs off rows
+// written every day) }.
 const _dailyRows = new Map();
 function dailyKeptCells(stamp) {
   const cells = _dailyRows.get(stamp) || new Map();
@@ -117,9 +123,10 @@ function dailyKeptCells(stamp) {
 // The window's daily fits for its choices as they are now (setMapJob calls it with every new job):
 // map.daily = { plan, stamp, rows: [{ id, label, year, apart, cells }], yours (the row that keeps the settings
 // as they are, run from the first year), error, unshared (what was seen, once the runs cannot be shared),
+// everyDayOff (what was seen, once a run that writes a row every day gave a day another number than its own run),
 // run (while it runs), version (it grows with every cell) }.
 function setDailyFit(map) {
-  const plan = dailyFitPlan(map), state = map.daily = { plan, stamp: '', rows: [], yours: null, error: null, unshared: null, run: null, version: 0 };
+  const plan = dailyFitPlan(map), state = map.daily = { plan, stamp: '', rows: [], yours: null, error: null, unshared: null, everyDayOff: null, run: null, version: 0 };
   if (plan.off) return;
   const stamp = state.stamp = dailyFitStamp(map, plan);
   const row = (id, label, year, apart) => ({ id: String(id), label, year, apart, cells: dailyKeptCells(stamp + '|' + id) });
@@ -270,8 +277,9 @@ async function dailyFitCell(ctx, turn, date) {
 // A row's block for days of one month: as many of them, from the first, as can share a long run. Those are
 // days whose runs are told the same but for their last day (a period that grows past ten years changes the
 // rows a run writes). block: { shared, runs: Map(set -> { ends, asked }), long (what the run to the block's
-// last day is told), jobs (a day's fit job each, null once its cell is made: dailyFitCell), at: Map(day -> its
-// place) }. null when it was stopped or the runs turned out not to share.
+// last day is told; with scoreEveryDay when its days are read off rows written every day), jobs (a day's fit
+// job each, null once its cell is made: dailyFitCell), at: Map(day -> its place) }. null when it was stopped
+// or the fits start over (dailyShareLess).
 async function dailyOpenBlock(ctx, row, days) {
   const { state, data, at } = ctx, slot = { block: null }, all = [];
   for (const [k, day] of days.entries()) {
@@ -286,9 +294,15 @@ async function dailyOpenBlock(ctx, row, days) {
   const block = slot.block = { shared: !state.unshared, runs: new Map(), jobs, at: new Map(jobs.map((job, k) => [job.day, k])),
     long: Object.assign({}, jobs[jobs.length - 1].globals, { scoreEnds: jobs.map(job => job.globals.endIdx) }) };
   if (!block.shared) return block;
-  const off = await dailyFitProbe(ctx, block, jobs);
+  const everyDay = Object.assign({}, block.long, { scoreEveryDay: true });
+  const seen = await dailyFitProbe(ctx, state.everyDayOff ? [block.long] : [block.long, everyDay], jobs);
   if (!ctx.live()) return null;
-  if (off) { dailyUnshare(ctx, off); return null; }
+  const [plain, every] = seen;
+  // Rows written every day: taken when every answer is right and they answer more days, or the run as it is is off.
+  if (every && !every.off && every.answered && (every.answered > plain.answered || plain.off)) { block.long = everyDay; return block; }
+  // Off that way: fits made that way start over; with none made, the block goes on with its runs read as they are.
+  if (every && every.off && dailyShareLess(ctx, true, every.off)) { ctx.restart = true; return null; }
+  if (plain.off) { dailyShareLess(ctx, false, plain.off); ctx.restart = true; return null; }
   return block;
 }
 // A shared answer against the day's own run's message: true when they are not the same two numbers.
@@ -298,33 +312,43 @@ function dailyDiffers(shared, msg) {
   return shared === null ? own !== null : !own || !Object.is(own.final, shared.final) || !Object.is(own.dd, shared.dd);
 }
 // Before a block shares a run: the settings as they are and DAILY_PROBE_SETS sets drawn at random, each run
-// to the block's last day and to every day of the block on its own. What differed first, in words, or null
-// when every answer is the day's own run's to the last digit.
-async function dailyFitProbe(ctx, block, jobs) {
-  const { pool, cfg } = ctx, { job } = jobs[0].found, rand = mapRandom(mapSeedOf('probe ' + block.long.entryDate + ' ' + block.long.exitDate));
+// to every day of the block on its own, and to the block's last day each way a long run can be told (tolds:
+// as it is, and with a row every day). For each way: { off (what differed first, in words; null when every
+// answer is the day's own run's to the last digit), answered (the days it answered) }.
+async function dailyFitProbe(ctx, tolds, jobs) {
+  const { pool, cfg } = ctx, { job } = jobs[0].found, rand = mapRandom(mapSeedOf('probe ' + tolds[0].entryDate + ' ' + tolds[0].exitDate));
   const sets = [job.cur].concat(d3.range(DAILY_PROBE_SETS).map(() => Object.assign({}, job.cur, Object.fromEntries(job.space.map(s => [s.id, mapPick(rand, s.values)])))));
-  const answers = await Promise.all(sets.map(values => Promise.all([pool.ask(cfg.code, block.long, values, 'score')].concat(jobs.map(j => pool.ask(cfg.code, j.globals, values, 'score'))))));
+  const ask = (told, values) => pool.ask(cfg.code, told, values, 'score');
+  const answers = await Promise.all(sets.map(values => Promise.all([Promise.all(tolds.map(told => ask(told, values))), Promise.all(jobs.map(j => ask(j.globals, values)))])));
   if (!ctx.live()) return null;
-  let compared = 0, off = null;
-  answers.forEach(([long, ...owns], s) => {
-    if (!long || long.error || !long.ends) return;   // such a set is run day by day (dailyRuns)
-    owns.forEach((msg, k) => {
-      const shared = dailyReadDay(long.ends, k);
-      if (!msg || shared === DAILY_OWN) return;
-      compared++;
-      if (!off && dailyDiffers(shared, msg)) off = `${jobs[k].day}, ${s ? 'a random set' : 'your settings'}: ${shared ? shared.final : 'no value'} from the long run, ${msg.error || (msg.score ? msg.score.final : 'no value')} from its own`;
+  const seen = tolds.map((told, way) => {
+    let answered = 0, off = null;
+    answers.forEach(([longs, owns], s) => {
+      const long = longs[way];
+      if (!long || long.error || !long.ends) return;   // such a set is run day by day (dailyRuns)
+      owns.forEach((msg, k) => {
+        const shared = dailyReadDay(long.ends, k);
+        if (!msg || shared === DAILY_OWN) return;
+        answered++;
+        if (!off && dailyDiffers(shared, msg)) off = `${jobs[k].day}, ${s ? 'a random set' : 'your settings'}: ${shared ? shared.final : 'no value'} from the long run, ${msg.error || (msg.score ? msg.score.final : 'no value')} from its own`;
+      });
     });
+    return { off, answered };
   });
-  if (!compared && answers.every(([long]) => !long || long.error)) throw new Error('No set runs on these days, your settings included: ' + ((answers[0][0] && answers[0][0].error) || 'the run took too long'));
-  return off;
+  const first = answers[0][0][0];
+  if (!seen[0].answered && answers.every(([longs]) => !longs[0] || longs[0].error)) throw new Error('No set runs on these days, your settings included: ' + ((first && first.error) || 'the run took too long'));
+  return seen;
 }
-// The runs cannot be shared: every fit made so far is dropped, and the fits start over with each day on its own.
-function dailyUnshare(ctx, seen) {
+// A shared run gave a day another number than the day's own run. Read off rows written every day (everyDay):
+// the fits made that way are dropped, and the long runs are read as they are from here on. Read as it is: the
+// runs cannot be shared, every fit made so far is dropped, and each day is run on its own. Gives the number
+// of fits dropped.
+function dailyShareLess(ctx, everyDay, seen) {
   const { state } = ctx;
-  state.unshared = seen;
-  state.rows.forEach(row => row.cells.clear());
+  state[everyDay ? 'everyDayOff' : 'unshared'] = seen;
+  const dropped = d3.sum(state.rows, row => Array.from(row.cells.values()).filter(cell => !everyDay || cell.everyDay).filter(cell => row.cells.delete(cell.date)).length);
   state.version++;
-  ctx.restart = true;
+  return dropped;
 }
 // One day's fit: the map's own search on the day's period, off the window (a map of its own that draws
 // nothing), then the day's cell from its best set, or from the settings as they are when no set can be the best.
@@ -347,10 +371,15 @@ async function dailyFitDay(ctx, row, block, k, job) {
     const owns = await Promise.all(checked.map(dot => pool.ask(cfg.code, job.globals, dot.values, 'score')));
     if (!ctx.live()) return;
     const at = owns.findIndex((msg, i) => msg && dailyDiffers(checked[i].r, msg));
-    if (at !== -1) { dailyUnshare(ctx, `${job.day}: ${checked[at].r.final} from the long run, ${owns[at].error || (owns[at].score ? owns[at].score.final : 'no value')} from its own`); return; }
+    if (at !== -1) {
+      dailyShareLess(ctx, !!block.long.scoreEveryDay, `${job.day}: ${checked[at].r.final} from the long run, ${owns[at].error || (owns[at].score ? owns[at].score.final : 'no value')} from its own`);
+      ctx.restart = true;   // the day is fitted again, another way
+      return;
+    }
   }
   const shown = best || now;
-  const cell = { date: job.day, values: Object.assign({}, best ? best.values : dayMap.job.cur), best: !!best, cagr: shown ? shown.cagr : null, dd: shown ? shown.r.dd : null, tried: dayMap.dots.size };
+  const cell = { date: job.day, values: Object.assign({}, best ? best.values : dayMap.job.cur), best: !!best, cagr: shown ? shown.cagr : null, dd: shown ? shown.r.dd : null, tried: dayMap.dots.size,
+    everyDay: block.shared && !!block.long.scoreEveryDay };
   if (!await dailyFollow(ctx, row, cell)) return;
   row.cells.set(job.day, cell);
   state.version++;

@@ -1347,46 +1347,64 @@ function customWorkerMain() {
   //   writes a row every day (p.dailyDisplay: the same days and sums, more rows).
   //   A strategy that returns its holdings has its final value read off its last row all the same (scoreOf),
   //   and that row can be days old (9sig as code writes one a quarter: its own run's final value is then the
-  //   value of days ago). So such a run answers a day only where the long run wrote a row on that very day,
-  //   with that row's value; any other day is answered with [NaN, -1], "ask the day's own run".
+  //   value of days ago). So such a run answers a day only where it wrote a row on that very day, with that
+  //   row's value; any other day is answered with [NaN, -1], "ask the day's own run".
   //   A day before the run's first value is [NaN, the fall so far].
+  // p.scoreEveryDay: a strategy that returns its holdings is read off its run that writes a row every day, alone.
+  //   The long run of 10-25 - SOXL, TQQQ, QQQ writes a row on a trade and at a month's end, so it answered 33
+  //   of 260 days and every other day's fit ran each of its sets again: the second day of a fit from 2010 took
+  //   203,297 runs for 152,286 sets, more than its first (15 December 2026). Its run that writes a row every
+  //   day has each day's own two numbers (533 of 533 days). Not every strategy's has: the last row of Bare
+  //   Growth target's own run is off its longer run's row of that day, a digit on some settings and percents
+  //   on others, and so is 9sig's as code with monthly money. So the caller says when (js/daily-fit.js asks
+  //   both ways on the days it is about to fit, dailyFitProbe).
   // tests/daily-fit-shared-runs.cjs holds library entries to this, answer by answer.
   function scoresAtEnds(mod, p, memo) {
     needDrawdownMeasures();
     var ends = p.scoreEnds, k;
     if (!Array.isArray(ends) || !ends.length || ends[ends.length - 1] !== p.endIdx) throw new Error('scoreEnds must end on the run\'s own last day.');
     for (k = 1; k < ends.length; k++) if (!(ends[k] > ends[k - 1])) throw new Error('scoreEnds must rise.');
-    var res = mod.run(DATA, p, memo), rows = datedRows(rawLogOf(res));
-    var fromRows = !(res && Array.isArray(res.holdings) && res.holdings.length);
-    var controls = fromRows ? buildCustomDDControls(rows) : res.holdings;
-    if (!controls || !controls.length) throw new Error('This run cannot be scored at several last days: it does not say what it holds.');
     // Holdings at a close, as computeDailyMaxDrawdownMulti values them.
     function worth(c, row) { var v = c.cash || 0, h = c.h || {}, a; for (a in h) { var px = row[a]; if (px > 0) v += h[a] * px; } return v; }
-    var daily = dataRows(), startDate = controls[0].date, out = [], open = [];
-    var ci = 0, di = 0, peak = -Infinity, maxDD = 0, final = NaN, rowValue = {};
-    if (!fromRows) for (k = 0; k < rows.length; k++) if (typeof rows[k].value === 'number' && isFinite(rows[k].value)) rowValue[rows[k].date] = rows[k].value;
-    for (k = 0; k < ends.length; k++) {
-      var day = DATA.dates[ends[k]], before = null;
-      for (; di < daily.length && daily[di].date <= day; di++) {
-        var row = daily[di];
-        if (row.date === day) before = { peak: peak, maxDD: maxDD };   // the walk up to the close before
-        if (row.date < startDate) continue;
-        while (ci + 1 < controls.length && controls[ci + 1].date <= row.date) ci++;
-        var v = worth(controls[ci], row);
-        if (!isFinite(v) || v <= 0) continue;
-        final = v;
-        if (v > peak) peak = v;
-        if (peak > 0 && (peak - v) / peak > maxDD) maxDD = (peak - v) / peak;
+    var daily = dataRows();
+    // One run read at every last day: { out (two numbers a day), open (the days it cannot say), fromRows (its
+    // holdings are read off its rows), rows }.
+    function read(res) {
+      var rows = datedRows(rawLogOf(res)), fromRows = !(res && Array.isArray(res.holdings) && res.holdings.length);
+      var controls = fromRows ? buildCustomDDControls(rows) : res.holdings;
+      if (!controls || !controls.length) throw new Error('This run cannot be scored at several last days: it does not say what it holds.');
+      var startDate = controls[0].date, out = [], open = [], i;
+      var ci = 0, di = 0, peak = -Infinity, maxDD = 0, final = NaN, rowValue = {};
+      if (!fromRows) for (i = 0; i < rows.length; i++) if (typeof rows[i].value === 'number' && isFinite(rows[i].value)) rowValue[rows[i].date] = rows[i].value;
+      for (i = 0; i < ends.length; i++) {
+        var day = DATA.dates[ends[i]], before = null;
+        for (; di < daily.length && daily[di].date <= day; di++) {
+          var row = daily[di];
+          if (row.date === day) before = { peak: peak, maxDD: maxDD };   // the walk up to the close before
+          if (row.date < startDate) continue;
+          while (ci + 1 < controls.length && controls[ci + 1].date <= row.date) ci++;
+          var v = worth(controls[ci], row);
+          if (!isFinite(v) || v <= 0) continue;
+          final = v;
+          if (v > peak) peak = v;
+          if (peak > 0 && (peak - v) / peak > maxDD) maxDD = (peak - v) / peak;
+        }
+        var held = controls[ci].date === day || !controls[ci].cash, known = !isFinite(final) || (held && (fromRows || day in rowValue));
+        out.push(known ? (fromRows || !isFinite(final) ? final : rowValue[day]) : NaN, known ? maxDD : -1);
+        if (!known) open.push({ k: i, day: day, row: daily[ends[i]], before: before });
       }
-      var held = controls[ci].date === day || !controls[ci].cash, known = !isFinite(final) || (held && (fromRows || day in rowValue));
-      out.push(known ? (fromRows || !isFinite(final) ? final : rowValue[day]) : NaN, known ? maxDD : -1);
-      if (!known) open.push({ k: k, day: day, row: daily[ends[k]], before: before });
+      return { out: out, open: open, fromRows: fromRows, rows: rows };
     }
-    if (!open.length || !fromRows) return out;
-    var everyDay = {}, key;
+    var everyDay = {}, key, every = null;
     for (key in p) everyDay[key] = p[key];
     everyDay.dailyDisplay = true;
-    var daysRows = datedRows(rawLogOf(mod.run(DATA, everyDay, memo))), byDate = {}, bi;
+    if (p.scoreEveryDay) {
+      every = read(mod.run(DATA, everyDay, memo));
+      if (!every.fromRows) return every.out;
+    }
+    var plain = read(mod.run(DATA, p, memo)), out = plain.out, open = plain.open;
+    if (!open.length || !plain.fromRows) return out;
+    var daysRows = every ? every.rows : datedRows(rawLogOf(mod.run(DATA, everyDay, memo))), byDate = {}, bi;
     for (bi = 0; bi < daysRows.length; bi++) byDate[daysRows[bi].date] = daysRows[bi];
     for (k = 0; k < open.length; k++) {
       var o = open[k], last = byDate[o.day], own = last ? buildCustomDDControls([last]) : null;
