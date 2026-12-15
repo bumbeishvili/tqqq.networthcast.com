@@ -19,7 +19,7 @@
 // when clicking on fit, directly open map window").
 //
 // The window opens with nothing running (the user, 2026-12-14: "let's not automatically start
-// fit run"), on two cards: Fit, the map below, and Fit every day, the same fit made again each
+// fit run"), on two cards: Fit, the map below, and Fit every day, a fit made again each
 // day of a year from each start year (js/daily-fit.js), which takes the map's place in the
 // window when it is picked ("The window's two runs" below). Until that day the map filled
 // itself from the moment it opened. A map opened by a share link still starts by itself
@@ -172,15 +172,9 @@ function mapRandom(seed) {
   };
 }
 const mapPick = (rand, list) => list[Math.floor(rand() * list.length)];
-// ---- Draws by their place in the search ----
-// A fit made again every day (js/daily-fit.js) runs a map on one more close each time and takes a run an earlier
-// day made from there. That pays when a day asks for the sets the day before asked for. A map draws from one
-// stream, which climbs made side by side read in the order their runs come back, so two maps on nearly the same
-// closes soon ask for different sets. Such a map (map.placed) draws each step from a stream of its own, named by
-// the step's place in the search: a round's breeding by the round, a round's push by the push, a climb by where
-// it starts. Each stream is of the kind the one stream is, and the search's rules are the same.
+// A seed from a text (FNV-1a), for draws tied to what they are for: a fit made again every day
+// (js/daily-fit.js) draws the same sets for the same row and day.
 const mapSeedOf = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0; };
-const mapDraw = (map, rand, place) => (map.placed ? mapRandom(mapSeedOf(place)) : rand);
 
 // A frontier: the items no other beats on both counts (a higher final value with no deeper
 // drawdown). It is kept as its places from the smallest drawdown up, the final value rising with
@@ -539,7 +533,6 @@ const mapShuffled = (list, rand) => { const out = list.slice(); for (let i = out
 // ask for nothing ahead (1).
 async function mapStepClimb(map, measure, values, rand, wide = map.run.wide) {
   const { job, run } = map, rule = mapBestRule(job);
-  rand = mapDraw(map, rand, 'climb ' + fitRunKey(job.store, values));
   const triesOf = (s, cur) => mapClimbValues(s, cur[s.id]).map(v => mapSettled(map.space, job.base, Object.assign({}, cur, { [s.id]: v })));
   const open = (s, cur) => s.values.length > 1 && s.shown(cur);
   // The runs this climb asked for that the map did not have, by key: counted when asking ahead, awaited at the end.
@@ -791,7 +784,7 @@ async function mapFill(map, measure, over) {
     const shown = map.picked ? map.dots.get(map.picked) : mapBestDot(map);
     if (shown && !shown.flat) await mapCheck(map, shown.values, measure);
     if (over()) return false;
-    const sets = mapBreed(map, mapDraw(map, rand, 'breed ' + run.breeds++), MAP_BREED);
+    const sets = mapBreed(map, rand, MAP_BREED);
     await Promise.all(sets.map(measure));
     if (over()) return false;
     mapSync(map);
@@ -806,7 +799,7 @@ async function mapFill(map, measure, over) {
     // A new best, from the bred sets or the checks: a climb from it; else the round's push (mapPush).
     const climbed = mapUnclimbedBest(map);
     if (climbed) await mapClimb(map, measure, climbed, rand);
-    else await mapPush(map, measure, mapDraw(map, rand, 'push ' + run.pushes++));
+    else await mapPush(map, measure, rand);
     if (over()) return false;
     mapSync(map);
     const quiet = !onFrontier && !steadier && !climbed && mapFrontMark(map) === before;
@@ -834,11 +827,10 @@ function mapPercent(map) {
 // ('check'). It opens the job's runs, keeps the window following them and closes them at the
 // end. A run that fails while the work goes on is remembered (map.failed), so a check does
 // not wait for it. A map that is not the open window's (a day's map of js/daily-fit.js) is
-// worked on the same way and draws nothing. run.breeds, run.pushes: the rounds' breedings
-// and pushes so far (mapDraw).
+// worked on the same way and draws nothing.
 async function mapWork(map, kind, work) {
   if (map.run || !map.job) return;
-  const { job } = map, run = map.run = { kind, stopped: false, step: null, star: null, searched: 0, fit: null, stalled: 0, measure: null, close: null, wide: 1, ended: null, breeds: 0, pushes: 0 };
+  const { job } = map, run = map.run = { kind, stopped: false, step: null, star: null, searched: 0, fit: null, stalled: 0, measure: null, close: null, wide: 1, ended: null };
   const show = () => { if (_map === map) showMap(); };
   const runs = job.start(() => !run.stopped);
   if (!(runs.wide >= 1)) throw new Error('Map: the job does not say how many runs it makes at once (wide)');

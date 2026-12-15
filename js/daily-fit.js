@@ -9,8 +9,8 @@
 // so same year fit also goes in"), but for the years unticked over the strip (the user, 2026-12-15: "can I
 // choose which years I want to run, like toggle them, I might want 2010, 2022, nd 2025 only"). A column for
 // each trading day of the last year. A cell: the settings
-// are fitted from the row's start year to the close before that day, by the map's own search (mapFill,
-// with the window's choices: goal, shape, frozen settings, funds left out, money), and the cell shows the
+// are fitted from the row's start year to the close before that day, by a search for the map's best set
+// ("A day's search" below, with the window's frozen settings, funds left out and money), and the cell shows the
 // fund those settings hold that day. The last year's own row is fitted on that year's days so far: a few
 // days at its start, and none on its first day, where the settings stay as they are. Under the fund a cell
 // says what its row made since the year's first day: each day's gain with that day's settings, a change
@@ -21,8 +21,8 @@
 // One run for many days. A search asks for the same sets day after day, and a run to a later day holds
 // the run to an earlier one. So a row's days share their runs a month at a time (a block): a set is run once, to the block's
 // last day, and the worker answers for every day of the block from that one run (p.scoreEnds, scoresAtEnds
-// in js/saved-configs.js). A day's search is then made again from its start, its draws tied to their place
-// (map.placed), and finds most of its runs kept. Not every strategy's runs can be shared: one whose own run
+// in js/saved-configs.js). A day's search then starts from the best sets the days before it found, which it
+// finds kept (dailyStart). Not every strategy's runs can be shared: one whose own run
 // ends another way than a longer run passes that day gives other numbers. Before a block shares a run, a
 // few sets are run both ways on its days (dailyFitProbe), and after each day the best set, the settings as
 // they are and a few more are run again the day's own way (dailyFitDay). One number off, and every day
@@ -31,7 +31,8 @@
 // the days it wrote a row on: 10-25 - SOXL, TQQQ, QQQ writes one on a trade and at a month's end, so a day's
 // fit ran most of its sets again. Told to write a row every day (scoreEveryDay) it answers every day. A block
 // reads its runs that way when the probe finds it right and worth it; one number off that way, and the fits
-// made that way are made again from runs read as they are (dailyShareLess).
+// made that way are made again from runs read as they are (dailyShareLess). Read as they are, runs that answer
+// few days are not shared (DAILY_SHARE_MIN).
 //
 // What is made is kept while the page lives (_dailyRows), by all it stands on, so a run that was stopped
 // goes on, and a year added keeps the other rows. Nothing is stored and nothing rides in a share link.
@@ -42,7 +43,21 @@ const DAILY_COST_ID = 'tradeCost';   // the library's setting for what a buy or 
 const DAILY_OWN = 'own';             // a shared run's answer for a day: ask the day's own run
 const DAILY_PROBE_SETS = 6;          // sets drawn at random and run both ways, beside the settings as they are, before a block shares a run
 const DAILY_CHECKS = [1 / 3, 1 / 2, 1];   // the places along a day's dots of the ones run again the day's own way, beside the best and the settings as they are
-const DAILY_KEEP_DAYS = 3;           // a shared run that no day asked for in this many days is let go
+const DAILY_FIRST_SETS = 150000;     // sets asked by a search from its start, beyond its first round
+const DAILY_ALL_SETS = 2 * DAILY_FIRST_SETS;   // a strategy with no more sets than this has every one run in the place of that search, which would have to find half of them
+const DAILY_NEXT_SETS = 5000;        // sets not known before asked by a search that starts from the best sets known
+const DAILY_KEEP_SETS = 20000;       // a block's shared runs kept from one day to the next: the best on the day made
+const DAILY_SHARE_MIN = 0.5;         // a block shares long runs read as they are when they answer at least this share of the days probed
+const DAILY_POP = 200;               // sets in a round of a day's search
+const DAILY_ELITE = 10;              // a round's best sets, which go on to the next round as they are
+const DAILY_TOURNAMENT = 3;          // a parent is the best of this many sets drawn from the round
+const DAILY_MIX_SHARE = 0.9;         // children that take each setting from either of two parents; the rest copy the first
+const DAILY_MOVES = 2;               // settings of a child that then move, on average
+const DAILY_MOVE_NEAR = 0.6;         // moves that go to a value close by on the setting's list; the rest go to any value
+const DAILY_MOVE_REACH = 0.1;        // close by: within this share of the list's length, either way
+const DAILY_MAX_ROUNDS = 20000;      // a day's search ends here at the latest
+const DAILY_DRY_ROUNDS = 300;        // or after this many rounds in a row that asked no set not known
+const DAILY_WORTH = { failed: -1e12, unscored: -1e6 };   // what a set is worth to a search (dailyWorthOf) where its run failed, and where the best rule gives it no score: its final value's power of ten from here
 const DAILY_ROWS_KEPT = 60;          // rows kept for the page, the last used last
 const DAILY_TIP_CHANGES = 4;         // changed settings a cell's tip lists before "and N more"
 const DAILY_PACE_FROM = 2;           // fits made in this run before the time left is said
@@ -50,7 +65,9 @@ const DAILY_PCT_WHOLE_FROM = 10;     // a cell's percentage is written whole fro
 const DAILY_RAMP_STEPS = 6;          // colours along each side of the legend's ramp, from no change to the extreme
 const DAILY_RUN_TIP = [
   'A row is a start year. A column is a day of the last year.',
-  'For each day the settings are fitted from the row\'s start year to the close before it. It is the same search as Fit.',
+  'For each day the settings are fitted from the row\'s start year to the close before it.',
+  `A row's first day tries ${DAILY_FIRST_SETS.toLocaleString('en-US')} sets. Each later day starts from the best sets so far and tries ${DAILY_NEXT_SETS.toLocaleString('en-US')} new ones.`,
+  'A strategy with few sets has every set tried.',
   'A cell shows the fund those settings hold that day, and what the row made since the year\'s first day.',
   'Color by day\'s change: the cell shows what the held fund made that day.',
   'A change of settings pays the trading cost on the money it moves.',
@@ -101,10 +118,10 @@ function dailyYearsText(plan) {
   return !n ? 'no start year' : n === 1 ? `start year ${rows[0]}` : `start years ${rows[n - 1] - rows[0] === n - 1 ? `${rows[0]} to ${rows[n - 1]}` : rows.join(', ')}`;
 }
 // All a grid's cells stand on, a row's start year aside: the strategy's code and settings, which of them are
-// free, the funds left out, the search's choices, the money, and the year whose days are run.
+// free, the funds left out, the money, and the year whose days are run.
 function dailyFitStamp(map, plan) {
   const { job } = map, cfg = savedConfigs.find(c => c.id === map.key);
-  return JSON.stringify([map.key, cfg.code, job.cur, job.space.map(s => s.id), job.out, fitPlanOf(fitChoices()), plan.money.initial, plan.money.monthly, plan.last]);
+  return JSON.stringify([map.key, cfg.code, job.cur, job.space.map(s => s.id), job.out, plan.money.initial, plan.money.monthly, plan.last]);
 }
 // The cells kept for the page, by a row's stamp: Map(day -> cell). A cell: { date, values (the settings held
 // that day), best (they are the day's best set; false: no set could be the best and the settings stayed as they
@@ -144,7 +161,7 @@ const dailyDone = (state) => d3.sum(state.rows, row => state.plan.days.filter(da
 function startDailyFit(map) {
   const state = map.daily;
   if (!state || state.plan.off || state.run) return;
-  const run = state.run = { stopped: false, pool: null, dayMap: null, ended: null, made: 0, started: performance.now() };
+  const run = state.run = { stopped: false, pool: null, dayMap: null, share: 0, ended: null, made: 0, started: performance.now() };   // share: how much of the day's search under way is done, 0 to 1
   state.error = null;
   const ticker = setInterval(() => { if (_map === map) showMap(); }, MAP_REDRAW_MS);
   run.ended = dailyFitWork(map, state, run)
@@ -174,7 +191,8 @@ function dailyBreath(ctx) {
 }
 async function dailyFitWork(map, state, run) {
   const cfg = savedConfigs.find(c => c.id === map.key), data = buildCustomData(), pool = run.pool = fitPool(data);
-  const ctx = { map, state, run, cfg, data, pool, at: new Map(data.dates.map((date, i) => [date, i])), globals: new Map(), breath: performance.now(), restart: false, live: () => !run.stopped };
+  // carry: what a row's last day made hands its next, by row (dailyHandOn).
+  const ctx = { map, state, run, cfg, data, pool, at: new Map(data.dates.map((date, i) => [date, i])), globals: new Map(), carry: new Map(), breath: performance.now(), restart: false, live: () => !run.stopped };
   const days = state.plan.days.filter(date => ctx.at.has(date));
   // A cell made while its close was the latest one: the price may have moved since, so its day is followed again.
   for (const row of state.rows.concat(state.yours)) for (const cell of Array.from(row.cells.values()).filter(c => c.live)) {
@@ -206,7 +224,7 @@ async function dailyFitWork(map, state, run) {
       }
     }
   };
-  do { ctx.restart = false; await pass(); } while (ctx.restart && ctx.live());
+  do { ctx.restart = false; ctx.carry.clear(); await pass(); } while (ctx.restart && ctx.live());
 }
 // What fitJobFor gives a row for a fit that ends on `lastDay`: the head's choices with the row's start year
 // and that exact last day. own: who keeps and makes its runs (customFitJob).
@@ -230,22 +248,26 @@ const dailyReadDay = (ends, k) => (Number.isFinite(ends[2 * k]) ? { final: ends[
 // The runs of one day's search (a job's start): a set the block holds is answered from there; any other
 // is run to the block's last day and kept with its numbers at every day. Where that run cannot say (cash
 // waiting between two rows, a set that fails on the long run) the day's own run is asked. A block that
-// does not share asks the day's own run for every set.
+// does not share asks the day's own run for every set. block.made counts the sets that took a run, a kept one
+// that the day's own run had to answer too: a day's search goes by it (dailySearch).
 function dailyRuns(ctx, block, k, store, globals) {
   const { pool, cfg } = ctx;
   const own = (values) => pool.run(cfg.code, globals, values, 'score').then(fitScore);
   const ofDay = (ends, values) => { const r = dailyReadDay(ends, k); return r === DAILY_OWN ? own(values) : r; };
+  const alone = (values) => { block.made++; return own(values); };
   const shared = (values) => {
-    const key = fitRunKey(store, values), kept = block.runs.get(key);
-    if (kept) { kept.asked = k; return Promise.resolve(ofDay(kept.ends, values)); }
+    const key = fitRunKey(store, values), kept = block.runs.get(key), known = kept ? dailyReadDay(kept, k) : DAILY_OWN;
+    if (known !== DAILY_OWN) return Promise.resolve(known);
+    block.made++;
+    if (kept) return own(values);
     return pool.run(cfg.code, block.long, values, 'score').then((msg) => {
       if (!msg || !msg.ends) return own(values);
       const ends = Float64Array.from(msg.ends);
-      block.runs.set(key, { ends, asked: k });
+      block.runs.set(key, ends);
       return ofDay(ends, values);
     });
   };
-  return { measure: fitMeasure(store, block.shared ? shared : own), close: () => {}, wide: pool.size };
+  return { measure: fitMeasure(store, block.shared ? shared : alone), close: () => {}, wide: pool.size };
 }
 // One cell: the row's fit for a day, from the row's block of the month (opened when the day is not in it).
 // turn: { row, days (the month's), block }.
@@ -267,16 +289,15 @@ async function dailyFitCell(ctx, turn, date) {
   const { block } = turn, k = block.at.get(date);
   await dailyFitDay(ctx, row, block, k, block.jobs[k]);
   if (!ctx.live() || ctx.restart) return;
-  // The day's job goes with its cell: its store holds every set the day's search tried, as many as a map's.
-  // Kept to the month's end they filled the tab's memory (the user, 2026-12-15, of a tab that died after 55
-  // minutes of five start years: "something leaking"; two start years of 6-25 bare - Ceiling held 110 MB more
-  // after each cell).
+  // The day's job goes with its cell: its store holds every set the day's search tried. Kept to the month's
+  // end they filled the tab's memory (the user, 2026-12-15, of a tab that died after 55 minutes of five start
+  // years: "something leaking"; two start years of 6-25 bare - Ceiling held 110 MB more after each cell).
+  // What the next day needs of it is handed on first (dailyHandOn).
   block.jobs[k] = null;
-  block.runs.forEach((kept, key) => { if (kept.asked <= k - DAILY_KEEP_DAYS) block.runs.delete(key); });
 }
 // A row's block for days of one month: as many of them, from the first, as can share a long run. Those are
 // days whose runs are told the same but for their last day (a period that grows past ten years changes the
-// rows a run writes). block: { shared, runs: Map(set -> { ends, asked }), long (what the run to the block's
+// rows a run writes). block: { shared, runs: Map(set -> its long run's numbers at every day), made (dailyRuns), long (what the run to the block's
 // last day is told; with scoreEveryDay when its days are read off rows written every day), jobs (a day's fit
 // job each, null once its cell is made: dailyFitCell), at: Map(day -> its place) }. null when it was stopped
 // or the fits start over (dailyShareLess).
@@ -291,7 +312,7 @@ async function dailyOpenBlock(ctx, row, days) {
   const firstEnd = all[0].globals.exitDate;
   const told = (g) => JSON.stringify(Object.assign({}, g, { endIdx: 0, exitDate: '', contributions: Object.entries(g.contributions || {}).filter(([date]) => date <= firstEnd).sort() }));
   const first = told(all[0].globals), cut = all.findIndex(job => told(job.globals) !== first), jobs = cut === -1 ? all : all.slice(0, cut);
-  const block = slot.block = { shared: !state.unshared, runs: new Map(), jobs, at: new Map(jobs.map((job, k) => [job.day, k])),
+  const block = slot.block = { shared: !state.unshared, runs: new Map(), made: 0, jobs, at: new Map(jobs.map((job, k) => [job.day, k])),
     long: Object.assign({}, jobs[jobs.length - 1].globals, { scoreEnds: jobs.map(job => job.globals.endIdx) }) };
   if (!block.shared) return block;
   const everyDay = Object.assign({}, block.long, { scoreEveryDay: true });
@@ -303,6 +324,11 @@ async function dailyOpenBlock(ctx, row, days) {
   // Off that way: fits made that way start over; with none made, the block goes on with its runs read as they are.
   if (every && every.off && dailyShareLess(ctx, true, every.off)) { ctx.restart = true; return null; }
   if (plain.off) { dailyShareLess(ctx, false, plain.off); ctx.restart = true; return null; }
+  // Read as they are, long runs that answer few of the block's days cost more than they save: a set not known
+  // is then run twice, to the block's last day and to the day's own. 9sig as code writes a row a quarter, so
+  // its long run answers one day in 63: on the live site (15 December 2026, 10-25 - 9sig · max return, a fit
+  // from 2010) a set took two runs and the search made 88 sets a second. Such a block runs each day on its own.
+  block.shared = plain.answered >= DAILY_SHARE_MIN * plain.probed;
   return block;
 }
 // A shared answer against the day's own run's message: true when they are not the same two numbers.
@@ -314,7 +340,7 @@ function dailyDiffers(shared, msg) {
 // Before a block shares a run: the settings as they are and DAILY_PROBE_SETS sets drawn at random, each run
 // to every day of the block on its own, and to the block's last day each way a long run can be told (tolds:
 // as it is, and with a row every day). For each way: { off (what differed first, in words; null when every
-// answer is the day's own run's to the last digit), answered (the days it answered) }.
+// answer is the day's own run's to the last digit), probed (the days asked of it), answered (those it answered) }.
 async function dailyFitProbe(ctx, tolds, jobs) {
   const { pool, cfg } = ctx, { job } = jobs[0].found, rand = mapRandom(mapSeedOf('probe ' + tolds[0].entryDate + ' ' + tolds[0].exitDate));
   const sets = [job.cur].concat(d3.range(DAILY_PROBE_SETS).map(() => Object.assign({}, job.cur, Object.fromEntries(job.space.map(s => [s.id, mapPick(rand, s.values)])))));
@@ -322,18 +348,20 @@ async function dailyFitProbe(ctx, tolds, jobs) {
   const answers = await Promise.all(sets.map(values => Promise.all([Promise.all(tolds.map(told => ask(told, values))), Promise.all(jobs.map(j => ask(j.globals, values)))])));
   if (!ctx.live()) return null;
   const seen = tolds.map((told, way) => {
-    let answered = 0, off = null;
+    let probed = 0, answered = 0, off = null;
     answers.forEach(([longs, owns], s) => {
       const long = longs[way];
       if (!long || long.error || !long.ends) return;   // such a set is run day by day (dailyRuns)
       owns.forEach((msg, k) => {
         const shared = dailyReadDay(long.ends, k);
-        if (!msg || shared === DAILY_OWN) return;
+        if (!msg) return;
+        probed++;
+        if (shared === DAILY_OWN) return;
         answered++;
         if (!off && dailyDiffers(shared, msg)) off = `${jobs[k].day}, ${s ? 'a random set' : 'your settings'}: ${shared ? shared.final : 'no value'} from the long run, ${msg.error || (msg.score ? msg.score.final : 'no value')} from its own`;
       });
     });
-    return { off, answered };
+    return { off, probed, answered };
   });
   const first = answers[0][0][0];
   if (!seen[0].answered && answers.every(([longs]) => !longs[0] || longs[0].error)) throw new Error('No set runs on these days, your settings included: ' + ((first && first.error) || 'the run took too long'));
@@ -350,16 +378,158 @@ function dailyShareLess(ctx, everyDay, seen) {
   state.version++;
   return dropped;
 }
-// One day's fit: the map's own search on the day's period, off the window (a map of its own that draws
-// nothing), then the day's cell from its best set, or from the settings as they are when no set can be the best.
+// ---- A day's search ----
+// Until 15 December 2026 a day was fitted by the map's own search (mapFill in js/settings-map.js), each day
+// from its start. On 10-25 - SOXL, TQQQ, QQQ that search has no end in a tab: on the live site a fit from 2010
+// had asked 465,000 sets after 15 minutes and made no cell. The user that day, of the textbook searches run
+// beside it on the same sets (scratchpad years: bench.cjs, gacarry.cjs): "Let's switch to genetic search
+// then", and of what to judge it by: "which one is quickest and how much can they reuse, that's the main
+// point, a few percent off should not be an issue".
+// Measured there on that strategy, on fits to the closes of early November 2026:
+//   From its start, 150,000 sets, by what the best set found makes of $1 (mapBestRule). Fit from 2025, 8 runs
+//   each: the genetic search 2.4e12 to 1.9e15, the middle 2.1e13; the map's 8.1e11 to 5.7e14, the middle
+//   1.3e12. From 2010, 4 runs: 116,933 to 117,399 against 114,773 four times. From 2018, 2 runs: 1.86e7 and
+//   2.07e7 against 2.07e7 twice.
+//   A day that starts from the best 200 of the sets known and asks 5,000 new ones, against the same day
+//   searched from its start. From 2010: the same best set on both days checked, two starts each, in 8 to 11 s
+//   against 252 to 298 s. From 2025: a higher best on 3 days of 4, in 5 to 8 s against 132 to 185 s.
+// The search. A setting takes its options, the values between them and the value it starts at (dailyLists).
+// A round holds DAILY_POP sets. Its DAILY_ELITE best go on as they are. Every other place goes to a child of
+// two parents, each the best of DAILY_TOURNAMENT sets drawn from the round: the child takes each setting from
+// either (DAILY_MIX_SHARE of the children; the rest copy the first parent), then about DAILY_MOVES of its
+// settings move (dailyMoved). The first round of a search from its start is the settings as they are and
+// sets drawn at random, and it ends after DAILY_FIRST_SETS sets more. A search that has the best sets known
+// to start from (dailyStart) ends after DAILY_NEXT_SETS sets that were not known.
+// A strategy with few sets has every one run in the place of a search, where that takes no more runs
+// (dailyFitDay): its best set is then the best there is. On a day searched from its start, up to
+// DAILY_ALL_SETS sets: a search finds sets it has not asked ever more slowly as they run out (6-25 bare -
+// Volatility targeting, 184,746 sets: 293 s for its DAILY_FIRST_SETS, the runs themselves a seventh of that).
+// On every day, up to DAILY_KEEP_SETS where the block's kept runs answer every day (the later days then take
+// no run), else up to DAILY_NEXT_SETS. Measured on 6-25 bare - Petrou weekly MACD (552 sets, a fit from 2010,
+// 20 days of January 2026): the same CAGR as the live site's on every day.
+// Measured on the page itself that day (scratchpad years, newday.cjs), fits from 2010:
+//   10-25 - SOXL, TQQQ, QQQ, the days of 3 to 11 November 2026: CAGR 480.52, 480.98, 481.76, 474.40, 475.42,
+//   478.25, 478.08%, the same numbers on a second run, and those of the scratch search to the percent. The
+//   first day 218 to 295 s, a later day 7 to 11 s.
+//   The same days reached from 29 October, across the month's end (the start is then the day before's best
+//   sets, run again): 3, 4 and 5 November came to the very same CAGR as when 3 November was searched from
+//   its start.
+//   6-25 bare - Volatility targeting (184,746 sets, its runs read as they are): 2 November from the best sets
+//   of 30 October, 38.96% in 6 s; with every set run that day, 38.96% in 286 s.
+// Not measured yet: a block that does not share its runs; other values of DAILY_KEEP_SETS and DAILY_SHARE_MIN.
+//
+// A set's worth to a search, the higher the better: the power of ten of what the map's best rule makes of
+// its result. A result the rule gives no score (a CAGR under its least) is worth the power of ten of its
+// final value, counted from DAILY_WORTH.unscored: under every set that scores, so a search with no such set
+// yet goes by the final value, as the map's climb does. A failed run is under them all.
+function dailyWorthOf(rule, r) {
+  if (!r) return DAILY_WORTH.failed;
+  const score = rule.scoreOf(r);
+  return score > 0 && Number.isFinite(score) ? Math.log10(score) : DAILY_WORTH.unscored + Math.log10(Math.max(r.final, Number.MIN_VALUE));
+}
+// The values a day's search gives each free setting: its options, the values between them (fitBetween) and
+// the value the search starts at, numbers in their order. [{ s (the setting as the map moves it), values,
+// at: Map(a value as text -> its place on the list) }], in the order of the job's settings. A set is a list
+// of places, one for each setting.
+const dailyLists = (dayMap) => dayMap.job.space.map((raw, i) => {
+  const s = dayMap.space[i], all = [...new Map(raw.values.concat(raw.values.flatMap(v => raw.between(v)), [dayMap.job.base[s.id]]).map(v => [String(v), v])).values()];
+  const values = all.every(v => s.number(v) != null) ? d3.sort(all, v => s.number(v)) : all;
+  return { s, values, at: new Map(values.map((v, place) => [String(v), place])) };
+});
+// The sets there are: every setting at every value on its list. Sets that run the same are counted apart.
+const dailySetCount = (lists) => lists.reduce((count, list) => count * list.values.length, 1);
+// A set as the values it is run with: a setting that does not show under them rests where the search starts,
+// so two sets that run the same are one (mapSettled).
+const dailyValuesAt = (dayMap, lists, set) => mapSettled(dayMap.space, dayMap.job.base, Object.assign({}, dayMap.job.base, Object.fromEntries(lists.map((list, i) => [list.s.id, list.values[set[i]]]))));
+// Values as a set; null where a list does not hold one of them (the settings as they are, with a fund left out).
+const dailyPlacesOf = (lists, values) => { const set = lists.map(list => list.at.get(String(values[list.s.id]))); return set.includes(undefined) ? null : set; };
+// A set's values from the key its run is kept under (fitRunKey in js/saved-configs.js).
+const dailyKeyValues = (store, key) => Object.fromEntries(JSON.parse(key).map((value, i) => [store.ids[i], value]));
+// A setting's place moved: mostly to one close by on its list, else to any place on it.
+const dailyMoved = (place, size, rand) => (rand() < DAILY_MOVE_NEAR
+  ? Math.max(0, Math.min(size - 1, place + (rand() < 0.5 ? -1 : 1) * (1 + Math.floor(rand() * Math.max(1, DAILY_MOVE_REACH * size)))))
+  : Math.floor(rand() * size));
+// The sets a day's search starts from, as values, best first; none for a search from its start. In a block
+// whose runs answer every day (scoreEveryDay) they are the DAILY_POP of its kept runs that are worth the
+// most on this day, which costs no run. Elsewhere, and on a block's first day, they are the best sets of the
+// trading day before as its search left them (ctx.carry): a block that reads its runs as they are answers
+// few days, and one that does not share has no run to read.
+function dailyStart(ctx, row, block, k, dayMap) {
+  const { job } = dayMap, rule = mapBestRule(job);
+  const known = block.shared && block.long.scoreEveryDay ? Array.from(block.runs, ([key, ends]) => ({ key, r: dailyReadDay(ends, k) })).filter(set => set.r && set.r !== DAILY_OWN) : [];
+  if (known.length) return d3.sort(known.map(set => ({ key: set.key, worth: dailyWorthOf(rule, set.r) })), set => -set.worth).slice(0, DAILY_POP).map(set => dailyKeyValues(job.store, set.key));
+  const before = ctx.carry.get(row.id);
+  return before && before.at === ctx.at.get(block.jobs[k].day) - 1 ? before.sets : [];
+}
+// One day's search on the day's map: its runs are the map's, so the sets it asks are the map's dots. True
+// when it came to its end, false when it was stopped. plan: { lists (dailyLists), every (every set is run:
+// no search), start (dailyStart) }; place: what its draws are tied to, so the same row and day draw the same sets.
+// The sets a search asked that were not known are counted by the runs they took (block.made), from its first
+// round on: that round's own runs are the search's start.
+async function dailySearch(ctx, block, dayMap, plan, place, measure, over) {
+  const { run } = ctx, { job } = dayMap, { lists } = plan, rule = mapBestRule(job), sizes = lists.map(list => list.values.length);
+  const valuesOf = (set) => dailyValuesAt(dayMap, lists, set);
+  // The settings as they are, and where the search starts: the same set unless they hold a fund left out.
+  await Promise.all([job.cur, job.base].map(values => measure(Object.assign({}, values))));
+  if (plan.every) {
+    const sets = d3.cross(...lists.map(list => d3.range(list.values.length)));
+    for (const from of d3.range(0, sets.length, DAILY_POP)) {
+      if (over()) return false;
+      await Promise.all(sets.slice(from, from + DAILY_POP).map(set => measure(valuesOf(set))));
+      run.share = Math.min(1, (from + DAILY_POP) / sets.length);
+      await dailyBreath(ctx);
+    }
+    return !over();
+  }
+  const rand = mapRandom(mapSeedOf('day ' + place)), draw = () => sizes.map(size => Math.floor(rand() * size));
+  const worth = (set) => measure(valuesOf(set)).then(r => dailyWorthOf(rule, r));
+  const seeds = plan.start.map(values => dailyPlacesOf(lists, values)).filter(Boolean), budget = seeds.length ? DAILY_NEXT_SETS : DAILY_FIRST_SETS;
+  const first = seeds.length ? seeds : [dailyPlacesOf(lists, job.base)];
+  let sets = first.concat(d3.range(DAILY_POP - first.length).map(draw)), worths = await Promise.all(sets.map(worth));
+  const madeAtStart = block.made, fresh = () => block.made - madeAtStart;
+  for (let rounds = 0, dry = 0; fresh() < budget && rounds < DAILY_MAX_ROUNDS && dry < DAILY_DRY_ROUNDS; rounds++) {
+    if (over()) return false;
+    const before = block.made, elite = d3.sort(d3.range(DAILY_POP), at => -worths[at]).slice(0, DAILY_ELITE).map(at => sets[at]);
+    const parent = () => sets[d3.range(DAILY_TOURNAMENT).map(() => Math.floor(rand() * DAILY_POP)).reduce((best, at) => (worths[at] > worths[best] ? at : best))];
+    const child = () => {
+      const a = parent(), b = parent(), mixed = rand() < DAILY_MIX_SHARE;
+      return a.map((at, i) => (mixed && rand() < 0.5 ? b[i] : at)).map((at, i) => (rand() < DAILY_MOVES / sizes.length ? dailyMoved(at, sizes[i], rand) : at));
+    };
+    sets = elite.concat(d3.range(DAILY_POP - DAILY_ELITE).map(child));
+    worths = await Promise.all(sets.map(worth));
+    dry = block.made === before ? dry + 1 : 0;
+    run.share = Math.min(1, fresh() / budget);
+    await dailyBreath(ctx);
+  }
+  return !over();
+}
+// What a day made hands the next. To the row's next day, the DAILY_POP sets of its map worth the most
+// (ctx.carry: { at: the day's place among the closes, sets: their values, best first }). Of the block's shared
+// runs, the DAILY_KEEP_SETS worth the most on the day stay, by the day's own number where it asked for the
+// set, else the long run's; the rest are let go. Kept whole they would fill the tab's memory: a search from
+// its start alone leaves DAILY_FIRST_SETS of them, and sixteen rows hold a block each.
+function dailyHandOn(ctx, row, block, k, dayMap) {
+  const { job } = dayMap, rule = mapBestRule(job);
+  const best = d3.sort(mapDotList(dayMap).filter(dot => !dot.out).map(dot => ({ dot, worth: dailyWorthOf(rule, dot.r) })), set => -set.worth).slice(0, DAILY_POP);
+  ctx.carry.set(row.id, { at: ctx.at.get(block.jobs[k].day), sets: best.map(set => set.dot.values) });
+  if (block.runs.size <= DAILY_KEEP_SETS) return;
+  const worthOn = (key, ends) => { const own = job.store.done.get(key), r = own ? own.r : dailyReadDay(ends, k); return r && r !== DAILY_OWN ? dailyWorthOf(rule, r) : -Infinity; };
+  d3.sort(Array.from(block.runs, ([key, ends]) => ({ key, worth: worthOn(key, ends) })), set => -set.worth).slice(DAILY_KEEP_SETS).forEach(set => block.runs.delete(set.key));
+}
+// One day's fit: the day's search on the day's period, off the window (a map of its own that draws nothing),
+// then the day's cell from its best set, or from the settings as they are when no set can be the best.
 async function dailyFitDay(ctx, row, block, k, job) {
   const { state, run, map, pool, cfg } = ctx;
-  const dayMap = run.dayMap = { key: map.key, picked: null, run: null, placed: true };
+  const dayMap = run.dayMap = { key: map.key, picked: null, run: null };
   setMapJob(dayMap, job.found, job.period);
   if (dayMap.stop || !dayMap.job) throw new Error(`No fit for ${job.day}: ${dayMap.stop || 'the strategy has nothing to search'}`);
+  // Every set in the place of a search, where that takes no more runs ("A day's search" above).
+  const lists = dailyLists(dayMap), count = dailySetCount(lists), always = count <= (block.shared && block.long.scoreEveryDay ? DAILY_KEEP_SETS : DAILY_NEXT_SETS);
+  const start = always ? [] : dailyStart(ctx, row, block, k, dayMap), plan = { lists, start, every: always || (!start.length && count <= DAILY_ALL_SETS) };
   let ended = false, failure = null;
-  await mapWork(dayMap, 'fill', (measure, over) => mapFill(dayMap, measure, over).then((done) => { ended = done; }, (e) => { failure = e; }));
+  await mapWork(dayMap, 'fill', (measure, over) => dailySearch(ctx, block, dayMap, plan, row.id + ' ' + job.day, measure, over).then((done) => { ended = done; }, (e) => { failure = e; }));
   run.dayMap = null;
+  run.share = 0;
   if (failure) throw failure;
   if (!ctx.live()) return;
   if (!ended) throw new Error(`The search for ${job.day} stopped before its end.`);
@@ -384,6 +554,7 @@ async function dailyFitDay(ctx, row, block, k, job) {
   row.cells.set(job.day, cell);
   state.version++;
   run.made++;
+  dailyHandOn(ctx, row, block, k, dayMap);
 }
 // What a run holds at its end, valued at close i: known when every fund it names has a price there.
 const dailyKnown = (data, holdings, i) => !!holdings && Object.keys(holdings.h).every(fund => data[fund] && data[fund][i] > 0);
@@ -618,10 +789,10 @@ function dailyFitItem(map) {
   return { text: `${said[0].toUpperCase()}${said.slice(1)}. ${plan.rows.length > 1 ? 'Each is' : 'It is'} fitted again on every day of ${plan.last} (${plan.days.length} days): ${count(total)} fits.`
     + (done === total ? ' Done.' : done ? ` Goes on from ${count(done)}.` : '') };
 }
-// How far the running fits have come, in percent: the cells made and the share of the day under way.
+// How far the running fits have come, in percent: the cells made and the share of the day's search under way.
 function dailyFitPercent(map) {
-  const state = map.daily, total = dailyTotal(state), day = state.run && state.run.dayMap;
-  return total ? Math.min(99, Math.floor(100 * (dailyDone(state) + (day && day.run ? mapPercent(day) / 100 : 0)) / total)) : 0;
+  const state = map.daily, total = dailyTotal(state);
+  return total ? Math.min(99, Math.floor(100 * (dailyDone(state) + (state.run ? state.run.share : 0)) / total)) : 0;
 }
 const dailyFitRunText = (map) => `Fitting ${dailyFitPercent(map)}%`;
 // The time left at this run's pace, once it has made a few fits: ' · about 2 h 10 min left'.
