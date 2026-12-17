@@ -1210,6 +1210,9 @@ function buildCustomData() {
     // fund's first real bar. A page that did not load them leaves the keys out,
     // and code that needs them (Turnaround Monday) stops with an error.
     ...((typeof highLowDaily !== 'undefined' && highLowDaily) ? highLowDaily : {}),
+    // Daily opening prices of every fund (js/data.js's buildOpenDaily): tqqqOpen, qqqOpen, ... NaN where none is known.
+    // Left out when they did not load, and code that needs them stops with an error.
+    ...((typeof openDaily !== 'undefined' && openDaily) ? openDaily : {}),
     // The Strategy blend's history (js/strategy-blend.js blendDataFor): built on this page from one run of each library
     // strategy, null until then or when built for other dates. Only the library's Strategy blend reads it.
     blend: blendDataFor(dates),

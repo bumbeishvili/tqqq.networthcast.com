@@ -272,6 +272,12 @@ high_low_history = {
     'QQQ':  {'index': '^NDX'},
     'TQQQ': {'from': 'QQQ', 'leverage': 3},
 }
+# Every fund's opening prices, one file: Date, then per fund the open as a
+# percent over (+) or under (-) the same day's close, real bars only. Set
+# against the close of its own bar, an open needs no split or dividend
+# adjustment; js/data.js places it on the price file's close, and works out a
+# leveraged fund's opens before its launch from the fund it follows.
+OPENS_FILE = 'opens.tsv'
 # GLD before its 2004-11-18 launch is gold's own price less GLD's fee
 # (build_gld_prefix), on a daily gold price stitched from these sources:
 #   2000-08-30 → 2004-11-17  Yahoo GC=F, front-month gold futures
@@ -837,6 +843,41 @@ def read_high_low_tsv(path):
     return rows
 
 
+def opens_column(ticker):
+    """A fund's column in OPENS_FILE: its id on the site, 'BRK-B' -> 'BRKB'."""
+    return ticker.replace('-', '')
+
+
+def opens_of(real_df):
+    """A yfinance download as {date string: the open against that day's close, in percent}."""
+    rows = ((normalize_ts(date), cell(row['Open']), cell(row['Close'])) for date, row in real_df.iterrows())
+    return {f'{d.month}/{d.day}/{d.year}': f'{(o / c - 1) * 100:.3f}' for d, o, c in rows if o > 0 and c > 0}
+
+
+def write_opens_tsv(path, opens_by_ticker):
+    """Write OPENS_FILE: a row a day, a column a fund, blank where a fund has no
+    bar. A fund missing from opens_by_ticker (its download failed) keeps the
+    column it had."""
+    columns = [opens_column(ticker) for ticker, _ in tickers]
+    by_day = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            header = next(f).rstrip('\n').split('\t')[1:]
+            fresh = {opens_column(ticker) for ticker in opens_by_ticker}
+            for line in f:
+                day, *cells = line.rstrip('\n').split('\t')
+                by_day[day] = {column: value for column, value in zip(header, cells) if value and column not in fresh}
+    for ticker, opens in opens_by_ticker.items():
+        for day, value in opens.items():
+            by_day.setdefault(day, {})[opens_column(ticker)] = value
+    days = sorted((day for day, cells in by_day.items() if cells), key=parse_tsv_date)
+    with open(path, 'w') as f:
+        f.write('\t'.join(['Date'] + columns) + '\n')
+        for day in days:
+            f.write('\t'.join([day] + [by_day[day].get(column, '') for column in columns]) + '\n')
+    print(f"  {os.path.basename(path)}: {len(days)} days, {days[0]} to {days[-1]}")
+
+
 def real_high_low_rows(real_df):
     """A yfinance download as [(Timestamp, high, low, close)]."""
     return [(normalize_ts(date), cell(row['High']), cell(row['Low']), cell(row['Close']))
@@ -1349,6 +1390,7 @@ def incremental_refresh():
     refresh of the signal series (NFCI, the short rate, the Baa spread; see
     below)."""
     data_dir = os.path.join(basedir, DATA_DIR)
+    opens = {}
     for ticker, filename in tickers:
         path = os.path.join(data_dir, filename)
         if not os.path.exists(path):
@@ -1360,6 +1402,7 @@ def incremental_refresh():
             continue
         first_real = normalize_ts(real_df.index[0])
         fresh = df_to_pairs(real_df)
+        opens[ticker] = opens_of(real_df)
 
         def recent_split():
             # A second request, made only when the history looks unusual. If it
@@ -1384,6 +1427,8 @@ def incremental_refresh():
             hl_prefix = [r for r in read_high_low_tsv(hl_path) if r[0] < first_real]
             write_high_low_tsv(hl_path, hl_prefix, real_df)
             print(f"  {high_low[ticker]}: {len(hl_prefix)} preserved + {len(real_df)} real bars, through {last}")
+    if opens:
+        write_opens_tsv(os.path.join(data_dir, OPENS_FILE), opens)
 
     # The signal series are LIVE decision inputs (the credit veto reads the
     # NFCI; since 2026-11-28 strategies can read the short rate and the Baa
@@ -1780,6 +1825,7 @@ for ticker, filename in tickers:
         print(f"  {filename}: {len(data)} rows, {start} to {end}")
 
 build_high_low_files(real_by_ticker, fetch_high_low_indexes())
+write_opens_tsv(os.path.join(data_dir, OPENS_FILE), {ticker: opens_of(df) for ticker, df in real_by_ticker.items()})
 
 # === Write rate files =====================================================
 # Same TSV format as the price files so they're trivial to load with the same

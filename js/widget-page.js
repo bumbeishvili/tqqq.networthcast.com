@@ -73,20 +73,22 @@
 
   // ---- market data: the same files and derived globals js/init.js sets up ----
   readUiScale();   // the touch type scale (styles.css --ui-scale), before anything draws
-  let highLowRows = null, liveQuotes = null;   // the Monday-rule funds' raw high/low rows; the latest live quotes, this page's only source of them
+  let highLowRows = null, opens = null, liveQuotes = null;   // the Monday-rule funds' raw high/low rows; every fund's opens by date; the latest live quotes, this page's only source of them
   let weeklySources = null;   // the NFCI, short-rate and Baa-spread series the daily ones are built from (deriveMarket)
   async function loadMarketData() {
-    const [qqq, tqqq, spy, qld, sso, spxl, sqqq, gld, soxl, soxx, soxs, psq, qid, brkb, nfci, shortRates, baaSpread, highLow, fetchedAt, live] = await Promise.all([
+    const [qqq, tqqq, spy, qld, sso, spxl, sqqq, gld, soxl, soxx, soxs, psq, qid, brkb, nfci, shortRates, baaSpread, highLow, openPrices, fetchedAt, live] = await Promise.all([
       loadQQQDaily(), loadTQQQDaily(), loadSPYDaily(), loadQLDDaily(), loadSSODaily(), loadSPXLDaily(),
       loadSQQQDaily().catch(() => []), loadGLDDaily().catch(() => []), loadSOXLDaily().catch(() => []), loadSOXXDaily().catch(() => []), loadSOXSDaily().catch(() => []), loadPSQDaily().catch(() => []), loadQIDDaily().catch(() => []), loadBRKBDaily().catch(() => []), loadNFCIWeekly().catch(() => []),
       loadShortRates().catch(err => { console.error('Short rates unavailable:', err); return []; }), loadBaaSpread().catch(err => { console.error('Baa spread unavailable:', err); return []; }),
       Promise.all(HIGH_LOW_FUNDS.map(loadHighLow)),
+      loadOpens().catch(err => { console.error('Opening prices unavailable:', err); return null; }),
       loadDataFetchedAt(),
       // The live prices; without them the widget runs on the files' last refresh.
       loadLiveQuotes().catch(err => { console.error('Live prices unavailable:', err); return null; }),
     ]);
     daily = buildDaily(qqq, tqqq, spy, qld, sso, spxl, sqqq, gld, soxl, soxx, soxs, psq, qid, brkb);
     highLowRows = Object.fromEntries(HIGH_LOW_FUNDS.map((f, k) => [f, highLow[k]]));
+    opens = openPrices;
     liveQuotes = live;
     handQuotesToFrame();
     weeklySources = { nfci, shortRates, baaSpread };
@@ -99,6 +101,7 @@
     shortRateDaily = buildShortRateDaily(daily, weeklySources.shortRates);
     baaSpreadDaily = buildBaaSpreadDaily(daily, weeklySources.baaSpread);
     highLowDaily = buildHighLowDaily(daily, highLowRows);
+    openDaily = opens && buildOpenDaily(daily, opens);
     quarterlyData = periodRows(daily, getQuarter);
     monthlyData = periodRows(daily, getMonth);
     dailyDateToIdx = new Map(daily.map((d, i) => [d.date, i]));
@@ -108,7 +111,7 @@
   // at the funds' extended-hours prints, and those prints for the signal
   // chart's price lines and the badge. Returns what applied.
   function applyLive(live, filesFetchedAt) {
-    const applied = applyLiveAndNextClose(daily, highLowRows, live);
+    const applied = applyLiveAndNextClose(daily, highLowRows, live, opens);
     // The time the prices stand at, as the site keeps it (js/init.js showLive):
     // the latest extended-hours print when there is one, else the latest trade
     // when live prices applied, else the files' refresh. The signal chart reads

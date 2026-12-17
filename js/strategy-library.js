@@ -2193,6 +2193,8 @@ function slMakeDataAhead(sign) {
     ahead[fund + 'High'] = [...data[fund + 'High'], ...span(Math.max)];
     ahead[fund + 'Low'] = [...data[fund + 'Low'], ...span(Math.min)];
   }
+  // A day ahead opens at the close before.
+  for (const fund of LIVE_FUNDS.filter(f => isDaily(data[f + 'Open']))) ahead[fund + 'Open'] = [...data[fund + 'Open'], ...ahead[fund].slice(T - 1, T - 1 + K)];
   // The rest (the NFCI, the rates) carries its latest value on.
   for (const [key, series] of Object.entries(data)) if (!(key in ahead)) ahead[key] = isDaily(series) ? [...series, ...new Array(K).fill(series[T - 1])] : series;
   return ahead;

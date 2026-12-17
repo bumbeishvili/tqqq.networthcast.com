@@ -207,9 +207,9 @@ async function main() {
   const warnings = [];
   const get = f => fetchCached(`${site}/data/${f}`, warnings);
   const ctx = siteContext(), HL_FUNDS = vm.runInContext('HIGH_LOW_FUNDS', ctx);
-  const [priceTexts, nfciText, shortRatesText, baaSpreadText, intradayText, updatedText, highLowTexts] = await Promise.all([
+  const [priceTexts, nfciText, shortRatesText, baaSpreadText, intradayText, updatedText, highLowTexts, opensText] = await Promise.all([
     Promise.all(PRICE_FILES.map(([, f]) => get(f))), get('nfci.tsv'), get('short-rates.tsv'), get('baa-spread.tsv'), get('intraday/tqqq-today-1m.tsv'), get('last-updated.txt'),
-    Promise.all(HL_FUNDS.map(f => get(f + '-hl.tsv'))),
+    Promise.all(HL_FUNDS.map(f => get(f + '-hl.tsv'))), get('opens.tsv'),
   ]);
 
   ctx.__series = priceTexts.map(t => ctx.parseDataFile(t));
@@ -217,12 +217,14 @@ async function main() {
   ctx.__shortRates = ctx.parseDataFile(shortRatesText);
   ctx.__baaSpread = ctx.parseDataFile(baaSpreadText);
   ctx.__highLow = Object.fromEntries(HL_FUNDS.map((f, k) => [f, ctx.parseHighLowFile(highLowTexts[k])]));
+  ctx.__opens = ctx.parseOpensFile(opensText);
   // The same globals js/init.js fills on page load.
   vm.runInContext(`daily = buildDaily(...__series);
     nfciDaily = buildNfciDaily(daily, __nfci);
     shortRateDaily = buildShortRateDaily(daily, __shortRates);
     baaSpreadDaily = buildBaaSpreadDaily(daily, __baaSpread);
     highLowDaily = buildHighLowDaily(daily, __highLow);
+    openDaily = buildOpenDaily(daily, __opens);
     dailyDateToIdx = new Map(daily.map((d, i) => [d.date, i]));`, ctx);
   const data = vm.runInContext('buildCustomData()', ctx);
   const lastIdx = data.dates.length - 1;

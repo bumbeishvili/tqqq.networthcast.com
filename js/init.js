@@ -3,9 +3,9 @@ window.addEventListener('storage', slStarsChangedElsewhere);
 // Initialize: load CSV, derive data, set slider max, restore state, render
 (async function init() {
   readUiScale();   // the touch type scale (styles.css --ui-scale), before anything draws
-  let QQQ_DAILY, TQQQ_DAILY, SPY_DAILY, QLD_DAILY, SSO_DAILY, SPXL_DAILY, SQQQ_DAILY, GLD_DAILY, SOXL_DAILY, SOXX_DAILY, SOXS_DAILY, PSQ_DAILY, QID_DAILY, BRKB_DAILY, NFCI_WEEKLY, SHORT_RATES, BAA_SPREAD, HIGH_LOW, LIVE;
+  let QQQ_DAILY, TQQQ_DAILY, SPY_DAILY, QLD_DAILY, SSO_DAILY, SPXL_DAILY, SQQQ_DAILY, GLD_DAILY, SOXL_DAILY, SOXX_DAILY, SOXS_DAILY, PSQ_DAILY, QID_DAILY, BRKB_DAILY, NFCI_WEEKLY, SHORT_RATES, BAA_SPREAD, HIGH_LOW, OPENS, LIVE;
   try {
-    [QQQ_DAILY, TQQQ_DAILY, SPY_DAILY, QLD_DAILY, SSO_DAILY, SPXL_DAILY, SQQQ_DAILY, GLD_DAILY, SOXL_DAILY, SOXX_DAILY, SOXS_DAILY, PSQ_DAILY, QID_DAILY, BRKB_DAILY, NFCI_WEEKLY, SHORT_RATES, BAA_SPREAD, HIGH_LOW, LIVE] = await Promise.all([
+    [QQQ_DAILY, TQQQ_DAILY, SPY_DAILY, QLD_DAILY, SSO_DAILY, SPXL_DAILY, SQQQ_DAILY, GLD_DAILY, SOXL_DAILY, SOXX_DAILY, SOXS_DAILY, PSQ_DAILY, QID_DAILY, BRKB_DAILY, NFCI_WEEKLY, SHORT_RATES, BAA_SPREAD, HIGH_LOW, OPENS, LIVE] = await Promise.all([
       loadQQQDaily(), loadTQQQDaily(), loadSPYDaily(), loadQLDDaily(), loadSSODaily(), loadSPXLDaily(),
       // SQQQ, GLD, SOXL, SOXX, SOXS, PSQ, QID and BRKB are first-class columns (0-filled on failure):
       // every engine guards zero prices, so a fetch failure degrades their
@@ -28,6 +28,9 @@ window.addEventListener('storage', slStarsChangedElsewhere);
       // Highs and lows decide Turnaround Monday's trades, so like the prices
       // a failed load stops the page instead of trading on something else.
       Promise.all(HIGH_LOW_FUNDS.map(loadHighLow)),
+      // Opening prices: only a strategy set to trade at the open reads them. Without
+      // them such a run stops with an error, and everything else goes on.
+      loadOpens().catch(err => { console.error('Opening prices unavailable:', err); return null; }),
       // The live prices (js/data.js applyLiveQuotes). Without them the page
       // runs on the files' last refresh and says so in the header's time.
       loadLiveQuotes().catch(err => { console.error('Live prices unavailable:', err); return null; }),
@@ -51,7 +54,7 @@ window.addEventListener('storage', slStarsChangedElsewhere);
   // the session, the next close at the funds' extended-hours prints after them
   // (js/data.js applyLiveAndNextClose).
   const highLowRows = Object.fromEntries(HIGH_LOW_FUNDS.map((f, k) => [f, HIGH_LOW[k]]));
-  let live = applyLiveAndNextClose(daily, highLowRows, LIVE);
+  let live = applyLiveAndNextClose(daily, highLowRows, LIVE, OPENS);
   if (live && live.skipped.length) console.warn('Live prices not applied to ' + live.skipped.map(s => s.fund.toUpperCase() + ' (' + s.why + ')').join(', '));
   // The time the prices stand at, for the header's note, other "as of" stamps
   // (a custom strategy's signal-metrics panel) and the signal chart's reading
@@ -94,6 +97,7 @@ window.addEventListener('storage', slStarsChangedElsewhere);
     shortRateDaily = buildShortRateDaily(daily, SHORT_RATES);
     baaSpreadDaily = buildBaaSpreadDaily(daily, BAA_SPREAD);
     highLowDaily = buildHighLowDaily(daily, highLowRows);
+    openDaily = OPENS && buildOpenDaily(daily, OPENS);
     quarterlyData = periodRows(daily, getQuarter);
     monthlyData = periodRows(daily, getMonth);
     dailyDateToIdx = new Map(daily.map((d, i) => [d.date, i]));
@@ -112,7 +116,7 @@ window.addEventListener('storage', slStarsChangedElsewhere);
     let quotes;
     try { quotes = await loadLiveQuotes(); } catch (err) { console.error('Live prices unavailable:', err); return; }
     const before = { ...daily[daily.length - 1] };
-    const next = applyLiveAndNextClose(daily, highLowRows, quotes);
+    const next = applyLiveAndNextClose(daily, highLowRows, quotes, OPENS);
     if (!next) return;
     const last = daily[daily.length - 1];
     if (last.date === before.date && !last.provisional === !before.provisional && LIVE_FUNDS.every(f => last[f] === before[f])) {

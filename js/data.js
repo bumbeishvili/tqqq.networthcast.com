@@ -108,11 +108,13 @@ function nyDateOf(d) {
 }
 // Returns null when no fund took a live price; else { date, asOf, applied, skipped, appended, extended }.
 // highLowRows: the raw [date, high, low, close] rows per Monday-rule fund, updated in place.
+// opens: every fund's opens by date (parseOpensFile), updated in place. In a session's first minutes the feed can still
+// carry the day before's open: one outside the day's own low and high is left out until the feed has today's.
 // extended: the funds' latest extended-hours prints, { session, time, prints: { tqqq: { session,
 // price, time, changePct }, ... } } with the latest print's session and time, for the funds whose
 // regular price applied (a fund on another basis is off in both); null when none printed. The
 // rows never take these prints: a strategy reads closes, and the print is named beside them.
-function applyLiveQuotes(dailyArr, highLowRows, live) {
+function applyLiveQuotes(dailyArr, highLowRows, live, opens) {
   const quotes = (live && live.quotes) || {};
   let asOf = null;
   for (const fund of LIVE_FUNDS) {
@@ -138,6 +140,10 @@ function applyLiveQuotes(dailyArr, highLowRows, live) {
     }
     row[fund] = q.price;
     applied.push(fund);
+    if (opens && opens[fund]) {
+      if (q.open > 0 && q.open >= q.low && q.open <= q.high) opens[fund].set(date, q.open / q.price);
+      else opens[fund].delete(date);
+    }
     const rows = highLowRows && highLowRows[fund];
     if (rows) {
       const hl = [date, q.high > 0 ? q.high : q.price, q.low > 0 ? q.low : q.price, q.price], k = rows.length - 1;
@@ -163,8 +169,8 @@ function applyLiveQuotes(dailyArr, highLowRows, live) {
 // after the latest close stands in for that close: each fund at its print, a fund with no print at its close. Every run
 // reads it as it reads a live price in session, so the strategies, their cards, the library and the blend show what
 // they would do if the next close came at these prices. The row carries `provisional`: the prints' session and time.
-// The Monday rule's high and low rows get the print as that day's high, low and close. The row comes off before each
-// poll's quotes are laid on and goes back with the newer prints (applyLiveAndNextClose).
+// The Monday rule's high and low rows get the print as that day's high, low and close, and the opens as its open. The
+// row comes off before each poll's quotes are laid on and goes back with the newer prints (applyLiveAndNextClose).
 // A print counts only from after the latest close: a pre-market print still in the feed after the close is not one.
 function nyMinuteOf(d) {
   const part = Object.fromEntries(NY_CLOCK.formatToParts(d).map(p => [p.type, p.value]));
@@ -182,7 +188,7 @@ function nextMarketDay(dateStr) {
   return d.toISOString().slice(0, 10);
 }
 // Adds the row from `extended` (applyLiveQuotes'), if any print is from after the latest close. Returns it, or null.
-function addProvisionalRow(dailyArr, highLowRows, extended) {
+function addProvisionalRow(dailyArr, highLowRows, extended, opens) {
   const last = dailyArr[dailyArr.length - 1];
   if (!extended || !last) return null;
   if (last.provisional) throw new Error('addProvisionalRow: the latest row is a provisional one already');
@@ -194,31 +200,34 @@ function addProvisionalRow(dailyArr, highLowRows, extended) {
   for (const [fund, x] of prints) row[fund] = x.price;
   dailyArr.push(row);
   for (const [fund, rows] of Object.entries(highLowRows || {})) if (row[fund] > 0) rows.push([row.date, row[fund], row[fund], row[fund]]);
+  for (const byDate of Object.values(opens || {})) byDate.set(row.date, 1);
   return row;
 }
 // Takes the provisional row off, if the latest row is one: { row, highLow } to put back, else null.
-function removeProvisionalRow(dailyArr, highLowRows) {
+function removeProvisionalRow(dailyArr, highLowRows, opens) {
   const last = dailyArr[dailyArr.length - 1];
   if (!last || !last.provisional) return null;
   dailyArr.pop();
   const highLow = {};
   for (const [fund, rows] of Object.entries(highLowRows || {})) if (rows.length && rows[rows.length - 1][0] === last.date) highLow[fund] = rows.pop();
+  for (const byDate of Object.values(opens || {})) byDate.delete(last.date);
   return { row: last, highLow };
 }
 // The live quotes onto the rows (applyLiveQuotes), then outside the regular session the next close at the funds'
 // prints. What applyLiveQuotes returns, with `provisional` (the row added, or null); null when no live price applied,
 // with the rows as they were.
-function applyLiveAndNextClose(dailyArr, highLowRows, live) {
-  const removed = removeProvisionalRow(dailyArr, highLowRows);
-  const applied = applyLiveQuotes(dailyArr, highLowRows, live);
+function applyLiveAndNextClose(dailyArr, highLowRows, live, opens) {
+  const removed = removeProvisionalRow(dailyArr, highLowRows, opens);
+  const applied = applyLiveQuotes(dailyArr, highLowRows, live, opens);
   if (!applied) {
     if (removed) {
       dailyArr.push(removed.row);
       for (const [fund, entry] of Object.entries(removed.highLow)) highLowRows[fund].push(entry);
+      for (const byDate of Object.values(opens || {})) byDate.set(removed.row.date, 1);
     }
     return null;
   }
-  applied.provisional = nyInSession() ? null : addProvisionalRow(dailyArr, highLowRows, applied.extended);
+  applied.provisional = nyInSession() ? null : addProvisionalRow(dailyArr, highLowRows, applied.extended, opens);
   return applied;
 }
 // The session of the prints the latest row stands on ('pre', 'post', 'overnight') when it is a provisional one, else
@@ -272,6 +281,39 @@ function buildHighLowDaily(dailyArr, rowsByFund) {
     out[f + 'Low'] = onClose(2);
   }
   return out;
+}
+
+// Daily opening prices of every fund (data/opens.tsv, written by scripts/update_data.py): each cell is the open as a
+// percent over or under the same day's close, so it goes onto the price file's close whatever the adjustment. Real bars
+// only. { tqqq: Map(date -> open / close), ... }
+function parseOpensFile(text) {
+  const [header, ...lines] = text.trim().split(/\r?\n/).map(line => line.split('\t'));
+  const rows = lines.map(([day, ...cells]) => {
+    const [m, d, y] = day.split('/');
+    return { date: y + '-' + m.padStart(2, '0') + '-' + d.padStart(2, '0'), cells };
+  });
+  return Object.fromEntries(header.slice(1).map((fund, k) => [fund.toLowerCase(), new Map(rows.filter(r => r.cells[k]).map(r => [r.date, 1 + r.cells[k] / 100]))]));
+}
+let openDaily = null; // populated by init()
+async function loadOpens() { return parseOpensFile(await fetchDataText('opens.tsv')); }
+// The fund a leveraged or inverse fund follows, and how many times its day's move: for its opens before its launch.
+const OPEN_FROM = { tqqq: ['qqq', 3], qld: ['qqq', 2], sqqq: ['qqq', -3], psq: ['qqq', -1], qid: ['qqq', -2], spxl: ['spy', 3], sso: ['spy', 2], soxl: ['soxx', 3], soxs: ['soxx', -3] };
+// { tqqqOpen, qqqOpen, ... }, aligned to dailyArr. A day before a fund's first real bar takes the open of the fund it
+// follows at its leverage, as the closes of those days are made; NaN where that fund has none either.
+function buildOpenDaily(dailyArr, opens) {
+  return Object.fromEntries(LIVE_FUNDS.map(fund => {
+    const own = opens[fund] || new Map(), first = own.keys().next().value, [base, times] = OPEN_FROM[fund] || [];
+    const follow = (d, i) => {
+      const prev = dailyArr[i - 1], ratio = base && opens[base] ? opens[base].get(d.date) : undefined;
+      // From the base's open to its close the base moves (1 - ratio) of its close, the fund `times` that share of the base's prior close.
+      return ratio > 0 && prev && prev[base] > 0 && prev[fund] > 0 && d[fund] > 0 ? d[fund] + prev[fund] * times * (ratio - 1) * d[base] / prev[base] : NaN;
+    };
+    return [fund + 'Open', dailyArr.map((d, i) => {
+      const ratio = own.get(d.date);
+      if (ratio > 0 && d[fund] > 0) return d[fund] * ratio;
+      return first === undefined || d.date < first ? follow(d, i) : NaN;
+    })];
+  }));
 }
 
 async function loadQQQDaily()  { return loadSeries('synthetic-qqq.tsv'); }

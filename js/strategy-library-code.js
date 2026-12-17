@@ -5567,6 +5567,25 @@ function bareStrategy(spec) {
   const splitParam = !(spec.park || spec.out) ? '' : `    { id: "splitDays", label: "One trade per day", tip: "Yes: a switch between ${spec.fund ? 'two funds' : 'TQQQ and the other fund'} sells today and buys tomorrow.\\nNo: both at one close.", text: "Spread a switch between two funds over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${spec.splitDefault === false ? 'false' : 'true'},${spec.out || spec.splitAlways ? '' : ' when: { park: ' + JSON.stringify(BARE_PARK_FUNDS) + ' },'} options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
 `;
+  // A rule that can also trade at a day's opening price (spec.opens) gives two functions in its setup: openHold(i), the
+  // holding from the open of row i (null when it makes no trade at an open), and openWhy(i), the reason in words.
+  const openTrade = !spec.opens ? '' : `      // The trade at today's opening price. A day without one leaves it to the close below.
+      let openAction = "", openNote = "";
+      const fromOpen = i > p.startIdx ? openHold(i) : null;
+      if (fromOpen !== null && fromOpen !== held && [held, fromOpen].every(id => id === "cash" || openOf(id, i) > 0)) {
+        if (!p.scoreOnly) openNote = "At the open" + [held, fromOpen].filter(id => id !== "cash").map((id, k) => (k ? ", " : " (") + nameOf(id) + " $" + openOf(id, i).toPrecision(4)).join("") + "): " + openWhy(i);
+        if (held !== "cash") { const gross = shares * openOf(held, i), f = gross * cost; cash += gross - f; fee += f; shares = 0; }
+        if (fromOpen !== "cash") { const f = cash * cost; shares = (cash - f) / openOf(fromOpen, i); fee += f; cash = 0; }
+        openAction = held === "cash" ? "buy" : fromOpen === "cash" ? "sell" : "switch";
+        held = fromOpen;
+        if (held !== ${fundId} && !tripPx) tripPx = openOf(${fundId}, i);
+        else if (held === ${fundId} && tripPx) { trips.push({ end: i, move: openOf(${fundId}, i) / tripPx - 1 }); tripPx = 0; }
+      }
+      const openMissed = fromOpen !== null && fromOpen !== held;   // due at the open, with no opening price for the day
+`;
+  const openRow = !spec.opens ? '' : `      if (openMissed && trades) note += "; no opening price on this day, so at the close";
+      if (openAction) { note = openNote + (note ? ". At the close: " + note : ""); if (!trades) action = openAction; }
+`;
   return `{
   name: "${spec.name}",
   params: [
@@ -5607,7 +5626,7 @@ ${spec.fund ? '    const FUND = p.fund || "tqqq", FUND_NAME = FUND.toUpperCase()
       const month = dates[i].slice(0, 7);
       let contributed = 0, action = "hold", note = "", fee = 0;
       if (held === "cash" && i > p.startIdx) cash *= 1 + dayRate;
-      if (p.contributions && p.contributions[dates[i]]) {
+${openTrade}      if (p.contributions && p.contributions[dates[i]]) {
         const amt = p.contributions[dates[i]];
         cash += amt; contributed = amt; invested += amt; action = "contribution";
 ${SELL_HELD_TO_COVER}
@@ -5636,7 +5655,7 @@ ${part(spec.rule)}
       wasIn = want === "tqqq";
       // The account starts at this close, in what the rule holds now.
       if (i === p.startIdx) { action = "start"; note = (held === "cash" ? "In cash" : "Holding " + nameOf(held)) + " at the entry: " + why; }
-      // A round trip: for a rule that buys, a stretch in TQQQ; for a rule that sells, a stretch out
+${openRow}      // A round trip: for a rule that buys, a stretch in TQQQ; for a rule that sells, a stretch out
       // of it. It opens at the close TQQQ is bought (or sold) and ends at the close it is sold (or bought back).
       const away = ${spec.awayOf || `(held === ${fundId}) === (REST_HOLD === "cash")`};
       if (away && !tripPx) tripPx = tripPrice(i);
@@ -6421,9 +6440,15 @@ CODE[70] = withDefaults(CODE[70], { name: "Bare MACD", defaults: { fastDays: 4, 
 // the last session before it (a close later with one trade a day, when the fund's one session
 // leaves no close for its sale). Past the
 // last date of the data the weekdays run on in a row: a holiday there is not known yet.
+// Each of the two trades is at its day's close or at its open (the user, 17 December 2026, on the two words "close" in the
+// settings: "I want to test something, can you add open close dropdown in both of these cases"). An open is a trade at
+// that day's opening price on what the close before says: the down trend, the RSI and the lag are read there, as the
+// day's own close is not known yet. With the close for both, the default, every trade is as it was.
+const LATE_WEEK_TIMES = JSON.stringify([{ value: "close", label: "close" }, { value: "open", label: "open" }]);
 CODE[72] = bareStrategy({
   name: "Min - late-week SQQQ",
   fund: true,
+  opens: true,
   params: `    { id: "trendFund", label: "Down trend of", tip: "The fund the down trend is measured on.", text: "While {} closes", default: "tqqq", options:
       ${JSON.stringify(bareFundOptions(BARE_FUNDS))} },
     { id: "trendUnder", label: "Down trend: under the line by", tip: "How far under the line the close must be to count as a down trend.\\n0: any close under the line.\\nA negative number also counts closes up to that far over it.", text: "{} under", unit: "%", off: 0, default: 0, options: [
@@ -6435,13 +6460,15 @@ CODE[72] = bareStrategy({
       { value: "average", label: "average" }, { value: "median", label: "median" } ] },
     { id: "fund", label: "Fund", tip: "The fund held all week, except on the days out.", text: "move out of {}", default: "tqqq", options:
       ${JSON.stringify(bareFundOptions(BARE_FUNDS))} },
-    { id: "outDay", label: "Out of the fund at", tip: "The weekday whose close moves the money out, if the down trend holds then.\\nWith one trade per day and a fund held in between, the fund is sold a day earlier.\\nThe fund in between is then bought on this weekday.", text: "at a {} close", default: 3, options: [
+    { id: "outDay", label: "Out of the fund at", tip: "The weekday the money moves out, if the down trend holds then.\\nWith one trade per day and a fund held in between, the fund is sold a day earlier.\\nThe fund in between is then bought on this weekday.", text: "at a {}", default: 3, options: [
       { value: 1, label: "Monday" }, { value: 2, label: "Tuesday" }, { value: 3, label: "Wednesday" }, { value: 4, label: "Thursday" }, { value: 5, label: "Friday" } ] },
-    { id: "backDay", label: "Back in the fund at", tip: "The weekday whose close buys the fund back.\\nWith one trade per day and a fund held in between, that fund is sold a day earlier.\\nIf the two weekdays are side by side, the fund comes back a day later.\\nThe same weekday as the first: no days out.", text: "and back into it at a {} close.", default: 1, options: [
-      { value: 1, label: "Monday" }, { value: 2, label: "Tuesday" }, { value: 3, label: "Wednesday" }, { value: 4, label: "Thursday" }, { value: 5, label: "Friday" } ] },`,
+    { id: "outTime", label: "Out at the close or open", tip: "Close: out at that day's close. The down trend is read at that close.\\nOpen: out at that day's opening price. The down trend is read at the close before.\\nA day with no opening price on file trades at its close.", text: "{}", default: "close", when: { splitDays: false }, options: ${LATE_WEEK_TIMES} },
+    { id: "backDay", label: "Back in the fund at", tip: "The weekday the fund is bought back.\\nWith one trade per day and a fund held in between, that fund is sold a day earlier.\\nIf the two weekdays are side by side, the fund comes back a day later.\\nThe same weekday and time as the first: no days out.", text: "and back into it at a {}", default: 1, options: [
+      { value: 1, label: "Monday" }, { value: 2, label: "Tuesday" }, { value: 3, label: "Wednesday" }, { value: 4, label: "Thursday" }, { value: 5, label: "Friday" } ] },
+    { id: "backTime", label: "Back at the close or open", tip: "Close: back at that day's close.\\nOpen: back at that day's opening price.\\nA day with no opening price on file trades at its close.", text: "{}.", default: "close", when: { splitDays: false }, options: ${LATE_WEEK_TIMES} },`,
   park: { label: "Held in between", tip: "What the money is in between the two closes: SQQQ, cash or another fund.", text: "Hold {} in between.", default: "sqqq" },
   splitDefault: false,
-  after: `    { id: "weekendCheck", label: "Weekend check", tip: "Yes: buys the fund back before a weekend if it is not under its sale price.\\nIt checks at the last close before a weekend in the days out.\\nNot used with one trade per day and a fund held in between.", text: "Stay out over a weekend only if the fund is under the close it was sold at: {}.", type: "bool", default: true, options: [
+  after: `    { id: "weekendCheck", label: "Weekend check", tip: "Yes: buys the fund back before a weekend if it is not under its sale price.\\nIt checks at the last close before a weekend in the days out.\\nNot used with one trade per day and a fund held in between.", text: "Stay out over a weekend only if the fund is under the price it was sold at: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
     { id: "rsiSkip", label: "Skip a week for a low RSI", tip: "Yes: skips a week, holding the fund through it, when the RSI is low.\\nLow: at the level or under, at the close that would leave the fund.", text: "Skip a week for a low RSI: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
@@ -6461,7 +6488,7 @@ CODE[72] = bareStrategy({
       ${JSON.stringify(bareFundOptions(BARE_FUNDS))} },
     { id: "lagBy", label: "By more than", tip: "How far under the other fund's return, in points.", text: "by more than {}.", unit: "%", default: 2, when: { rsiSkip: true, lagTake: true }, options:
       ${JSON.stringify(Array.from({ length: 41 }, (_, k) => 0.5 * k).concat([22, 25, 30, 35, 40]))} },
-    { id: "lagHold", label: "Stay out for", tip: "One day: the fund is bought back at the next close.\\nThe days before the weekend: bought back at the last close before a weekend, or when the days out end.", text: "Then stay out for {}.", default: "day", when: { rsiSkip: true, lagTake: true }, options: [
+    { id: "lagHold", label: "Stay out for", tip: "One day: the fund is bought back at the next close, or at the next open if it was sold at an open.\\nThe days before the weekend: bought back at the last close before a weekend, or when the days out end.", text: "Then stay out for {}.", default: "day", when: { rsiSkip: true, lagTake: true }, options: [
       { value: "day", label: "one day" }, { value: "weekend", label: "the days before the weekend" } ] },`,
   columns: `    { key: "lineRel", label: "vs line", tip: "How far the down-trend fund's close is above (+) or below (−) its line, in percent.\\nThe line is the average or median of the days before." },
     { key: "rsi", label: "RSI", tip: "The RSI of the fund and days set, 0 to 100.\\nA week is skipped with it at the level or under.\\nBlank with the skip off." },
@@ -6523,25 +6550,41 @@ ${bareFn(rsiLevel)}
     if (!DAY_NAMES[outDay - 1] || !DAY_NAMES[backDay - 1]) throw new Error("The two days must be 1 (Monday) to 5 (Friday), not " + p.outDay + " and " + p.backDay);
     const OUT_DAY = DAY_NAMES[outDay - 1], BACK_DAY = DAY_NAMES[backDay - 1];
     const RULE = "Late-week " + OUT_NAME, OUT_DAYS = (OUT === "cash" ? "Cash" : OUT_NAME) + " days";
-    // The days out: the sessions after the first day through the second. The same day for both
+    // Each trade at its day's close or at its open; with one trade a day both stay at the close.
+    const timeOf = (id) => { if (p[id] != null && p[id] !== "close" && p[id] !== "open") throw new Error('The time of a trade must be "close" or "open", not ' + p[id]); return p[id] === "open" && !SPLIT ? "open" : "close"; };
+    const OUT_TIME = timeOf("outTime"), BACK_TIME = timeOf("backTime"), OPENS = OUT_TIME === "open" || BACK_TIME === "open";
+    const openOf = (id, i) => data[id + "Open"][i];
+    const unopened = !OPENS ? null : [FUND, OUT].find(id => id !== "cash" && !data[id + "Open"]);
+    if (unopened) throw new Error("No opening prices for " + unopened.toUpperCase() + " (data." + unopened + "Open)");
+    // The days out, from the first trade to the second. The week is ten stretches: 2(d - 1) is weekday d from its open to
+    // its close, and the one before it the night into that day. The same moment for both trades
     // leaves none: TQQQ is then held all along. (Neither that nor two days side by side is refused:
     // a run that fails takes its settings off the panel, and the way back with them.)
-    const outSpan = (backDay - outDay + 5) % 5;
-    // No days out, and why: the two closes are the same day, or the fund held in between is the fund itself.
-    const NO_DAYS = outSpan === 0 ? "both closes are set to " + OUT_DAY + "'s" : OUT === FUND ? FUND_NAME + " is also the fund held in between" : "", NONE_OUT = NO_DAYS !== "";
-    const outWeekday = (weekday) => { const after = (weekday - outDay + 5) % 5; return after >= 1 && after <= outSpan; };
+    const momentOf = (weekday, time) => 2 * (weekday - 1) + (time === "open" ? 0 : 1);
+    const outFrom = momentOf(outDay, OUT_TIME), outSpan = (momentOf(backDay, BACK_TIME) - outFrom + 10) % 10;
+    const stretchOut = (stretch) => (stretch - outFrom + 10) % 10 < outSpan;
+    const DAY_OUT = [0, 1, 2, 3, 4, 5].map(d => d > 0 && stretchOut(2 * (d - 1))), NIGHT_OUT = [0, 1, 2, 3, 4, 5].map(d => d > 0 && stretchOut((2 * (d - 1) + 9) % 10));   // by weekday: its day, and the night into it
+    // No days out, and why: the two trades are the same moment, or the fund held in between is the fund itself.
+    const NO_DAYS = outSpan === 0 ? "both " + OUT_TIME + "s are set to " + OUT_DAY + "'s" : OUT === FUND ? FUND_NAME + " is also the fund held in between" : "", NONE_OUT = NO_DAYS !== "";
     // The weekday (1 = Monday) of the session at row j: the date's own, or past the data's last date the weekdays in a row.
 ${DAY_NUMBER_SNIPPET}
     const weekdayOf = (ds) => ((dayNumber(ds) + 4) % 7 + 7) % 7;   // 1970-01-01 was a Thursday
     const lastRow = dates.length - 1;
     const weekdays = keptSeries("weekdays", dates, "all", () => Uint8Array.from(dates, weekdayOf));   // every row's weekday: the rule asks for a row's many times a close
     const sessionDay = (j) => (j <= lastRow ? weekdays[j] : (weekdays[lastRow] - 1 + (j - lastRow)) % 5 + 1);
-    const outSession = (j) => j >= 0 && outWeekday(sessionDay(j));
+    // Session j out, from its open to its close, and the night before it. With both trades at a close the two are the same.
+    const dayOut = (j) => j >= 0 && DAY_OUT[sessionDay(j)], nightOut = (j) => j >= 0 && NIGHT_OUT[sessionDay(j)];
     // A leg is one week's stretch of days out. It starts at the close before its first session (the first
     // day's close, or the last close before it in a week short of that day) and ends at the close of its last,
     // where TQQQ is bought back. The down trend is read where the leg starts and not again inside it: the
-    // routine is weekly. startClose(i): the leg's first close, for a close i inside the leg or at its start.
-    const startClose = (i) => { let k = i; while (outSession(k)) k--; return k; };
+    // routine is weekly. A leg that starts at an open is read at the close before it, and one that ends at an
+    // open ends a night later than its last session.
+    // startClose(i): the close the leg is read at, for a close i inside the leg or at its start; dayStart(j): for the
+    // leg of session j.
+    const startClose = (i) => { let k = i; while (dayOut(k)) { if (!nightOut(k)) return k - 1; k--; } return k; };
+    const dayStart = (j) => (nightOut(j) ? startClose(j - 1) : j - 1);
+    // A leg is ahead of close i, at that close or at the next open, and the close it is read at.
+    const legAhead = (i) => nightOut(i + 1) || dayOut(i + 1), aheadStart = (i) => (nightOut(i + 1) ? startClose(i) : i);
     const TWO_DAYS = SPLIT && OUT !== "cash";   // one trade a day, with a fund to hold in between
     // The weekend check (the user, 2026-11-24, on that day's study of the routine: "build it"). In the weeks
     // taken since 2010 (at that day's defaults, the RSI over 10 days) TQQQ's Monday went the way of its
@@ -6554,25 +6597,28 @@ ${DAY_NUMBER_SNIPPET}
     // rise made 80.6% a year against 99.3%). With one trade a day and a fund held in between there is
     // nothing to act on with the default days: that fund is sold at that close either way and the money is
     // in cash over the day back. The check is left out there for every pair of days.
-    const WEEKEND_CHECK = p.weekendCheck !== false && !TWO_DAYS && !NONE_OUT && outWeekday(5) && outWeekday(1);   // on, and the days out have a weekend inside
+    const WEEKEND_CHECK = p.weekendCheck !== false && !TWO_DAYS && !NONE_OUT && DAY_OUT[5] && NIGHT_OUT[1];   // on, and the days out have a weekend inside
     const F = data[FUND];
+    // What the fund was sold at in the leg read at close s: that close, or the next open (the close of that day without one).
+    const soldPx = (s) => (nightOut(s + 1) ? F[s] : openOf(FUND, s + 1) > 0 ? openOf(FUND, s + 1) : F[s + 1]);
+    const soldWhen = (s) => (nightOut(s + 1) ? dates[s] + "'s close" : dates[s + 1] + "'s open");
     const priceText = (v) => "$" + (v >= 100 ? v.toFixed(2) : v.toPrecision(4));
     // The close inside the leg starting at close s with a weekend after it and a day out beyond; -1 for a leg without one.
     // A weekend lies between two sessions in a row when the second's weekday is not later in the week than the first's.
-    const weekendClose = (s) => { for (let k = s + 1; outSession(k + 1); k++) if (sessionDay(k + 1) <= sessionDay(k)) return k; return -1; };
-    // The fund's move, in percent, from the close it was sold at to the close before the weekend.
-    const weekendMove = (s) => (F[weekendClose(s)] / F[s] - 1) * 100;
+    const weekendClose = (s) => { for (let k = s + 1; dayOut(k) && nightOut(k + 1); k++) if (sessionDay(k + 1) <= sessionDay(k)) return k; return -1; };
+    // The fund's move, in percent, from the price it was sold at to the close before the weekend.
+    const weekendMove = (s) => (F[weekendClose(s)] / soldPx(s) - 1) * 100;
     // From that close on, for a close i inside a leg: the fund was bought back before the weekend.
     const backBefore = (i) => {
-      if (!WEEKEND_CHECK || !outSession(i)) return false;
+      if (!WEEKEND_CHECK || !dayOut(i)) return false;
       const s = startClose(i), w = weekendClose(s);
-      return w >= 0 && i >= w && goAt(s) && F[w] >= F[s];
+      return w >= 0 && i >= w && goAt(s) && F[w] >= soldPx(s);
     };
-    // The close the fund was sold at, from that close to the one that decides: the level on the chart.
+    // The price the fund was sold at, from that close to the one that decides: the level on the chart.
     const soldAt = (i) => {
-      if (!WEEKEND_CHECK || !(outSession(i) || outSession(i + 1))) return null;
+      if (!WEEKEND_CHECK || !(dayOut(i) || nightOut(i + 1))) return null;
       const s = startClose(i);
-      return goAt(s) && i <= weekendClose(s) && F[s] > 0 ? F[s] : null;
+      return goAt(s) && i <= weekendClose(s) && soldPx(s) > 0 ? soldPx(s) : null;
     };
     // A skipped week taken all the same (the user, 2026-11-24, on the falls of 5 and 19-20 November 2026,
     // both in weeks the RSI skipped: "I want a rule, that keeps existing in line, but also catches those
@@ -6598,23 +6644,42 @@ ${DAY_NUMBER_SNIPPET}
     const lagSays = (i) => LAG_NAME + " " + signedPct(lagAt(i)) + " against " + LAG_VS_NAME + " over " + LAG_DAYS + " days";
     // A leg the RSI skipped that the lag takes: its first close is a down trend with a low RSI and the lag.
     const lagLeg = (s) => downAt(s) && lowAt(s) && lagsAt(s);
-    // Out over the session after close i in such a leg: its first day, or with the longer stay every day
-    // before the weekend (the whole leg where it has none).
+    // Out from close i in such a leg: over its first day, or with the longer stay every day
+    // before the weekend (the whole leg where it has none). A leg that starts at an open has its first day from
+    // there to the next open.
     const lagOut = (i) => {
-      if (!outSession(i + 1)) return false;
+      if (!nightOut(i + 1)) return false;
       const s = startClose(i);
       if (!lagLeg(s)) return false;
-      if (!LAG_WEEKEND) return i === s;
+      if (!LAG_WEEKEND) return i === (nightOut(s + 1) ? s : s + 1);
       const w = weekendClose(s);
       return w < 0 || i < w;
     };
+    // The same over session j, from its open.
+    const lagDay = (j) => {
+      if (!dayOut(j)) return false;
+      const s = dayStart(j);
+      if (!lagLeg(s)) return false;
+      if (!LAG_WEEKEND) return j === s + 1;
+      const w = weekendClose(s);
+      return w < 0 || j <= w;
+    };
     // A close inside such a leg from which its days out are over: the fund is back.
-    const lagBack = (i) => outSession(i) && lagLeg(startClose(i)) && !lagOut(i);
+    const lagBack = (i) => dayOut(i) && lagLeg(startClose(i)) && !lagOut(i);
     const TRADES = ["buy", "sell", "switch"];   // the actions that are trades, for the panel a trade is marked in
     // At one close (and for cash, which has no second leg): out from the leg's first close, if the down trend
     // holds there, to its last, or to the close before the weekend where the check sends the money back. A
     // leg the RSI skipped is out for the days the lag takes.
-    const outDirect = (i) => outSession(i + 1) && (goAt(startClose(i)) ? !backBefore(i) : lagOut(i));
+    const outDirect = (i) => nightOut(i + 1) && (goAt(startClose(i)) ? !backBefore(i) : lagOut(i));
+    // Out over session j, from its open: as at the close before it, but for a leg that starts or ends at this open.
+    const outByDay = (j) => !NONE_OUT && dayOut(j) && (goAt(dayStart(j)) ? !(nightOut(j) && backBefore(j - 1)) : lagDay(j));
+    // The days out begin at the open after close i.
+    const outNext = (i) => OPENS && outByDay(i + 1);
+    // The skeleton's trade at the open of row i: what is held from it, and why it moves there.
+    const openHold = (i) => (!OPENS || NONE_OUT ? null : outByDay(i) ? OUT : FUND);
+    const openWhy = (i) => (!outByDay(i) ? (dayOut(i) && lagLeg(dayStart(i)) ? "back from the stay for " + LAG_NAME + "'s lag, " + LAG_STAY : "the week's " + OUT_NAME + " days are over") + " (" + trendSays(i - 1) + ")"
+      : lagDay(i) ? "a skipped week taken for " + LAG_STAY + ": " + lagSays(dayStart(i)) + ", more than " + LAG_BY + "% under (" + trendSays(dayStart(i)) + ")"
+      : "the week's " + OUT_NAME + " days in a down trend (" + trendSays(dayStart(i)) + ")");
     // One trade a day, with a fund to hold: each purchase stays at its close and the sale is the close before
     // it. TQQQ is sold at the close before the fund's purchase if the down trend holds there; the fund is
     // bought at its close if the trend still holds (TQQQ is bought back there if not), and sold at the close
@@ -6622,6 +6687,7 @@ ${DAY_NUMBER_SNIPPET}
     // close before its last that is not its purchase: the fund is then sold at the leg's last close and TQQQ
     // bought a close after its day.
     const legOn = (k) => goAt(k - 1) && goAt(k);
+    const outSession = dayOut;   // both trades are at a close here: a session is out together with the night before it
     const outSplit = (i) => {
       if (!outSession(i + 1)) return !outSession(i) && outSession(i + 2) && goAt(i);     // the close before the purchase close; else TQQQ's own days
       if (!outSession(i)) return legOn(i);                                               // the purchase close
@@ -6636,19 +6702,21 @@ ${DAY_NUMBER_SNIPPET}
       // The same reason as one plain sentence, for the ⓘ on the strategy's card (a trade row's why): the note has the readings.
       const brief = outAt(i) ? (lagOut(i) ? LAG_NAME + " is " + Math.round(Math.abs(lagAt(startClose(i)))) + "% behind " + LAG_VS_NAME + " over " + LAG_DAYS + " days" : "Down trend: the week's days in " + OUT_NAME + " begin")
         : NONE_OUT ? "No days out of " + FUND_NAME + " are set"
+        : outNext(i) ? "The week's days in " + OUT_NAME + " begin at the next open"
         : backBefore(i) ? "Back before the weekend: " + FUND_NAME + " is " + signedPct(weekendMove(startClose(i))) + " since it was sold"
         : lagBack(i) ? (LAG_WEEKEND ? "The days out for " + LAG_NAME + "'s lag are over" : "The day out for " + LAG_NAME + "'s lag is over")
-        : RSI_SKIP && outSession(i + 1) && skippedBy(startClose(i)) >= 0 ? "This week is skipped: " + rsiSays(skippedBy(startClose(i)))
+        : RSI_SKIP && legAhead(i) && skippedBy(aheadStart(i)) >= 0 ? "This week is skipped: " + rsiSays(skippedBy(aheadStart(i)))
         : !downAt(i) ? "The down trend is over"
-        : outSession(i + 1) ? "The down trend began too late for this week"
+        : legAhead(i) ? "The down trend began too late for this week"
         : "The week's days in " + OUT_NAME + " are over";`,
   why: `outAt(i) ? (lagOut(i) ? "A skipped week taken for " + LAG_STAY + ": " + lagSays(startClose(i)) + ", more than " + LAG_BY + "% under (" + trendSays(i) + ")" : "The week's " + OUT_NAME + " days in a down trend (" + trendSays(i) + ")")
         : NONE_OUT ? "No days out of " + FUND_NAME + ": " + NO_DAYS + " (" + trendSays(i) + ")"
-        : backBefore(i) ? "Back before the weekend: " + FUND_NAME + " " + signedPct(weekendMove(startClose(i))) + " against " + dates[startClose(i)] + "'s close, where it was sold (" + trendSays(i) + ")"
+        : outNext(i) ? "The week's " + OUT_NAME + " days begin at the next open (" + trendSays(i) + ")"
+        : backBefore(i) ? "Back before the weekend: " + FUND_NAME + " " + signedPct(weekendMove(startClose(i))) + " against " + soldWhen(startClose(i)) + ", where it was sold (" + trendSays(i) + ")"
         : lagBack(i) ? "Back from the stay for " + LAG_NAME + "'s lag, " + LAG_STAY + " (" + trendSays(i) + ")"
-        : RSI_SKIP && outSession(i + 1) && skippedBy(startClose(i)) >= 0 ? "Week skipped: " + rsiSays(skippedBy(startClose(i))) + " at " + dates[skippedBy(startClose(i))] + "'s close, at " + RSI_LEVEL + " or under (" + trendSays(i) + ")"
+        : RSI_SKIP && legAhead(i) && skippedBy(aheadStart(i)) >= 0 ? "Week skipped: " + rsiSays(skippedBy(aheadStart(i))) + " at " + dates[skippedBy(aheadStart(i))] + "'s close, at " + RSI_LEVEL + " or under (" + trendSays(i) + ")"
         : !downAt(i) ? "No down trend: " + trendSays(i)
-        : outSession(i + 1) ? "The down trend began after this week's close out of " + FUND_NAME + " (" + trendSays(i) + ")"
+        : legAhead(i) ? "The down trend began after this week's " + OUT_TIME + " out of " + FUND_NAME + " (" + trendSays(i) + ")"
         : "Down trend, the week's " + FUND_NAME + " days (" + trendSays(i) + ")"`,
   row: `          trendClose: S[i] > 0 ? S[i] : null, lineRel: gapAt(i), trendLevel: lineBefore[i] > 0 ? -UNDER : null, trendPx: lineBefore[i] > 0 ? levelAt(i) : null,
           ...rsiRow(i), soldAt: soldAt(i), lag: lagAt(i), lagLevel: lagAt(i) === null ? null : -LAG_BY,
@@ -6657,23 +6725,27 @@ ${DAY_NUMBER_SNIPPET}
           ...(!TRADES.includes(action) ? {} : backBefore(i) ? { firedBy: PRICE_PANEL } : lagOut(i) || lagBack(i) ? { firedBy: LAG_PANEL } : {}),
           ...(TRADES.includes(action) ? { why: brief } : {}),`,
   dashboard: `    const downNow = downAt(p.endIdx), outNow = outAt(p.endIdx), lowNow = lowAt(p.endIdx), backNow = backBefore(p.endIdx), soldNow = soldAt(p.endIdx);
-    const lagNow = lagAt(p.endIdx), lagOutNow = lagOut(p.endIdx), lagsNow = lagsAt(p.endIdx);
+    const lagNow = lagAt(p.endIdx), lagOutNow = lagOut(p.endIdx), lagsNow = lagsAt(p.endIdx), opensNext = !outNow && outNext(p.endIdx);
+    // The first day of the run with an opening price for both funds; before it an open trades at the close.
+    const firstOpen = !OPENS ? -1 : dates.findIndex((day, i) => i > p.startIdx && [FUND, OUT].every(id => id === "cash" || openOf(id, i) > 0));
+    const openGap = !OPENS || (firstOpen >= 0 && firstOpen <= p.startIdx + 1) ? "" : firstOpen < 0 || firstOpen > p.endIdx ? "\\nThere are no opening prices for these days: every trade is at the close." : "\\nOpening prices start on " + dates[firstOpen] + ". Trades before it are at the close.";
     const lines = [{ key: "lineRel", label: SIG_NAME + " vs " + LINE, unit: "%", priceKey: "trendClose" }, { key: "trendLevel", label: "Down trend under", unit: "%", priceKey: "trendPx" }]
       .concat(RSI_SKIP ? [{ key: "rsi", label: RSI_PANEL, unit: "num", group: RSI_PANEL, priceKey: "rsiClose" }, { key: "rsiSkipLevel", label: "Skip at or under", unit: "num", group: RSI_PANEL, priceKey: "rsiSkipClose" }] : [])
       .concat(LAG_TAKE ? [{ key: "lag", label: LAG_NAME + " vs " + LAG_VS_NAME, unit: "%", group: LAG_PANEL }, { key: "lagLevel", label: "Lagging under", unit: "%", group: LAG_PANEL }] : [])
       .concat(WEEKEND_CHECK ? [{ key: "soldAt", label: "Sold at", group: PRICE_PANEL }] : []);
     const card = { label: RULE, icon: "clock", tone: downNow ? "bad" : "good", value: outNow ? OUT_DAYS : NONE_OUT ? "No days out" : backNow ? "Back early" : downNow ? (lowNow ? "RSI low" : FUND_NAME + " days") : "No down trend",
       sub: gapText(p.endIdx) + " vs " + LINE,
-      tip: SIG_NAME + "'s close against the " + LINE + " of the " + N + " days before it.\\nDown trend: the close is " + (UNDER > 0 ? "more than " + UNDER + "% under it" : UNDER < 0 ? "less than " + -UNDER + "% over it" : "under it") + ".\\nWith a down trend at " + OUT_DAY + "'s close, the money moves to " + OUT_NAME + ", and back to " + FUND_NAME + " at " + BACK_DAY + "'s close"
+      tip: SIG_NAME + "'s close against the " + LINE + " of the " + N + " days before it.\\nDown trend: the close is " + (UNDER > 0 ? "more than " + UNDER + "% under it" : UNDER < 0 ? "less than " + -UNDER + "% over it" : "under it") + ".\\nWith a down trend at " + (OUT_TIME === "open" ? "the close before " + OUT_DAY + "'s open" : OUT_DAY + "'s close") + ", the money moves to " + OUT_NAME + (OUT_TIME === "open" ? " at that open" : "") + ", and back to " + FUND_NAME + " at " + BACK_DAY + "'s " + BACK_TIME
         + (TWO_DAYS ? ".\\nEach buy comes one day after the sale of the other fund." : WEEKEND_CHECK ? ".\\nThe fund comes back early, at the last close before the weekend, if " + FUND_NAME + " is not under its sale price." : ".") + "\\nThe trend is checked only when the days out start.\\nOtherwise " + FUND_NAME + " is held all week."
         + (RSI_SKIP ? "\\nA week is skipped when " + RSI_NAME + " is at " + RSI_LEVEL + " or under at that close. It is " + (rsi[p.endIdx] === rsi[p.endIdx] ? rsi[p.endIdx].toFixed(0) : "n/a") + " now." : "")
         + (LAG_TAKE ? "\\nA skipped week is still taken, for " + LAG_STAY + ", when " + LAG_NAME + "'s return over " + LAG_DAYS + " days is under " + LAG_VS_NAME + "'s by more than " + LAG_BY + "%" + (lagNow === null ? "." : ". The gap is " + signedPct(lagNow) + " now.") : "")
-        + (outSpan === 0 ? "\\nBoth days are set to the same weekday, so there are no days out." : OUT === FUND ? "\\n" + FUND_NAME + " is also the fund held in between, so there are no days out." : "") };
+        + openGap + (outSpan === 0 ? "\\nBoth days are set to the same weekday, so there are no days out." : OUT === FUND ? "\\n" + FUND_NAME + " is also the fund held in between, so there are no days out." : "") };
     const decision = callOf(!outNow, RULE, gapText(p.endIdx) + " vs " + LINE,
-      lagOutNow ? "a skipped week taken for " + LAG_STAY + ": " + lagSays(startClose(p.endIdx)) + "; " + FUND_NAME + " is bought back at " + (LAG_WEEKEND ? "the last close before the weekend" : "the next close")
-        : outNow ? "the week's " + OUT_NAME + " days; " + FUND_NAME + " is bought back at " + BACK_DAY + "'s close" + (soldNow ? ", or before the weekend with a close at " + priceText(soldNow) + " or over" : "")
-        : NONE_OUT ? NO_DAYS + ": no days out" : backNow ? "back before the weekend: " + FUND_NAME + " is not under the close it was sold at"
-        : downNow ? (lowNow ? "down trend, " + rsiSays(p.endIdx) + (lagsNow ? ", " + lagSays(p.endIdx) + ": a week starting now is taken for " + LAG_STAY : ": a week starting now is skipped") : "down trend: " + FUND_NAME + " until " + OUT_DAY + "'s close" + (RSI_SKIP ? " (" + rsiSays(p.endIdx) + ")" : "")) : "no down trend: " + FUND_NAME + " all week");`,
+      lagOutNow ? "a skipped week taken for " + LAG_STAY + ": " + lagSays(startClose(p.endIdx)) + "; " + FUND_NAME + " is bought back at " + (LAG_WEEKEND ? "the last close before the weekend" : "the next " + OUT_TIME)
+        : opensNext ? "the week's " + OUT_NAME + " days begin at the next open: " + FUND_NAME + " is sold there"
+        : outNow ? "the week's " + OUT_NAME + " days; " + FUND_NAME + " is bought back at " + BACK_DAY + "'s " + BACK_TIME + (soldNow ? ", or before the weekend with a close at " + priceText(soldNow) + " or over" : "")
+        : NONE_OUT ? NO_DAYS + ": no days out" : backNow ? "back before the weekend: " + FUND_NAME + " is not under the price it was sold at"
+        : downNow ? (lowNow ? "down trend, " + rsiSays(p.endIdx) + (lagsNow ? ", " + lagSays(p.endIdx) + ": a week starting now is taken for " + LAG_STAY : ": a week starting now is skipped") : "down trend: " + FUND_NAME + " until " + OUT_DAY + "'s " + OUT_TIME + (RSI_SKIP ? " (" + rsiSays(p.endIdx) + ")" : "")) : "no down trend: " + FUND_NAME + " all week");`,
 });
 
 // ===== #73: #72 with the overextended line of the fits (the user, 2026-11-24, on that day's study of
@@ -6742,6 +6814,8 @@ ${hostParam(spec.host, "overWindow", { ...shown, label: "Median over (days)", te
   t = once(t, 'lagOut(i) || lagBack(i) ? { firedBy: LAG_PANEL } : {}),', `lagOut(i) || lagBack(i) ? { firedBy: LAG_PANEL } : {}),
           overRel: overRel(i), overLevel: overRel(i) === null ? null : OVER_PCT, overClose: OVER_TAKE && OV[i] > 0 ? OV[i] : null, overPx: overRel(i) === null ? null : overMed[i] * (1 + OVER_PCT / 100),
           ...(TRADES.includes(action) && (overHeld || overEnded) ? { firedBy: OVER_PANEL } : {}),   // a trade the line made is marked in its panel`, 'the log row');
+  // Back from the week's days out at an open, the money goes where the line has it.
+  t = once(t, ' : outByDay(i) ? OUT : FUND);', ' : outByDay(i) ? OUT : overAt(i - 1) ? OVER_HOLD : FUND);', 'the holding from an open');
   t = once(t, '    const chartLines = [', `    // The line on the chart and the dashboard: its panel, its card, and its reading among the reasons of today's call.
     const overNow = overAt(p.endIdx), overHeldNow = overNow && !outAt(p.endIdx);
     const overReading = (overRel(p.endIdx) === null ? "n/a" : signedPct(overRel(p.endIdx))) + " vs +" + OVER_PCT + "%";

@@ -81,6 +81,12 @@ The pre-1985 prefix splits into two very different stretches. **1971–1985 is r
 
 No file has a high or low before October 1985. Yahoo's Nasdaq Composite (`^IXIC`) bars before late 1984 repeat the close, so there is no intraday range to use. On a day with no high or low, the app's Turnaround Monday rule compares with the prior close instead.
 
+## Daily opening prices
+
+`opens.tsv` has one row a day and one column a fund. Each cell is the fund's open as a percent over (+) or under (-) the same day's close, from real bars only, so it needs no split or dividend adjustment: the open is the price file's close × (1 + cell / 100).
+
+For a day before a leveraged fund's first real open, the app works it out from the fund it follows: the prior close plus that fund's overnight move × the leverage. On January 4, 2016 to December 16, 2026, where both are known, the worked-out open is within 0.05% of the real one on the median day for the Nasdaq and S&P funds, and within 0.23% for SOXL and SOXS. A day with no open in either fund has none, and a strategy set to trade at an open then trades at that day's close.
+
 ## The financing-cost correction
 
 A 3× ETF holding $1 of investor NAV produces $3 of index exposure. It borrows the other $2 from a bank through a total-return swap and pays interest on that $2 every day. Its own $1 of collateral earns roughly the same short rate, so the two partly cancel:
