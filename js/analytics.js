@@ -1715,7 +1715,7 @@ function analyticsConfigPoints(cfg, initial, monthly, rate, annualRaise, entryId
       spikeResetPct: get(p, 'select-9sig-spike-target', 'auto') || 'auto',
       tradeCostPct: +get(p, 'select-9sig-cost', 0) || 0,
     };
-    const cashRate = (+get(p, 'select-9sig-cashrate', 4) || 0) / 100;
+    const cashRate = (+get(p, 'select-9sig-cashrate', 2) || 0) / 100;
     const r = simulate(initial, monthly, cashRate, entryIdx, exitIdx, annualRaise, opts);
     return (r.log || []).map(l => ({ date: l.date, value: l.total }));
   }
@@ -1742,7 +1742,7 @@ function analyticsConfigPoints(cfg, initial, monthly, rate, annualRaise, entryId
       confirmSellSteps: +get(p, 'select-sma-confirm-sell', 0) || 0,
       settleDays: +get(p, 'select-sma-settle', 0) || 0,
     };
-    const cashRate = (+get(p, 'select-sma-cashrate', 4) || 0) / 100;
+    const cashRate = (+get(p, 'select-sma-cashrate', 2) || 0) / 100;
     const r = simulateSMA(initial, monthly, cashRate, entryIdx, exitIdx, annualRaise, opts);
     return (r.smaPoints || []).map(pt => ({ date: pt.date, value: pt.value }));
   }

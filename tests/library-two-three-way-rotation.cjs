@@ -22,7 +22,7 @@
  *   node tests/library-two-three-way-rotation.cjs
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const { data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
+const { data, strategyOf, settingsOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
@@ -35,7 +35,7 @@ const ENTRIES = [
 ];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const lastCloseOn = (iso) => { const k = dates.findIndex(x => x > iso); return k < 0 ? NOW : k - 1; };
-const run = (n, settings = {}, { from = A, to = NOW } = {}) => strategyOf(n).run(data, { ...defaultsOf(strategyOf(n)), ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
+const run = (n, settings = {}, { from = A, to = NOW } = {}) => strategyOf(n).run(data, { ...defaultsOf(strategyOf(n)), ...CARD_CASH, ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
 const sameRows = (a, b) => a.length === b.length && a.every((r, k) => r.value === b[k].value && r.held === b[k].held);
 const optionValue = o => (o && typeof o === 'object' ? o.value : o);
 const nameOf = (fund) => (fund === 'cash' ? 'CASH' : fund.toUpperCase());
@@ -63,6 +63,7 @@ for (const { n: N, name, count, larger } of ENTRIES) {
   console.log(`\n${tag} ${name}`);
   // The start settings: #95's without the slots this entry lacks.
   const START = Object.fromEntries(Object.keys(D).map(id => [id, D95[id]]));
+  const START_CARD = { ...START, ...CARD_CASH };   // as the card measured them
 
   // ---- 1. The card ----
   const card = page.LIBRARY.find(e => e.n === N), cardName = 'Bare ' + name;
@@ -92,16 +93,16 @@ for (const { n: N, name, count, larger } of ENTRIES) {
     const log = run(N, {}, { to: Z }).log, { cagr, fall } = figures(log), trades = tradesOf(log);
     const countsOf = (rows) => [...new Set(rows.map(r => r.held))].map(f => [f === 'CASH' ? 'cash' : f, rows.filter(r => r.held === f).length]).sort((a, b) => b[1] - a[1]);
     // The pick's figures, the start settings' in brackets.
-    const startLog = run(N, START, { to: Z }).log, start = figures(startLog), half = lastCloseOn('2017-12-31');
+    const startLog = run(N, START_CARD, { to: Z }).log, start = figures(startLog), half = lastCloseOn('2017-12-31');
     const halves = (settings) => [figures(run(N, settings, { to: half }).log).cagr, figures(run(N, settings, { from: half, to: Z }).log).cagr];
-    const [early, late] = halves({}), [early0, late0] = halves(START);
+    const [early, late] = halves({}), [early0, late0] = halves(START_CARD);
     const closes = countsOf(log).map(([f, k], at) => `${f} on ${k.toLocaleString('en-US')}${at ? '' : ` of ${log.length.toLocaleString('en-US')} closes`}`).join(', ');
     ck(`${tag} card: a year and max drawdown, 2010-2025`, says.includes(`$100K once: ${cagr}% a year, max drawdown ${fall}%, `), `${cagr} ${fall}`);
     ck(`${tag} card: the start settings' figures in brackets`, says.includes(` (${start.cagr}%, ${start.fall}%); `), `${start.cagr} ${start.fall}`);
     ck(`${tag} card: 2010-17 and 2018-25`, says.includes(`2010–17 ${early}% (${early0}%), 2018–25 ${late}% (${late0}%); `), `${early} ${early0} ${late} ${late0}`);
     ck(`${tag} card: trades`, says.includes(`; ${trades} trades (${tradesOf(startLog)}); `), `${trades} ${tradesOf(startLog)}`);
     ck(`${tag} card: the closes in each fund`, says.includes(`; ${closes}. `), closes);
-    ck(`${tag} card: 2026 to the close it names`, says.includes(`2026: ${y2026({})} (${y2026(START)}), `), `${y2026({})} ${y2026(START)}`);
+    ck(`${tag} card: 2026 to the close it names`, says.includes(`2026: ${y2026({})} (${y2026(START_CARD)}), `), `${y2026({})} ${y2026(START_CARD)}`);
     ck(`${tag} card: its text has no "none"`, !/\bnone\b/.test(card.rules + ' ' + says), (/[^.]*\bnone\b[^.]*/.exec(card.rules + ' ' + says) || [''])[0]);
   }
 

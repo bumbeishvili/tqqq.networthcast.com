@@ -18,7 +18,7 @@
  *
  *   node tests/library-run-up-soxl.cjs
  */
-const { data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
+const { data, strategyOf, settingsOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
@@ -34,7 +34,7 @@ const CASES = {
   76: [{ fund: 'sso', level: 1, near: 119, far: 175 }, '233.7, 42.6', '197.2, 42.3'],   // the user's pick of 3 December 2026 (126 days back before)
   74: [{ fund: 'gld', level: 28.5, near: 325, far: 528 }, '454.3, 47.2', '356.6, 37.7'],   // 454.4 counted from the first row, after the first buy's cost (the card); the user's pick of 3 December 2026
 };
-const run = (st, s, a, b) => st.run(data, { ...defaultsOf(st), ...s, initial: 100000, contributions: {}, startIdx: a, endIdx: b, dailyDisplay: true });
+const run = (st, s, a, b) => st.run(data, { ...defaultsOf(st), ...CARD_CASH, ...s, initial: 100000, contributions: {}, startIdx: a, endIdx: b, dailyDisplay: true });
 const figures = res => { const log = res.log; let peak = 0, fall = 0; for (const r of log) { peak = Math.max(peak, r.value); fall = Math.max(fall, 1 - r.value / peak); }
   const yrs = (Date.parse(log[log.length - 1].date) - Date.parse(dates[A])) / 864e5 / 365.25; return `${((Math.pow(log[log.length - 1].value / 1e5, 1 / yrs) - 1) * 100).toFixed(1)}, ${(fall * 100).toFixed(1)}`; };
 

@@ -106,7 +106,9 @@ const series = data.blend;
       weights = picked;
       picks++;
       const listed = Object.fromEntries(series.picks[t] || []);
-      if (members.some((m, i) => !near(weights[i], listed[m.n] || 0, 1e-12))) wrongPicks++;
+      // To 1e-10: the rule's swing comes from running sums and this one's from the window itself; with cash at 2% (18
+      // December 2026) one pick's parts differed by 1.5e-12 for that alone.
+      if (members.some((m, i) => !near(weights[i], listed[m.n] || 0, 1e-10))) wrongPicks++;
     } else if (weights) {
       const grown = weights.map((w, i) => { const g = growthAt(i, t - 1); return w * (g > 0 && isFinite(g) ? g : 1); }), sum = grown.reduce((a, x) => a + x, 0);
       weights = grown.map(x => x / sum);

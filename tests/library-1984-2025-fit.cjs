@@ -14,7 +14,7 @@
  *
  *   node tests/library-1984-2025-fit.cjs
  */
-const { CODE, data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
+const { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => {
@@ -39,7 +39,7 @@ const { dates, tqqq: T, soxl: SOXL } = data, at = d => dates.findIndex(x => x >=
 const Y84 = at('1984-01-01') - 1, Y2010 = at('2010-01-04') - 1, END = at('2026-01-01') - 1;
 const fit = strategyOf(FIT), mine = strategyOf(MINE);
 const run = (strategy, settings = {}, { contributions = {}, from = Y2010, to = END } = {}) =>
-  strategy.run(data, { ...defaultsOf(strategy), ...settings, initial: 100000, contributions, startIdx: from, endIdx: to, dailyDisplay: true }).log;
+  strategy.run(data, { ...defaultsOf(strategy), ...CARD_CASH, ...settings, initial: 100000, contributions, startIdx: from, endIdx: to, dailyDisplay: true }).log;
 const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.value === b[k].value && row.held === b[k].held && row.action === b[k].action && row.note === b[k].note);
 const fallOf = log => { let peak = 0, fall = 0; log.forEach(r => { peak = Math.max(peak, r.value); fall = Math.max(fall, 1 - r.value / peak); }); return fall; };
 const pct = v => (v * 100).toFixed(1) + '%';

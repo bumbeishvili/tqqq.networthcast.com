@@ -1040,7 +1040,7 @@ from them at every daily close. Leave it out when each log row holds one fund (h
       { value: "sma", label: "Moving average" }, { value: "median", label: "Median" } ], default: "sma" },
     { id: "band", label: "Cross buffer (%)", text: "A cross counts once the close is {} past the line.", unit: "%", default: 1, options: [
       0,0.25,0.5,0.75,1,1.25,1.5,1.75,2,2.5,3,3.5,4,4.5,5,6,7,8,10] },
-    { id: "cashRate", label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", fit: false, default: 4, options: [
+    { id: "cashRate", label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", fit: false, default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8] },
     { id: "tradeCost", label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", fit: false, default: 0.02, options: [
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
@@ -2296,7 +2296,7 @@ function computeConfigSeries(cfg, ctx) {
     // caller other than chart.js's render(), e.g. a stale cached ctx shape).
     opts.sampleQuarterly = displayGrain ? (displayGrain === 'quarterly' && opts.rebalancePeriod === 'yearly') : (opts.rebalancePeriod === 'yearly');
     opts.sampleWeekly = displayGrain === 'weekly' && opts.rebalancePeriod !== 'weekly';
-    const cashRate = (+pget(p, 'select-9sig-cashrate', 4) || 0) / 100;
+    const cashRate = (+pget(p, 'select-9sig-cashrate', 2) || 0) / 100;
     const r = simulate(initial, monthly, cashRate, simEntryIdx, exitIdx, annualRaise, opts);
     contributed = r.totalContributed;
     // Driven by the same sampleQuarterly/sampleWeekly flags set above, not by
@@ -2356,7 +2356,7 @@ function computeConfigSeries(cfg, ctx) {
       // fill-out as the main SMA line (js/chart.js) and the 9sig branch above.
       sampleWeekly: displayGrain === 'weekly',
     };
-    const cashRate = (+pget(p, 'select-sma-cashrate', 4) || 0) / 100;
+    const cashRate = (+pget(p, 'select-sma-cashrate', 2) || 0) / 100;
     const r = simulateSMA(initial, monthly, cashRate, simEntryIdx, exitIdx, annualRaise, opts);
     contributed = r.totalContributed;
     points = (r.smaPoints || []).map(pt => ({ date: pt.date, value: pt.value }));

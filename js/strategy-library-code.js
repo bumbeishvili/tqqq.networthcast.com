@@ -1114,7 +1114,7 @@ CODE[26] = `{
     ${STAT_PARAM_MEDIAN_SNIPPET},
     { id: "window", label: "Window (days)", text: "The line covers the last {} days.", default: 240, options:
       [5].concat(Array.from({ length: 20 }, (_, k) => 10 + 10 * k), Array.from({ length: 82 }, (_, k) => 209 + k), Array.from({ length: 21 }, (_, k) => 300 + 10 * k)) },
-    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8] },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
@@ -1322,7 +1322,7 @@ const MIX_BOOKS_SNIPPET = `${MIX_RATES_SNIPPET}
 const mixCostParams = (cashTip, splitDays = true) => `${splitDays === null ? '' : `{ id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${splitDays}, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ],
       tip: "Yes: a switch sells today and buys tomorrow. No: both at one close." },
-    `}{ id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+    `}{ id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8],
       tip: "${cashTip}" },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
@@ -1562,7 +1562,7 @@ CODE[39] = `{
     { id: "stretch", label: "Sell when above line (%)", text: "Sell when the signal closes {} above its line.", unit: "%", default: 20, options:
       Array.from({ length: 117 }, (_, k) => +(2 + 0.5 * k).toFixed(1)) },
     { id: "park", label: "Held when out", text: "Then hold {} until it is back under.", default: "cash", options: ${fundOptionsSrc(["cash", "qqq", "spy", "sso"], OUT_FUNDS)} },
-    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8] },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
@@ -1729,7 +1729,7 @@ CODE[40] = `{
     // STRING "false", which is truthy, and the toggle silently does nothing.
     { id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
-    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8] },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
@@ -1987,7 +1987,7 @@ CODE[41] = `{
     { section: "Execution & costs" },
     { id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
-    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
@@ -2330,7 +2330,7 @@ CODE[44] = `{
     { section: "Execution & costs" },
     { id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
-    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
@@ -2717,7 +2717,7 @@ CODE[45] = `{
     { section: "Execution & costs" },
     { id: "splitDays", label: "One trade per day", tip: "Yes: a switch sells today and buys tomorrow. No: both at one close.", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
-    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
@@ -3265,7 +3265,7 @@ CODE[47] = `{
     { section: "Execution & costs" },
     { id: "splitDays", label: "One trade per day", tip: "Yes: a switch sells today and buys tomorrow. No: both at one close.", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
-    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
@@ -5591,7 +5591,7 @@ function bareStrategy(spec) {
   params: [
 ${part(spec.params)}
 ${parkParam}${spec.after ? part(spec.after) + '\n' : ''}    { section: "Execution & costs" },
-${splitParam}    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+${splitParam}    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
@@ -9851,7 +9851,7 @@ ${SMA_ENGINE_SOURCE}
 // SMA_LIBRARY_NUMBERS also tells js/saved-configs.js which entries a saved SMA
 // strategy of the old kind can be a copy of (smaAsCodeConfig).
 const SMA_LIBRARY = {
-  43: ["SMA 200", {"fund": "tqqq", "signal": "qqq", "window": 200, "entryBuf": 0, "exitBuf": 0, "confirmBuy": 0, "confirmSell": 0, "settleDays": 1, "rsiSellWindow": 9, "rsiSell": 90, "rsiBuyWindow": 7, "rsiBuy": 80, "outAsset": "cash", "cashRate": 4, "easeIn": 15, "easeOut": 15, "tradeCost": 0.02, "brakeAsset": "tqqq", "brakePct": 40, "brakeWindow": 200}],
+  43: ["SMA 200", {"fund": "tqqq", "signal": "qqq", "window": 200, "entryBuf": 0, "exitBuf": 0, "confirmBuy": 0, "confirmSell": 0, "settleDays": 1, "rsiSellWindow": 9, "rsiSell": 90, "rsiBuyWindow": 7, "rsiBuy": 80, "outAsset": "cash", "cashRate": 2, "easeIn": 15, "easeOut": 15, "tradeCost": 0.02, "brakeAsset": "tqqq", "brakePct": 40, "brakeWindow": 200}],
   // #33 at the user's pick on the map of 2010-2025 (28 November 2026: "also set these two as defaults"), fifteen moved
   // from the explorer's row: fund sso, window 280, exitBuf 1.9, confirmBuy 3, confirmSell 10, rsiSellWindow 3, rsiSell 20,
   // rsiBuyWindow 22, rsiBuy 55, outAsset tqqq, easeIn 10, easeOut 5, brakeAsset tqqq, brakePct 55, brakeWindow 250. With
@@ -9860,10 +9860,10 @@ const SMA_LIBRARY = {
   // ("set these defaults"): fund sqqq (qid), signal spxl (spy), window 400 (360), entryBuf 10.7 (5), exitBuf 3 (14),
   // rsiSell 21 (23), rsiBuyWindow 4 (3), rsiBuy 29.5 (24), easeIn 28 days (252), brakePct 28 (41), brakeWindow 330 (480),
   // and cashRate 4 (0), the rate the user's copy was fitted with. The map 131.3% a year, max drawdown 73.4% (98.8%, 54.3%).
-  33: ["10-25 - SMA · max return", {"fund": "sqqq", "signal": "spxl", "window": 400, "entryBuf": 10.7, "exitBuf": 3, "confirmBuy": 4, "confirmSell": 13, "settleDays": 5, "rsiSellWindow": 2, "rsiSell": 21, "rsiBuyWindow": 4, "rsiBuy": 29.5, "outAsset": "soxl", "cashRate": 4, "easeIn": 28, "easeOut": 0, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 28, "brakeWindow": 330}],
+  33: ["10-25 - SMA · max return", {"fund": "sqqq", "signal": "spxl", "window": 400, "entryBuf": 10.7, "exitBuf": 3, "confirmBuy": 4, "confirmSell": 13, "settleDays": 5, "rsiSellWindow": 2, "rsiSell": 21, "rsiBuyWindow": 4, "rsiBuy": 29.5, "outAsset": "soxl", "cashRate": 2, "easeIn": 28, "easeOut": 0, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 28, "brakeWindow": 330}],
   // #34, #36, #37 and #38 since 3 December 2026: cash at 4% (0% in the explorer rows they came from), the rate every
   // other SMA and 9sig entry uses (the user: "set cash 4% for sma please, it should have been 4%").
-  34: ["10-25 - SMA · min drawdown", {"fund": "tqqq", "signal": "qqq", "window": 30, "entryBuf": 0.1, "exitBuf": 3.5, "confirmBuy": 3, "confirmSell": 10, "settleDays": 1, "rsiSellWindow": 4, "rsiSell": 65, "rsiBuyWindow": 17, "rsiBuy": 65, "outAsset": "sso", "cashRate": 4, "easeIn": 7, "easeOut": 42, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 35, "brakeWindow": 270}],
+  34: ["10-25 - SMA · min drawdown", {"fund": "tqqq", "signal": "qqq", "window": 30, "entryBuf": 0.1, "exitBuf": 3.5, "confirmBuy": 3, "confirmSell": 10, "settleDays": 1, "rsiSellWindow": 4, "rsiSell": 65, "rsiBuyWindow": 17, "rsiBuy": 65, "outAsset": "sso", "cashRate": 2, "easeIn": 7, "easeOut": 42, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 35, "brakeWindow": 270}],
   // #35 at the user's pick on the map of 1984-2025, 3 December 2026 ("set this as default", "you do what I say please",
   // then the next pick: "set these defaults"), run at $100K once and 0.1% a trade, shipped at 0.02% (the ones before in
   // brackets): QID (SPY) on BRKB's (QQQ's) 120-day average (30), in 9.1% over it (13%), out 1% under (12%), after 3 days
@@ -9871,10 +9871,10 @@ const SMA_LIBRARY = {
   // (RSI(16) under 70); cash at 4% (0%); eased in over 96 trading days (7) and out over 147, the "7 months" (25); the
   // brake on QQQ (SSO) 27% (30%) over its 330-day average (270). The map: 61.6% a year, max drawdown 62.4% (43.6%, 84.4%
   // at the settings before; the user's copy that morning 57.4%, 62.9%).
-  35: ["84-25 - SMA", {"fund": "qid", "signal": "brkb", "window": 120, "entryBuf": 9.1, "exitBuf": 1, "confirmBuy": 3, "confirmSell": 39, "settleDays": 4, "rsiSellWindow": 3, "rsiSell": 31, "rsiBuyWindow": 41, "rsiBuy": 58.5, "outAsset": "tqqq", "cashRate": 4, "easeIn": 96, "easeOut": 147, "tradeCost": 0.02, "brakeAsset": "qqq", "brakePct": 27, "brakeWindow": 330}],
-  36: ["SMA · min drawdown 1990–2025", {"fund": "tqqq", "signal": "spxl", "window": 220, "entryBuf": 0, "exitBuf": 5, "confirmBuy": 0, "confirmSell": 10, "settleDays": 0, "rsiSellWindow": 2, "rsiSell": 15, "rsiBuyWindow": 8, "rsiBuy": 45, "outAsset": "cash", "cashRate": 4, "easeIn": 4, "easeOut": 12, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 30, "brakeWindow": 270}],
-  37: ["SMA · max return 1953–2025", {"fund": "tqqq", "signal": "spxl", "window": 20, "entryBuf": 0.4, "exitBuf": 0.4, "confirmBuy": 0, "confirmSell": 0, "settleDays": 0, "rsiSellWindow": 12, "rsiSell": 80, "rsiBuyWindow": 17, "rsiBuy": 0, "outAsset": "spy", "cashRate": 4, "easeIn": 1, "easeOut": 6, "tradeCost": 0.02, "brakeAsset": "qld", "brakePct": 35, "brakeWindow": 300}],
-  38: ["SMA · min drawdown 1953–2025", {"fund": "qld", "signal": "spxl", "window": 20, "entryBuf": 0.5, "exitBuf": 0.3, "confirmBuy": 0, "confirmSell": 0, "settleDays": 1, "rsiSellWindow": 8, "rsiSell": 85, "rsiBuyWindow": 25, "rsiBuy": 75, "outAsset": "cash", "cashRate": 4, "easeIn": 0, "easeOut": 5, "tradeCost": 0.02, "brakeAsset": "qqq", "brakePct": 20, "brakeWindow": 250}]
+  35: ["84-25 - SMA", {"fund": "qid", "signal": "brkb", "window": 120, "entryBuf": 9.1, "exitBuf": 1, "confirmBuy": 3, "confirmSell": 39, "settleDays": 4, "rsiSellWindow": 3, "rsiSell": 31, "rsiBuyWindow": 41, "rsiBuy": 58.5, "outAsset": "tqqq", "cashRate": 2, "easeIn": 96, "easeOut": 147, "tradeCost": 0.02, "brakeAsset": "qqq", "brakePct": 27, "brakeWindow": 330}],
+  36: ["SMA · min drawdown 1990–2025", {"fund": "tqqq", "signal": "spxl", "window": 220, "entryBuf": 0, "exitBuf": 5, "confirmBuy": 0, "confirmSell": 10, "settleDays": 0, "rsiSellWindow": 2, "rsiSell": 15, "rsiBuyWindow": 8, "rsiBuy": 45, "outAsset": "cash", "cashRate": 2, "easeIn": 4, "easeOut": 12, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 30, "brakeWindow": 270}],
+  37: ["SMA · max return 1953–2025", {"fund": "tqqq", "signal": "spxl", "window": 20, "entryBuf": 0.4, "exitBuf": 0.4, "confirmBuy": 0, "confirmSell": 0, "settleDays": 0, "rsiSellWindow": 12, "rsiSell": 80, "rsiBuyWindow": 17, "rsiBuy": 0, "outAsset": "spy", "cashRate": 2, "easeIn": 1, "easeOut": 6, "tradeCost": 0.02, "brakeAsset": "qld", "brakePct": 35, "brakeWindow": 300}],
+  38: ["SMA · min drawdown 1953–2025", {"fund": "qld", "signal": "spxl", "window": 20, "entryBuf": 0.5, "exitBuf": 0.3, "confirmBuy": 0, "confirmSell": 0, "settleDays": 1, "rsiSellWindow": 8, "rsiSell": 85, "rsiBuyWindow": 25, "rsiBuy": 75, "outAsset": "cash", "cashRate": 2, "easeIn": 0, "easeOut": 5, "tradeCost": 0.02, "brakeAsset": "qqq", "brakePct": 20, "brakeWindow": 250}]
 };
 const SMA_LIBRARY_NUMBERS = Object.keys(SMA_LIBRARY).map(Number);
 for (const n of SMA_LIBRARY_NUMBERS) CODE[n] = smaStrategyCode(...SMA_LIBRARY[n]);
@@ -10090,7 +10090,7 @@ ${bare ? '' : `        "## Safety rails",
 // The library's 9sig entries: the app's 9sig (#42) and the 9sig overfit
 // explorer's rows (#27-#32), each at its own settings (its former preset).
 const NINESIG_LIBRARY = {
-  42: ["9sig", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "quarterly", "growth": 9, "crashDrop": 30, "crashWindow": 24, "spikeTarget": 60, "spike": 100, "buyPower": 90, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 0, "targetBase": "holding"}],
+  42: ["9sig", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "quarterly", "growth": 9, "crashDrop": 30, "crashWindow": 24, "spikeTarget": 60, "spike": 100, "buyPower": 90, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 0, "targetBase": "holding"}],
   // #27 at the user's pick on the map of 2010-2025 (28 November 2026: "also set these two as defaults"), ten moved from
   // the explorer's row: cashPct 90, parkAsset cash, fund tqqq, growth 130, crashDrop 5, crashWindow 24, spikeTarget 0,
   // spike 25, deploy 75, rebalancePoint 10 (a fit: false setting the user unticked under Freeze). With $80K and $3K a
@@ -10099,17 +10099,17 @@ const NINESIG_LIBRARY = {
   // ("set these defaults"): cashPct 97 (59), growth 52 (51), crashDrop 9 (16), spike 26 (28), rebalancePoint 85 (55),
   // targetBase target (holding). The map said 76.6% a year: it read the monthly rows, whose last is 5 December 2025 at
   // this pick. To 31 December it is 75.5%, max drawdown 52.3% (73.2%, 52.3%).
-  27: ["10-25 - 9sig · max return", {"cashPct": 97, "parkAsset": "gld", "fund": "soxl", "cashRate": 4, "period": "monthly", "growth": 52, "crashDrop": 9, "crashWindow": 28, "spikeTarget": 1, "spike": 26, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 85, "targetBase": "target"}],
-  28: ["10-25 - 9sig · min drawdown", {"cashPct": 70, "parkAsset": "qld", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 12, "crashDrop": 25, "crashWindow": 21, "spikeTarget": 0, "spike": 100, "buyPower": 70, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 10, "targetBase": "holding"}],
+  27: ["10-25 - 9sig · max return", {"cashPct": 97, "parkAsset": "gld", "fund": "soxl", "cashRate": 2, "period": "monthly", "growth": 52, "crashDrop": 9, "crashWindow": 28, "spikeTarget": 1, "spike": 26, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 85, "targetBase": "target"}],
+  28: ["10-25 - 9sig · min drawdown", {"cashPct": 70, "parkAsset": "qld", "fund": "tqqq", "cashRate": 2, "period": "yearly", "growth": 12, "crashDrop": 25, "crashWindow": 21, "spikeTarget": 0, "spike": 100, "buyPower": 70, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 10, "targetBase": "holding"}],
   // #29 at the user's pick on the map of 1984-2025, 3 December 2026 ("set these two as defaults"), run at $100K once and
   // 0.1% a trade, shipped at 0.02%: 79% (0%) of the entry held as BRKB (cash), the target grown 33% a year (150%), the
   // crash read on the high of the past 101 months (36), profits taken back down to 4% stock (0%) once gains hit 170%
   // (200%), rebalanced 95% of the way through each year (0%). The map: 31.9% a year (15.7%), max drawdown 50.8% (85.5%);
   // the map left the BRKB slice unrevalued between rebalances: revalued daily the fall is 60.3%, 2007-12-10 to 2009-03-09.
-  29: ["84-25 - 9sig", {"cashPct": 79, "parkAsset": "brkb", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 33, "crashDrop": 5, "crashWindow": 101, "spikeTarget": 4, "spike": 170, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 95, "targetBase": "holding"}],
-  30: ["9sig · min drawdown 1990–2025", {"cashPct": 70, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "quarterly", "growth": 0.5, "crashDrop": 5, "crashWindow": 60, "spikeTarget": 0, "spike": 250, "buyPower": 70, "tradeCost": 0.02, "deploy": 50, "rebalancePoint": 30, "targetBase": "holding"}],
-  31: ["9sig · max return 1953–2025", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "quarterly", "growth": 40, "crashDrop": 25, "crashWindow": 24, "spikeTarget": 0, "spike": 160, "buyPower": 85, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 30, "targetBase": "target"}],
-  32: ["9sig · min drawdown 1953–2025", {"cashPct": 60, "parkAsset": "cash", "fund": "tqqq", "cashRate": 4, "period": "yearly", "growth": 15, "crashDrop": 20, "crashWindow": 48, "spikeTarget": 25, "spike": 50, "buyPower": 50, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 15, "targetBase": "holding"}]
+  29: ["84-25 - 9sig", {"cashPct": 79, "parkAsset": "brkb", "fund": "tqqq", "cashRate": 2, "period": "yearly", "growth": 33, "crashDrop": 5, "crashWindow": 101, "spikeTarget": 4, "spike": 170, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 95, "targetBase": "holding"}],
+  30: ["9sig · min drawdown 1990–2025", {"cashPct": 70, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "quarterly", "growth": 0.5, "crashDrop": 5, "crashWindow": 60, "spikeTarget": 0, "spike": 250, "buyPower": 70, "tradeCost": 0.02, "deploy": 50, "rebalancePoint": 30, "targetBase": "holding"}],
+  31: ["9sig · max return 1953–2025", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "quarterly", "growth": 40, "crashDrop": 25, "crashWindow": 24, "spikeTarget": 0, "spike": 160, "buyPower": 85, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 30, "targetBase": "target"}],
+  32: ["9sig · min drawdown 1953–2025", {"cashPct": 60, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "yearly", "growth": 15, "crashDrop": 20, "crashWindow": 48, "spikeTarget": 25, "spike": 50, "buyPower": 50, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 15, "targetBase": "holding"}]
 };
 const NINESIG_LIBRARY_NUMBERS = Object.keys(NINESIG_LIBRARY).map(Number);
 for (const n of NINESIG_LIBRARY_NUMBERS) CODE[n] = nineSigStrategyCode(...NINESIG_LIBRARY[n]);
@@ -10308,7 +10308,9 @@ const NINESIG_ENGINE_NUMBERS = NINESIG_LIBRARY_NUMBERS.concat(Object.keys(NINESI
 // RSI cap of 77: 46.0% on the map's month-end rows, 54.8% at the daily closes). Both settings are fit: false, so Fit and the map leave them as they are unless unticked under
 // Freeze. Each step names what it must find, and a book it cannot account for is an error at load, not a run that
 // trades free.
-const COST_CASH_PARAMS = `{ id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 4, options: [
+// Cash earns 2% a year by default in every entry since 18 December 2026 (the user: "Also can you set cash default return 2%
+// across all strategies?"), as on the 9sig and SMA panels; 4% before. The cards' figures were measured at 4%.
+const COST_CASH_PARAMS = `{ id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
     { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }`;

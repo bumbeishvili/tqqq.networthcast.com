@@ -12,13 +12,13 @@
  *
  *   node tests/library-soxl-cash-run-ups.cjs
  */
-const { CODE, data, strategyOf, defaultsOf } = require('./library-harness.cjs');
+const { CODE, data, strategyOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
 const { dates, spy } = data, lastOf = y => { let t = -1; dates.forEach((d, i) => { if (d.slice(0, 4) === String(y)) t = i; }); return t; };
 const A = lastOf(2009), Z = lastOf(2025), NOW = dates.length - 1;
-const mine = strategyOf(111), base = strategyOf(85), D = defaultsOf(mine), B = defaultsOf(base);
+const mine = strategyOf(111), base = strategyOf(85), D = { ...defaultsOf(mine), ...CARD_CASH }, B = { ...defaultsOf(base), ...CARD_CASH };
 
 // ---- 1. The code ----
 {
@@ -47,7 +47,7 @@ const mine = strategyOf(111), base = strategyOf(85), D = defaultsOf(mine), B = d
 
 // ---- 4. #112: SOXL only one close after each switch into it ----
 {
-  const day = strategyOf(112), DD = defaultsOf(day);
+  const day = strategyOf(112), DD = { ...defaultsOf(day), ...CARD_CASH };
   const changed = Object.keys(DD).filter(id => DD[id] !== D[id]);
   ck('#112: #111\'s defaults but for holding SOXL one close', DD.parkCloses === 1 && changed.join() === 'parkCloses', changed.join());
   const strip = t => t.replace(/, default: [^,}]+/g, '');

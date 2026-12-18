@@ -3,7 +3,7 @@
  * 2026-11-26: "make sure all strategies have switching cost and cash percentage", "and make sure they are frozen
  * by default"). The entries written without them get both from withCostAndCash (js/strategy-library-code.js).
  * Pure Node, on the repo's own price history, Q1 2010 to Q4 2025. Checks:
- *   1. each entry's settings hold "cashRate" and "tradeCost", both fit: false; the 18 given them default to 4% and
+ *   1. each entry's settings hold "cashRate" and "tradeCost", both fit: false; the 18 given them default to 2% (4% until 18 December 2026) and
  *      0.02% (an entry's own fitted defaults stay: the SMA entries #33-#38 earn 0% on cash);
  *   2. an entry given them by withCostAndCash, at a cost of 0 and no interest, trades as its text before them did,
  *      row for row, with a lump sum and with monthly contributions and a withdrawal;
@@ -58,7 +58,7 @@ for (const n of added) {
   const was = strategy(COST_CASH_BASE[n]), now = strategyOf(n), free = { tradeCost: 0, cashRate: 0 }, d = defaultsOf(now);
   // A test copy not yet fitted trades at its set's cost until it is.
   const set = setOf(n), cost = set && !set.picks[n] ? set.cost : 0.02;
-  ck(`#${n} defaults: 4% interest, ${cost}% cost`, d.cashRate === 4 && d.tradeCost === cost, `${d.cashRate}%, ${d.tradeCost}%`);
+  ck(`#${n} defaults: 2% interest, ${cost}% cost`, d.cashRate === 2 && d.tradeCost === cost, `${d.cashRate}%, ${d.tradeCost}%`);
   ck(`#${n} at cost 0 and no interest trades as before: lump sum`, sameRows(run(now, free), run(was)));
   ck(`#${n} at cost 0 and no interest trades as before: contributions and a withdrawal`, sameRows(run(now, free, withMoney), run(was, {}, withMoney)));
   const log = run(now);
@@ -84,9 +84,9 @@ ck('#177, #239 and #209 are "7-21 bare - Short rate", "6-25 bare - Short rate" a
 
 // ---- 4. A close in cash earns a day of the interest ----
 {
-  const log = run(strategyOf(1), { tradeCost: 0 }), day = Math.pow(1.04, 1 / 252) - 1;
+  const log = run(strategyOf(1), { tradeCost: 0 }), day = Math.pow(1.02, 1 / 252) - 1;
   const k = log.findIndex((r, j) => j > 0 && /^cash$/i.test(r.held) && /^cash$/i.test(log[j - 1].held) && r.action === 'hold' && log[j - 1].action === 'hold');
-  ck('Faber in cash: a close earns (1 + 4%)^(1/252)', k > 0 && Math.abs(log[k].value / log[k - 1].value - 1 - day) < 1e-12, k > 0 ? `${log[k].value / log[k - 1].value - 1} against ${day}` : 'no two closes in cash');
+  ck('Faber in cash: a close earns (1 + 2%)^(1/252)', k > 0 && Math.abs(log[k].value / log[k - 1].value - 1 - day) < 1e-12, k > 0 ? `${log[k].value / log[k - 1].value - 1} against ${day}` : 'no two closes in cash');
 }
 
 // ---- 5. The cards' numbers ----

@@ -25,7 +25,7 @@
  *   node tests/library-bare-test-disassembled.cjs
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const { data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
+const { data, strategyOf, settingsOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
@@ -33,7 +33,7 @@ const { dates } = data, at = d => dates.findIndex(x => x >= d), T = dates.length
 const A = at('2010-01-04') - 1, Z = at('2026-01-01') - 1, NOW = T - 1;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const lastCloseOn = (iso) => { const k = dates.findIndex(x => x > iso); return k < 0 ? NOW : k - 1; };
-const run = (n, settings = {}, { from = A, to = NOW, money = {} } = {}) => strategyOf(n).run(data, { ...defaultsOf(strategyOf(n)), ...settings, initial: 100000, contributions: {}, ...money, startIdx: from, endIdx: to, dailyDisplay: true });
+const run = (n, settings = {}, { from = A, to = NOW, money = {} } = {}) => strategyOf(n).run(data, { ...defaultsOf(strategyOf(n)), ...CARD_CASH, ...settings, initial: 100000, contributions: {}, ...money, startIdx: from, endIdx: to, dailyDisplay: true });
 const optionValue = o => (o && typeof o === 'object' ? o.value : o);
 const nameOf = (fund) => (fund === 'cash' ? 'CASH' : fund.toUpperCase());
 const sameRows = (a, b) => a.length === b.length && a.every((r, k) => r.date === b[k].date && r.value === b[k].value && r.held === b[k].held && r.action === b[k].action);
@@ -345,7 +345,7 @@ for (const { n: N, name, ids: wantIds, held, quoted, money, start: START, rules,
   for (const [settings, money, label] of [[{}, {}, 'at its defaults'], [GROWTH_TARGET_START, {}, 'at the start settings'], [{ period: 'monthly', growth: 3, cashPct: 20 }, MONTHLY, 'monthly, 3%, 20% cash, with deposits'],
     [{ period: 'yearly', growth: 40, parkAsset: 'qqq', fund: 'soxl', targetBase: 'target' }, {}, 'yearly, SOXL, the rest in QQQ, from the prior target'],
     [{ period: 'weekly', growth: 0.7, deploy: 50, rebalancePoint: 30 }, MONTHLY, 'weekly, half of each deposit straight in']]) {
-    ck(`#275 ${label}: #42 with its rails off, row for row`, same(run(275, settings, { money }), run(42, { ...D, ...settings, ...RAILS_OFF }, { money })));
+    ck(`#275 ${label}: #42 with its rails off, row for row`, same(run(275, settings, { money }), run(42, { ...D, ...CARD_CASH, ...settings, ...RAILS_OFF }, { money })));
   }
   ck('#275 is not #42 as it stands', !same(run(275), run(42)));
   ck('#275 takes no rail setting: a crash hold, a rally reset and a buying cap passed in change nothing', same(run(275), run(275, { crashDrop: 5, crashWindow: 6, spike: 15, spikeTarget: 10, buyPower: 20 })));
