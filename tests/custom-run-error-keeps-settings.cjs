@@ -13,6 +13,7 @@
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { CODE, data } = require('./library-harness.cjs');
+const { switchParts } = require('./worker-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
@@ -27,7 +28,7 @@ function functionText(name) {
 }
 const sent = [], worker = { self: { postMessage: (m) => sent.push(m) } };
 vm.createContext(worker);
-vm.runInContext(functionText('runEndHoldings') + '\n(' + functionText('customWorkerMain') + ')()', worker);
+vm.runInContext(functionText('runEndHoldings') + '\n' + switchParts() + '\n(' + functionText('customWorkerMain') + ')()', worker);
 worker.self.onmessage({ data: { type: 'data', data } });
 
 const { dates } = data, at = d => dates.findIndex(x => x >= d), START = at('2010-01-04') - 1, END = at('2026-01-01') - 1;

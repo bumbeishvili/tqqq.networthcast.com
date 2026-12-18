@@ -25,6 +25,7 @@
  *   node tests/daily-fit-shared-runs.cjs [random sets a code] [days in a block]
  */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { switchParts } = require('./worker-harness.cjs');
 const { CODE, data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
 
 let failures = 0, checks = 0;
@@ -62,7 +63,7 @@ if (!ddKeys) throw new Error('no DD_ASSET_KEYS in js/metrics.js');
 // The worker's code with what it measures a drawdown with, as the page hands it to a worker (newCustomWorker).
 const sent = [], self = { postMessage: (m) => sent.push(m) };
 new Function('self', [fnText(metrics, 'computeDailyMaxDrawdownMulti'), ddKeys[0].replace('const ', 'var '), fnText(metrics, 'buildCustomDDControls'),
-  fnText(analytics, 'computeMaxDrawdown'), fnText(saved, 'runEndHoldings')].join('\n') + '\n(' + fnText(saved, 'customWorkerMain') + ')()')(self);
+  fnText(analytics, 'computeMaxDrawdown'), fnText(saved, 'runEndHoldings'), switchParts()].join('\n') + '\n(' + fnText(saved, 'customWorkerMain') + ')()')(self);
 self.onmessage({ data: { type: 'data', data } });
 const score = (code, globals, rawParams) => { self.onmessage({ data: { type: 'run', reqId: 1, code, globals, rawParams, answer: 'score' } }); return sent.pop(); };
 

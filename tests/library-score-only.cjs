@@ -16,6 +16,7 @@
  *   node tests/library-score-only.cjs [random sets a code]
  */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { switchParts } = require('./worker-harness.cjs');
 const { CODE, data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
 
 let failures = 0, checks = 0;
@@ -43,7 +44,7 @@ if (workerMain.split(FLAG).length !== 2) throw new Error('the worker must set p.
 const workerOf = (main) => {
   const sent = [], self = { postMessage: (m) => sent.push(m) };
   new Function('self', [fnText(metrics, 'computeDailyMaxDrawdownMulti'), ddKeys[0].replace('const ', 'var '), fnText(metrics, 'buildCustomDDControls'),
-    fnText(analytics, 'computeMaxDrawdown'), fnText(saved, 'runEndHoldings')].join('\n') + '\n(' + main + ')()')(self);
+    fnText(analytics, 'computeMaxDrawdown'), fnText(saved, 'runEndHoldings'), switchParts()].join('\n') + '\n(' + main + ')()')(self);
   self.onmessage({ data: { type: 'data', data } });
   return (code, globals, rawParams) => { self.onmessage({ data: { type: 'run', reqId: 1, code, globals, rawParams, answer: 'score' } }); return sent.pop(); };
 };

@@ -646,6 +646,10 @@ Shape:  { id, label, text, options: [...], default: <one of the options> }
   "No limit", "never"), make it a yes/no setting whose No is off, or add off: <that option's value>
   to the setting. Fit's "fewest settings" goals take rules out through it, and a setting that is
   off, or hidden by when, counts as not in use.
+- A section that holds one rule can say switch: true ({ section: "Label", switch: true }). It then
+  starts with a "Turned on / off" line; off, the run gets each of its settings that has an off
+  value at that value. Mark it only when those off values turn the whole section off. A setting
+  in it that other rules read too takes switch: false and stays in use.
 - Add when: { otherId: value } (or [values]) to a setting that only matters while another setting
   holds that value: it shows only then. Example: when: { outAsset: "cash" } on the cash interest.
 
@@ -1606,7 +1610,8 @@ function customWorkerMain() {
       if (msg.code !== compiled.code) {
         var fresh = evalMod(msg.code), copy = Array.isArray(fresh.params) ? fresh.params : [];
         try { copy = JSON.parse(JSON.stringify(copy)); } catch (e0) { copy = []; }
-        compiled = { code: msg.code, mod: fresh, schema: copy, memo: {} };
+        // The sections marked to turn on and off get their switches here (withSectionSwitches).
+        compiled = { code: msg.code, mod: fresh, schema: withSectionSwitches(copy), memo: {} };
       }
       var mod = compiled.mod, schema = compiled.schema;
       var p = {}, g = msg.globals || {}, key;
@@ -1617,6 +1622,7 @@ function customWorkerMain() {
         var sp = schema[si];
         if (sp && sp.id != null) p[sp.id] = coerce(sp, (raw && (sp.id in raw)) ? raw[sp.id] : sp.default);
       }
+      applySectionSwitches(schema, p, coerce);
       // A caller that keeps a run's final value and max drawdown alone says so to the run (p.scoreOnly). A run may
       // then write only what scoreOf reads: each row's date and value and, when it returns no holdings, the
       // row's held, shares and cash; with holdings, a control point only where they change. The rows' words
@@ -1758,7 +1764,11 @@ function newCustomWorker() {
     typeof buildCustomDDControls === 'function' ? 'var DD_ASSET_KEYS = ' + JSON.stringify(DD_ASSET_KEYS) + ';\n' + buildCustomDDControls.toString() : '',
     typeof computeMaxDrawdown === 'function' ? computeMaxDrawdown.toString() : '',
     runEndHoldings.toString()].join('\n') + '\n';
-  const src = dd + '(' + customWorkerMain.toString() + ')()';
+  // The section switches, as the page reads them (withSectionSwitches) and with the off values it reads (fitOffValue).
+  const switches = ['var FIT_OFF_LABELS = ' + JSON.stringify(FIT_OFF_LABELS) + ';', 'var fitStored = ' + fitStored.toString() + ';',
+    customParamOptions.toString(), fitOffValue.toString(), 'var SECTION_SWITCH_PREFIX = ' + JSON.stringify(SECTION_SWITCH_PREFIX) + ';',
+    'var SECTION_SWITCH_OPTIONS = ' + JSON.stringify(SECTION_SWITCH_OPTIONS) + ';', withSectionSwitches.toString(), applySectionSwitches.toString()].join('\n') + '\n';
+  const src = dd + switches + '(' + customWorkerMain.toString() + ')()';
   // One address for the page while the source stays the same: an address made for each worker was never let
   // go, and a Fit pool makes a worker for every core at each start.
   if (_customWorkerSource.src !== src) _customWorkerSource = { src, url: URL.createObjectURL(new Blob([src], { type: 'application/javascript' })) };
@@ -3723,15 +3733,17 @@ function customParamShown(cfg, schema, sp) {
 }
 // The sections of a strategy's settings that are switched off, which read dimmed (the user,
 // 2026-11-23: "dim out the section if it's no longer active like defence in this case"): a section
-// that shows at least one setting, every one of them on the value that switches it off (fitOffValue).
+// turned off by its switch (withSectionSwitches), or one that shows at least one setting, every one of
+// them on the value that switches it off (fitOffValue).
 function customOffSections(cfg, schema) {
   const sections = schema.reduce((list, sp) => {
-    if (sp && sp.id == null && sp.section) list.push({ section: sp, settings: [] });
+    if (sp && sp.id == null && sp.section) list.push({ section: sp, settings: [], turnedOff: false });
+    else if (sp && sp.control === 'switch' && list.length) list[list.length - 1].turnedOff = customParamValue(cfg, sp) === false;
     else if (sp && sp.id != null && list.length && customParamShown(cfg, schema, sp)) list[list.length - 1].settings.push(sp);
     return list;
   }, []);
   const isOff = (sp) => { const value = fitOffValue(sp); return value !== undefined && String(fitStored(customParamValue(cfg, sp))) === String(value); };
-  return new Set(sections.filter(s => (s.settings.length && s.settings.every(isOff)) || customSectionHidden(cfg, schema, s.section)).map(s => s.section));
+  return new Set(sections.filter(s => s.turnedOff || (s.settings.length && s.settings.every(isOff)) || customSectionHidden(cfg, schema, s.section)).map(s => s.section));
 }
 // A section hidden by its eye (an action { toggle: id }): that setting is true. It stays on screen, dimmed.
 function customSectionHidden(cfg, schema, section) {
@@ -3813,7 +3825,8 @@ function buildCustomControlsHtml(cfg, schema) {
       return `<div class="custom-param-group${off.has(sp) ? ' off' : ''}${acts ? ' has-acts' : ''}"><span class="cp-head-name">${mark}${name}</span>${note}${acts ? `<span class="cp-head-acts">${acts}</span>` : ''}</div>`;
     }
     if (sp.control === 'none' || !customParamShown(cfg, schema, sp)) return '';
-    const line = 'custom-param-line' + (off.has(section) ? ' off' : '');
+    // A section's switch reads at full strength while the rest of its section is dimmed: it turns it on again.
+    const line = 'custom-param-line' + (off.has(section) && sp.control !== 'switch' ? ' off' : '');
     const sentence = customParamSentence(sp), at = sentence.indexOf('{}');
     const before = sentence.slice(0, at), after = sentence.slice(at + 2);
     const curLabel = _escHtml(customOptionLabel(sp, customParamValue(cfg, sp)));
@@ -4909,6 +4922,7 @@ function fitOffValue(sp) {
 // options (a fit can land there) counts with the options `when` lists: only an option `when` leaves
 // out hides the setting.
 function fitShownWith(schema, sp, values) {
+  if (sp.switchedBy && values[sp.switchedBy] === false) return false;
   if (!sp.when) return true;
   return Object.entries(sp.when).every(([id, want]) => {
     const other = schema.find(s => s && s.id === id);
@@ -4933,15 +4947,66 @@ function strategyComplexity(space, values) {
 }
 // A code strategy's settings in use at a config's values (a config with none stored is the strategy at its
 // defaults), of those `counts` lets through: how many, and their points (strategyComplexity). A setting with one
-// choice is never one.
+// choice is never one, nor a section's switch: it reaches no run its section's off values do not.
 function customSettingsInUse(schema, cfg, counts) {
   const all = schema.filter(sp => sp && sp.id != null);
   const values = Object.fromEntries(all.map(sp => [sp.id, fitStored(customParamValue(cfg, sp))]));
-  const rules = all.filter(sp => counts(sp) && customParamOptions(sp).length > 1);
+  const rules = all.filter(sp => counts(sp) && sp.control !== 'switch' && customParamOptions(sp).length > 1);
   return strategyComplexity(rules.map(sp => customSettingSpace(schema, sp)), values);
 }
 // A code strategy's complexity at a config's values. Costs and execution (fit: false) are no rule and are left out.
 const customComplexity = (schema, cfg) => customSettingsInUse(schema, cfg, sp => sp.fit !== false);
+// ---- Section switches ----
+// The user (2026-12-18): "I also want to explore ability to turn on or off multiple strategy sections, so strategies
+// have more flexibility, like big days or month end dip", and of which: "Only rules it has". A section of a code
+// strategy's settings marked `switch: true` starts with a setting of its own, "Turned on." or "Turned off.". Off, the
+// run gets each setting of the section that has an off value (fitOffValue) at that value; the settings keep what they
+// hold, for when it is turned on again. A strategy marks a section only where its off values turn it off as a whole,
+// and marks a setting of it that other rules read too with switch: false (tests/section-switches.cjs runs every
+// library entry with each switch off to check). A search changes a switch like any setting and Freeze holds it. A
+// section turned off takes no part in a search (fitShownWith); the switch is no parameter (customSettingsInUse). The
+// worker adds the switches to the settings it reads off the code (customWorkerMain), from these functions' source,
+// so the page and every run see the same ones.
+const SECTION_SWITCH_PREFIX = 'on:';
+const SECTION_SWITCH_OPTIONS = [{ value: true, label: 'on' }, { value: false, label: 'off' }];
+// The settings with each switch after its section's name. A setting of a switched section names its switch
+// (switchedBy); a switch lists the off values it sets ({ id: value }, offs).
+function withSectionSwitches(schema) {
+  const out = [], ids = new Set();
+  let sw = null;
+  schema.forEach((sp) => {
+    if (sp && sp.id == null && sp.section) {
+      out.push(sp);
+      sw = null;
+      if (!sp.switch) return;
+      const id = SECTION_SWITCH_PREFIX + sp.section;
+      if (ids.has(id)) throw new Error('Two sections named "' + sp.section + '" have switch: true; each switch needs a section name of its own.');
+      ids.add(id);
+      sw = { id, label: 'On or off', text: 'Turned {}.', tip: 'Off: the run leaves out every rule of this section. Its settings stay as they are for when it is turned on again.',
+        default: true, options: SECTION_SWITCH_OPTIONS.map(o => Object.assign({}, o)), control: 'switch', offs: {} };
+      out.push(sw);
+      return;
+    }
+    // A setting that other rules read too says switch: false: it stays in use with its section turned off.
+    if (sp && sp.id != null && sw && sp.switch !== false) {
+      const off = fitOffValue(sp);
+      sp.switchedBy = sw.id;
+      if (off !== undefined) sw.offs[sp.id] = off;
+    }
+    out.push(sp);
+  });
+  const empty = out.find(sp => sp && sp.control === 'switch' && !Object.keys(sp.offs).length);
+  if (empty) throw new Error('The section "' + empty.id.slice(SECTION_SWITCH_PREFIX.length) + '" has switch: true, but none of its settings has an off value to turn it off with.');
+  return out;
+}
+// A run's settings (p) with every section turned off at its off values, each read as its setting reads (coerce).
+function applySectionSwitches(schema, p, coerce) {
+  schema.forEach((sw) => {
+    if (!sw || sw.control !== 'switch' || p[sw.id] !== false) return;
+    Object.keys(sw.offs).forEach((id) => { p[id] = coerce(schema.find(sp => sp && sp.id === id), sw.offs[id]); });
+  });
+  return p;
+}
 // What a plan asks of the search, as fitBetter reads it. floor: the drawdown goal's floor (fitFloor).
 const fitRuleOf = (plan, floor) => ({ goal: plan.goal, plateau: plan.plateau, minFinal: plan.goal === 'dd' ? floor.final : -Infinity,
   maxDd: plan.goal === 'cagr' && plan.limit != null ? plan.limit / 100 : Infinity });
