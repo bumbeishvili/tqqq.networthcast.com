@@ -2,8 +2,8 @@
  * Library strategy #133, "68-25 - SOXL, TQQQ, QQQ": #74 (10-25 - SOXL, TQQQ, QQQ) at the user's pick on the map of Q1 1968
  * to Q4 2025, made on 1 December 2026 (the #133 section of js/strategy-library-code.js).
  * Pure Node — no browser/server. Checks, on the repo's own price history:
- *   1. its settings are #74's, in the same order, with 31 defaults moved, the pick's, and no other;
- *   2. it trades as #74 does with those 31 set by hand, row for row, with a lump sum and with contributions and a
+ *   1. its settings are #74's, in the same order, with 25 defaults moved, the pick's, and no other;
+ *   2. it trades as #74 does with those 25 set by hand, row for row, with a lump sum and with contributions and a
  *      withdrawal;
  *   3. its texts are #74's;
  *   4. with the map's money ($80K and $3K a month, Q1 1968 to Q4 2025): max drawdown 64.2% and a money-weighted 108.8% a
@@ -13,23 +13,24 @@
  *
  *   node tests/library-1968-2025-fit.cjs
  */
-const { data, strategyOf, settingsOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
+const { data, strategyOf, settingsOf, defaultsOf, CARD_TERMS } = require('./library-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) { failures++; console.log('  FAIL  ' + name + (detail ? '   ' + detail : '')); } };
 
 const BASE = 74, N = 133;
 // Since 3 December 2026 the user's next pick on that map: the bear exit 7% (7.5%), 29% a year (23%), 16 closes (11);
-// overextended 55.4% (55%); Big days 9.8% (9.5%); the dip's limit 90.4% (90.5%); the run-up 32.4% (32.5%), 438 days back (440).
+// overextended 55.4% (55%); Big days 9.8% (9.5%); the dip's limit 90.4% (90.5%). The run-up and the SQQQ day limits
+// left the code on 18 December 2026, so they are no longer among the moved; the numbers here are from before.
 const MOVED = {
-  lookbackDays: 460, startAvgDays: 15, topLead: 124, topDays: 6, backLead: 50, bearUnder: 7, bearSlope: 29, bearCloses: 16, overPct: 55.4, overWindow: 252, sqqqMaxDays: 2, nfciVeto: 0.17,
+  lookbackDays: 460, startAvgDays: 15, topLead: 124, backLead: 50, bearUnder: 7, bearSlope: 29, bearCloses: 16, overPct: 55.4, overWindow: 252, nfciVeto: 0.17,
   soxlLeadEnter: -65, soxlTrail: 130, soxlTrailFrom: 90, soxlConfirm: 10, bigRise: 9.8, bigDrop: 22.5, dipUnder: 0, dipUnderMax: 90.4, dipSellDay: 3,
-  lateOutDay: 4, lateRsiDays: 54, lateRsiLevel: 34.5, lateLagDays: 2, lateLagBy: 0.5, splitDays: true, runUpSignal: 'spy', runUpLevel: 32.4, runUpNear: 438, runUpFar: 700,
+  lateOutDay: 4, lateRsiDays: 54, lateRsiLevel: 34.5, lateLagDays: 2, lateLagBy: 0.5, splitDays: true,
 };
 const { dates } = data;
 const START = dates.findIndex(d => d >= '1968-01-02') - 1, END = dates.findIndex(d => d > '2025-12-31') - 1;
 const base = strategyOf(BASE), mine = strategyOf(N);
-const run = (strategy, settings, contributions = {}, initial = 100000) => strategy.run(data, { ...defaultsOf(strategy), ...CARD_CASH, ...settings, initial, contributions, startIdx: START, endIdx: END, dailyDisplay: true }).log;
+const run = (strategy, settings, contributions = {}, initial = 100000) => strategy.run(data, { ...defaultsOf(strategy), ...CARD_TERMS, ...settings, initial, contributions, startIdx: START, endIdx: END, dailyDisplay: true }).log;
 const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.value === b[k].value && row.held === b[k].held && row.action === b[k].action && row.note === b[k].note);
 const monthly = amount => Object.fromEntries(dates.slice(START + 1, END + 1).filter((date, k, all) => k === 0 || all[k - 1].slice(0, 7) !== date.slice(0, 7)).map(date => [date, amount]));
 const fallOf = (log) => { let peak = 0, fall = 0; for (const row of log) { peak = Math.max(peak, row.value); fall = Math.max(fall, 1 - row.value / peak); } return fall * 100; };
@@ -40,18 +41,18 @@ const fallOf = (log) => { let peak = 0, fall = 0; for (const row of log) { peak 
   ck('its settings are #74\'s, in the same order', ids.join() === settingsOf(base).map(p => p.id).join());
   const was = defaultsOf(base), now = defaultsOf(mine);
   const moved = ids.filter(id => JSON.stringify(now[id]) !== JSON.stringify(was[id]));
-  ck('31 defaults differ from #74\'s, the pick\'s', moved.length === 31 && moved.slice().sort().join() === Object.keys(MOVED).sort().join() && moved.every(id => now[id] === MOVED[id]), moved.map(id => id + '=' + now[id]).join(', '));
+  ck(`${Object.keys(MOVED).length} defaults differ from #74's, the pick's`, moved.length === Object.keys(MOVED).length && moved.slice().sort().join() === Object.keys(MOVED).sort().join() && moved.every(id => now[id] === MOVED[id]), moved.map(id => id + '=' + now[id]).join(', '));
   const byId = Object.fromEntries(settingsOf(mine).map(p => [p.id, p])), values = id => byId[id].options.map(o => (o && typeof o === 'object' ? o.value : o));
-  // Or, as the map can pick, a number between two of them (overextended 55.4, Big days 9.8, the run-up's 438 days back).
+  // Or, as the map can pick, a number between two of them (overextended 55.4, Big days 9.8).
   const fits = (id, v) => values(id).includes(v) || (typeof v === 'number' && values(id).some((o, k, all) => typeof o === 'number' && typeof all[k + 1] === 'number' && Math.min(o, all[k + 1]) < v && v < Math.max(o, all[k + 1])));
   ck('each is one of its setting\'s own choices, or between two', Object.entries(MOVED).every(([id, v]) => fits(id, v)), Object.keys(MOVED).filter(id => !fits(id, MOVED[id])).join());
   ck('its name', mine.name === '68-25 - SOXL, TQQQ, QQQ', mine.name);
 }
 
-// ---- 2. It is #74 with the 31 set by hand ----
+// ---- 2. It is #74 with the 25 set by hand ----
 {
   const withMoney = { ...monthly(4000), '2000-06-15': -50000 };
-  ck('a lump sum: #74 with the 31 set by hand, row for row', sameRows(run(mine, {}), run(base, MOVED)));
+  ck(`a lump sum: #74 with the ${Object.keys(MOVED).length} set by hand, row for row`, sameRows(run(mine, {}), run(base, MOVED)));
   ck('contributions and a withdrawal: the same', sameRows(run(mine, {}, withMoney), run(base, MOVED, withMoney)));
   ck('and the two differ at their defaults, so the checks above can fail', !sameRows(run(mine, {}), run(base, {})));
 }
@@ -70,7 +71,7 @@ const fallOf = (log) => { let peak = 0, fall = 0; for (const row of log) { peak 
   const mapNumbers = (strategy, settings = {}) => { const log = run(strategy, settings, monthly(3000), 80000); return moneyWeightedCAGR(80000, 3000, 0, dates[START], dates[END], years, log[log.length - 1].value, monthEnds, 80000 + 3000 * paid).toFixed(1) + '%, ' + fallOf(log).toFixed(1) + '%'; };
   ck('with $80K and $3K a month: 109.9%, 64.2% (108.8% before the pick of 3 December)', mapNumbers(mine) === '109.9%, 64.2%', mapNumbers(mine));
   // #74 as it stood on 1 December 2026: the user's pick of 3 December moved seven of its settings.
-  const BEFORE_3_DEC = { backLead: 13, overPct: 55.5, soxlLeadEnter: -55, soxlTrail: 70, lateLagDays: 7, runUpLevel: 29.5, runUpFar: 550 };
+  const BEFORE_3_DEC = { backLead: 13, overPct: 55.5, soxlLeadEnter: -55, soxlTrail: 70, lateLagDays: 7 };
   ck('#74 there, as it stood that day: 59.2%, 99.3%, the map note\'s "before"', mapNumbers(base, BEFORE_3_DEC) === '59.2%, 99.3%', mapNumbers(base, BEFORE_3_DEC));
   const lump = run(mine, {}), lumpText = ((Math.pow(lump[lump.length - 1].value / lump[0].value, 1 / years) - 1) * 100).toFixed(1) + '%, ' + fallOf(lump).toFixed(1) + '%';
   ck('$100K once: 116.9%, 65.3%', lumpText === '116.9%, 65.3%', lumpText);

@@ -35,15 +35,14 @@ const ck = (name, ok, detail) => {
   failures++;
   if (failures <= 40) console.log('  FAIL  ' + name + (detail ? '   ' + detail : ''));
 };
-// Entries that cannot share runs between days, by library number, with what was seen (14 December 2026).
-const UNSHARED = {
-  35: 'the SMA engine as code: with monthly money its own run\'s last row is off the longer run\'s row of that day in the last digit',
-};
+// Entries that cannot share runs between days, by library number, with what was seen. The one seen on 14 December
+// 2026, "84-25 - SMA" (the SMA engine as code: with monthly money its own run's last row was off the longer run's row of
+// that day in the last digit), left the library on 18 December 2026.
+const UNSHARED = {};
 // Entries whose run that writes a row every day gives a day another number than the day's own run (15 December
 // 2026). The page reads such a strategy's long runs as they are (dailyFitProbe finds it).
 const EVERY_DAY_OFF = {
   27: '9sig as code: its own run ends on its last quarter\'s row, so with monthly money a row every day carries another value',
-  35: UNSHARED[35],
   275: 'Bare Growth target: its own run\'s last row is off a longer run\'s row of that day, a digit on some settings and percents on others',
 };
 const EVERY_DAY_ALL = 74;     // 10-25 - SOXL, TQQQ, QQQ: the entry the every-day way was made for

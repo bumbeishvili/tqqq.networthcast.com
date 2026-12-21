@@ -505,10 +505,6 @@
     margin: 0 2px;
     transition: border-color 0.15s;
   }
-  /* The two RSI-period pickers sit inline in a sentence; 3px smaller than the
-     other inline dropdowns keeps the line from feeling crowded. */
-  select.sma-rsi-win,
-  .pdrop:has(select.sma-rsi-win) .pdrop-trigger { font-size: calc(9px * var(--ui-scale)); }
   .inline-select:hover { border-color: var(--accent); }
   .inline-select:focus { outline: none; border-color: var(--accent); }
 
@@ -619,7 +615,7 @@
   }
 
   .panel-head {
-    /* One height for the line: the two buttons and the dropdown's face. */
+    /* One height for the line: the button and the two dropdowns' faces. */
     --panel-head-h: calc(29px * var(--ui-scale));
     display: flex;
     align-items: center;
@@ -627,18 +623,18 @@
     gap: 8px;
     margin-bottom: 18px;
   }
-  .panel-head .analytics-menu summary { min-height: var(--panel-head-h); padding: 0 8px; }
+  .panel-head .panel-menu summary { min-height: var(--panel-head-h); padding: 0 8px; }
   .panel-head h2 {
     margin-bottom: 0;
   }
-  /* "analytics": the dropdown that opens the chart windows (the
-     comparison grid, CAGR by years held). A native <details> like the header's
-     Resources menu, which lends it the list's look (.resources-list). */
-  .analytics-menu {
-    position: relative;
-    margin-left: auto;
-  }
-  .analytics-menu summary {
+  /* The line's two dropdowns: "+ custom" (the stitcher, a strategy from code) and "analytics" (the chart
+     windows: the comparison grid, CAGR by years held). Each a native <details> like the header's
+     Resources menu, which lends them the list's look (.resources-list). */
+  .panel-menu { position: relative; }
+  /* "analytics" keeps the right edge and its list hangs from it; the list of "+ custom" hangs from the left one. */
+  .analytics-menu { margin-left: auto; }
+  .custom-menu .panel-menu-list { left: 0; right: auto; }
+  .panel-menu summary {
     list-style: none;
     user-select: none;
     display: inline-flex;
@@ -655,14 +651,14 @@
     cursor: pointer;
     transition: border-color 0.15s, color 0.15s;
   }
-  .analytics-menu summary::-webkit-details-marker { display: none; }
-  .analytics-menu summary:hover,
-  .analytics-menu[open] summary {
+  .panel-menu summary::-webkit-details-marker { display: none; }
+  .panel-menu summary:hover,
+  .panel-menu[open] summary {
     border-color: var(--accent);
     color: var(--accent-text);
   }
   /* Its chevron is the resources menu's (copied in by index.html) and flips the same way. */
-  .analytics-menu[open] summary svg { transform: rotate(180deg); }
+  .panel-menu[open] summary svg { transform: rotate(180deg); }
 
   .modal {
     position: fixed;
@@ -778,8 +774,8 @@
     .date-pick-btn { width: 30px; height: 30px; }
   }
 
-  /* --- The top line's two buttons: "+ custom" and "strategies" (the Strategy Library) --- */
-  /* As tall as the "analytics" dropdown beside them and in its type, each a word or two,
+  /* --- The top line's button: "strategies" (the Strategy Library) --- */
+  /* As tall as the two dropdowns beside it and in their type, a word or two,
      the full name in its title. With 8px sides the three fit the sidebar's 238px line
      with some 16px to spare; an icon beside each word needs some 280px. */
   .panel-head-btn {
@@ -804,25 +800,6 @@
   .strategy-library-btn:hover {
     border-color: var(--accent2);
     background: linear-gradient(180deg, rgba(198, 78, 255, 0.18), rgba(134, 118, 255, 0.10));
-  }
-
-  /* Link from the SMA panel out to the standalone overfit explorer. */
-  .sma-explorer-link {
-    display: block;
-    margin: 0 0 14px;
-    padding: 10px 12px;
-    background: linear-gradient(180deg, rgba(134, 118, 255, 0.10), rgba(134, 118, 255, 0.06));
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    font: 600 calc(12px * var(--ui-scale)) 'Open Sans', sans-serif;
-    letter-spacing: 0.2px;
-    text-decoration: none;
-    transition: border-color 0.15s, background 0.15s;
-  }
-  .sma-explorer-link:hover {
-    border-color: #8676ff;
-    background: linear-gradient(180deg, rgba(134, 118, 255, 0.18), rgba(134, 118, 255, 0.10));
   }
 
   .strategy-library-modal-content {
@@ -3420,14 +3397,6 @@
     line-height: 1.45;
   }
 
-  /* + Custom strategy button (the sidebar's top line, .panel-head-btn) */
-  .new-custom-btn {
-    border: 1px dashed var(--border);
-    background: transparent;
-    color: var(--text-muted);
-  }
-  .new-custom-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(134, 118, 255, 0.06); }
-
   /* Active-state row shown in place of the Initial/Monthly sliders once a
      real transaction history is loaded (js/transactions.js): one eye toggle
      per account line, then the edit / first-date / delete buttons. All six
@@ -3722,7 +3691,9 @@
   .cp-head-note { font-size: calc(11px * var(--ui-scale)); font-weight: 500; text-transform: none; letter-spacing: 0; }
   .cp-head-acts { display: inline-flex; gap: 4px; margin-left: auto; }
   .custom-param-group.off.has-acts { opacity: 1; }
-  .custom-param-group.off.has-acts > :not(.cp-head-acts) { opacity: 0.4; }
+  .custom-param-group.off.has-acts > :not(.cp-head-acts):not(.cp-head-switch) { opacity: 0.4; }
+  /* a section's on/off switch, right after its name, in the settings' own type */
+  .cp-head-switch { display: inline-flex; font-size: calc(12px * var(--ui-scale)); font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-muted); }
   /* The buttons among a code strategy's settings ("+ state", "+ and", ×) and at the end of a section's name. */
   .cp-act {
     display: inline-flex;
@@ -4677,14 +4648,58 @@
   .fit-window-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--border); }
   .fit-run-btn { width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--accent); font: inherit; font-size: calc(13px * var(--ui-scale)); font-weight: 600; color: var(--bg); cursor: pointer; }
   .fit-run-btn:hover { filter: brightness(1.06); }
+  /* The stitcher's window (js/strategy-stitcher.js): the library's strategies on the left, the list being stitched on the
+     right, each column scrolling by itself; one under the other on a narrow screen. A row of the list is dragged by
+     any part of it; a line marks where a dragged strategy will land. */
+  .fit-window.stitch-window { width: min(920px, calc(100vw - 24px)); height: min(660px, calc(100vh - 24px)); height: min(660px, calc(100dvh - 24px)); }
+  .stitch-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; overflow: hidden; padding-bottom: 10px; }
+  .stitch-library, .stitch-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .stitch-search, .stitch-name { padding: 7px 10px; font: inherit; font-size: calc(12px * var(--ui-scale)); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 7px; }
+  .stitch-search::placeholder { color: var(--text-muted); }
+  .stitch-search:focus, .stitch-name:focus { outline: none; border-color: var(--accent); }
+  .stitch-items { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+  .stitch-item { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: inherit; color: var(--text); text-align: left; cursor: grab; }
+  .stitch-item:hover { border-color: var(--accent); background: rgba(134, 118, 255, 0.06); }
+  .stitch-item-name, .stitch-row-name { font-size: calc(12.5px * var(--ui-scale)); font-weight: 600; }
+  .stitch-item-rule { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
+  .stitch-none, .stitch-empty { padding: 18px 10px; text-align: center; font-size: calc(12px * var(--ui-scale)); color: var(--text-muted); }
+  .stitch-stack { flex: 1; min-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px dashed var(--border); border-radius: 9px; }
+  .stitch-stack.drop-here { border-color: var(--accent); background: rgba(134, 118, 255, 0.06); }
+  .stitch-row { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); cursor: grab; }
+  .stitch-row.drop-before::before, .stitch-row.drop-after::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; border-radius: 2px; background: var(--accent); }
+  .stitch-row.drop-before::before { top: -4px; }
+  .stitch-row.drop-after::after { bottom: -4px; }
+  .stitch-grip { flex: none; letter-spacing: -2px; font-size: calc(12px * var(--ui-scale)); color: var(--text-muted); }
+  .stitch-place { flex: none; min-width: 1.3em; text-align: center; font: 600 calc(11.5px * var(--ui-scale)) 'JetBrains Mono', monospace; color: var(--text-muted); }
+  /* A name is shown whole, on two lines when it is long; in a narrow list the choice and the buttons go under it,
+     together (.stitch-row-tools). */
+  .stitch-row-name { flex: 1 1 130px; min-width: 0; line-height: 1.25; color: var(--text); }
+  .stitch-row-tools { flex: none; display: flex; align-items: center; gap: 7px; margin-left: auto; }
+  .stitch-role, .stitch-base { flex: none; font: inherit; font-size: calc(11.5px * var(--ui-scale)); border-radius: 5px; }
+  .stitch-role { padding: 2px 4px; color: var(--text); background: var(--surface2); border: 1px solid var(--border); cursor: pointer; }
+  .stitch-base { padding: 3px 8px; color: var(--accent-text); background: rgba(134, 118, 255, 0.10); }
+  .stitch-move, .stitch-remove { flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: transparent; color: var(--text-muted); font: inherit; font-size: calc(12px * var(--ui-scale)); line-height: 1; cursor: pointer; }
+  .stitch-move:hover:not(:disabled), .stitch-remove:hover { color: var(--text); border-color: var(--accent); }
+  .stitch-move:disabled { opacity: 0.35; cursor: default; }
+  .stitch-how { display: flex; flex-direction: column; gap: 2px; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
+  .stitch-name-line { display: flex; align-items: center; gap: 8px; font-size: calc(11.5px * var(--ui-scale)); color: var(--text-muted); }
+  .stitch-name { flex: 1; min-width: 0; }
+  .stitch-status { flex: 1; min-width: 0; font-size: calc(11.5px * var(--ui-scale)); color: var(--text-muted); }
+  .stitch-status.failed { color: var(--red); }
+  .stitch-window .stitch-fit-btn { flex: none; width: auto; padding: 8px 26px; }
+  @media (max-width: 699px) { .stitch-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 0; } }
   /* Freeze in the map's column (js/settings-map.js mapDetailHtml): the strategy's sentences, a tick box on each value. */
   .fit-freeze-notice { margin-left: auto; font-size: calc(10.5px * var(--ui-scale)); color: var(--accent-text); }   /* "2 changed": ticks that differ from the defaults */
   /* a section's name, as .custom-param-group writes it in Settings */
   .fit-freeze-section { margin: 6px 0 0; font-size: calc(9px * var(--ui-scale)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; line-height: 1.6; }
+  /* a section's on/off switch right after its name, in the lines' own type */
+  .fit-freeze-section.has-switch { display: flex; align-items: center; gap: 8px; }
+  .fit-freeze-switch { font-size: calc(11px * var(--ui-scale)); font-weight: 400; text-transform: none; letter-spacing: 0; }
   .fit-freeze-glued { white-space: nowrap; }   /* a value and the text touching it stay on one line */
   /* a value with its tick box: ticked = frozen */
   .fit-freeze-value { display: inline-flex; align-items: center; gap: 4px; padding: 0 5px; border: 1px solid var(--border); border-radius: 5px; line-height: 1.5; color: var(--text); white-space: nowrap; vertical-align: baseline; cursor: pointer; }
   .fit-freeze-value:has(input:checked) { border-color: var(--accent); background: rgba(134, 118, 255, 0.12); }
+  .fit-freeze-note { color: var(--text-muted); white-space: nowrap; }
   .fit-freeze-value input { flex: none; width: calc(11px * var(--ui-scale)); height: calc(11px * var(--ui-scale)); margin: 0; accent-color: var(--accent); cursor: pointer; }
   /* A frozen value: a plain dropdown of its choices in the box's place, as wide as its choice where the browser can. */
   .fit-freeze-pick { font: inherit; color: var(--text); background: transparent; border: 0; padding: 0; margin: 0; max-width: 16em; field-sizing: content; cursor: pointer; }
@@ -4839,8 +4854,6 @@
   .log-section.trades-only tbody tr:not(.log-row-trade) { display: none; }
   /* Collapsed state: drop the monthly-contribution rows from the table. */
   .strategy-panel-body .quarter-table-wrap.hide-contrib tr.log-row-contrib { display: none; }
-  /* Collapsed state: drop the ease-in "Buy more" slice rows. */
-  .strategy-panel-body .quarter-table-wrap.hide-dca tr.log-row-dca { display: none; }
   /* Allocation-mix cell: compact, muted, never wraps. */
   .strategy-panel-body .quarter-table-wrap td.log-mix { white-space: nowrap; color: var(--text-muted); font-size: calc(11px * var(--ui-scale)); }
   /* Trade rows (those with a chart action-point) highlight on hover, cueing that
@@ -5452,7 +5465,7 @@
   }
   .resources-menu[open] summary svg { transform: rotate(180deg); }
   .resources-list,
-  .analytics-menu-list {
+  .panel-menu-list {
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
@@ -5465,7 +5478,7 @@
     z-index: 50;
   }
   .resources-list button,
-  .analytics-menu-list button {
+  .panel-menu-list button {
     width: 100%;
     border: 0;
     background: none;
@@ -5475,7 +5488,7 @@
   }
   .resources-list a,
   .resources-list button,
-  .analytics-menu-list button {
+  .panel-menu-list button {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -5499,13 +5512,13 @@
   .menu-icon--comparison-grid { --icon: url("images/icons/comparison-grid.svg"); }
   .menu-icon--years-held      { --icon: url("images/icons/years-held.svg"); }
   .menu-icon--intraday        { --icon: url("images/icons/intraday.svg"); }
-  .menu-icon--ninesig         { --icon: url("images/icons/ninesig.svg"); }
-  .menu-icon--sma             { --icon: url("images/icons/sma.svg"); }
+  .menu-icon--stitch          { --icon: url("images/icons/stitch.svg"); }
+  .menu-icon--describe        { --icon: url("images/icons/describe.svg"); }
   .menu-icon--install         { --icon: url("images/icons/install.svg"); }  /* "Install app" stays out of the menu until the browser offers the installation: the flex above would show it. */
   .resources-list button[hidden] { display: none; }
   .resources-list a:hover,
   .resources-list button:hover,
-  .analytics-menu-list button:hover {
+  .panel-menu-list button:hover {
     background: rgba(134, 118, 255, 0.12);
     color: var(--accent-text);
   }

@@ -15,7 +15,7 @@ const ck = (name, ok, detail) => { if (!ok) { failed++; console.log('FAIL ' + na
 // The function as an entry carries it: the weekly rows' check holds one in every entry with that check.
 const HEAD = 'const logDayNumber = p.weeklyDisplay ? ', TAIL = ' : null;';
 const sourceIn = (code) => { const from = code.indexOf(HEAD), to = code.indexOf(TAIL, from); return from < 0 || to < 0 ? null : code.slice(from + HEAD.length, to); };
-const source = sourceIn(String(CODE[72]));
+const source = sourceIn(String(CODE[134]));
 ck('an entry carries the day number', !!source);
 if (!source) { console.log('library day number: FAILED'); process.exit(1); }
 const dayNumber = new Function('"use strict"; return (' + source + ');')();

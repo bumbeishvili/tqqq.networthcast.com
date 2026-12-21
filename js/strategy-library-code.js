@@ -6,6 +6,11 @@
 // Browser: exposes window.STRATEGY_CODE. Node: module.exports (for the backtest).
 const CODE = {};
 
+// The most a fit gives a count of closes or days in a row that a trade waits for (a setting's fitMax, "Fit: funds
+// left out" in js/saved-configs.js). The user (2026-12-18), of "only after [] closes in a row": "make sure similar
+// ranges are set for some, like only buy after x closes it should be less than 10". The dropdowns keep their options.
+const FIT_MAX_IN_A_ROW = 10;
+
 // The day number of a date written YYYY-MM-DD, as source: the days since 1970-01-01, the number
 // Date.parse(date) / 86400000 gives, worked out from the digits (the year taken from March, so a leap day is
 // its last day). A rule asks a date's weekday or week at thousands of closes a run, and reading the text as a
@@ -163,14 +168,14 @@ const RSI_PANELS_SNIPPET = `    ${rsiPoint.toString().replace(/\n/g, '\n    ')}
 // What the two strategies with a main and a crash signal (#41, #44) share of it, as the source
 // both embed. In the log row: each signal that reads the RSI gives its level in RSI points, the
 // main signal its reading too, the crash signal its own reading only on a line of its own.
-const TWO_SIGNAL_RSI_ROW_SNIPPET = `          ...(mainRsi && sigM > 0 ? { rsi: sigM, rsiOver: rsiPoint(med * (1 + over)) } : {}),
-          ...(crashRsi && sigC > 0 ? Object.assign({ rsiExit: rsiPoint(medC * (1 + exitB)) }, sameLine ? {} : { rsiCrash: sigC }) : {})`;
+const TWO_SIGNAL_RSI_ROW_SNIPPET = `          ...(mainRsi && sigM > 0 ? Object.assign({ rsi: sigM }, overOn ? { rsiOver: rsiPoint(med * (1 + over)) } : {}) : {}),
+          ...(crashOn && crashRsi && sigC > 0 ? Object.assign({ rsiExit: rsiPoint(medC * (1 + exitB)) }, sameLine ? {} : { rsiCrash: sigC }) : {})`;
 // On the chart: the RSI itself in a panel under the price (before NFCI's, where there is one). The
 // crash exit sits in the main signal's panel when both read one line.
 const TWO_SIGNAL_RSI_LINES_SNIPPET = `    const rsiExitLevel = { key: "rsiExit", label: "Crash exit" };
     const chartLines = withRsiPanels(priceLines, A, [
-      mainRsi && { key: "rsi", days: W, levels: [{ key: "rsiOver", label: "Overextended" }].concat(sameLine ? [rsiExitLevel] : []) },
-      crashRsi && !sameLine && { key: "rsiCrash", days: W2, levels: [rsiExitLevel] }]);`;
+      mainRsi && { key: "rsi", days: W, levels: (overOn ? [{ key: "rsiOver", label: "Overextended" }] : []).concat(crashOn && sameLine ? [rsiExitLevel] : []) },
+      crashOn && crashRsi && !sameLine && { key: "rsiCrash", days: W2, levels: [rsiExitLevel] }]);`;
 // What the three QQQ strategies with an RSI rule (#15, #22, #23) share for their charts, as the
 // source each embeds once RSI_ON says whether an RSI rule is on: QQQ against its line, and QQQ's
 // RSI against its levels in a panel of its own, at full height (a reading that swings between 0
@@ -302,7 +307,7 @@ function upgradeSavedCode(code) { return upgradeDailyDisplay(upgradeWithdrawalHa
 // for entries renamed since copies of them were made. null for code that is not
 // a library copy. Used by js/saved-configs.js to bring unedited copies up to
 // the current library code at load.
-const LIBRARY_FORMER_NAMES = { 74: ['SOXL, TQQQ - 2010-2025 fit', '10-25 - SOXL, TQQQ'], 57: ['Bare Turnaround Monday'], 58: ['Bare credit veto'], 61: ['Bare crash exit'], 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum', 'Bare Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum', 'Bare Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum', 'Bare Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote', 'Bare Momentum vote', 'Bare SOXL, out after SPY run-ups'], 113: ['84-25 - Bare SOXL, out after SPY run-ups'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 92: ['Bare test - Leverage ladder', 'Bare Leverage ladder'], 93: ['Bare test - Drift against drag'], 94: ['Bare test - Autocorrelation regime'], 96: ['Bare test - Credit change'], 97: ['Bare test - Credit spread'], 95: ['Bare test - Four-way rotation'], 98: ['Bare test - Short rate'], 99: ['Bare test - IBS'], 100: ['Bare test - CPPI'], 101: ['Bare test - ADX'], 102: ['Bare test - Efficiency ratio'], 103: ['Bare test - Parabolic SAR'], 104: ['Bare test - Days since the high'], 105: ['Bare test - Worst day'], 106: ['Bare test - Gold against stocks', 'Bare Gold against stocks'], 107: ['Bare test - CUSUM'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 35: ['SMA · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 72: ['Short strat - late-week SQQQ', 'Min - late-week SQQQ'], 73: ['Late-week + overextended SQQQ'] };
+const LIBRARY_FORMER_NAMES = { 116: ['Bare test - Strong Friday', 'Bare Strong Friday'], 134: ['Min - late-week SOXS'], 74: ['SOXL, TQQQ - 2010-2025 fit', '10-25 - SOXL, TQQQ'], 57: ['Bare Turnaround Monday'], 58: ['Bare credit veto'], 61: ['Bare crash exit'], 40: ['Median overextension (250d)'], 84: ['Bare test - Time-series momentum', 'Bare Time-series momentum'], 86: ['Bare test - Risk-adjusted momentum', 'Bare Risk-adjusted momentum'], 87: ['Bare test - Smooth momentum', 'Bare Smooth momentum'], 88: ['Bare test - Distance from the high'], 89: ['Bare test - Short-term reversal'], 85: ['Bare test - Momentum vote', 'Bare Momentum vote', 'Bare SOXL, out after SPY run-ups'], 113: ['84-25 - Bare SOXL, out after SPY run-ups'], 90: ['Bare test - Volatility switch'], 91: ['Bare test - Volatility trend'], 92: ['Bare test - Leverage ladder', 'Bare Leverage ladder'], 93: ['Bare test - Drift against drag'], 94: ['Bare test - Autocorrelation regime'], 96: ['Bare test - Credit change'], 97: ['Bare test - Credit spread'], 95: ['Bare test - Four-way rotation'], 98: ['Bare test - Short rate'], 99: ['Bare test - IBS'], 100: ['Bare test - CPPI'], 101: ['Bare test - ADX'], 102: ['Bare test - Efficiency ratio'], 103: ['Bare test - Parabolic SAR'], 104: ['Bare test - Days since the high'], 105: ['Bare test - Worst day'], 106: ['Bare test - Gold against stocks', 'Bare Gold against stocks'], 107: ['Bare test - CUSUM'], 48: ['NFCI veto + Turnaround Monday'], 49: ['Buy-back + Turnaround Monday'], 50: ['TQQQ vs QQQ + Turnaround Monday'],29: ['9sig · max return 1990–2025'], 44: ['NFCI veto, med stretch with SQQQ and med crash exit'], 45: ['NFCI veto, SQQQ stretch, sell line + crash buy-back', 'SQQQ stretch, sell line + crash buy-back'], 73: ['Late-week + overextended SQQQ'] };
 const codeName = code => { const m = /^\s*name:\s*"([^"]+)"/m.exec(String(code || '')); return m ? m[1] : null; };
 function libraryEntryOf(code) {
   const name = codeName(code);
@@ -1116,7 +1121,7 @@ CODE[26] = `{
       [5].concat(Array.from({ length: 20 }, (_, k) => 10 + 10 * k), Array.from({ length: 82 }, (_, k) => 209 + k), Array.from({ length: 21 }, (_, k) => 300 + 10 * k)) },
     { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8] },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
   ],
   columns: [
@@ -1315,17 +1320,25 @@ const MIX_BOOKS_SNIPPET = `${MIX_RATES_SNIPPET}
     // is the first leg of a switch.
     const verbOf = (mv) => mv.sold.length && mv.bought.length ? "switch" : mv.bought.length ? "buy" : "sell";`;
 
+// The switch-timing setting in plain words: its choices say what happens (the user, 19 Dec 2026: "defuckupword this
+// too" on "Spread a switch ...: No"). `more` is source placed before the choices (a "shows only when"). Every bare
+// entry has it, and the older entries of the library's pages 5 and later by complexity (the user, 19 Dec 2026:
+// "improve wording in all of the strategies that are listed from page 5 later ... I don't want you to do anything in
+// before 5 pages"), so the entries of pages 1-4 keep the Yes/No line of mixCostParams.
+const splitParamSource = (def, more = '') => `{ id: "splitDays", label: "Changing funds", tip: "sell and buy at the same close: both trades at one close.\\nsell at one close, buy at the next: the money waits one day in cash.\\nA move into or out of cash is one trade either way.", text: "When it changes funds, {}.", type: "bool", default: ${def},${more} options: [
+      { value: false, label: "sell and buy at the same close" }, { value: true, label: "sell at one close, buy at the next" } ] }`;
 // The three settings every mixed-fund strategy ends with. Their values are
 // costs and execution, not rules, so Fit leaves them alone (fit: false).
 // `splitDays`: the switch's default, over two days unless the user set an entry's to one close (#7); null leaves the
 // setting out, for a strategy that always trades at one close (the Strategy blend follows its strategies at theirs).
-const mixCostParams = (cashTip, splitDays = true) => `${splitDays === null ? '' : `{ id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${splitDays}, options: [
+// `plainWords`: the setting in the words of splitParamSource.
+const mixCostParams = (cashTip, splitDays = true, plainWords = false) => `${splitDays === null ? '' : plainWords ? splitParamSource(splitDays) + ',\n    ' : `{ id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${splitDays}, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ],
       tip: "Yes: a switch sells today and buys tomorrow. No: both at one close." },
     `}{ id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8],
       tip: "${cashTip}" },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1],
       tip: "Charged on every buy and sell, as a share of the amount traded." }`;
 
@@ -1352,7 +1365,7 @@ CODE[7] = `{
       tip: "The fund held while QQQ has the higher return." },
     { id: "park", label: "Held when out", text: "When the better one earned less than cash, hold {} instead.", default: "soxl", options: ${fundOptionsSrc(["cash", "gld"], OUT_FUNDS)},
       tip: "Cash earns the cash interest, standing in for T-bills." },
-    ${mixCostParams("Yearly rate earned on money held in cash, like T-bills.\\nIt is also the return the better fund must beat.", false)}
+    ${mixCostParams("Yearly rate earned on money held in cash, like T-bills.\\nIt is also the return the better fund must beat.", false, true)}
   ],
   columns: [
     { key: "spyRet", label: "SPY return", tip: "SPY's return over the lookback, in %." },
@@ -1564,7 +1577,7 @@ CODE[39] = `{
     { id: "park", label: "Held when out", text: "Then hold {} until it is back under.", default: "cash", options: ${fundOptionsSrc(["cash", "qqq", "spy", "sso"], OUT_FUNDS)} },
     { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8] },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
   ],
   columns: [
@@ -1727,11 +1740,10 @@ CODE[40] = `{
       [2].concat(Array.from({ length: 6 }, (_, k) => 5 + 5 * k), Array.from({ length: 82 }, (_, k) => +(34.5 + 0.5 * k).toFixed(1)), Array.from({ length: 45 }, (_, k) => 80 + 5 * k)) },
     // type:"bool" is required — without it the sandbox coerces the pick to the
     // STRING "false", which is truthy, and the toggle silently does nothing.
-    { id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: true, options: [
-      { value: true, label: "Yes" }, { value: false, label: "No" } ] },
+    ${splitParamSource(true)},
     { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8] },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
   ],
   columns: [
@@ -1959,37 +1971,36 @@ ${END_ROW_ACTION}
 CODE[41] = `{
   name: "Median overextension with SQQQ and crash exit",
   params: [
-    { section: "Fund & signal" },
+    { section: "Fund" },
     { id: "asset", label: "Fund traded", text: "Hold {} as the main fund.", default: "tqqq", options: ${fundOptionsSrc(["tqqq", "qld", "spxl", "sso", "qqq", "spy"], LONG_FUNDS)} },
-    { id: "stat", label: "Center line", text: "Compare its close with its {}.", default: "median", options: [
+    { section: "Overextended — sell the melt-up", switch: true },
+    { id: "stat", switch: false, label: "Center line", text: "Compare the fund's close with its {}.", default: "median", options: [
       { value: "median", label: "Median" }, { value: "sma", label: "Moving average" },
       { value: "rsi", label: "RSI (vs its 50 midline)" } ] },
-    { id: "window", label: "Window (days)", text: "The line covers the last {} days.", default: 250, options:
+    { id: "window", switch: false, label: "Window (days)", text: "The line covers the last {} days.", default: 250, options:
       [5, 7, 10, 14].concat(Array.from({ length: 6 }, (_, k) => 20 + 10 * k), [75], Array.from({ length: 10 }, (_, k) => 80 + 10 * k), [175, 180, 190, 200], Array.from({ length: 82 }, (_, k) => 209 + k), Array.from({ length: 21 }, (_, k) => 300 + 10 * k)) },
-    { section: "Overextended — sell the melt-up" },
-    { id: "overPct", label: "Above line (%)", text: "Switch out when it closes {} above the line.", unit: "%", default: 55, options:
+    { id: "overPct", off: 0, label: "Above line (%)", text: "Switch out when it closes {} above the line.", unit: "%", default: 55, options:
       [2, 4, 5].concat(Array.from({ length: 4 }, (_, k) => 6 + 2 * k), [15, 18, 20, 22, 25, 28, 30, 32], Array.from({ length: 82 }, (_, k) => +(34.5 + 0.5 * k).toFixed(1)), Array.from({ length: 45 }, (_, k) => 80 + 5 * k)) },
     { id: "park", label: "Then hold", text: "Then hold {} until it closes back under the line.", default: "sqqq", options: ${fundOptionsSrc(["sqqq", "cash", "qqq", "spy", "sso", "qld"], OUT_FUNDS)} },
-    { section: "Crash signal — the exit measures against this" },
+    { section: "Crash exit — leave when it breaks down", switch: true },
     { id: "crashStat", label: "Center line", text: "The crash exit measures against {}.", default: "same", options: [
-      { value: "same", label: "Same as main" }, { value: "median", label: "Median" },
+      { value: "same", label: "Same as above" }, { value: "median", label: "Median" },
       { value: "sma", label: "Moving average" }, { value: "rsi", label: "RSI (vs its 50 midline)" } ] },
     { id: "crashWindow", label: "Window (days)", text: "That line covers {}.", unit: " days", default: 0, options:
-      [{ value: 0, label: "Same as main" }].concat(Array.from({ length: 28 }, (_, k) => 5 + k), Array.from({ length: 4 }, (_, k) => 40 + 10 * k), [75], Array.from({ length: 10 }, (_, k) => 80 + 10 * k), [175], Array.from({ length: 4 }, (_, k) => 180 + 10 * k), Array.from({ length: 96 }, (_, k) => 217 + k), Array.from({ length: 19 }, (_, k) => 320 + 10 * k)) },
-    { section: "Crash exit — leave when it breaks down" },
-    { id: "exitPct", label: "Below line (%)", text: "Sell on the first close under a level {} from that line.", unit: "%", default: -28, options:
+      [{ value: 0, label: "Same as above" }].concat(Array.from({ length: 28 }, (_, k) => 5 + k), Array.from({ length: 4 }, (_, k) => 40 + 10 * k), [75], Array.from({ length: 10 }, (_, k) => 80 + 10 * k), [175], Array.from({ length: 4 }, (_, k) => 180 + 10 * k), Array.from({ length: 96 }, (_, k) => 217 + k), Array.from({ length: 19 }, (_, k) => 320 + 10 * k)) },
+    { id: "exitPct", off: -100, label: "Below line (%)", text: "Sell on the first close under a level {} from that line.", unit: "%", default: -28, options:
       Array.from({ length: 201 }, (_, k) => +(20 - 0.5 * k).toFixed(1)) },
     { id: "crashAsset", label: "Then hold", text: "Then hold {} until the price recovers above that level.", default: "cash", options: ${fundOptionsSrc(["cash", "sqqq", "qqq", "spy", "sso", "qld", "tqqq", "spxl"], OUT_FUNDS)} },
     { id: "slopeGate", label: "Only if line slope below (%/yr)", text: "Only while the line rises less than {} a year.", unit: "%", default: 20, options:
       [{ value: 999, label: "Off" }].concat(Array.from({ length: 201 }, (_, k) => -50 + k)) },
-    { id: "belowGate", label: "Only after days below line", text: "And only after {} closes in a row under the line.", default: 10, options:
+    { id: "belowGate", label: "Only after days below line", text: "And only after {} closes in a row under the line.", fitMax: ${FIT_MAX_IN_A_ROW}, default: 10, options:
       [{ value: 0, label: "Off" }].concat(Array.from({ length: 100 }, (_, k) => 1 + k)) },
     { section: "Execution & costs" },
     { id: "splitDays", label: "One trade per day", text: "Spread each switch over two days, selling at one close and buying at the next: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
     { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
   ],
   columns: [
@@ -2005,8 +2016,10 @@ CODE[41] = `{
     const log = [];
     const px = data[p.asset] || data.tqqq;
     const W = Math.max(2, p.window || 250);
-    const over = (p.overPct || 0) / 100;
-    const exitB = (p.exitPct || 0) / 100;
+    // 0 above the line: the Overextended section is off. A level 100% under the crash line: the Crash exit section
+    // is off (no close is under zero), its line not needed.
+    const over = (p.overPct || 0) / 100, overOn = over > 0;
+    const exitB = (p.exitPct || 0) / 100, crashOn = exitB > -1;
     const cost = (p.tradeCost || 0) / 100;
     const dayRate = Math.pow(1 + (p.cashRate || 0) / 100, 1 / 252) - 1;
     const priceOf = (id, i) => (id === "cash" || !data[id]) ? 0 : (data[id][i] || 0);
@@ -2133,11 +2146,11 @@ ${RSI_PANELS_SNIPPET}
 ${SELL_HELD_TO_COVER}
       }
 
-      if (med > 0 && medC > 0 && sigM > 0 && sigC > 0 && px[i] > 0) {
+      if (med > 0 && sigM > 0 && (!crashOn || (medC > 0 && sigC > 0)) && px[i] > 0) {
         const pOver = med * (1 + over), pExit = medC * (1 + exitB);
         if (state === "normal" || state === "over") {
-          if (sigM > pOver) state = "over";
-          else if (sigC < pExit
+          if (overOn && sigM > pOver) state = "over";
+          else if (crashOn && sigC < pExit
             && (slopeGate === 999 || slopeC < slopeGate)
             && (belowGate === 0 || belowC >= belowGate)) state = "crashCash";
           else state = "normal";
@@ -2191,7 +2204,7 @@ ${END_ROW_ACTION}
           crashCenter: medCPlot, crashAbovePct: aboveC * 100,
           mainSignal: sigM, crashSignal: sigC,
 ${TWO_SIGNAL_RSI_ROW_SNIPPET},
-          overLine: medPlot * (1 + over), exitLine: medCPlot * (1 + exitB)
+          overLine: overOn ? medPlot * (1 + over) : null, exitLine: crashOn ? medCPlot * (1 + exitB) : null
         });
       }
     }
@@ -2210,11 +2223,9 @@ ${TWO_SIGNAL_RSI_ROW_SNIPPET},
       { key: "assetPrice", label: A + " price" },
       mainRsi ? { key: "medianPrice", label: "RSI(" + W + ") line" } : { key: "medianPrice", label: W + "-day " + CN },
     ];
-    if (!sameLine) priceLines.push(crashRsi ? { key: "crashCenter", label: "RSI(" + W2 + ") crash line" } : { key: "crashCenter", label: W2 + "-day " + CNc + " crash" });
-    priceLines.push(
-      { key: "exitLine", label: "Crash exit (" + (p.exitPct || 0) + "%" + (sameLine ? "" : " @ " + CNc) + ")" },
-      { key: "overLine", label: "Overextended (+" + (p.overPct || 0) + "%)" }
-    );
+    if (crashOn && !sameLine) priceLines.push(crashRsi ? { key: "crashCenter", label: "RSI(" + W2 + ") crash line" } : { key: "crashCenter", label: W2 + "-day " + CNc + " crash" });
+    if (crashOn) priceLines.push({ key: "exitLine", label: "Crash exit (" + (p.exitPct || 0) + "%" + (sameLine ? "" : " @ " + CNc) + ")" });
+    if (overOn) priceLines.push({ key: "overLine", label: "Overextended (+" + (p.overPct || 0) + "%)" });
 ${TWO_SIGNAL_RSI_LINES_SNIPPET}
     if (inCrash && stintLen > 0) stints.push(stintLen);   // still out on the last day
     const stintsSorted = stints.slice().sort((a, b) => a - b);
@@ -2231,28 +2242,28 @@ ${TWO_SIGNAL_RSI_LINES_SNIPPET}
             tone: zoneTone,
             icon: above >= 0 ? "trendUp" : "trendDown",
             sub: (mainRsi ? sigM.toFixed(1) + " vs 50" : (px[p.endIdx] || 0).toFixed(2) + " vs " + med.toFixed(2) + " " + CN),
-            tip: "The reading the overextended rule uses: the " + (mainRsi ? "RSI against its 50 midline" : "close against the " + W + "-day " + CN) + ".\\nAbove +" + (p.overPct || 0) + "% the money moves to " + K + ".\\nThe crash exit reads " + (sameLine ? "the same signal" : "its own signal (" + CNc + ")") + " and moves to " + lbl(crashAsset) + " below " + (p.exitPct || 0) + "%." },
+            tip: "The reading the overextended rule uses: the " + (mainRsi ? "RSI against its 50 midline" : "close against the " + W + "-day " + CN) + "." + (overOn ? "\\nAbove +" + (p.overPct || 0) + "% the money moves to " + K + "." : "\\nThe overextended rule is off.") + (crashOn ? "\\nThe crash exit reads " + (sameLine ? "the same signal" : "its own signal (" + CNc + ")") + " and moves to " + lbl(crashAsset) + " below " + (p.exitPct || 0) + "%." : "\\nThe crash exit is off.") },
           { label: "Current band",
             value: zone,
             tone: zoneTone,
             icon: "sliders",
             sub: "holding " + holdTxt,
             tip: "The band the last close landed in.\\nOverextended: switched out.\\nNormal: holding the fund you trade.\\nCrash: out until the signal recovers above the exit line." },
-          { label: "Crash exit",
+          crashOn ? { label: "Crash exit",
             value: (p.exitPct || 0) + "%",
             icon: "shield",
             sub: "then hold " + lbl(crashAsset)
               + (slopeGate !== 999 ? " · needs slope<" + slopeGate : "")
               + (belowGate > 0 ? " · " + belowGate + "d below" : "")
               + (sameLine ? "" : " — vs " + CNc),
-            tip: "Sells " + A + " to " + lbl(crashAsset) + " when the signal falls this far below its center.\\nThe line-slope and days-below checks must also pass.\\nBuys back once the signal recovers above the exit line." },
-          { label: "Crash signal range",
+            tip: "Sells " + A + " to " + lbl(crashAsset) + " when the signal falls this far below its center.\\nThe line-slope and days-below checks must also pass.\\nBuys back once the signal recovers above the exit line." } : { label: "Crash exit", value: "Off", icon: "shield", sub: "the section is turned off", tip: "The crash exit is turned off: the fund is held through any fall." },
+          crashOn && { label: "Crash signal range",
             value: (minAC < Infinity ? (minAC >= 0 ? "+" : "") + (minAC * 100).toFixed(1) + "% … +" + (maxAC * 100).toFixed(1) + "%" : "—"),
             tone: exitReachable ? "good" : "bad",
             icon: "activity",
             sub: exitReachable ? stints.length + " exit stint" + (stints.length === 1 ? "" : "s") + ", median " + medianStint + "d out" : "your " + (p.exitPct || 0) + "% exit line was NEVER reached",
             tip: "The crash signal's lowest and highest reading over this run.\\nAn exit level under the lowest never fires, so the crash exit is in effect off.\\nSlow RSI lengths keep this range narrow: RSI(250) barely leaves ±10%.\\nDeep exit levels need short lengths." },
-          { label: "Room to crash exit",
+          crashOn && { label: "Room to crash exit",
             value: (roomPts >= 0 ? "+" : "") + roomPts.toFixed(1) + " pts",
             tone: roomPts >= 0 ? "good" : "bad",
             icon: "shield",
@@ -2264,7 +2275,7 @@ ${TWO_SIGNAL_RSI_LINES_SNIPPET}
             icon: "trendDown",
             sub: "from " + peakPx.toFixed(2) + " high (" + peakDate + "); worst " + (-maxDdSeen * 100).toFixed(0) + "%",
             tip: "How far the fund has fallen from its highest close so far.\\nThe rules don't use it. It shows what they protect against.\\nA deep fall with no crash exit means the crash signal is set too slow or too deep." }
-        ],
+        ].filter(Boolean),
         decision: {
           action: zoneHold === "cash" ? "Stay in cash"
             : zone === "normal" ? "Buy " + zoneHold : "Hold " + zoneHold,
@@ -2296,30 +2307,29 @@ ${TWO_SIGNAL_RSI_LINES_SNIPPET}
 CODE[44] = `{
   name: "NFCI veto, med stretch with SQQQ and med crash exit",
   params: [
-    { section: "Fund & signal" },
+    { section: "Fund" },
     { id: "asset", label: "Fund traded", text: "Hold {} as the main fund.", default: "tqqq", options: ${fundOptionsSrc(["tqqq", "qld", "spxl", "sso", "qqq", "spy"], LONG_FUNDS)} },
-    { id: "stat", label: "Center line", text: "Compare its close with its {}.", default: "median", options: [
+    { section: "Overextended — sell the melt-up", switch: true },
+    { id: "stat", switch: false, label: "Center line", text: "Compare the fund's close with its {}.", default: "median", options: [
       { value: "median", label: "Median" }, { value: "sma", label: "Moving average" },
       { value: "rsi", label: "RSI (vs its 50 midline)" } ] },
-    { id: "window", label: "Window (days)", text: "The line covers the last {} days.", default: 250, options:
+    { id: "window", switch: false, label: "Window (days)", text: "The line covers the last {} days.", default: 250, options:
       [5, 7, 10, 14].concat(Array.from({ length: 6 }, (_, k) => 20 + 10 * k), [75], Array.from({ length: 10 }, (_, k) => 80 + 10 * k), [175, 180, 190, 200], Array.from({ length: 82 }, (_, k) => 209 + k), Array.from({ length: 21 }, (_, k) => 300 + 10 * k)) },
-    { section: "Overextended — sell the melt-up" },
-    { id: "overPct", label: "Above line (%)", text: "Switch out when it closes {} above the line.", unit: "%", default: 55, options:
+    { id: "overPct", off: 0, label: "Above line (%)", text: "Switch out when it closes {} above the line.", unit: "%", default: 55, options:
       [2, 4, 5].concat(Array.from({ length: 4 }, (_, k) => 6 + 2 * k), [15, 18, 20, 22, 25, 28, 30, 32], Array.from({ length: 82 }, (_, k) => +(34.5 + 0.5 * k).toFixed(1)), Array.from({ length: 45 }, (_, k) => 80 + 5 * k)) },
     { id: "park", label: "Then hold", text: "Then hold {} until it closes back under the line.", default: "sqqq", options: ${fundOptionsSrc(["sqqq", "cash", "qqq", "spy", "sso", "qld"], OUT_FUNDS)} },
-    { section: "Crash signal — the exit measures against this" },
+    { section: "Crash exit — leave when it breaks down", switch: true },
     { id: "crashStat", label: "Center line", text: "The crash exit measures against {}.", default: "same", options: [
-      { value: "same", label: "Same as main" }, { value: "median", label: "Median" },
+      { value: "same", label: "Same as above" }, { value: "median", label: "Median" },
       { value: "sma", label: "Moving average" }, { value: "rsi", label: "RSI (vs its 50 midline)" } ] },
     { id: "crashWindow", label: "Window (days)", text: "That line covers {}.", unit: " days", default: 0, options:
-      [{ value: 0, label: "Same as main" }].concat(Array.from({ length: 28 }, (_, k) => 5 + k), Array.from({ length: 4 }, (_, k) => 40 + 10 * k), [75], Array.from({ length: 10 }, (_, k) => 80 + 10 * k), [175], Array.from({ length: 4 }, (_, k) => 180 + 10 * k), Array.from({ length: 96 }, (_, k) => 217 + k), Array.from({ length: 19 }, (_, k) => 320 + 10 * k)) },
-    { section: "Crash exit — leave when it breaks down" },
-    { id: "exitPct", label: "Below line (%)", text: "Sell on the first close under a level {} from that line.", unit: "%", default: -28, options:
+      [{ value: 0, label: "Same as above" }].concat(Array.from({ length: 28 }, (_, k) => 5 + k), Array.from({ length: 4 }, (_, k) => 40 + 10 * k), [75], Array.from({ length: 10 }, (_, k) => 80 + 10 * k), [175], Array.from({ length: 4 }, (_, k) => 180 + 10 * k), Array.from({ length: 96 }, (_, k) => 217 + k), Array.from({ length: 19 }, (_, k) => 320 + 10 * k)) },
+    { id: "exitPct", off: -100, label: "Below line (%)", text: "Sell on the first close under a level {} from that line.", unit: "%", default: -28, options:
       Array.from({ length: 201 }, (_, k) => +(20 - 0.5 * k).toFixed(1)) },
     { id: "crashAsset", label: "Then hold", text: "Then hold {} until the price recovers above that level.", default: "cash", options: ${fundOptionsSrc(["cash", "sqqq", "qqq", "spy", "sso", "qld", "tqqq", "spxl"], OUT_FUNDS)} },
     { id: "slopeGate", label: "Only if line slope below (%/yr)", text: "Only while the line rises less than {} a year.", unit: "%", default: 20, options:
       [{ value: 999, label: "Off" }].concat(Array.from({ length: 201 }, (_, k) => -50 + k)) },
-    { id: "belowGate", label: "Only after days below line", text: "And only after {} closes in a row under the line.", default: 10, options:
+    { id: "belowGate", label: "Only after days below line", text: "And only after {} closes in a row under the line.", fitMax: ${FIT_MAX_IN_A_ROW}, default: 10, options:
       [{ value: 0, label: "Off" }].concat(Array.from({ length: 100 }, (_, k) => 1 + k)) },
     { section: "Credit veto — NFCI (Chicago Fed)", switch: true },
     { id: "nfciTh", label: "Go to cash when NFCI above", text: "Go to cash while the NFCI is above {}.", default: 0.4, options:
@@ -2332,7 +2342,7 @@ CODE[44] = `{
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
     { id: "cashRate", fit: false, label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
   ],
   columns: [
@@ -2357,8 +2367,10 @@ CODE[44] = `{
     // day tested from 1975 to 2024; three leave room.
     const entryIdx = p.startIdx, entryInitial = p.initial, WARM = 3 * W;
     p = Object.assign({}, p, { startIdx: Math.max(0, entryIdx - WARM), initial: entryInitial > 0 ? entryInitial : 1 });
-    const over = (p.overPct || 0) / 100;
-    const exitB = (p.exitPct || 0) / 100;
+    // 0 above the line: the Overextended section is off. A level 100% under the crash line: the Crash exit section
+    // is off (no close is under zero), its line not needed.
+    const over = (p.overPct || 0) / 100, overOn = over > 0;
+    const exitB = (p.exitPct || 0) / 100, crashOn = exitB > -1;
     const cost = (p.tradeCost || 0) / 100;
     const dayRate = Math.pow(1 + (p.cashRate || 0) / 100, 1 / 252) - 1;
     const priceOf = (id, i) => (id === "cash" || !data[id]) ? 0 : (data[id][i] || 0);
@@ -2482,11 +2494,11 @@ ${RSI_PANELS_SNIPPET}
 ${SELL_HELD_TO_COVER}
       }
 
-      if (med > 0 && medC > 0 && sigM > 0 && sigC > 0 && px[i] > 0) {
+      if (med > 0 && sigM > 0 && (!crashOn || (medC > 0 && sigC > 0)) && px[i] > 0) {
         const pOver = med * (1 + over), pExit = medC * (1 + exitB);
         if (state === "normal" || state === "over") {
-          if (sigM > pOver) state = "over";
-          else if (sigC < pExit
+          if (overOn && sigM > pOver) state = "over";
+          else if (crashOn && sigC < pExit
             && (slopeGate === 999 || slopeC < slopeGate)
             && (belowGate === 0 || belowC >= belowGate)) state = "crashCash";
           else state = "normal";
@@ -2570,7 +2582,7 @@ ${END_ROW_ACTION}
           nfciVeto: nfciTh !== 999 && isFinite(nfNow) ? nfciTh : null,
           ...(fired ? { firedBy: fired } : {}),
           zone: vetoOn ? "CREDIT VETO" : zone,
-          overLine: medPlot * (1 + over), exitLine: medPlot * (1 + exitB),
+          overLine: overOn ? medPlot * (1 + over) : null, exitLine: crashOn ? medPlot * (1 + exitB) : null,
 ${TWO_SIGNAL_RSI_ROW_SNIPPET}
         });
       }
@@ -2588,9 +2600,9 @@ ${TWO_SIGNAL_RSI_ROW_SNIPPET}
     const priceLines = [
       { key: "assetPrice", label: A + " price", group: PRICE },
       mainRsi ? { key: "medianPrice", label: "RSI(" + W + ") line", group: PRICE } : { key: "medianPrice", label: W + "-day " + CN, group: PRICE },
-      { key: "exitLine", label: "Crash exit (" + (p.exitPct || 0) + "%)", group: PRICE },
-      { key: "overLine", label: "Overextended (+" + (p.overPct || 0) + "%)", group: PRICE }
-    ];
+      crashOn && { key: "exitLine", label: "Crash exit (" + (p.exitPct || 0) + "%)", group: PRICE },
+      overOn && { key: "overLine", label: "Overextended (+" + (p.overPct || 0) + "%)", group: PRICE }
+    ].filter(Boolean);
 ${TWO_SIGNAL_RSI_LINES_SNIPPET}
     if (nfciTh !== 999) chartLines.push({ key: "nfci", label: "NFCI", unit: "num", group: CREDIT }, { key: "nfciVeto", label: "Credit veto", unit: "num", group: CREDIT });
     if (inCrash && stintLen > 0) stints.push(stintLen);
@@ -2606,7 +2618,7 @@ ${TWO_SIGNAL_RSI_LINES_SNIPPET}
             tone: zone === "normal" ? "good" : "bad",
             icon: above >= 0 ? "trendUp" : "trendDown",
             sub: (mainRsi ? sigM.toFixed(1) + " vs 50" : (px[p.endIdx] || 0).toFixed(2) + " vs " + med.toFixed(2) + " " + CN),
-            tip: "How far the close sits from the center line.\\nAbove +" + (p.overPct || 0) + "%: switch to " + K + ".\\nBelow " + (p.exitPct || 0) + "%, after the slope and days-below checks: sell to " + lbl(crashAsset) + "." },
+            tip: "How far the close sits from the center line." + (overOn ? "\\nAbove +" + (p.overPct || 0) + "%: switch to " + K + "." : "") + (crashOn ? "\\nBelow " + (p.exitPct || 0) + "%, after the slope and days-below checks: sell to " + lbl(crashAsset) + "." : "") },
           { label: "Current band",
             value: vetoOn ? "CREDIT VETO" : zone,
             tone: zoneTone,
@@ -2621,7 +2633,7 @@ ${TWO_SIGNAL_RSI_LINES_SNIPPET}
               : vetoOn ? "ABOVE +" + nfciTh + " — in cash until it calms" + (vetoCycle ? " or a crash cycle completes" : "")
               : "veto at +" + nfciTh + " (" + vetoDist.toFixed(2) + " away) · fired " + vetoWindows + "x, " + vetoDays + "d this run",
             tip: "Chicago Fed National Financial Conditions Index. Each weekly reading is used a week later.\\nAbove +" + (nfciTh === 999 ? "0.4" : nfciTh) + ": a credit crunch, so everything goes to cash.\\nIt only ever moves money to cash.\\nThe veto lifts when the index calms" + (vetoCycle ? ", or sooner once a crash exit and its recovery both happen during the veto" : "") + ".\\nIt has not fired since July 2009." },
-          { label: "Crash exit",
+          !crashOn ? { label: "Crash exit", value: "Off", icon: "shield", sub: "the section is turned off", tip: "The crash exit is turned off: the fund is held through any fall." } : { label: "Crash exit",
             value: (p.exitPct || 0) + "%",
             icon: "shield",
             sub: "then hold " + lbl(crashAsset)
@@ -2693,15 +2705,15 @@ CODE[45] = `{
       { value: "rsi", label: "RSI (vs its 50 midline)" } ] },
     { id: "window", label: "Window (days)", tip: "Trading days the center line covers. Longer is smoother and slower.", text: "The line covers the last {} days.", default: 250, options:
       [5, 7, 10, 14].concat(Array.from({ length: 6 }, (_, k) => 20 + 10 * k), [75], Array.from({ length: 10 }, (_, k) => 80 + 10 * k), [175, 180, 190, 200], Array.from({ length: 82 }, (_, k) => 209 + k), Array.from({ length: 21 }, (_, k) => 300 + 10 * k)) },
-    { section: "Overextended — sell the melt-up" },
-    { id: "overPct", label: "Above line (%)", tip: "Switch to the fund below at a close this far above the center line.\\nSwitch back at the first close under it.", text: "Switch out when it closes {} above the line.", unit: "%", default: 55, options:
+    { section: "Overextended — sell the melt-up", switch: true },
+    { id: "overPct", off: 0, label: "Above line (%)", tip: "Switch to the fund below at a close this far above the center line.\\nSwitch back at the first close under it.", text: "Switch out when it closes {} above the line.", unit: "%", default: 55, options:
       [2, 4, 5].concat(Array.from({ length: 4 }, (_, k) => 6 + 2 * k), [15, 18, 20, 22, 25, 28, 30, 32], Array.from({ length: 82 }, (_, k) => +(34.5 + 0.5 * k).toFixed(1)), Array.from({ length: 45 }, (_, k) => 80 + 5 * k)) },
     { id: "park", label: "Then hold", tip: "What to hold until the price closes back under that line.", text: "Then hold {} until it closes back under the line.", default: "sqqq", options: ${fundOptionsSrc(["sqqq", "cash", "qqq", "spy", "sso", "qld"], OUT_FUNDS)} },
     { section: "Sell line — leave when it breaks down" },
     { id: "exitPct", label: "Level vs center line (%)", tip: "Sell on the first close under this level. Negative is below the center line, positive above it.", text: "Sell on the first close under a level {} from the line.", unit: "%", default: -3, options:
       Array.from({ length: 201 }, (_, k) => +(20 - 0.5 * k).toFixed(1)) },
     { id: "crashAsset", label: "Then hold", tip: "What to hold after selling, until the strategy buys back.", text: "Then hold {} until it buys back.", default: "cash", options: ${fundOptionsSrc(["cash", "sqqq", "qqq", "spy", "sso", "qld", "tqqq", "spxl"], OUT_FUNDS)} },
-    { id: "confirmDays", label: "Buy back after closes above line", tip: "Closes in a row above the line before buying back. Selling needs one.", text: "Buy back after {} closes in a row above the line.", default: 5, options:
+    { id: "confirmDays", label: "Buy back after closes above line", tip: "Closes in a row above the line before buying back. Selling needs one.", text: "Buy back after {} closes in a row above the line.", fitMax: ${FIT_MAX_IN_A_ROW}, default: 5, options:
       Array.from({ length: 100 }, (_, k) => 1 + k) },
     { id: "dipReentry", label: "Re-enter a correction", tip: "Where the re-entry line sits, from the center line down to the correction's low.\\n25%: a quarter of the way down. 100%: at the low.\\n0%: wait for the sell line.", text: "In a correction, buy back above a line {} of the way from the center line down to its low.", unit: "%", default: 50, options:
       Array.from({ length: 101 }, (_, k) => k) },
@@ -2719,7 +2731,7 @@ CODE[45] = `{
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
     { id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
   ],
   columns: [
@@ -2746,7 +2758,7 @@ CODE[45] = `{
     // day tested from 1975 to 2024; three leave room.
     const entryIdx = p.startIdx, entryInitial = p.initial, WARM = 3 * W;
     p = Object.assign({}, p, { startIdx: Math.max(0, entryIdx - WARM), initial: entryInitial > 0 ? entryInitial : 1 });
-    const over = (p.overPct || 0) / 100;
+    const over = (p.overPct || 0) / 100, overOn = over > 0;   // 0: the Overextended section is off
     const exitB = (p.exitPct || 0) / 100;
     const cost = (p.tradeCost || 0) / 100;
     const dayRate = Math.pow(1 + (p.cashRate || 0) / 100, 1 / 252) - 1;
@@ -2869,7 +2881,7 @@ ${SELL_HELD_TO_COVER}
         if (state === "normal" || state === "over") {
           const was = state;
           if (!sellArmed && sigM >= pExit) sellArmed = true;   // back above the sell line: it is live again
-          if (sigM > pOver) state = "over";
+          if (overOn && sigM > pOver) state = "over";
           else if (sellArmed && sigM < pExit) { state = "crashCash"; lowRel = sigM / med - 1; aboveRe = 0; why = "closed under " + exitTxt; }
           else if (!sellArmed && sigM < pBuyBack) { state = "crashCash"; sliceN = sliceCap; why = "closed back under " + bbTxt; }   // the second sell line: a failed buy-back sells everything, no slice until back in
           else state = "normal";
@@ -2964,9 +2976,9 @@ ${END_ROW_ACTION}
           // price as the other lines are drawn.
           ...(dipF > 0 && state === "crashCash" && !bbArmed && lowRel * dipF < exitB ? { stintLine: medPlot * (1 + Math.max(bbB, lowRel * dipF)) }
             : tr ? { stintLine: (mainRsi ? px[i] / sigM : 1) * trEntry * (1 - SLICE_STOP) } : {}),
-          overLine: medPlot * (1 + over), exitLine: medPlot * (1 + exitB),
+          overLine: overOn ? medPlot * (1 + over) : null, exitLine: medPlot * (1 + exitB),
           ...(bbPct === 999 ? {} : { buyBackLine: medPlot * (1 + bbB) }),
-          ...(mainRsi && sigM > 0 ? Object.assign({ rsi: sigM, rsiOver: rsiPoint(med * (1 + over)), rsiExit: rsiPoint(med * (1 + exitB)) }, bbPct === 999 ? {} : { rsiBuyBack: rsiPoint(med * (1 + bbB)) }) : {})
+          ...(mainRsi && sigM > 0 ? Object.assign({ rsi: sigM, rsiExit: rsiPoint(med * (1 + exitB)) }, overOn ? { rsiOver: rsiPoint(med * (1 + over)) } : {}, bbPct === 999 ? {} : { rsiBuyBack: rsiPoint(med * (1 + bbB)) }) : {})
         });
       }
     }
@@ -2981,13 +2993,13 @@ ${END_ROW_ACTION}
       { key: "assetPrice", label: A + " price" },
       mainRsi ? { key: "medianPrice", label: "RSI(" + W + ") line" } : { key: "medianPrice", label: W + "-day " + CN },
       { key: "exitLine", label: "Sell line (" + exitLvl + ")" },
-      { key: "overLine", label: "Overextended (+" + (p.overPct || 0) + "%)" }
-    ];
+      overOn && { key: "overLine", label: "Overextended (+" + (p.overPct || 0) + "%)" }
+    ].filter(Boolean);
     if (bbPct !== 999) priceLines.push({ key: "buyBackLine", label: "Buy-back (" + bbPct + "%)" });
     if (dipF > 0 || sliceF > 0) priceLines.push({ key: "stintLine", label: dipF > 0 && sliceF > 0 ? "Re-entry, slice stop" : dipF > 0 ? "Re-entry" : "Slice stop (-" + Math.round(SLICE_STOP * 100) + "%)" });
     // The signal read on the RSI gets the RSI itself in a panel under the price, with the three levels that read it.
     const chartLines = withRsiPanels(priceLines, A, [
-      mainRsi && { key: "rsi", days: W, levels: [{ key: "rsiExit", label: "Sell line" }, { key: "rsiOver", label: "Overextended" }]
+      mainRsi && { key: "rsi", days: W, levels: [{ key: "rsiExit", label: "Sell line" }].concat(overOn ? [{ key: "rsiOver", label: "Overextended" }] : [])
         .concat(bbPct === 999 ? [] : [{ key: "rsiBuyBack", label: "Buy-back" }]) }]);
     if (inCrash && stintLen > 0) stints.push(stintLen);
     return {
@@ -3000,7 +3012,7 @@ ${END_ROW_ACTION}
             tone: state === "normal" ? "good" : "bad",
             icon: above >= 0 ? "trendUp" : "trendDown",
             sub: (mainRsi ? sigM.toFixed(1) + " vs 50" : (px[p.endIdx] || 0).toFixed(2) + " vs " + med.toFixed(2) + " " + CN),
-            tip: "How far the close sits from the center line.\\nAbove +" + (p.overPct || 0) + "%: switch to " + K + ".\\nBelow " + exitLvl + ": sell to " + lbl(crashAsset) + "." },
+            tip: "How far the close sits from the center line." + (overOn ? "\\nAbove +" + (p.overPct || 0) + "%: switch to " + K + "." : "") + "\\nBelow " + exitLvl + ": sell to " + lbl(crashAsset) + "." },
           { label: "Current band",
             value: zone,
             tone: zoneTone,
@@ -3057,7 +3069,7 @@ ${END_ROW_ACTION}
 const STRETCH_SETTINGS_SNIPPET = `    const L = Math.round(+p.lookbackDays || 550), years = +(L / 252).toFixed(2);
     const W = p.startAvgDays == null ? 65 : Math.max(0, Math.round(+p.startAvgDays));
     const top = p.topLead == null ? 125 : +p.topLead, back = p.backLead == null ? 25 : +p.backLead, band = back < top;
-    const topOn = top < 9999, topHold = p.topHold || "sqqq", topDays = +p.topDays || 0;
+    const topOn = top < 9999, topHold = p.topHold || "sqqq";
     const floor = p.floorLead == null ? 5 : +p.floorLead, floorOn = floor > -9999, floorHold = p.floorHold || "sqqq";
     const reentry = p.reentryLead == null ? 25 : +p.reentryLead, closesNeeded = Math.max(1, +p.reentryCloses || 5);
     // The way back from a break that reverses: within backDays of it, backNeeded closes in a row at backLevel or more buy TQQQ back. Cash after the break only.
@@ -3205,9 +3217,7 @@ CODE[47] = `{
     { section: "Ceiling — step aside", switch: true },
     { id: "topLead", label: "TQQQ ahead by at least (%)", tip: "The ceiling: how far TQQQ's growth over the lookback is ahead of QQQ's.\\nExample: 90 means TQQQ grew 1.9 times as much.", text: "Step aside when TQQQ is {} ahead of QQQ.", unit: "%", default: 125, options:
       Array.from({ length: 281 }, (_, k) => 20 + k).concat([{ value: 9999, label: "Off" }]) },
-    { id: "topHold", label: "Held instead", tip: "What is held from the ceiling until the lead falls back.", text: "Then hold {}.", default: "sqqq", options: ${fundOptionsSrc(["sqqq", "cash", "qqq"], OUT_FUNDS.filter(fund => fund !== "tqqq"))} },
-    { id: "topDays", label: "SQQQ for at most (days)", tip: "After this many days, SQQQ is sold to cash.\\nThe cash waits for the lead to fall back.", text: "Keep SQQQ for at most {} days, then cash.", default: 20, options:
-      [{ value: 0, label: "No limit" }].concat(Array.from({ length: 126 }, (_, k) => 1 + k)) },
+    { id: "topHold", label: "Held instead", tip: "What is held from the ceiling until the lead falls back.", text: "Then hold {}.", default: "cash", options: ${fundOptionsSrc(["sqqq", "cash", "qqq"], OUT_FUNDS.filter(fund => fund !== "tqqq"))} },
     { id: "backLead", label: "Back to TQQQ at lead ≤ (%)", tip: "Back to TQQQ once the lead falls to this.\\nAt or above the ceiling: back at the first close under the ceiling.", text: "Go back to TQQQ once the lead is down to {}.", unit: "%", default: 25, options:
       Array.from({ length: 271 }, (_, k) => -20 + k) },
     { section: "Floor — sell the breakdown", switch: true },
@@ -3242,24 +3252,24 @@ CODE[47] = `{
       Array.from({ length: 10 }, (_, k) => 1 + k) },
     { id: "reentryLead", label: "Back at lead ≥ (%)", tip: "TQQQ is bought again once the lead is at or above this.\\nIt must stay there for the closes in a row set below.", text: "Buy TQQQ back once the lead is {} or more.", unit: "%", default: 25, options:
       Array.from({ length: 151 }, (_, k) => -70 + k) },
-    { id: "reentryCloses", label: "Closes in a row", tip: "How many closes in a row at or above the re-entry lead buy TQQQ again.", text: "It has to stay there for {} closes in a row.", default: 5, options:
+    { id: "reentryCloses", label: "Closes in a row", tip: "How many closes in a row at or above the re-entry lead buy TQQQ again.", text: "It has to stay there for {} closes in a row.", fitMax: ${FIT_MAX_IN_A_ROW}, default: 5, options:
       Array.from({ length: 100 }, (_, k) => 1 + k) },
     { id: "deepLead", label: "Deep buy at lead ≤ (%)", tip: "Deep buy: while the floor is broken, a close with the lead at or under this buys TQQQ.\\nThe floor then stays off until the lead is back at the re-entry level.", text: "While sold, make a deep buy at a lead of {}.", unit: "%", default: -30, options:
       [{ value: -9999, label: "Off" }].concat(Array.from({ length: 131 }, (_, k) => +(-85 + 0.5 * k).toFixed(1))) },
-    { section: "Overextended price — the buy-back strategy's SQQQ line", switch: true },
-    { id: "overPct", label: "SQQQ above median (%)", tip: "Holds SQQQ while TQQQ closes this far above its median.\\nIt ends at the first close back under that level.", text: "Hold SQQQ while TQQQ closes {} above its median.", unit: "%", default: 55, options:
+    { id: "deepGuard", label: "Deep buy guard (% under its price)", tip: "A deep buy that closes this far under its buy price goes to cash.\\nIt buys back once TQQQ closes above its median.", text: "Sell a deep buy that falls {} under its price.", unit: "%", default: 25, options:
+      [{ value: 0, label: "Off" }].concat(Array.from({ length: 111 }, (_, k) => +(5 + 0.5 * k).toFixed(1))) },
+    // The fund held while overextended: cash, or SQQQ, the buy-back strategy's line and this rule's fund until 18
+    // December 2026 (the user, of a fit: "Did not I say to replace sqqq with cash everywhere across?", then "default just
+    // be cash and it should be frozen, if users want to test out different, they have to untick sqqq from leave out and
+    // rerun map"). Fit freezes it as a choice of funds.
+    { section: "Overextended price", switch: true },
+    { id: "overHold", label: "Held when overextended", tip: "What the money is in while TQQQ is overextended.\\nCash: out of the market. SQQQ: the buy-back strategy's line.", text: "Hold {}", default: "cash", options:
+      [{ value: "cash", label: "Cash" }, { value: "sqqq", label: "SQQQ" }] },
+    { id: "overPct", label: "Overextended above median (%)", tip: "Holds that while TQQQ closes this far above its median.\\nIt ends at the first close back under that level.", text: "while TQQQ closes {} above its median.", unit: "%", default: 55, options:
       [{ value: 0, label: "Off" }].concat(Array.from({ length: 161 }, (_, k) => +(20 + 0.5 * k).toFixed(1))) },
     { id: "overWindow", switch: false, label: "Median window (days)", tip: "How many days of TQQQ closes the median covers.\\nOther rules that read TQQQ's median read this one too: it stays in use with this section turned off.", text: "The median covers the last {} days.", default: 250, options:
       Array.from({ length: 23 }, (_, k) => 100 + 5 * k).concat(Array.from({ length: 80 }, (_, k) => 211 + k), Array.from({ length: 22 }, (_, k) => 295 + 5 * k)) },
-    { section: "Defence", switch: true },
-    // Every day up to 50 and every 5 days from 50 to 120 (the user, 2026-11-04),
-    // then the old long steps. 40 by default since 2026-11-04 (the user): the
-    // long holds since 2010 ended by day 35, and 100 let 1999 run its full
-    // course (two 100-day holds, -71% and -89%, scratchpad sqqq-runs/).
-    { id: "sqqqMaxDays", label: "SQQQ at most (days in a row)", tip: "After this many days in a row in SQQQ, hold cash until the rules want something else.", text: "Hold SQQQ at most {} days in a row, then cash.", default: 40, options:
-      [{ value: 0, label: "No limit" }].concat(Array.from({ length: 50 }, (_, k) => 1 + k), Array.from({ length: 15 }, (_, k) => 55 + 5 * k), [126], Array.from({ length: 12 }, (_, k) => 130 + 5 * k), [189], Array.from({ length: 13 }, (_, k) => 190 + 5 * k), [252], Array.from({ length: 10 }, (_, k) => 255 + 5 * k)) },
-    { id: "deepGuard", label: "Deep buy guard (% under its price)", tip: "A deep buy that closes this far under its buy price goes to cash.\\nIt buys back once TQQQ closes above its median.", text: "Sell a deep buy that falls {} under its price.", unit: "%", default: 25, options:
-      [{ value: 0, label: "Off" }].concat(Array.from({ length: 111 }, (_, k) => +(5 + 0.5 * k).toFixed(1))) },
+    { section: "Credit veto — NFCI (Chicago Fed)", switch: true },
     { id: "nfciVeto", label: "Credit veto (NFCI above)", tip: "Cash instead of TQQQ while the Chicago Fed's credit stress index is above this. Each weekly reading is used a week later.", text: "Hold cash instead of TQQQ while credit stress (NFCI) is above {}.", default: 0.5, options:
       [{ value: 0, label: "Off" }].concat(Array.from({ length: 141 }, (_, k) => +(0.1 + 0.01 * k).toFixed(2))) },
     { section: "Execution & costs" },
@@ -3267,19 +3277,18 @@ CODE[47] = `{
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
     { id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
   ],
   columns: [
     { key: "leadPct", label: "TQQQ ahead", tip: "How far TQQQ's buy & hold over the lookback is ahead of QQQ's.\\nTQQQ growth ÷ QQQ growth − 1. Negative means behind." },
     { key: "tqqqGrowthPct", label: "TQQQ growth", tip: "TQQQ's buy & hold return over the lookback." },
     { key: "qqqGrowthPct", label: "QQQ growth", tip: "QQQ's buy & hold return over the lookback." },
-    { key: "overPct", label: "TQQQ vs median", tip: "How far TQQQ's close sits above (+) or below (−) its own median. Blank when the overextended line is off." },
-    { key: "sqqqRun", label: "SQQQ days", tip: "Days in a row the rules have wanted SQQQ. Past the limit the money sits in cash." }
+    { key: "overPct", label: "TQQQ vs median", tip: "How far TQQQ's close sits above (+) or below (−) its own median. Blank when the overextended line is off." }
   ],
 ${RUN_HEAD_KEEPING}    const log = [], dates = data.dates, n = dates.length, T = data.tqqq, Q = data.qqq;
 ${STRETCH_SETTINGS_SNIPPET}
-    const over = (+p.overPct || 0) / 100, OW = +p.overWindow || 250;
+    const over = (+p.overPct || 0) / 100, OW = +p.overWindow || 250, OVER_HOLD = p.overHold || "cash";
     const cost = (p.tradeCost || 0) / 100;
     const dayRate = Math.pow(1 + (p.cashRate || 0) / 100, 1 / 252) - 1;
     const priceOf = (id, i) => (id === "cash" || !data[id]) ? 0 : (data[id][i] || 0);
@@ -3287,7 +3296,6 @@ ${STRETCH_LEAD_SNIPPET}
     // TQQQ against its own median over the window, today's close included,
     // from the start of the memory window before the entry (when the
     // overextended line or the deep buy guard is on).
-    const sqMax = +p.sqqqMaxDays || 0;
     const dGuard = (+p.deepGuard || 0) / 100, nfTh = +p.nfciVeto || 0;
     // Kept between runs by its window and the rows it covers (keptSeries, relKey): a search changes neither often.
     const relFrom = Math.max(0, p.startIdx - L - OW - 1), relKey = OW + "|" + relFrom + "|" + p.endIdx;
@@ -3309,28 +3317,20 @@ ${STRETCH_STATE_SNIPPET}
     const PRICE = "TQQQ price", LEAD = "TQQQ vs QQQ", CREDIT = "Credit stress (NFCI)";
     const decide = (i) => {
       const base = state === "deep" && deepPaused ? "cash" : state === "in" || state === "deep" ? "tqqq"
-        : state === "top" ? (topHold === "sqqq" && topDays && days >= topDays ? "cash" : topHold)
-        : floorHold;   // no limit of its own: the crash defence caps every SQQQ stretch (sqqqMaxDays)
+        : state === "top" ? topHold
+        : floorHold;
       const overNow = over > 0 && rel[i] === rel[i] && rel[i] > over;
       const vetoNow = !!nfTh && !!data.nfci && data.nfci[i] > nfTh;
-      let w = overNow ? "sqqq" : base;
+      let w = overNow ? OVER_HOLD : base;
       // The credit veto: never above 0.5 since 2010 (0.31 in April 2020), 5.2 in 1974, 3.1 in 2008.
       if (w === "tqqq" && vetoNow) w = "cash";
       return { w, base, overNow, vetoNow };
     };
     const wantNow = (i) => decide(i).w;
-    // SQQQ at most sqMax days in a row, counted on the rules' choice; cash once past it.
-    // Before 2010 the floor alone held SQQQ for years while the market rose.
-    let sqRun = 0, sqAt = -1;
-    const capSq = (i, w) => {
-      if (i !== sqAt) { sqRun = w === "sqqq" ? sqRun + 1 : 0; sqAt = i; }
-      return w === "sqqq" && sqMax > 0 && sqRun > sqMax ? "cash" : w;
-    };
     // The panel a trade at this close is marked in: the rule whose reading
     // changed at it, the stretch rules' state first, then the +55% line, the
     // credit veto. The deep buy guard's release is a
-    // close above the median; a trade none of them explains, the SQQQ limit,
-    // goes with the rule that wanted SQQQ. Once a day, in order.
+    // close above the median. Once a day, in order.
     let lastDec = null, prevDec = null;
     const triggerAt = (i) => {
       const d = decide(i), y = lastDec || d;
@@ -3340,17 +3340,11 @@ ${STRETCH_STATE_SNIPPET}
     };
     const lbl = (id) => id === "cash" ? "cash" : id.toUpperCase();
     const zoneOf = (s) => ({ in: "between the floor and the ceiling", top: "stepped aside at the ceiling", brk: "under the floor", deep: "bought back far behind" })[s];
-    // Why the money is in cash when the rules' state would hold a fund. Past the
-    // SQQQ limit the note names what wanted SQQQ, not the stretch's older reason.
-    const capped = () => sqMax > 0 && sqRun > sqMax;
-    const capWhy = (i) => "SQQQ held " + sqMax + " days in a row, the most allowed; "
-      + (over > 0 && rel[i] > over ? "TQQQ " + (rel[i] * 100).toFixed(0) + "% above its " + OW + "-day median" : state === "brk" ? "the floor is broken" : "stepped aside at the ceiling");
+    // Why the money is in cash when the rules' state would hold a fund.
     // A defence that put the money in cash is the whole reason for it.
-    const defenceWhy = (i) => capped() ? capWhy(i)
-      : state === "deep" && deepPaused ? "the deep buy guard, TQQQ fell " + Math.round(dGuard * 100) + "% under its buy price; back once it closes above its median"
+    const defenceWhy = (i) => state === "deep" && deepPaused ? "the deep buy guard, TQQQ fell " + Math.round(dGuard * 100) + "% under its buy price; back once it closes above its median"
       : nfTh && data.nfci && data.nfci[i] > nfTh && (state === "in" || state === "deep") ? "credit veto, NFCI " + data.nfci[i].toFixed(2) + " above " + nfTh : "";
-    const cashWhy = (i) => defenceWhy(i) ? defenceWhy(i) + "; "
-      : state === "top" && topHold === "sqqq" && topDays && days >= topDays ? "SQQQ held for its " + topDays + " days; " : "";
+    const cashWhy = (i) => defenceWhy(i) ? defenceWhy(i) + "; " : "";
     // The rules' levels as TQQQ prices for a day's close: a close past one is
     // the trade it names. A lead threshold x is the close that puts TQQQ x%
     // ahead of QQQ over the lookback. The lead is TQQQ against QQQ, so the
@@ -3376,13 +3370,13 @@ ${STRETCH_STATE_SNIPPET}
     // The levels that can fire from the current state, for the Nearest signal
     // card. Each says whether crossing it sells TQQQ or buys it (kind).
     const signalLevels = (i) => {
-      const med = rel[i] === rel[i] ? T[i] / (1 + rel[i]) : null, out = [], holdsT = capSq(i, wantNow(i)) === "tqqq";
+      const med = rel[i] === rel[i] ? T[i] / (1 + rel[i]) : null, out = [], holdsT = wantNow(i) === "tqqq";
       const wantsT = (state === "in" || state === "deep") && !deepPaused;
       const add = (label, px, dir, kind, act) => { if (px > 0) out.push({ label, px, dir, kind, act }); };
       if (over > 0 && med) {
         const ln = med * (1 + over), on = T[i] > ln;
-        if (on) add("Overextended (+" + Math.round(over * 100) + "%)", ln, "down", wantsT ? "buy" : "", "a close under it ends the SQQQ hold");
-        else add("Overextended (+" + Math.round(over * 100) + "%)", ln, "up", holdsT ? "sell" : "", "a close above it holds SQQQ");
+        if (on) add("Overextended (+" + Math.round(over * 100) + "%)", ln, "down", wantsT ? "buy" : "", "a close under it ends the " + lbl(OVER_HOLD) + " hold");
+        else add("Overextended (+" + Math.round(over * 100) + "%)", ln, "up", holdsT ? "sell" : "", "a close above it holds " + lbl(OVER_HOLD));
       }
       if (topOn && (state === "in" || state === "deep")) add("Ceiling (" + leadLbl(top) + ")", crossAt(i, top), "up", holdsT ? "sell" : "", "a close above it steps aside to " + lbl(topHold));
       if (topOn && band && state === "top") add("Back at (" + leadLbl(back) + ")", crossAt(i, back), "down", "buy", "a close under it buys TQQQ");
@@ -3430,7 +3424,7 @@ ${STRETCH_STATE_SNIPPET}
     // return from the +55% line or the credit veto); else the stretch's own.
     const lifted = (k) => prevDec && lastDec && prevDec.base === lastDec.base && prevDec[k] && !lastDec[k];
     const stretchNow = (i) => "TQQQ is " + leadTxt(lead[i]) + ", " + zoneOf(state);
-    const reason = (i, w) => over > 0 && rel[i] === rel[i] && rel[i] > over && w === "sqqq"
+    const reason = (i, w) => over > 0 && rel[i] === rel[i] && rel[i] > over && w === OVER_HOLD
       ? "TQQQ closed " + (rel[i] * 100).toFixed(0) + "% above its " + OW + "-day median"
       : w === "cash" && defenceWhy(i) ? defenceWhy(i)
       : lifted("overNow") ? "TQQQ closed " + (rel[i] * 100).toFixed(0) + "% above its " + OW + "-day median, back under the +" + Math.round(over * 100) + "% line; " + (w === "cash" ? cashWhy(i) : "") + stretchNow(i)
@@ -3442,7 +3436,7 @@ ${STRETCH_STATE_SNIPPET}
     // held. Started blank, an entry on 2020-03-23 read the crash low only as
     // "under the floor" and bought SQQQ (the deep buy had fired on 2020-03-20),
     // then held it while TQQQ nearly tripled.
-    for (let i = Math.max(0, p.startIdx - L); i < p.startIdx; i++) { advance(i); capSq(i, wantNow(i)); triggerAt(i); }
+    for (let i = Math.max(0, p.startIdx - L); i < p.startIdx; i++) { advance(i); triggerAt(i); }
     let cash = p.initial, shares = 0, held = "cash";
     let invested = p.initial, pending = false, switchBy = null, switchFor = null, switchWhy = "";
     for (let i = p.startIdx; i <= p.endIdx; i++) {
@@ -3455,7 +3449,7 @@ ${STRETCH_STATE_SNIPPET}
 ${SELL_HELD_TO_COVER}
       }
       advance(i);
-      const want = capSq(i, wantNow(i));
+      const want = wantNow(i);
       const trigger = triggerAt(i);
       let firedBy = null;
       if (pending) {
@@ -3500,14 +3494,13 @@ ${END_ROW_ACTION}
           leadPct: lead[i] === lead[i] ? lead[i] : null,
           tqqqGrowthPct: gT[i] === gT[i] ? (gT[i] - 1) * 100 : null, qqqGrowthPct: gQ[i] === gQ[i] ? (gQ[i] - 1) * 100 : null,
           overPct: over > 0 && rel[i] === rel[i] ? rel[i] * 100 : null,
-          sqqqRun: sqRun > 0 ? sqRun : null,
           ...chartRow(i),
           ...(firedBy ? { firedBy } : {})
         });
       }
     }
     if (p.scoreOnly) return { log: log };   // a search reads no dashboard
-    const e = p.endIdx, wantE = capSq(e, wantNow(e)), v = lead[e];
+    const e = p.endIdx, wantE = wantNow(e), v = lead[e];
     const cashNow = wantE === "cash" ? cashWhy(e).replace(/; $/, "") : "";
     const pctTxt = (x) => x === x ? (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(0) + "%" : "n/a";
     const zone = zoneOf(state);
@@ -3531,7 +3524,7 @@ ${END_ROW_ACTION}
       { label: "Levels", value: (floorOn ? floor + "%" : "—") + " / " + (topOn ? top + "%" : "—"), sub: "floor · ceiling", icon: "flag",
         tip: "The leads that sell TQQQ: the floor below, the ceiling above." }
     ];
-    if (over > 0) cards.push({ label: "TQQQ vs median", value: rel[e] === rel[e] ? pctTxt(rel[e]) : "n/a", sub: "SQQQ above +" + (over * 100).toFixed(0) + "%",
+    if (over > 0) cards.push({ label: "TQQQ vs median", value: rel[e] === rel[e] ? pctTxt(rel[e]) : "n/a", sub: lbl(OVER_HOLD) + " above +" + (over * 100).toFixed(0) + "%",
       icon: "flag", tone: rel[e] > over ? "bad" : "good", tip: "How far TQQQ's close sits above its own " + OW + "-day median." });
     if (nearest) cards.push({ label: "Nearest signal", value: nearest.label.replace(/ \\(.*$/, "") + " " + pctTxt(nearest.dist),
       sub: nearest.act + ", at " + nearest.px.toFixed(2), icon: nearest.dir === "up" ? "trendUp" : "trendDown",
@@ -3718,7 +3711,7 @@ CODE[49] = withTurnaroundMonday(CODE[45], { name: "Buy-back + Turnaround Monday"
 CODE[50] = withTurnaroundMonday(CODE[47], { name: "TQQQ vs QQQ + Turnaround Monday", signal: "tqqq", levels: "hl", hooks: [
   ['{ id: "floorHold", label: "Held after the break", tip: "What is held while the floor is broken.",',
     '{ id: "floorHold", label: "Held after the break", tip: "What is held while the floor is broken.\\nTurnaround Monday can trade the cash.",', 'the floor tip'],
-  ['      const want = capSq(i, wantNow(i));', '      const want = tmHold(i, capSq(i, wantNow(i)));', 'the holding decision'],
+  ['      const want = wantNow(i);', '      const want = tmHold(i, wantNow(i));', 'the holding decision'],
   ['      const trigger = triggerAt(i);', '      const trigger = tmPanel(triggerAt(i));', 'the trade panel'],
   ['const reason = (i, w) => ', 'const reason = (i, w) => tmWhy ? tmWhy : ', 'the trade reason'] ] });
 
@@ -3977,7 +3970,7 @@ function withSoxlPile(base, spec) {
     + '          pileSh = Math.max(0, pileSh - gross / soxlPx); fee += gross * cost; cash += gross * (1 - cost);\n'
     + '          pileNote = "withdrawal — sold " + money(gross) + " of the SOXL pile"; if (!(pileSh > 0)) { pileSh = 0; pilePut = 0; pileDeposits = 0; }\n'
     + '        }\n', 'the contribution line');
-  t = once(t, '      const want = tmHold(i, capSq(i, wantNow(i)));\n', '      const baseWant = capSq(i, wantNow(i));\n      let want = tmHold(i, baseWant);\n      const soxlOn = baseWant === "tqqq" && soxlOnAt[i] === 1 && soxlPx > 0;\n      if (soxlOn) want = "soxl";\n      soxlSwitch = soxlOn !== soxlPrev && baseWant === "tqqq";\n      soxlLeft = soxlPrev && !soxlOn;   // for the trade reason: the pile block below moves soxlPrev on before the note is built\n', 'the holding decision');
+  t = once(t, '      const want = tmHold(i, wantNow(i));\n', '      const baseWant = wantNow(i);\n      let want = tmHold(i, baseWant);\n      const soxlOn = baseWant === "tqqq" && soxlOnAt[i] === 1 && soxlPx > 0;\n      if (soxlOn) want = "soxl";\n      soxlSwitch = soxlOn !== soxlPrev && baseWant === "tqqq";\n      soxlLeft = soxlPrev && !soxlOn;   // for the trade reason: the pile block below moves soxlPrev on before the note is built\n', 'the holding decision');
   t = once(t, '      const trigger = tmPanel(triggerAt(i));\n', '      const trigger = soxlSwitch ? SOXL_PANEL : tmPanel(triggerAt(i));\n' + atClose, 'the trade panel line');
   t = once(t, 'const reason = (i, w) => tmWhy ? tmWhy : ', 'const reason = (i, w) => soxlWhy(i, w) ? soxlWhy(i, w) + (tmWhy ? "; " + tmWhy : "") : tmWhy ? tmWhy : ', 'the trade reason');
   t = once(t, '      rallyPrev = rally;\n', '      rallyPrev = rally; soxlPrev = soxlOn;\n', 'the end of the pile block');
@@ -4044,15 +4037,24 @@ function editSetting(t, id, who, edit) {
   const next = t.indexOf('{ id: "', at + 1), end = next < 0 ? t.length : next;   // this setting's text runs to the next one's
   return t.slice(0, at) + edit(t.slice(at, end)) + t.slice(end);
 }
+// Where a setting's entry states its default: [the text to replace, the value as written]. who: the caller, for the error.
+function defaultIn(entry, id, who) {
+  const m = /, default: ([^,}]+)/.exec(entry);
+  if (!m) throw new Error(`${who}: the setting ${id} declares no default`);
+  return m;
+}
+// A setting's default in a strategy's text, found as withDefaults finds it, so it reads any entry withDefaults can change.
+function defaultOf(t, id, who) {
+  let value;
+  editSetting(t, id, who, (entry) => { value = JSON.parse(defaultIn(entry, id, who)[1]); return entry; });
+  return value;
+}
 // spec.name renames it; without one it keeps its name.
 function withDefaults(base, spec) {
   let t = spec.name ? base.replace(/^(\s*name:\s*)"[^"]+"/m, (m, pre) => `${pre}"${spec.name}"`) : base;
   for (const [id, value] of Object.entries(spec.defaults)) {
-    t = editSetting(t, id, `withDefaults(${spec.name})`, (entry) => {
-      const m = /, default: ([^,}]+)/.exec(entry);
-      if (!m) throw new Error(`withDefaults(${spec.name}): the setting ${id} declares no default`);
-      return entry.replace(m[0], ', default: ' + JSON.stringify(value));
-    });
+    const who = `withDefaults(${spec.name})`;
+    t = editSetting(t, id, who, (entry) => entry.replace(defaultIn(entry, id, who)[0], ', default: ' + JSON.stringify(value)));
   }
   return t;
 }
@@ -4064,8 +4066,8 @@ CODE[14] = withDefaults(CODE[14], { name: "Three-phase SPY 200SMA +4/-3 → TQQQ
   defaults: { entry: 0.8, exit: 1.4, window: 30, holdDays: 105, splitDays: false } });
 CODE[53] = withDefaults(CODE[52], { name: "SOXL, TQQQ, QQQ - 1983 fit", defaults: {
   // The floor holds cash with the way back since 2026-11-17 (the user: "I'd want the fix"); SQQQ after the break was the fitted value.
-  lookbackDays: 546, startAvgDays: 60, topLead: 123, topDays: 61, backLead: 28, floorLead: 0, floorHold: "cash", floorBackDays: 20, floorBackOver: 2, floorBackCloses: 3, reentryLead: 35, reentryCloses: 10, deepLead: -30.5,
-  overPct: 58.2, overWindow: 236, sqqqMaxDays: 18, deepGuard: 52, nfciVeto: 0.75, soxlLeadEnter: -33, soxlLeadExit: 101 } });
+  lookbackDays: 546, startAvgDays: 60, topLead: 123, backLead: 28, floorLead: 0, floorHold: "cash", floorBackDays: 20, floorBackOver: 2, floorBackCloses: 3, reentryLead: 35, reentryCloses: 10, deepLead: -30.5,
+  overPct: 58.2, overWindow: 236, deepGuard: 52, nfciVeto: 0.75, soxlLeadEnter: -33, soxlLeadExit: 101 } });
 
 // #54 — SOXL, TQQQ, QQQ - spread start (the user, 2026-11-09: "i want strategy,
 // where rate will be considered, but should not be influenced by when it
@@ -4299,7 +4301,7 @@ CODE[48] = withBigDay(CODE[48], { name: "NFCI veto + Turnaround Monday", rise: 1
 CODE[49] = withBigDay(CODE[49], { name: "Buy-back + Turnaround Monday", rise: 15, drop: 15, fund: 'p.asset', fundText: 'the fund', long: 'want === p.asset', hooks: [
   ['        if (tmWhy && !why) why = tmWhy;\n', '        if (tmWhy && !why) why = tmWhy;\n        want = bigDay(i, want);\n        if (bigBought) _frac = 1;   // the whole account, as a Monday trade\n        if (bigWhy) { why = bigWhy; sliceNote = ""; }   // a slice bought into a fund already held (a Monday trade, a big-day buy) left its note waiting for the next trade\n        else if (bigAfter(i)) why = bigAfter(i) + (why ? "; " + why : "");\n', 'the holding decision'] ] });
 CODE[50] = withBigDay(CODE[50], { name: "TQQQ vs QQQ + Turnaround Monday", rise: 15, drop: 15, ...BIG_DAY_STRETCH, hooks: [
-  ['      const want = tmHold(i, capSq(i, wantNow(i)));\n', '      const want = bigDay(i, tmHold(i, capSq(i, wantNow(i))));\n', 'the holding decision'],
+  ['      const want = tmHold(i, wantNow(i));\n', '      const want = bigDay(i, tmHold(i, wantNow(i)));\n', 'the holding decision'],
   ['      const trigger = tmPanel(triggerAt(i));\n', '      const trigger = bigPanel(i, tmPanel(triggerAt(i)));\n', 'the trade panel'],
   BIG_DAY_REASON ] });
 CODE[53] = withBigDay(CODE[53], { name: "SOXL, TQQQ, QQQ - 1983 fit", rise: 15, drop: 0, ...BIG_DAY_STRETCH, hooks: [
@@ -4601,7 +4603,7 @@ function withBearExit(base, spec) {
       [{ value: 0, label: "Off" }].concat(${BEAR_LEVELS_SRC}) },
     { id: "bearSlope", label: "Only if the median rises under (% a year)", tip: "How fast the median rose over the last 3 months, as a yearly rate.\\nA median still climbing means the fall is young.", text: "Only while that median has risen less than {} a year.", unit: "%", when: { bearUnder: ${BEAR_LEVELS_SRC} }, default: ${JSON.stringify(spec.slope)}, options:
       [{ value: 999, label: "any amount" }].concat(Array.from({ length: 101 }, (_, k) => -20 + k)) },
-    { id: "bearCloses", label: "Only after closes under the median", tip: "How many days in a row TQQQ must close under the median before it sells.\\n0: no such condition.", text: "And only after {} closes in a row under it.", when: { bearUnder: ${BEAR_LEVELS_SRC} }, default: ${JSON.stringify(spec.closes)}, options:
+    { id: "bearCloses", label: "Only after closes under the median", tip: "How many days in a row TQQQ must close under the median before it sells.\\n0: no such condition.", text: "And only after {} closes in a row under it.", when: { bearUnder: ${BEAR_LEVELS_SRC} }, fitMax: ${FIT_MAX_IN_A_ROW}, default: ${JSON.stringify(spec.closes)}, options:
       Array.from({ length: 61 }, (_, k) => k) },
 `;
   const settings = `    // The bear exit: cash while TQQQ sits bearUnder under its median in a long decline (the loop after the median's).
@@ -4720,8 +4722,8 @@ CODE[53] = withoutSettings(withBearExit(CODE[53], { name: "SOXL, TQQQ, QQQ - 198
 // bare entries read theirs from FIT_WITH_FLOOR and stay as they were. The card
 // (js/strategy-library.js) carries the same numbers.
 const FIT_ROUND_DEFAULTS = {
-  lookbackDays: 540, topLead: 125, topDays: 20, backLead: 35, bearUnder: 30, bearSlope: 20, bearCloses: 15,
-  overPct: 55, overWindow: 255, sqqqMaxDays: 15, nfciVeto: 0.5, soxlLeadDays: 420, soxlLeadEnter: -20, soxlLeadExit: 195,
+  lookbackDays: 540, topLead: 125, backLead: 35, bearUnder: 30, bearSlope: 20, bearCloses: 15,
+  overPct: 55, overWindow: 255, nfciVeto: 0.5, soxlLeadDays: 420, soxlLeadEnter: -20, soxlLeadExit: 195,
   pileFloor: "join", bigRise: 10, bigDrop: 25, dipDay: 4, dipUnder: 35, dipUnderMax: 85 };
 CODE[53] = withDefaults(CODE[53], { name: "SOXL, TQQQ, QQQ - 1983 fit", defaults: FIT_ROUND_DEFAULTS });
 
@@ -4889,8 +4891,8 @@ function withoutSwitches(base, spec) {
     `withoutSwitches(${spec.name}): the section ${section}`), base);
 }
 CODE[71] = withoutSwitches(withFitLeaving(withDefaults(withoutSoxlPile(CODE[53], { name: STEADY_FIT }), { name: STEADY_FIT, defaults: { topLead: 100, soxlLeadExit: 10 } }),
-  { name: STEADY_FIT, ids: ["topLead", "backLead", "bearUnder", "bearSlope", "bearCloses", "sqqqMaxDays", "nfciVeto", "soxlSell", "soxlLeadExit", "soxlTrail", "soxlTrailFrom"] }),
-  { name: STEADY_FIT, sections: ["Ceiling — step aside", "Bear market — sell the long decline", "Defence"] });
+  { name: STEADY_FIT, ids: ["topLead", "backLead", "bearUnder", "bearSlope", "bearCloses", "nfciVeto", "soxlSell", "soxlLeadExit", "soxlTrail", "soxlTrailFrom"] }),
+  { name: STEADY_FIT, sections: ["Ceiling — step aside", "Bear market — sell the long decline", "Credit veto — NFCI (Chicago Fed)"] });
 
 // ===== #53: SQQQ late in the week, out of the idle cash (the user, 2026-11-23, on the row "SQQQ
 // Thu+Fri out of Fit's idle cash, on top of Monday" of that day's study: "let's do this").
@@ -4951,6 +4953,8 @@ const bareFn = (fn) => '    ' + fn.toString().replace(/\n/g, '\n    ');
 const LATE_WEEK_FUNDS = ["sqqq", "tqqq", "qqq", "gld", "spy", "qld", "sso", "spxl", "soxl", "soxx", "soxs", "psq", "qid", "brkb"];
 const LATE_WEEK_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const LATE_WEEK_YES_NO = '[\n      { value: true, label: "Yes" }, { value: false, label: "No" } ]';
+// A late-week trade at its day's close or at its open: #72's two settings and withLateWeekCash's.
+const LATE_WEEK_TIMES = JSON.stringify([{ value: "close", label: "close" }, { value: "open", label: "open" }]);
 function withLateWeekCash(base, spec) {
   const what = (part) => `withLateWeekCash(${spec.name}): ${part}`;
   const days = JSON.stringify(LATE_WEEK_DAYS.map((label, k) => ({ value: k + 1, label })));
@@ -4973,10 +4977,12 @@ function withLateWeekCash(base, spec) {
   const params = `    { section: "Late-week SQQQ", switch: true, tip: "${spec.tip}" },
     { id: "lateFund", label: "Held late in the week", tip: "What the idle cash buys for those days. Nothing turns the rule off.", text: "In cash, hold {}", off: "off", default: "${spec.fund}", options:
       ${JSON.stringify([{ value: "off", label: "nothing" }].concat(LATE_WEEK_FUNDS.map(fund => ({ value: fund, label: fund.toUpperCase() }))))} },
-    { id: "lateOutDay", label: "Late-week buy at", tip: "The weekday whose close buys the fund.\\nIt buys only if the money was already in cash the day before.", text: "from a {} close", default: ${spec.outDay}, when: { lateFund: ${JSON.stringify(LATE_WEEK_FUNDS)} }, options:
+    { id: "lateOutDay", label: "Late-week buy at", tip: "The weekday the fund is bought.\\nIt buys only if the money was already in cash the day before.", text: "from a {}", default: ${spec.outDay}, when: { lateFund: ${funds} }, options:
       ${days} },
-    { id: "lateBackDay", label: "Late-week sale at", tip: "The weekday whose close sells the fund.\\nThe same day as the buy day means no trade.", text: "to a {} close.", default: ${spec.backDay}, when: { lateFund: ${JSON.stringify(LATE_WEEK_FUNDS)} }, options:
+    { id: "lateOutTime", label: "Late-week buy at the close or open", tip: "Close: bought at that day's close. The week is read at that close.\\nOpen: bought at that day's opening price. The week is read at the close before.\\nA day with no opening price on file trades at its close.", text: "{}", default: "close", when: { lateFund: ${funds}, splitDays: false }, options: ${LATE_WEEK_TIMES} },
+    { id: "lateBackDay", label: "Late-week sale at", tip: "The weekday the fund is sold.\\nThe same day and time as the buy means no trade.", text: "to a {}", default: ${spec.backDay}, when: { lateFund: ${funds} }, options:
       ${days} },
+    { id: "lateBackTime", label: "Late-week sale at the close or open", tip: "Close: sold at that day's close.\\nOpen: sold at that day's opening price.\\nA day with no opening price on file trades at its close.", text: "{}.", default: "close", when: { lateFund: ${funds}, splitDays: false }, options: ${LATE_WEEK_TIMES} },
 ${rules}`;
   const top = `    // Late-week SQQQ (the Late-week SQQQ settings): while the rules hold cash, the fund is held
     // over the sessions after the first weekday's through the second's. Its settings and its
@@ -4984,11 +4990,29 @@ ${rules}`;
     const lateFund = p.lateFund == null ? "${spec.fund}" : String(p.lateFund), LATE_NAME = lateFund.toUpperCase();
     const LATE_ON = lateFund !== "off";
     if (LATE_ON && !data[lateFund]) throw new Error("No prices for " + LATE_NAME + " (data." + lateFund + ")");
+    // The rules' holding the trade takes the money out of, and the words its sale's note starts with.
+    const LATE_REST = "cash", LATE_EXIT = "Late-week " + LATE_NAME + " exit, ";
     const LATE_DAYS = ${JSON.stringify(LATE_WEEK_DAYS)};
     const lateOutDay = Math.round(+p.lateOutDay) || ${spec.outDay}, lateBackDay = Math.round(+p.lateBackDay) || ${spec.backDay};
     if (LATE_ON && (!LATE_DAYS[lateOutDay - 1] || !LATE_DAYS[lateBackDay - 1])) throw new Error("The late-week days must be 1 (Monday) to 5 (Friday), not " + p.lateOutDay + " and " + p.lateBackDay);
     const LATE_OUT = LATE_DAYS[lateOutDay - 1], LATE_BACK = LATE_DAYS[lateBackDay - 1];
-    const lateSpan = (lateBackDay - lateOutDay + 5) % 5;   // the sessions the fund is held over; none with the same day twice
+    // Each trade at its day's close or at its open (lateOutTime, lateBackTime). With one trade a day both stay at the close,
+    // as on #72. An open trades at that day's opening price on what the close before says.
+    const lateTime = (id) => {
+      if (p[id] != null && p[id] !== "close" && p[id] !== "open") throw new Error('The time of a late-week trade must be "close" or "open", not ' + p[id]);
+      return p[id] === "open" && p.splitDays === false ? "open" : "close";
+    };
+    const LATE_OUT_TIME = lateTime("lateOutTime"), LATE_BACK_TIME = lateTime("lateBackTime"), LATE_OPENS = LATE_ON && (LATE_OUT_TIME === "open" || LATE_BACK_TIME === "open");
+    const lateOpenOf = (id, i) => data[id + "Open"][i];   // NaN where no opening price is known
+    const lateUnopened = !LATE_OPENS ? null : [lateFund, LATE_REST].find(id => id !== "cash" && !data[id + "Open"]);
+    if (lateUnopened) throw new Error("No opening prices for " + lateUnopened.toUpperCase() + " (data." + lateUnopened + "Open)");
+    // The week as ten stretches: 2(d - 1) is weekday d from its open to its close, the one before it the night into that
+    // day. The fund is held over the stretches from the first trade to the second; the same moment twice leaves none.
+    // With both trades at a close a day and the night into it go together, as before the times were added.
+    const lateMoment = (weekday, time) => 2 * (weekday - 1) + (time === "open" ? 0 : 1);
+    const lateFromMoment = lateMoment(lateOutDay, LATE_OUT_TIME), lateSpan = (lateMoment(lateBackDay, LATE_BACK_TIME) - lateFromMoment + 10) % 10;
+    const lateStretch = (k) => (k - lateFromMoment + 10) % 10 < lateSpan;
+    const LATE_DAY = [0, 1, 2, 3, 4, 5].map(d => d > 0 && lateStretch(2 * (d - 1))), LATE_NIGHT = [0, 1, 2, 3, 4, 5].map(d => d > 0 && lateStretch((2 * d + 7) % 10));   // by weekday: its session, and the night into it
     const lateDayNumber = ${DAY_NUMBER_FN};
     const lateWeekdayOf = (ymd) => ((lateDayNumber(ymd) + 4) % 7 + 7) % 7;   // 1 = Monday (1970-01-01 was a Thursday)
     // The date of the session after row i: the data's next row, or past its last row the next market day by the calendar.
@@ -4998,8 +5022,12 @@ ${rules}`;
       do { d.setUTCDate(d.getUTCDate() + 1); ymd = d.toISOString().slice(0, 10); } while (!usMarketDay(ymd));
       return ymd;
     };
-    // Is the session after close i one the fund is held over: a weekday after the first day's, up to the second's.
-    const lateLeg = (i) => { const after = (lateWeekdayOf(lateNextDate(i)) - lateOutDay + 5) % 5; return after >= 1 && after <= lateSpan; };
+    // The weekday of session j: its date's, or past the data's last row the next market day by the calendar.
+    const lateSessionDay = (j) => lateWeekdayOf(j < data.dates.length ? data.dates[j] : lateNextDate(j - 1));
+    // Session j is held from its open to its close; the night into session j is held.
+    const lateDayOut = (j) => j >= 0 && LATE_DAY[lateSessionDay(j)], lateNightOut = (j) => j >= 0 && LATE_NIGHT[lateSessionDay(j)];
+    // Is the night after close i one the fund is held over (with both trades at a close, the session after it as well).
+    const lateLeg = (i) => lateNightOut(i + 1);
     // The trade's four rules (the settings after its days), all read on TQQQ at a week's first close, the
     // close before its first late session: the weekend check, the RSI skip, the lagging week, the down trend.
 ${bareFn(rollingMedian)}
@@ -5018,30 +5046,44 @@ ${bareFn(wilderRsi)}
     const lateLags = (s) => LATE_LAG && s >= LATE_LAG_DAYS && data.soxx[s - LATE_LAG_DAYS] > 0 && data.qqq[s - LATE_LAG_DAYS] > 0
       && (data.soxx[s] / data.soxx[s - LATE_LAG_DAYS] - data.qqq[s] / data.qqq[s - LATE_LAG_DAYS]) * 100 < -LATE_LAG_BY;
     const lateDown = (s) => !LATE_TREND || (s > 0 && lateT[s] < lateMedian[s - 1]);
-    // The first close of the week the session after close i belongs to: the close before its first late session.
-    const lateFirst = (i) => { let k = i; while (k > 0 && lateLeg(k - 1)) k--; return k; };
+    // The close a week is read at, for a close i inside the week or at its start: the close before its first late
+    // session, or for a week that starts at an open the close before that open. lateDayFirst(j): for session j's week.
+    const lateFirst = (i) => { let k = i; while (k > 0 && lateDayOut(k)) { if (!lateNightOut(k)) return k - 1; k--; } return k; };
+    const lateDayFirst = (j) => (lateNightOut(j) ? lateFirst(j - 1) : j - 1);
     // The close inside the week starting at close s with a weekend after it and a late session beyond; -1 for a week without one.
     // A weekend lies between two sessions in a row when the second's weekday is not later in the week than the first's.
     const lateWeekendClose = (s) => {
-      for (let k = s + 1; k < data.dates.length && lateLeg(k - 1) && lateLeg(k); k++) if (lateWeekdayOf(lateNextDate(k)) <= lateWeekdayOf(data.dates[k])) return k;
+      for (let k = s + 1; k < data.dates.length && lateDayOut(k) && lateNightOut(k + 1); k++) if (lateSessionDay(k + 1) <= lateSessionDay(k)) return k;
       return -1;
     };
-    // May the fund be held over the session after close i: the week's readings at its first close, and inside it the weekend check.
+    // May the fund be held over the night after close i: the week's readings at its first close, and inside it the weekend
+    // check. A week with a low RSI is skipped, or taken for its first day if SOXX lags: from the buy to the same time a
+    // day later.
     const lateMay = (i) => {
       const s = lateFirst(i);
       if (!lateDown(s)) return false;
-      if (lateLow(s)) return lateLags(s) && i === s;   // a week with a low RSI: skipped, or its first day if SOXX lags
+      if (lateLow(s)) return lateLags(s) && i === (lateNightOut(s + 1) ? s : s + 1);
       if (!LATE_WEEKEND) return true;
       const w = lateWeekendClose(s);
       return w < 0 || i < w || lateT[w] < lateT[s];
     };
+    // The same over session j, from its open.
+    const lateMayDay = (j) => {
+      const s = lateDayFirst(j);
+      if (!lateDown(s)) return false;
+      if (lateLow(s)) return lateLags(s) && j === s + 1;
+      if (!LATE_WEEKEND) return true;
+      const w = lateWeekendClose(s);
+      return w < 0 || j <= w || lateT[w] < lateT[s];
+    };
     // What a purchase's note says of its sale, and what the note of a sale before the weekend adds.
-    const LATE_SOLD = (LATE_WEEKEND || LATE_LAG ? "sold by " : "sold at ") + LATE_BACK + "'s close";
-    const lateBuyWhy = (i) => {
+    const LATE_SOLD = (LATE_WEEKEND || LATE_LAG ? "sold by " : "sold at ") + LATE_BACK + "'s " + LATE_BACK_TIME;
+    // A buy at close i, or at the open of row i (atOpen).
+    const lateBuyWhy = (i, atOpen) => {
       const s = lateFirst(i);
-      if (lateLow(s)) return "Late-week " + LATE_NAME + " for one day: TQQQ's RSI(" + LATE_RSI_DAYS + ") is low and SOXX lags QQQ; sold at the next close";
-      return "Late-week " + LATE_NAME + ": the rules hold cash; sold at " + LATE_BACK + "'s close"
-        + (LATE_WEEKEND && lateWeekendClose(s) > i ? ", or before the weekend unless TQQQ is under " + data.dates[s] + "'s close" : "");
+      if (lateLow(s)) return "Late-week " + LATE_NAME + " for one day: TQQQ's RSI(" + LATE_RSI_DAYS + ") is low and SOXX lags QQQ; sold at the next " + (atOpen ? "open" : "close");
+      return "Late-week " + LATE_NAME + ": the rules hold cash; sold at " + LATE_BACK + "'s " + LATE_BACK_TIME
+        + (LATE_WEEKEND && lateWeekendClose(s) >= (atOpen ? i : i + 1) ? ", or before the weekend unless TQQQ is under " + data.dates[s] + "'s close" : "");
     };
     const lateSaleWhy = (i) => { const s = lateFirst(i); return LATE_WEEKEND && lateLeg(i) && !lateLow(s) && i === lateWeekendClose(s) ? ": TQQQ is not under " + data.dates[s] + "'s close" : ""; };
 `;
@@ -5052,31 +5094,60 @@ ${bareFn(wilderRsi)}
       const was = lateOn;
       lateWhy = ""; lateOut = false;
       // It starts from cash the account already sat in (held is the holding going into this close), and goes on while the rules still want cash.
-      lateOn = LATE_ON && want === "cash" && lateLeg(i) && (was || held === "cash") && priceOf(lateFund, i) > 0 && lateMay(i);
+      lateOn = LATE_ON && want === LATE_REST && lateLeg(i) && (was || held === LATE_REST) && (lateFund === "cash" || priceOf(lateFund, i) > 0) && lateMay(i);
       if (lateOn) {
-        if (!was) { lateSince = dates[i]; lateWhy = lateBuyWhy(i); }
+        if (!was) { lateSince = dates[i]; lateWhy = lateBuyWhy(i, false); }
         return lateFund;
       }
-      if (was && want === "cash") { lateOut = true; lateWhy = "Late-week " + LATE_NAME + " exit, " + LATE_DAYS[lateWeekdayOf(dates[i]) - 1] + "'s close" + lateSaleWhy(i); }
+      if (was && want === LATE_REST) { lateOut = true; lateWhy = LATE_EXIT + LATE_DAYS[lateWeekdayOf(dates[i]) - 1] + "'s close" + lateSaleWhy(i); }
       return want;
     };
     // Its trades are marked on the price panel; another rule's (t) in its own.
     const latePanel = (t) => (lateWhy ? PRICE : t);
+    const LATE_TRADES = ["buy", "sell", "switch"];   // the actions that are trades
 `;
-  const dashboard = `    // Late-week SQQQ on the dashboard: its card, and today's call while its trade is open.
+  // The trade at a day's open, before anything at its close: a week that starts at an open (read at the close before,
+  // from the rules' holding the account sat in) and the sale at the open that ends one. A day without an opening price
+  // leaves the trade to its close, which says so. Not on the first day of a run, nor on the second day of a switch.
+  const openTrade = `      let lateOpenAction = "", lateOpenNote = "", lateOpenMissed = false;
+      if (LATE_OPENS && i > p.startIdx && !pending) {
+        const openTo = lateOn ? (lateDayOut(i) && lateMayDay(i) ? null : LATE_REST)
+          : held === LATE_REST && lateDayOut(i) && !lateNightOut(i) && lateMayDay(i) ? lateFund : null;
+        if (openTo !== null && [held, openTo].every(id => id === "cash" || lateOpenOf(id, i) > 0)) {
+          const openFrom = held;
+          if (!p.scoreOnly) lateOpenNote = "At the open (" + [openFrom, openTo].filter(id => id !== "cash").map(id => lbl(id) + " $" + lateOpenOf(id, i).toPrecision(4)).join(", ") + "): "
+            + (openTo === lateFund ? lateBuyWhy(i, true) : LATE_EXIT + LATE_DAYS[lateSessionDay(i) - 1] + "'s open");
+          if (openFrom !== "cash") { const gross = shares * lateOpenOf(openFrom, i), f = gross * cost; cash += gross - f; fee += f; shares = 0; }
+          if (openTo !== "cash") { const f = cash * cost; shares = (cash - f) / lateOpenOf(openTo, i); fee += f; cash = 0; }
+          held = openTo; lateOn = openTo === lateFund;
+          if (lateOn) lateSince = dates[i];
+          lateOpenAction = openFrom === "cash" ? "buy" : "sell";
+        } else lateOpenMissed = openTo !== null;
+      }
+`;
+  // The row: the open's trade first in the note, and the row's trade if the close made none.
+  const openRow = `      if (lateOpenMissed && lateWhy && LATE_TRADES.includes(action)) note += "; no opening price on this day, so at the close";
+      if (lateOpenAction) { note = lateOpenNote + (note ? ". At the close: " + note : ""); if (!LATE_TRADES.includes(action)) action = lateOpenAction; if (!firedBy) firedBy = PRICE; }
+`;
+  const dashboard = `    // Late-week SQQQ on the dashboard: its card, and today's call while its trade is open, or when the next open
+    // starts or ends one.
     if (res.signals && LATE_ON && lateSpan > 0) {
-      const row = res.log[res.log.length - 1] || {}, inTrade = !!row.lateTrade;
-      res.signals.cards = (res.signals.cards || []).concat([{ label: "Late-week " + LATE_NAME, icon: "clock", tone: inTrade ? "good" : "",
-        value: inTrade ? "In a trade" : "Waiting",
-        sub: inTrade ? LATE_NAME + " since " + row.lateTrade + ", " + LATE_SOLD : "buys at " + LATE_OUT + "'s close while the rules sit in cash",
-        tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, " + LATE_NAME + " is bought at " + LATE_OUT + "'s close and sold at " + LATE_BACK + "'s"
+      const row = res.log[res.log.length - 1] || {}, inTrade = !!row.lateTrade, e = p.endIdx;
+      const startsNext = LATE_OPENS && !inTrade && held === LATE_REST && lateDayOut(e + 1) && !lateNightOut(e + 1) && lateMayDay(e + 1);
+      const endsNext = LATE_OPENS && inTrade && !(lateDayOut(e + 1) && lateMayDay(e + 1));
+      res.signals.cards = (res.signals.cards || []).concat([{ label: "Late-week " + LATE_NAME, icon: "clock", tone: inTrade || startsNext ? "good" : "",
+        value: endsNext ? "Sells at the open" : inTrade ? "In a trade" : startsNext ? "Buys at the open" : "Waiting",
+        sub: inTrade ? LATE_NAME + " since " + row.lateTrade + ", " + LATE_SOLD : "buys at " + LATE_OUT + "'s " + LATE_OUT_TIME + " while the rules sit in cash",
+        tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, " + LATE_NAME + " is bought at " + LATE_OUT + "'s " + LATE_OUT_TIME + " and sold at " + LATE_BACK + "'s " + LATE_BACK_TIME
           + (LATE_WEEKEND ? ", or before the weekend unless TQQQ is under its close on the buying day." : ".")
           + (LATE_RSI_SKIP ? "\\nA week that starts with TQQQ's RSI(" + LATE_RSI_DAYS + ") at " + LATE_RSI_LEVEL + " or under is skipped" + (LATE_LAG ? ", or taken for one day when SOXX's return over " + LATE_LAG_DAYS + " days is under QQQ's by more than " + LATE_LAG_BY + "%." : ".") : "")
-          + (LATE_TREND ? "\\nOnly weeks that start with TQQQ under its " + LATE_TREND_DAYS + "-day median are taken." : "") }]);
-      if (inTrade && res.signals.decision) {
-        const d = res.signals.decision;
-        res.signals.decision = { action: "Hold " + LATE_NAME, note: "Late-week trade since " + row.lateTrade + ", " + LATE_SOLD + "; the rules themselves are in cash", tone: "good",
-          reasons: (d.reasons || []).concat([{ name: "Late-week " + LATE_NAME, val: "open since " + row.lateTrade, tag: "in · " + LATE_NAME, lean: "buy" }]) };
+          + (LATE_TREND ? "\\nOnly weeks that start with TQQQ under its " + LATE_TREND_DAYS + "-day median are taken." : "")
+          + (LATE_OPENS ? "\\nA trade at an open is read at the close before it. A day with no opening price trades at its close." : "") }]);
+      if ((inTrade || startsNext) && res.signals.decision) {
+        const d = res.signals.decision, reasons = (d.reasons || []).concat([{ name: "Late-week " + LATE_NAME, val: inTrade ? "open since " + row.lateTrade : "starts at the next open", tag: (endsNext ? "out · " : "in · ") + LATE_NAME, lean: endsNext ? "sell" : "buy" }]);
+        res.signals.decision = endsNext ? { action: "Sell " + LATE_NAME + " at the open", note: "The late-week trade since " + row.lateTrade + " ends at the next open; the rules themselves are in cash", tone: "", reasons }
+          : startsNext ? { action: "Buy " + LATE_NAME + " at the open", note: "The late-week trade starts at " + LATE_DAYS[lateSessionDay(e + 1) - 1] + "'s open; the rules themselves are in cash", tone: "good", reasons }
+          : { action: "Hold " + LATE_NAME, note: "Late-week trade since " + row.lateTrade + ", " + LATE_SOLD + "; the rules themselves are in cash", tone: "good", reasons };
       }
     }
 `;
@@ -5084,6 +5155,8 @@ ${bareFn(wilderRsi)}
   t = replacedOnce(t, '  columns: [\n', '  columns: [\n    { key: "lateTrade", label: "Late-week trade", tip: "The day the open late-week trade was bought, while the rule holds its fund. Blank otherwise." },\n', what('the columns list'));
   t = replacedOnce(t, RUN_HEAD_KEEPING, RUN_HEAD_KEEPING + top, what('the run method, one that keeps series (the rule\'s median and RSI are kept)'));
   t = replacedOnce(t, '    for (let i = p.startIdx; i <= p.endIdx; i++) {', setup + '    for (let i = p.startIdx; i <= p.endIdx; i++) {', what('the main loop'));
+  t = replacedOnce(t, '      const pileJoined = pileTransfer; cash += pileTransfer; pileTransfer = 0;\n', '      const pileJoined = pileTransfer; cash += pileTransfer; pileTransfer = 0;\n' + openTrade, what('the start of a day'));
+  t = replacedOnce(t, '      if (i === p.startIdx) { action = "start";', openRow + '      if (i === p.startIdx) { action = "start";', what('the row\'s action'));
   t = replacedOnce(t, '      want = bigDay(i, want);\n', '      want = bigDay(i, want);\n      want = lateWeek(i, want);\n', what('the holding decision'));
   t = replacedOnce(t, '      const trigger = dipPanel(bigPanel(i, soxlSwitch ? SOXL_PANEL : tmPanel(triggerAt(i))));\n', '      const trigger = latePanel(dipPanel(bigPanel(i, soxlSwitch ? SOXL_PANEL : tmPanel(triggerAt(i)))));\n', what('the trade panel'));
   // A trade's reason: the late-week rule's on its buy; on its exit its own, then why the rules hold cash; else as before.
@@ -5120,8 +5193,8 @@ CODE[53] = withLateWeekCash(CODE[53], FIT_LATE_WEEK);
 // 1983-2025 108.6% against 104.7%, 1986-2009 72.9% against 78.9%. With the two-day switch kept:
 // 190.8% (52.4%, -21.2%), 2026 up 753%.
 const FIT_DEFAULTS_2026_11_24 = {
-  lookbackDays: 585, startAvgDays: 55, topLead: 110, topHold: "sqqq", topDays: 65, backLead: 30, bearSlope: 999, bearCloses: 35,
-  overWindow: 245, sqqqMaxDays: 9, soxlLeadDays: 330, soxlLeadEnter: -75, soxlLeadExit: 325, soxlPile: false,
+  lookbackDays: 585, startAvgDays: 55, topLead: 110, backLead: 30, bearSlope: 999, bearCloses: 35,
+  overWindow: 245, soxlLeadDays: 330, soxlLeadEnter: -75, soxlLeadExit: 325, soxlPile: false,
   bigDrop: 20, dipDay: 3, dipUnder: 60, dipSellDay: 4, splitDays: false };
 CODE[53] = withDefaults(CODE[53], { name: "SOXL, TQQQ, QQQ - 1983 fit", defaults: FIT_DEFAULTS_2026_11_24 });
 // ===== #74: "SOXL, TQQQ - 2010-2025 fit" (the user, 2026-11-24, after fitting their copy of #53 on Q1
@@ -5170,72 +5243,13 @@ const FIT_2010_2025 = "10-25 - SOXL, TQQQ, QQQ";   // was "SOXL, TQQQ - 2010-202
 // days (7); the run-up at 28.5% (29.5%) over its closes 325 and 528 back (550). $100K once at 0.1%, the map's: 433.5% a
 // year (418.4%), max drawdown 47.2% (47.2%). #133 names all seven, so it keeps its own.
 const FIT_2010_2025_DEFAULTS = {
-  lookbackDays: 500, startAvgDays: 67, topLead: 133, topDays: 18, backLead: 18, bearUnder: 28, bearSlope: 0, bearCloses: 40, overPct: 55.2, overWindow: 253, sqqqMaxDays: 30, nfciVeto: 0.98,
+  lookbackDays: 500, startAvgDays: 67, topLead: 133, backLead: 18, bearUnder: 28, bearSlope: 0, bearCloses: 40, overPct: 55.2, overWindow: 253, nfciVeto: 0.98,
   soxlLeadDays: 420, soxlLeadEnter: -56, soxlLeadExit: 150, soxlSell: "turn", soxlTrail: 45, soxlTrailFrom: 100, soxlPile: false,
-  bigRise: 8.6, bigDrop: 16.5, dipDay: 3, dipUnder: 51.5, dipUnderMax: 81.5, dipSellDay: 4, lateFund: "soxs", lateBackDay: 1, lateRsiSkip: true, lateRsiDays: 43, lateRsiLevel: 42.5, lateLagDays: 14, lateLagBy: 1, lateTrend: false, lateTrendDays: 37,
-  runUpSoxl: true, runUpSignal: "gld", runUpLevel: 28.5, runUpNear: 325, runUpFar: 528 };
+  bigRise: 8.6, bigDrop: 16.5, dipDay: 3, dipUnder: 51.5, dipUnderMax: 81.5, dipSellDay: 4, lateFund: "soxs", lateBackDay: 1, lateRsiSkip: true, lateRsiDays: 43, lateRsiLevel: 42.5, lateLagDays: 14, lateLagBy: 1, lateTrend: false, lateTrendDays: 37 };
 const FIT_2010_2025_LATE_WEEK = { section: "Late-week SOXS", trendTip: "Off here.",
   tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, it buys a fund at one weekday's close and sells it at another's." };
-// ===== SOXL while semis are cheap (withRunUpSoxl), from Bare Run-up switch =====
-// The user, 29 November 2026: "that bare run up switch had interesting edge ... try to integrate strength in our
-// frontier strategies where it matches in their weaknesses", then "If we are integrating it either in 10-25 or 84-25
-// strategies, their counterparts should also get it", "Ok, let's integrate", "override it". Run-up switch's strongest
-// state: SOXL while SOXX is no more than 21.5% above both its closes 294 and 440 trading days back made 324.6% a year
-// on 2010-2025. Here that state turns the strategy's final TQQQ (its rules', a Monday or Big-days trade, a late-week
-// trade) into SOXL. On the holdings of 2010-2025 (scratchpad mixbt/runup-*.cjs): 10-25 - TQQQ-QQQ floor turns +40.9
-// points a year at no extra drawdown, 84-25 - TQQQ-QQQ floor turns +25.1, 84-25 - SOXL, TQQQ, QQQ +28.3; across 45
-// nudged signals (lookbacks +-10%, level 16.5-26.5%) at worst +20.4, +12.2 and +10.9, and up in both halves. On
-// 10-25 - SOXL, TQQQ it lost 9.1 points (its own lead rule already picks SOXL), so it came in off there. Off, a
-// strategy trades as before, row for row. The user's map picks of 29 November ("set these two as defaults") put the
-// 10-25 pair on other readings: 10-25 - TQQQ-QQQ floor turns on SOXL at 39% over its closes 50 and 420 back, and
-// 10-25 - SOXL, TQQQ, QQQ on, read on GLD at 29.5% over its closes 325 and 550 back. The user's 84-25 picks later that
-// day read it on QLD at 44.5% over 175 and 325 back (84-25 - TQQQ-QQQ floor turns) and on SSO at 1% over 126 and 175
-// back (84-25 - SOXL, TQQQ, QQQ).
-const RU_DAYS = [50, 63, 84, 100, 126, 150, 175, 200, 225, 252, 275, 294, 300, 325, 350, 378, 400, 420, 440, 460, 480, 504, 550, 600, 650, 700, 756];
-const RU_FUNDS = ["soxx", "soxl", "qqq", "tqqq", "spy", "sso", "qld", "spxl", "gld", "brkb"];
-function withRunUpSoxl(base, spec) {
-  const once = (text, find, repl, what) => {
-    const at = text.indexOf(find);
-    if (at < 0 || text.indexOf(find, at + 1) >= 0) throw new Error(`withRunUpSoxl(${spec.name}): ${what} must appear exactly once in the base`);
-    return text.slice(0, at) + repl + text.slice(at + find.length);
-  };
-  const on = { runUpSoxl: true };
-  const params = `,
-    { section: "SOXL after no run-up", switch: true },
-    { id: "runUpSoxl", label: "SOXL while the fund has not run up", tip: "Yes: SOXL is held wherever the strategy would hold TQQQ, while the fund below has not run up.\\nNot run up: no more than the level above both its past closes.\\nFrom Bare Run-up switch, whose strongest state this is.", text: "Hold SOXL instead of TQQQ while the fund below has not run up: {}.", type: "bool", default: false, options: [
-      { value: true, label: "Yes" }, { value: false, label: "No" } ] },
-    { id: "runUpSignal", label: "Run-up read on", tip: "The fund whose past closes say whether it has run up.", text: "Not run up: {}'s close is no more than", when: ${JSON.stringify(on)}, default: "soxx", options: ${JSON.stringify(RU_FUNDS.map(f => ({ value: f, label: f.toUpperCase() })))} },
-    { id: "runUpLevel", label: "Above by no more than (%)", tip: "How far above its past closes the fund can be without counting as run up.", text: "{} above both its close", unit: "%", when: ${JSON.stringify(on)}, default: 21.5, options: ${JSON.stringify(Array.from({ length: 121 }, (_, k) => k / 2))} },
-    { id: "runUpNear", label: "Nearer close (trading days back)", tip: "How many trading days back the nearer past close is.", text: "{} trading days back", when: ${JSON.stringify(on)}, default: 294, options: ${JSON.stringify(RU_DAYS)} },
-    { id: "runUpFar", label: "Farther close (trading days back)", tip: "How many trading days back the farther past close is.", text: "and its close {} days back.", when: ${JSON.stringify(on)}, default: 440, options: ${JSON.stringify(RU_DAYS)} }`;
-  let t = once(base, '\n  ],\n  columns: [', params + '\n  ],\n  columns: [', 'the end of the settings');
-  const priceLine = '    const priceOf = (id, i) => (id === "cash" || !data[id]) ? 0 : (data[id][i] || 0);\n';
-  t = once(t, priceLine, priceLine + `    // SOXL after no run-up (withRunUpSoxl): the fund's close no more than the level above both past closes.
-    const RU_ON = p.runUpSoxl === true, RU_SIG_ID = p.runUpSignal || "soxx", RU_SIG = data[RU_SIG_ID];
-    const RU_NEAR = Math.max(1, Math.round(+p.runUpNear || 294)), RU_FAR = Math.max(1, Math.round(+p.runUpFar || 440)), RU_LEVEL = p.runUpLevel == null ? 21.5 : +p.runUpLevel;
-    if (RU_ON && !RU_SIG) throw new Error("No prices for " + RU_SIG_ID.toUpperCase() + " (data." + RU_SIG_ID + ")");
-    const ruAbove = (i, L) => (i - L >= 0 && RU_SIG[i] > 0 && RU_SIG[i - L] > 0 ? (RU_SIG[i] / RU_SIG[i - L] - 1) * 100 : null);
-    const ruCheap = (i) => { if (!RU_ON) return false; const a = ruAbove(i, RU_NEAR), b = ruAbove(i, RU_FAR); return a !== null && b !== null && !(a > RU_LEVEL) && !(b > RU_LEVEL); };
-`, 'the price lookup');
-  const swap = '      if (want === "tqqq" && ruCheap(i) && priceOf("soxl", i) > 0) want = "soxl";\n';
-  if (t.includes('      want = lateWeek(i, want);\n')) t = once(t, '      want = lateWeek(i, want);\n', '      want = lateWeek(i, want);\n' + swap, 'the last holding step');
-  else t = once(t, '      const want = bigDay(i, tmHold(i, capSq(i, wantNow(i))));\n', '      let want = bigDay(i, tmHold(i, capSq(i, wantNow(i))));\n' + swap, 'the holding decision');
-  // The trade's reason: why SOXL, then the rules' own reason (for TQQQ, when the cheap semis alone made it SOXL).
-  const r = t.indexOf('const reason = (i, w) => ');
-  if (r < 0 || t.indexOf('const reason = (i, w) => ', r + 1) >= 0) throw new Error(`withRunUpSoxl(${spec.name}): the trade reason must appear exactly once in the base`);
-  const lineStart = t.lastIndexOf('\n', r) + 1, indent = t.slice(lineStart, r), lineEnd = t.indexOf('\n', r) + 1;
-  t = t.slice(0, r) + 'const reasonBeforeRunUp = (i, w) => ' + t.slice(r + 'const reason = (i, w) => '.length, lineEnd)
-    + indent + 'const reason = (i, w) => w === "soxl" && ruCheap(i) ? RU_SIG_ID.toUpperCase() + " has not run up: " + ruAbove(i, RU_NEAR).toFixed(1) + "% above its close " + RU_NEAR + " trading days back and " + ruAbove(i, RU_FAR).toFixed(1) + "% above " + RU_FAR + " back, both no more than " + RU_LEVEL + "%; " + reasonBeforeRunUp(i, typeof soxlOnAt !== "undefined" && soxlOnAt[i] ? w : "tqqq") : reasonBeforeRunUp(i, w);\n'
-    + t.slice(lineEnd);
-  t = once(t, 'action: action, note: note,', 'action: action, note: note, ruNear: RU_ON ? ruAbove(i, RU_NEAR) : null, ruFar: RU_ON ? ruAbove(i, RU_FAR) : null, ruLevel: RU_ON ? RU_LEVEL : null,', 'the log row');
-  if (!t.endsWith('    return res;\n  }\n}')) throw new Error(`withRunUpSoxl(${spec.name}): the base must end with its result`);
-  return t.slice(0, -'    return res;\n  }\n}'.length)
-    // The chart's panel, from the settings: this end can sit in a wrapper outside the run that read them.
-    + '    if (p.runUpSoxl === true) { const ruName = (p.runUpSignal || "soxx").toUpperCase(); res.lines.push({ key: "ruNear", label: ruName + " above its close " + Math.max(1, Math.round(+p.runUpNear || 294)) + " days back", unit: "%", group: "Run-up" }, { key: "ruFar", label: ruName + " above its close " + Math.max(1, Math.round(+p.runUpFar || 440)) + " days back", unit: "%", group: "Run-up" }, { key: "ruLevel", label: "Run up over", unit: "%", group: "Run-up" }); }\n'
-    + '    return res;\n  }\n}';
-}
-// Fit gets the setting, off, so its copies below (#74, #76) are built with it; #76 turns it on.
-CODE[53] = withRunUpSoxl(CODE[53], { name: "SOXL, TQQQ, QQQ - 1983 fit" });
+// "SOXL after no run-up" (withRunUpSoxl, from Bare Run-up switch, 29 November 2026) is gone from every strategy since
+// 18 December 2026 (the user: "remove this", then "make sure they are also gone from similar strategies").
 // A late-week text as #53's spec writes it into the settings, and as #74's does. (The weekend check's tip quoted each
 // copy's own Monday averages until 29 November 2026; no tip quotes study figures since.)
 const lateWeekTexts = (late) => [
@@ -5273,11 +5287,9 @@ CODE[74] = fitWithDefaults(74, FIT_2010_2025, FIT_2010_2025_DEFAULTS, FIT_2010_2
 // measure: 177.6% a year (174.7%), max drawdown 53.4% (53.4%).
 const FIT_1984_2025 = "84-25 - SOXL, TQQQ, QQQ";   // was "SOXL, TQQQ, QQQ - 1984-2025 fit", then "1984 - SOXL, TQQQ, QQQ", on 26 November 2026
 const FIT_1984_2025_DEFAULTS = {
-  lookbackDays: 564, startAvgDays: 52, topLead: 126, topDays: 0, backLead: 28, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
-  sqqqMaxDays: 16, nfciVeto: 0.276, soxlLeadDays: 330, soxlLeadEnter: 22, soxlSell: "turn", soxlTrail: 55, soxlTrailFrom: 20, soxlConfirm: 200, bigRise: 10, bigDrop: 21.5,
-  dipUnder: 33, dipUnderMax: 88.5, dipSellDay: 1, lateRsiSkip: true, lateRsiLevel: 29.7, lateLagDays: 11, lateLagBy: 5, lateTrendDays: 38,
-  // SOXL after no run-up (withRunUpSoxl), on since 29 November 2026; read on SSO at the third pick.
-  runUpSoxl: true, runUpSignal: "sso", runUpLevel: 1, runUpNear: 119, runUpFar: 175 };
+  lookbackDays: 564, startAvgDays: 52, topLead: 126, backLead: 28, bearUnder: 29.5, bearSlope: 10, bearCloses: 7, overPct: 67.5, overWindow: 249,
+  nfciVeto: 0.276, soxlLeadDays: 330, soxlLeadEnter: 22, soxlSell: "turn", soxlTrail: 55, soxlTrailFrom: 20, soxlConfirm: 200, bigRise: 10, bigDrop: 21.5,
+  dipUnder: 33, dipUnderMax: 88.5, dipSellDay: 1, lateRsiSkip: true, lateRsiLevel: 29.7, lateLagDays: 11, lateLagBy: 5, lateTrendDays: 38 };
 const FIT_1984_2025_LATE_WEEK = { section: "Late-week SQQQ", trendTip: "On here, at 38 days.",
   tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, it buys a fund at one weekday's close and sells it at another's." };
 CODE[76] = fitWithDefaults(76, FIT_1984_2025, FIT_1984_2025_DEFAULTS, FIT_1984_2025_LATE_WEEK);
@@ -5300,9 +5312,9 @@ const FIT_1968_2025 = "68-25 - SOXL, TQQQ, QQQ";
 // the run-up at 32.4% (32.5%) over SPY's closes 438 (440) and 700 back. The map's measure: 104.1% a year (102.3%), max
 // drawdown 66.2% (73.3%).
 const FIT_1968_2025_DEFAULTS = Object.assign({}, FIT_2010_2025_DEFAULTS, {
-  lookbackDays: 460, startAvgDays: 15, topLead: 124, topDays: 6, backLead: 50, bearUnder: 7, bearSlope: 29, bearCloses: 16, overPct: 55.4, overWindow: 252, sqqqMaxDays: 2, nfciVeto: 0.17,
+  lookbackDays: 460, startAvgDays: 15, topLead: 124, backLead: 50, bearUnder: 7, bearSlope: 29, bearCloses: 16, overPct: 55.4, overWindow: 252, nfciVeto: 0.17,
   soxlLeadEnter: -65, soxlTrail: 130, soxlTrailFrom: 90, soxlConfirm: 10, bigRise: 9.8, bigDrop: 22.5, dipUnder: 0, dipUnderMax: 90.4, dipSellDay: 3,
-  lateOutDay: 4, lateRsiDays: 54, lateRsiLevel: 34.5, lateLagDays: 2, lateLagBy: 0.5, splitDays: true, runUpSignal: "spy", runUpLevel: 32.4, runUpNear: 438, runUpFar: 700 });
+  lateOutDay: 4, lateRsiDays: 54, lateRsiLevel: 34.5, lateLagDays: 2, lateLagBy: 0.5, splitDays: true });
 // The late-week texts are #74's: the same SOXS trade with the down trend off.
 CODE[133] = fitWithDefaults(133, FIT_1968_2025, FIT_1968_2025_DEFAULTS, FIT_2010_2025_LATE_WEEK);
 // Steady fit with it, Q1 2010 to Q4 2025: 155.6% a year to 175.5% with the same 39.3% drawdown
@@ -5353,8 +5365,7 @@ CODE[55] = `{
     { id: "tomAfter", label: "Turn: first days of a month", tip: "With the turn pattern: how many of the next month's first trading days TQQQ is held through.", text: "and the first {} trading days of the next.", default: 3, options: Array.from({ length: 11 }, (_, k) => k) },
     { id: "offHold", label: "Outside the window", tip: "What the money is in outside the TQQQ window.", text: "Outside the window hold {}.", default: "qqq", options: [
       { value: "cash", label: "cash" }, { value: "qqq", label: "QQQ" } ] },
-    { id: "splitDays", label: "One trade per day", tip: "Yes: a switch between TQQQ and QQQ sells today and buys tomorrow.\\nNo: both at one close.", text: "Spread a switch between two funds over two days: {}.", type: "bool", default: false, options: [
-      { value: true, label: "Yes" }, { value: false, label: "No" } ] }
+    ${splitParamSource(false)}
   ],
   columns: [{ key: "inWindow", label: "TQQQ window", tip: "1 while the calendar window holds TQQQ, 0 outside it." }],
   run(data, p) {
@@ -5433,11 +5444,11 @@ CODE[56] = `{
   params: [
     { id: "entryDays", label: "Buy above the high of (days)", tip: "TQQQ is bought at a close above its highest close of this many prior days.\\nThe Turtles used 20 and 55.", text: "Buy TQQQ when it closes above its highest close of the last {} days.", default: 19, options:
       [5, 10, 15, 19, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 180, 200, 220, 250, 300] },
-    { id: "exitDays", label: "Sell under the low of (days)", tip: "TQQQ is sold at a close under its lowest close of this many prior days.\\nThe Turtles used 10 and 20.", text: "Sell when it closes under its lowest close of the last {} days,", default: 40, options:
+    { id: "exitDays", label: "Sell under the low of (days)", tip: "TQQQ is sold at a close under its lowest close of this many prior days.\\nThe Turtles used 10 and 20.", text: "Sell when it closes under its lowest close of the last {} days.", default: 40, options:
       [3, 5, 7, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 120, 150] },
-    { id: "atrMult", label: "Stop: average moves below the peak", tip: "The stop trails this many average daily moves under the highest close since the buy.\\nThe Turtles used 2 true ranges.\\nOff: no stop.", text: "or under a stop {} average daily moves below its highest close since the buy.", default: 4, options:
+    { id: "atrMult", label: "Stop: times the average daily move", tip: "Example: highest close since the buy $100, average daily move $3. At 4 it sells at a close under $88.\\nThe Turtles used 2 true ranges.\\nOff: no stop.", text: "Also sell when it closes below its highest close since the buy by more than {} times its average daily move.", default: 4, options:
       Array.from({ length: 19 }, (_, k) => +(1 + 0.5 * k).toFixed(1)).concat(4.6).sort((a, b) => a - b).concat([{ value: 0, label: "Off" }]) },
-    { id: "atrDays", label: "Average move over (days)", tip: "The stop's unit: TQQQ's average daily move, up or down, over this many days.", text: "The average move covers the last {} days.", default: 5, options:
+    { id: "atrDays", label: "Average move over (days)", tip: "The stop's unit: TQQQ's average daily move, up or down, over this many days.", text: "The average covers the last {} days.", default: 5, options:
       [5, 7, 10, 14, 20, 25, 30, 40, 50, 60, 80, 100] }
   ],
   columns: [
@@ -5570,12 +5581,14 @@ function bareStrategy(spec) {
   // TQQQ's place. The traded fund as the run's source writes it: its id, and its name inside a text.
   const fundId = spec.fund ? 'FUND' : '"tqqq"', fundSaid = spec.fund ? '" + FUND_NAME + "' : 'TQQQ';
   // The two settings of a rule that can hold another fund while out: which, and how a switch is made.
+  // parkFunds: the funds the first one offers; the second shows with each of them. (Until 19 Dec 2026 it showed for
+  // BARE_PARK_FUNDS only: in an entry whose fund is a setting it was hidden with TQQQ while out, and still acted. The
+  // user: "fix that".)
+  const parkFunds = spec.fund ? BARE_FUNDS : BARE_PARK_FUNDS;
   const parkParam = !spec.park ? '' : `    { id: "park", label: "${spec.park.label}", tip: "${spec.park.tip}", text: "${spec.park.text}", default: "${spec.park.default || 'cash'}", options:
-      ${JSON.stringify([{ value: "cash", label: "cash" }].concat(bareFundOptions(spec.fund ? BARE_FUNDS : BARE_PARK_FUNDS)))} },
+      ${JSON.stringify([{ value: "cash", label: "cash" }].concat(bareFundOptions(parkFunds)))} },
 `;
-  const splitParam = !(spec.park || spec.out) ? '' : `    { id: "splitDays", label: "One trade per day", tip: "Yes: a switch between ${spec.fund ? 'two funds' : 'TQQQ and the other fund'} sells today and buys tomorrow.\\nNo: both at one close.", text: "Spread a switch between two funds over two days, selling at one close and buying at the next: {}.", type: "bool", default: ${spec.splitDefault === false ? 'false' : 'true'},${spec.out || spec.splitAlways ? '' : ' when: { park: ' + JSON.stringify(BARE_PARK_FUNDS) + ' },'} options: [
-      { value: true, label: "Yes" }, { value: false, label: "No" } ] },
-`;
+  const splitParam = !(spec.park || spec.out) ? '' : '    ' + splitParamSource(spec.splitDefault === false ? 'false' : 'true', spec.out || spec.splitAlways ? '' : ' when: { park: ' + JSON.stringify(parkFunds) + ' },') + ',\n';
   // A rule that can also trade at a day's opening price (spec.opens) gives two functions in its setup: openHold(i), the
   // holding from the open of row i (null when it makes no trade at an open), and openWhy(i), the reason in words.
   const openTrade = !spec.opens ? '' : `      // The trade at today's opening price. A day without one leaves it to the close below.
@@ -5602,7 +5615,7 @@ ${part(spec.params)}
 ${parkParam}${spec.after ? part(spec.after) + '\n' : ''}    { section: "Execution & costs" },
 ${splitParam}    { id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }
   ],
   columns: [
@@ -5725,9 +5738,9 @@ CODE[57] = bareStrategy({
   name: "Bare Turnaround Monday",
   params: `    { id: "tmDay", label: "Buying day", tip: "The weekday whose close can buy. The sale can come on any weekday.", text: "Buy TQQQ at a {} close", default: 1, options: [
       { value: 1, label: "Monday" }, { value: 2, label: "Tuesday" }, { value: 3, label: "Wednesday" }, { value: 4, label: "Thursday" }, { value: 5, label: "Friday" } ] },
-    { id: "tmLevels", label: "Buy and sell levels", tip: "The sale comes at the first close over the level.\\nLow and high: the rule as posted on r/TQQQ.\\nClose: any down close on the buying day buys, and the first up close sells.", text: "under the prior day's {}.", default: "hl", options: [
-      { value: "hl", label: "low, selling over its high" }, { value: "close", label: "close, selling over it" } ] },
-    { id: "tmSignal", label: "Signal fund", tip: "The fund whose closes, lows and highs the rule compares.\\nTQQQ is always the fund bought.", text: "The closes compared are those of {}.", default: "tqqq", options: ${fundOptionsSrc(["tqqq", "qqq", "spy"], [])} },`,   // only the funds with daily highs and lows (HIGH_LOW_FUNDS, js/data.js): the rule compares them
+    { id: "tmLevels", label: "Buy and sell levels", tip: "The sale comes at the first close over the level.\\nLow and high: the rule as posted on r/TQQQ.\\nClose: any down close on the buying day buys, and the first up close sells.", text: "under the day before's {}.", default: "hl", options: [
+      { value: "hl", label: "low, then sell at a close over the day before's high" }, { value: "close", label: "close, then sell at a close over the day before's close" } ] },
+    { id: "tmSignal", label: "Signal fund", tip: "The fund whose closes, lows and highs the rule compares.\\nTQQQ is always the fund bought.", text: "The prices are those of {}.", default: "tqqq", options: ${fundOptionsSrc(["tqqq", "qqq", "spy"], [])} },`,   // only the funds with daily highs and lows (HIGH_LOW_FUNDS, js/data.js): the rule compares them
   columns: `    { key: "tmTrade", label: "Open trade", tip: "The day the open trade was bought. Blank when none is open." },`,
   rest: '"cash"',
   park: BARE_PARK_BETWEEN_TRADES,
@@ -5782,11 +5795,11 @@ CODE[57] = withDefaults(CODE[57], { name: "Bare Turnaround day", defaults: { tmD
 // closes; they were 0.4, #44's level, and cash, which since 2010 never traded.
 CODE[58] = bareStrategy({
   name: "Bare Credit stress switch",
-  params: `    { id: "nfciVeto", label: "Credit veto (NFCI above)", tip: "The Chicago Fed's weekly index of credit stress.\\n0 is average, higher is tighter.\\nEach reading is used a week after its week ends.", text: "Hold TQQQ, and leave it while credit stress (NFCI) is above {}.", default: -0.76, options:
+  params: `    { id: "nfciVeto", label: "Credit veto (NFCI above)", tip: "The Chicago Fed's weekly index of credit stress.\\n0 is average, higher is tighter.\\nEach reading is used a week after its week ends.", text: "Hold TQQQ, but not while credit stress (NFCI) is above {}.", default: -0.76, options:
       Array.from({ length: 151 }, (_, k) => +(-1 + 0.02 * k).toFixed(2)) },`,
   columns: `    { key: "nfci", label: "NFCI", tip: "The Chicago Fed's weekly index of credit stress.\\nAbove 0 is tighter than average.\\nEach reading is used a week after its week ends." },`,
   rest: '"tqqq"',
-  park: { label: "Held while out", tip: "What the money is in while the veto is on.", text: "While out hold {}.", default: "spxl" },
+  park: { label: "Held while out", tip: "What the money is in while the veto is on.", text: "In that case hold {}.", default: "spxl" },
   panel: '"Credit stress (NFCI)"',
   setup: `    // The credit veto on its own: TQQQ, and out of it while the NFCI reads above the level. data.nfci
     // carries each weekly reading from a week after its week ends; before 1971 there is none.
@@ -5983,10 +5996,10 @@ const BARE_MEDIAN_COLUMN = `    { key: "medRel", label: "vs median", tip: "How f
 CODE[61] = bareStrategy({
   name: "Bare crash exit",
   params: [BARE_WINDOW_PARAM,
-    hostParam(CODE[44], "exitPct", { text: "Leave TQQQ on the first close under a level {} from the line,", tip: "The exit level, as a distance from the median: −28 is 28% under it." }),
+    hostParam(CODE[44], "exitPct", { text: "The sell level is {} from the line. Sell TQQQ at the first close under it,", tip: "The exit level, as a distance from the median: −28 is 28% under it." }),
     hostParam(CODE[44], "slopeGate", { text: "but only while the line rises less than {} a year", tip: "How fast the median rose over the last 3 months, as a yearly rate.\nOff: no such condition." }),
-    hostParam(CODE[44], "belowGate", { text: "and after {} closes in a row under the line.", tip: "How many days in a row TQQQ must close under the median.\nOff: no such condition." })].join('\n'),
-  park: { label: "Held while out", tip: "What the money is in after the exit.", text: "Hold {} until TQQQ closes back above that level." },
+    hostParam(CODE[44], "belowGate", { text: "and only after {} closes in a row under the line.", tip: "How many days in a row TQQQ must close under the median.\nOff: no such condition." })].join('\n'),
+  park: { label: "Held while out", tip: "What the money is in after the exit.", text: "Hold {} until TQQQ closes back above the sell level." },
   columns: BARE_MEDIAN_COLUMN,
   rest: '"tqqq"',
   panel: 'MEDIAN_PANEL',
@@ -6259,7 +6272,7 @@ CODE[67] = bareStrategy({
 });
 
 // ----- Rules read on QQQ's momentum (#68-#70) -----
-const BARE_RSI_DAYS = (days, tip) => `    { id: "rsiDays", label: "RSI over (days)", tip: "${tip}", text: "Read QQQ's RSI over {} days.", default: ${days}, options: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30] },`;
+const BARE_RSI_DAYS = (days, tip, text = "Read QQQ's RSI over {} days.") => `    { id: "rsiDays", label: "RSI over (days)", tip: "${tip}", text: "${text}", default: ${days}, options: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30] },`;
 const BARE_RSI_SETUP = `${WILDER_RSI_SNIPPET}
     const RD = Math.max(2, Math.round(+p.rsiDays || 10)), rsi = wilderRsi(data.qqq, RD, p.endIdx);
     const rsiSays = (i) => (rsi[i] === rsi[i] ? "QQQ's RSI(" + RD + ") is " + rsi[i].toFixed(0) : "no RSI yet");
@@ -6271,10 +6284,10 @@ const BARE_RSI_COLUMN = `    { key: "rsi", label: "RSI", tip: "QQQ's RSI over th
 // overheat level until the first close with it under the cool level.
 CODE[68] = bareStrategy({
   name: "Bare RSI overheat",
-  params: [BARE_RSI_DAYS(10, "How many days the RSI looks back.\\nFewer days swing faster."),
-    `    { id: "oh", label: "Leave at RSI (≥)", tip: "A close with the RSI at this level or higher leaves TQQQ.", text: "Leave TQQQ when it reaches {}.", default: 85, options: Array.from({ length: 50 }, (_, k) => 50 + k) },`,
-    `    { id: "cool", label: "Back at RSI (<)", tip: "TQQQ is bought back at the first close with the RSI under this.", text: "Go back once it is under {}.", default: 60, options: Array.from({ length: 80 }, (_, k) => 20 + k) },`].join('\n'),
-  park: { label: "Held while out", tip: "What the money is in while the RSI cools.", text: "While out hold {}." },
+  params: [BARE_RSI_DAYS(10, "How many days the RSI looks back.\\nFewer days swing faster.", "Hold TQQQ. Sell when QQQ's {}-day RSI"),
+    `    { id: "oh", label: "Leave at RSI (≥)", tip: "A close with the RSI at this level or higher leaves TQQQ.", text: "reaches {}.", default: 85, options: Array.from({ length: 50 }, (_, k) => 50 + k) },`,
+    `    { id: "cool", label: "Back at RSI (<)", tip: "TQQQ is bought back at the first close with the RSI under this.", text: "Buy back when it is under {}.", default: 60, options: Array.from({ length: 80 }, (_, k) => 20 + k) },`].join('\n'),
+  park: { label: "Held while out", tip: "What the money is in while the RSI cools.", text: "Until then hold {}." },
   columns: BARE_RSI_COLUMN,
   rest: '"tqqq"',
   panel: 'RSI_PANEL',
@@ -6347,10 +6360,10 @@ CODE[69] = withDefaults(CODE[69], { name: "Bare RSI(2) dip-buy", defaults: { rsi
 // one, "QQQ's MACD (12, 26, 9)", and the held fund's ⓘ at its end says what they are.
 CODE[70] = bareStrategy({
   name: "Bare MACD",
-  params: `    { id: "fastDays", label: "MACD fast (days)", text: "Hold TQQQ while QQQ's MACD ({},", default: 12, options: Array.from({ length: 39 }, (_, k) => 2 + k) },
-    { id: "slowDays", label: "MACD slow (days)", text: "{},", default: 26, options: Array.from({ length: 91 }, (_, k) => 10 + k) },
-    { id: "signalDays", label: "MACD signal (days)", text: "{}) is above its signal line and above zero;", default: 9, options: Array.from({ length: 29 }, (_, k) => 2 + k) },`,
-  park: { label: "Held while out", tip: "What the money is in while the MACD is under its signal line or under zero.\\nThe three numbers: the fast and slow averages' days, then the signal line's.\\nThe MACD is QQQ's fast exponential average minus its slow one.\\nThe signal line is the MACD's own exponential average.", text: "hold {} otherwise." },
+  params: `    { id: "fastDays", label: "MACD fast (days)", text: "Hold TQQQ while QQQ's MACD is above its signal line and above zero. The MACD is QQQ's {}-day average", default: 12, options: Array.from({ length: 39 }, (_, k) => 2 + k) },
+    { id: "slowDays", label: "MACD slow (days)", text: "minus its {}-day average.", default: 26, options: Array.from({ length: 91 }, (_, k) => 10 + k) },
+    { id: "signalDays", label: "MACD signal (days)", text: "The signal line is the MACD's {}-day average.", default: 9, options: Array.from({ length: 29 }, (_, k) => 2 + k) },`,
+  park: { label: "Held while out", tip: "What the money is in while the MACD is under its signal line or under zero.\\nThe three numbers: the fast and slow averages' days, then the signal line's.\\nThe MACD is QQQ's fast exponential average minus its slow one.\\nThe signal line is the MACD's own exponential average.", text: "Otherwise hold {}." },
   columns: `    { key: "macd", label: "MACD", tip: "QQQ's fast exponential average close minus its slow one." },
     { key: "macdSignal", label: "Signal", tip: "The MACD's own exponential average, over the signal line's days." },`,
   rest: '"cash"',
@@ -6452,13 +6465,15 @@ CODE[70] = withDefaults(CODE[70], { name: "Bare MACD", defaults: { fastDays: 4, 
 // Each of the two trades is at its day's close or at its open (the user, 17 December 2026, on the two words "close" in the
 // settings: "I want to test something, can you add open close dropdown in both of these cases"). An open is a trade at
 // that day's opening price on what the close before says: the down trend, the RSI and the lag are read there, as the
-// day's own close is not known yet. With the close for both, the default, every trade is as it was.
-const LATE_WEEK_TIMES = JSON.stringify([{ value: "close", label: "close" }, { value: "open", label: "open" }]);
-CODE[72] = bareStrategy({
+// day's own close is not known yet. With the close for both, the default, every trade is as it was. (LATE_WEEK_TIMES is
+// with withLateWeekCash, which has the same choice.)
+// The late-week routine's code (was #72's, MIN_LATE_WEEK_BASE, which the tests also read): #73 and #134 are built on it.
+const MIN_LATE_WEEK_BASE = bareStrategy({
   name: "Min - late-week SQQQ",
   fund: true,
   opens: true,
-  params: `    { id: "trendFund", label: "Down trend of", tip: "The fund the down trend is measured on.", text: "While {} closes", default: "tqqq", options:
+  params: `    { section: "Late-week trade" },
+    { id: "trendFund", label: "Down trend of", tip: "The fund the down trend is measured on.", text: "While {} closes", default: "tqqq", options:
       ${JSON.stringify(bareFundOptions(BARE_FUNDS))} },
     { id: "trendUnder", label: "Down trend: under the line by", tip: "How far under the line the close must be to count as a down trend.\\n0: any close under the line.\\nA negative number also counts closes up to that far over it.", text: "{} under", unit: "%", off: 0, default: 0, options: [
       -60, -59, -58, -57, -56, -55, -54, -53, -52, -51, -50, -49, -48, -47, -46, -45, -44, -43, -42, -41, -40, -39.5, -39, -38.5, -38, -37.5, -37, -36.5, -36, -35.5, -35, -34.5, -34, -33.5, -33, -32.5, -32, -31.5, -31, -30.5, -30, -29.5, -29, -28.5, -28, -27.5, -27, -26.5, -26, -25.5, -25, -24.5, -24, -23.5, -23, -22.5, -22, -21.5, -21, -20.5, -20, -19.5, -19, -18.5, -18, -17.5, -17, -16.5, -16, -15.5, -15, -14.5, -14, -13.5, -13, -12.5, -12, -11.5, -11, -10.5, -10, -9.5, -9, -8.5, -8, -7.5, -7, -6.5, -6, -5.5, -5, -4.5, -4, -3.5, -3, -2.5, -2, -1.5, -1, -0.5,
@@ -6479,6 +6494,7 @@ CODE[72] = bareStrategy({
   splitDefault: false,
   after: `    { id: "weekendCheck", label: "Weekend check", tip: "Yes: buys the fund back before a weekend if it is not under its sale price.\\nIt checks at the last close before a weekend in the days out.\\nNot used with one trade per day and a fund held in between.", text: "Stay out over a weekend only if the fund is under the price it was sold at: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
+    { section: "RSI skip", switch: true },
     { id: "rsiSkip", label: "Skip a week for a low RSI", tip: "Yes: skips a week, holding the fund through it, when the RSI is low.\\nLow: at the level or under, at the close that would leave the fund.", text: "Skip a week for a low RSI: {}.", type: "bool", default: true, options: [
       { value: true, label: "Yes" }, { value: false, label: "No" } ] },
     { id: "rsiFund", label: "RSI of", tip: "The fund the RSI is measured on.", text: "Low is {}'s", default: "tqqq", when: { rsiSkip: true }, options:
@@ -6845,27 +6861,11 @@ ${hostParam(spec.host, "overWindow", { ...shown, label: "Median over (days)", te
 // The defaults the user set on 26 November 2026 from the map (the comment above): the line's two in
 // the spec, #72's three with withDefaults, so #72 itself keeps its own.
 const LATE_WEEK_OVER = "Late-week + overextended SQQQ";
-CODE[73] = withDefaults(withOverextendedLine(CODE[72], { name: LATE_WEEK_OVER, host: CODE[71], pct: 54, days: 242, hold: "sqqq" }),
+CODE[73] = withDefaults(withOverextendedLine(MIN_LATE_WEEK_BASE, { name: LATE_WEEK_OVER, host: CODE[71], pct: 54, days: 242, hold: "sqqq" }),
   { name: LATE_WEEK_OVER, defaults: { trendUnder: -0.5, trendDays: 41, rsiDays: 9 } });
 
-// ===== #75: #73 at the settings of the user's copy after a pick on the map of 1984-2025 (the user,
-// 2026-11-26, on a screenshot of that copy: "Create this new strategy, call it Late week 84-25 steady
-// fit") =====
-// Thirteen settings differ from #73's. The first pick moved ten; the user then set a second pick on the same map as
-// the defaults (26 November), and a third (27 November: "also set this as default"; the map: CAGR 109.8%, max
-// drawdown 70.2%): the down trend under the 28-day median or less than 3.5% over it; the RSI read on SPY over 5 days,
-// at 32; the lagging-fund rule on SSO against QLD, over 18 days, by more than 1%, staying out to the weekend; and the
-// line read on SOXX, at 44% over its 234-day median. With $80K and $3K a month on 1984-2025 these make a
-// money-weighted 109.7% a year with a 70.2% max drawdown. $100K lump sum: 1984-2025 105.8% a year (max drawdown
-// 70.2%) against 99.4% (75.1%) at the first pick and 65.2% (99.9%) for #73; Q1 2010 to Q4 2025 111.4% (61.5%)
-// against 110.7% (64.8%), 92.8% (62.9%) at the second pick and 223.9% (42.6%). One step either way on any of its
-// eight number settings makes 95.3% to 105.9% on 1984-2025 and 98.4% to 112.1% on 2010-2025. Renamed on 27 November
-// ("actully just sqqq, keep overextend"). Its tips are #73's: since 29 November 2026 no tip quotes study figures (the
-// user: "make sure every text is easier to process").
-const LATE_WEEK_84_25 = "84-25 - Late-week + overextended";   // was "Late week 84-25 steady fit", then "1984 - Late-week + overextended SQQQ", then "84-25 - Late-week + overextended SQQQ", on 26-27 November 2026
-CODE[75] = withDefaults(CODE[73], { name: LATE_WEEK_84_25, defaults: {
-  trendUnder: -3.5, trendDays: 28, rsiFund: "spy", rsiDays: 5, rsiLevel: 32, lagFund: "sso", lagDays: 18, lagVs: "qld", lagBy: 1, lagHold: "weekend",
-  overFund: "soxx", overPct: 44, overWindow: 234 } });
+// "84-25 - Late-week + overextended" (#75, #73 at the user's picks on the map of 1984-2025, 26-27 November 2026) is
+// gone since 18 December 2026 (the user: "set this as defult, remove other variations if there are any").
 
 // ===== #73 at the user's picks on the map of Q1 2010 to Q4 2025 (27 November 2026, on their copies of #75 at that
 // map's best: "also set this as default for 10-25 late week strategy, not default for this name", then "here is a
@@ -6874,10 +6874,9 @@ CODE[75] = withDefaults(CODE[73], { name: LATE_WEEK_84_25, defaults: {
 // over 10 days at 41.5; since the second pick the lagging rule on SOXS against GLD over 65 days by more than 8% (was
 // SOXL against TQQQ over 16 days by more than 3%), for one day; the line on SPXL at 67% over its 390-day median, SOXS
 // over it. With $80K and $3K a month a money-weighted 272.8% a year with a 53.4% max drawdown (the map: 273.4%,
-// 53.4%); $100K lump sum 264.9% (54.7%) against 285.9% (64.8%) at the first pick. #75 is built from #73 as it was
-// before the picks (LATE_WEEK_OVER_BASE, which the tests also read), so it keeps its own settings and name. Its tips
-// are the base's plain ones.
-// Renamed with the second pick, beside #75 (the user: "rename that counterpart then, I want consistent names").
+// 53.4%); $100K lump sum 264.9% (54.7%) against 285.9% (64.8%) at the first pick. LATE_WEEK_OVER_BASE, #73 as it
+// was before the picks, is what the tests read. Its tips are the base's plain ones.
+// Renamed with the second pick (the user: "rename that counterpart then, I want consistent names").
 // The user's third pick on that map, 3 December 2026 ("set these three as default"), run at 0.1% a trade and shipped at
 // the library's 0.02%: the lagging rule read on QID (SOXS) against GLD over 105 days (65) by more than 15% (8%). $100K
 // once at 0.1%, the map's: 263.9% a year (249.6%), max drawdown 56.0% (55.4%).
@@ -6886,6 +6885,15 @@ const LATE_WEEK_OVER_BASE = CODE[73];
 CODE[73] = withDefaults(LATE_WEEK_OVER_BASE, { name: LATE_WEEK_10_25, defaults: {
   trendFund: "qld", trendUnder: 1, trendDays: 26, fund: "soxl", park: "soxs", rsiFund: "qqq", rsiDays: 10, rsiLevel: 41.5, lagFund: "qid", lagDays: 105, lagVs: "gld", lagBy: 15,
   overFund: "spxl", overPct: 67, overWindow: 390, overHold: "soxs" } });
+// The user's pick on the map of 2010-2025 on 18 December 2026 ("set this as defult"), $10,000 once, 2% on cash and 0.1%
+// a trade, ten funds left out: TQQQ (SOXL) held and cash (SOXS) in between; the down trend read on TQQQ (QLD), under
+// its 32-day median (26) or less than 1.5% over it (1% or more under it); the RSI over 11 days (10); the lagging rule
+// on SPY (QID) against QQQ (GLD) over 80 days (105) by more than 0% (15%); the line on TQQQ (SPXL) at 54% (67%) over
+// its 242-day median (390), cash over it (SOXS). The map: 118.0% a year (263.9%), max drawdown 39.6% (56.0%); one
+// setting 10% off, at worst 97.4% and 51.1%.
+CODE[73] = withDefaults(CODE[73], { name: LATE_WEEK_10_25, defaults: {
+  trendFund: "tqqq", trendUnder: -1.5, trendDays: 32, fund: "tqqq", park: "cash", rsiDays: 11, lagFund: "spy", lagDays: 80, lagVs: "qqq", lagBy: 0,
+  overFund: "tqqq", overPct: 54, overWindow: 242, overHold: "cash" } });
 
 // ===== #72 at the user's pick on the map of Q1 2010 to Q4 2025 (27 November 2026, "set this as default") =====
 // Seven settings moved: the down trend under the 30-day median or less than 1.5% over it (was under it); the RSI read
@@ -6897,9 +6905,11 @@ CODE[73] = withDefaults(LATE_WEEK_OVER_BASE, { name: LATE_WEEK_10_25, defaults: 
 // base's plain ones.
 // Renamed "10-25 - Min - late-week SQQQ" the same day (the user: "Rename this so it says 10-25 min late-week sqqq");
 // the code it is built from keeps the old name line (MIN_LATE_WEEK_BASE, #73's base).
+// "10-25 - Min - late-week SQQQ" (#72) and "84-25 - Min - late-week SQQQ" (#78) left the library on 18 December 2026
+// (the user, on #134: "remove all similar variations of it"). Their codes stay here, off the library, as the steps #134
+// is built from, so it runs as before.
 const MIN_LATE_WEEK = "10-25 - Min - late-week SQQQ";   // was "Min - late-week SQQQ" until 27 November 2026
-const MIN_LATE_WEEK_BASE = CODE[72];
-CODE[72] = withDefaults(MIN_LATE_WEEK_BASE, { name: MIN_LATE_WEEK, defaults: {
+const MIN_LATE_WEEK_10_25 = withDefaults(MIN_LATE_WEEK_BASE, { name: MIN_LATE_WEEK, defaults: {
   trendUnder: -1.5, rsiFund: "qqq", rsiLevel: 41.5, lagFund: "spxl", lagDays: 2, lagVs: "qld", lagBy: 1.5 } });
 
 // #44 at the user's pick on the map of Q1 2010 to Q4 2025, renamed (27 November 2026: "set this for nfci veto and name
@@ -6917,6 +6927,13 @@ const NFCI_VETO_BASE = CODE[44];
 // in a row under 50 (2). The map 119.9% a year, max drawdown 61.1% (91.4%, 54.6%). #81 below pins the crash line it had.
 CODE[44] = withDefaults(NFCI_VETO_BASE, { name: NFCI_10_25, defaults: {
   window: 242, overPct: 54, park: "soxs", crashStat: "rsi", crashWindow: 12, exitPct: -27.5, crashAsset: "soxl", slopeGate: 96, belowGate: 3, nfciTh: 0.3 } });
+// The user's pick on the map of 2010-2025 on 18 December 2026 ("set this as default"), $10,000 once, 2% on cash and 0.1% a
+// trade, ten funds left out: the median over 254 closes (242), out over 54.5% (54%) into cash (SOXS); the crash exit on
+// the 210-day moving average (12-day RSI), 6% over it (27.5% under), into SPY (SOXL), after 2 closes under it (3); the
+// credit veto at 1.76 (0.3), which no NFCI reading since 2010 reaches. The map: 63.3% a year (64.9%), max drawdown 41.3%
+// (56.6%); one setting 10% off, at worst 52.0% and 61.1%. #81 below names all nine, so it keeps its own.
+CODE[44] = withDefaults(CODE[44], { name: NFCI_10_25, defaults: {
+  window: 254, overPct: 54.5, park: "cash", crashStat: "sma", crashWindow: 210, exitPct: 6, crashAsset: "spy", belowGate: 2, nfciTh: 1.76 } });
 
 // #45 at the user's pick on the map of Q1 2010 to Q4 2025, renamed (27 November 2026: "put this as default", then "call
 // it 10-25 stretch buyback"; was "SQQQ stretch + buy-back" on the card). Nine settings
@@ -6938,6 +6955,12 @@ const OVER_PARK_BASE = CODE[40];
 // 0.02% ("set this two as default"): the median over 233 closes (234), far above at 53.2% (53.5%); the map 82.2%, 81.3%
 // (81.9%, 81.3%).
 CODE[40] = withDefaults(OVER_PARK_BASE, { name: "10-25 - Min - Overextension park", defaults: { park: "soxs", window: 233, overPct: 53.2, splitDays: false } });
+// #40, 20 December 2026: the user's pick on the map of 2010-2025, $10,000 once, 2% on cash, 0.1% a trade ("set this as
+// default"), four moved: cash when far above the line (SOXS), the median over 254 closes (233), far above at 54.5%
+// (53.2%), a switch over two days (one close). Map 58.9% a year, max drawdown 81.3% (82.2% and 81.3% before, with SOXS).
+// With it the user's "did not we already have similar strategy just different name? if so remove this": #26 holds the
+// same value on every day at the same settings (four sets checked, 2010-2025 and 2026), so the card is off the catalog.
+CODE[40] = withDefaults(CODE[40], { name: "10-25 - Min - Overextension park", defaults: { park: "cash", window: 254, overPct: 54.5, splitDays: true } });
 // #41 at the user's pick on the map of 2010-2025, 3 December 2026 ("use these defaults"), fitted at a 0.1% trading cost
 // and shipped at 0.02%: the median over 251 closes (250), out over 55.5% (55%) into SOXS (SQQQ); the crash exit on a
 // 217-day median (the main one), 17.5% under it (28%), into QID (cash), after 56 closes in a row under it (10). The map
@@ -6945,6 +6968,13 @@ CODE[40] = withDefaults(OVER_PARK_BASE, { name: "10-25 - Min - Overextension par
 // #79 below names all seven itself. The code keeps its old name for saved copies.
 CODE[41] = withDefaults(CODE[41], { name: "Median overextension with SQQQ and crash exit", defaults: {
   window: 251, overPct: 55.5, park: "soxs", crashWindow: 217, exitPct: -17.5, crashAsset: "qid", belowGate: 56 } });
+// The user's pick on the map of 2010-2025 on 18 December 2026 ("use this as default"), $10,000 once, 2% on cash and 0.1%
+// a trade, ten funds left out: the median over 254 closes (251), out over 54.5% (55.5%) into cash (SOXS); the crash exit
+// on a 140-day median (217), 7.5% under it (17.5%), into QQQ (QID), while it rises less than 92% a year (20%), after 1
+// close under it (56). The map: 65.5% a year (93.0%), max drawdown 44.8% (60.2%); one setting 10% off, at worst 55.0%
+// and 63.6%. #79 below names all eight, so it keeps its own.
+CODE[41] = withDefaults(CODE[41], { name: "Median overextension with SQQQ and crash exit", defaults: {
+  window: 254, overPct: 54.5, park: "cash", crashWindow: 140, exitPct: -7.5, crashAsset: "qqq", slopeGate: 92, belowGate: 1 } });
 // #48 and #49 at the user's picks on the map of Q1 2010 to Q4 2025, renamed (28 November 2026: "set these two / first
 // one should be 10-25 extend floor turn / second one should be 10-25 extend buyback turn"; were "NFCI veto + Turnaround
 // Monday" and "Buy-back + Turnaround Monday"). Nothing is built from either code; the codes before (NFCI_TURN_BASE,
@@ -6963,12 +6993,26 @@ const NFCI_TURN_BASE = CODE[48], BUY_BACK_TURN_BASE = CODE[49];
 // drawdown 55.8% (55.8%). #82 is built from #48 and names its own, so it keeps it.
 CODE[48] = withDefaults(NFCI_TURN_BASE, { name: "10-25 - Extend floor turn", defaults: {
   asset: "soxl", stat: "sma", window: 70, overPct: 35, park: "soxs", crashStat: "median", crashWindow: 110, exitPct: 17.5, slopeGate: 105, belowGate: 14, bigRise: 5.3, bigDrop: 17, splitDays: false } });
+// #82 is built from this #48 further down, so it keeps SOXL and the 105% slope gate it does not name.
+const EXTEND_FLOOR_TURN_3_DEC = CODE[48];
+// The user's pick on the map of 2010-2025 on 18 December 2026 ("set this as default"), $10,000 once, 2% on cash and 0.1% a
+// trade, ten funds left out: TQQQ as the main fund (SOXL), its 266-day median (70-day moving average), out over 57% (35%)
+// into cash (SOXS); the crash exit on a 150-day median (110) at −7.5% (+17.5%), while it rises less than 45% a year (105%)
+// and after 1 close under it (14); Big days out after a rise of 10% (5.3%). The map: 88.5% a year (158.2%), max drawdown
+// 42.7% (55.8%); one setting 10% off, at worst 78.9% and 51.3%.
+CODE[48] = withDefaults(CODE[48], { name: "10-25 - Extend floor turn", defaults: {
+  asset: "tqqq", stat: "median", window: 266, overPct: 57, park: "cash", crashWindow: 150, exitPct: -7.5, slopeGate: 45, belowGate: 1, bigRise: 10 } });
 // #49 at the user's next pick on that map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a trade,
 // shipped at the library's 0.02%: out over 55.4% (55.5%), the buy-back line 34.6% under (35%), Big days 9.8% up (8.5%).
-// The map's measure: 142.3% a year (139.4%), max drawdown 42.2% (42.2%). #77 is built from #49 and names all three, so
-// it keeps its own.
+// The map's measure: 142.3% a year (139.4%), max drawdown 42.2% (42.2%).
 CODE[49] = withDefaults(BUY_BACK_TURN_BASE, { name: "10-25 - Extend buy-back turn", defaults: {
   window: 252, overPct: 55.4, park: "soxs", exitPct: -1.5, confirmDays: 11, dipReentry: 77, bbPct: -34.6, sliceStop: 6, sliceCap: 2, bigRise: 9.8, bigDrop: 16.4, splitDays: false } });
+// The user's pick on the map of 2010-2025 on 18 December 2026 ("set this as default"), $10,000 once, 2% on cash and 0.1% a
+// trade, ten funds left out: cash (SOXS) over the overextended line; 10 closes to buy back (11), a correction's re-entry
+// line 43% of the way down (77%); the buy-back line 32% under (34.6%), its slice sold 12.5% under its price (6%), 52
+// slices (2). The map: 110.6% a year (141.6%), max drawdown 42.3% (42.3%); one setting 10% off, at worst 79.6% and 53.0%.
+CODE[49] = withDefaults(CODE[49], { name: "10-25 - Extend buy-back turn", defaults: {
+  park: "cash", confirmDays: 10, dipReentry: 43, bbPct: -32, sliceStop: 12.5, sliceCap: 52 } });
 // #50 at the user's pick on the map of Q1 2010 to Q4 2025, renamed (28 November 2026: "set this as default, call it
 // 10-25 tqqq-qqq floor turns"; was "TQQQ vs QQQ + Turnaround Monday"). #52 is built from #50's code further up, before
 // this, so it keeps the settings before; the code before (TQQQ_QQQ_TURN_BASE) is kept for the tests. Thirteen moved: the
@@ -6979,8 +7023,8 @@ CODE[49] = withDefaults(BUY_BACK_TURN_BASE, { name: "10-25 - Extend buy-back tur
 // max drawdown 41.2% (144.9%, 40.8% before); with $80K and $3K a month 172.7%, 37.3% (146.7%, 38.3%).
 const TQQQ_QQQ_TURN_BASE = CODE[50];
 CODE[50] = withDefaults(TQQQ_QQQ_TURN_BASE, { name: "10-25 - TQQQ-QQQ floor turns", defaults: {
-  lookbackDays: 553, startAvgDays: 66, topLead: 124, topDays: 18, floorLead: 9, floorBackDays: 5, floorBackCloses: 2, deepLead: -32.5, overPct: 53.5, overWindow: 234, bigRise: 8.6, bigDrop: 16.3, splitDays: false } });
-// SOXL after no run-up, on (withRunUpSoxl, above #74); 84-25 - TQQQ-QQQ floor turns below inherits it. The user's pick on
+  lookbackDays: 553, startAvgDays: 66, topLead: 124, floorLead: 9, floorBackDays: 5, floorBackCloses: 2, deepLead: -32.5, overPct: 53.5, overWindow: 234, bigRise: 8.6, bigDrop: 16.3, splitDays: false } });
+// Until 18 December 2026 SOXL after no run-up was on here (withRunUpSoxl, above #74) and in #80. The user's pick on
 // the map of 2010-2025 the same day ("set these two as defaults"): back at 36% (25%), SQQQ over 55.5% (53.5%) above the
 // 251-day median (234), SQQQ at most 155 days (40), Big days 8.5% up (8.6%), a switch over two days (one close), the
 // run-up read on SOXL (SOXX) at 39% (21.5%) above its closes 50 (294) and 420 (440) trading days back. The map:
@@ -6989,32 +7033,44 @@ CODE[50] = withDefaults(TQQQ_QQQ_TURN_BASE, { name: "10-25 - TQQQ-QQQ floor turn
 // at the library's 0.02%: back at 25% (36%), SQQQ over 55.3% (55.5%), Big days 8.6% up (8.5%), the run-up against SOXL's
 // close 52 trading days back (50). The map's measure: 267.3% a year (261.3%), max drawdown 36.2% (38.2%). #80 names all
 // four, so it keeps its own.
-CODE[50] = withDefaults(withRunUpSoxl(CODE[50], { name: "10-25 - TQQQ-QQQ floor turns" }), { name: "10-25 - TQQQ-QQQ floor turns", defaults: {
-  runUpSoxl: true, backLead: 25, overPct: 55.3, overWindow: 251, sqqqMaxDays: 155, bigRise: 8.6, splitDays: true, runUpSignal: "soxl", runUpLevel: 39, runUpNear: 52, runUpFar: 420 } });
+// The user, 18 December 2026, of the "SOXL after no run-up" settings on this card: "remove this"; then, of the
+// ceiling's "Keep SQQQ for at most" and the "SQQQ limit": "remove these two too", and "make sure they are also gone
+// from similar strategies". All three left the turn rules' code, so every entry built on it; the ceiling holds cash
+// there by default (was SQQQ). The numbers above are from before.
+CODE[50] = withDefaults(CODE[50], { name: "10-25 - TQQQ-QQQ floor turns", defaults: {
+  backLead: 25, overPct: 55.3, overWindow: 251, bigRise: 8.6, splitDays: true } });
+// The user's pick on the map, 18 December 2026 ("set this as default"), with the ten funds left out, 2% on cash and 0.1%
+// a trade: seven moved (the ones before in brackets): the lookback 549 days (553), the start averaged over ±56 (66); the
+// ceiling at 130% (124%); the floor at 10% (9%), its way back after 1 close (2); the overextended line 52.5% (55.3%) over
+// a 230-day median (251). The map: 125.8% a year (122.0%), max drawdown 41.4% (40.1%); with one setting 10% off, at
+// worst 83.7% and 58.0%. #80 names all seven, so it keeps its own.
+CODE[50] = withDefaults(CODE[50], { name: "10-25 - TQQQ-QQQ floor turns", defaults: {
+  lookbackDays: 549, startAvgDays: 56, topLead: 130, floorLead: 10, floorBackCloses: 1, overPct: 52.5, overWindow: 230 } });
 CODE[45] = withDefaults(BUY_BACK_BASE, { name: "10-25 - Stretch buy-back", defaults: {
   window: 234, overPct: 53.5, park: "soxs", crashAsset: "gld", confirmDays: 35, dipReentry: 97, sliceStop: 6.5, sliceCap: 2, splitDays: false } });
+// #83 is built from this #45 further down, so it keeps GLD after the sell line, which it does not name.
+const STRETCH_BUY_BACK_27_NOV = CODE[45];
+// The user's pick on the map of 2010-2025 on 18 December 2026 ("set this as default"), $10,000 once, 2% on cash and 0.1% a
+// trade, ten funds left out: the median over 262 closes (234), out over 56% (53.5%) into cash (SOXS); the sell line 11.5%
+// over the median (3% under) into cash (GLD), 10 closes to buy back (35), a correction's re-entry line 57% of the way down
+// (97%); the buy-back line 35% under (34%), its slice sold 7.5% under its price (6.5%). The map: 80.9% a year (117.8%),
+// max drawdown 39.8% (45.5%); one setting 10% off, at worst 51.3% and 74.4%.
+CODE[45] = withDefaults(CODE[45], { name: "10-25 - Stretch buy-back", defaults: {
+  window: 262, overPct: 56, park: "cash", exitPct: 11.5, crashAsset: "cash", confirmDays: 10, dipReentry: 57, bbPct: -35, sliceStop: 7.5 } });
 
-// #77 and #78: #49 and #72 at the user's picks on the map of Q1 1984 to Q4 2025 (28 November 2026, on their copies of
-// the two: "Add both of these, call them same name but start with 84-25 instedad of 10-25"). Each is built from the
-// 10-25 entry as it is above, so its card can say what moved from that entry.
-//   #77, eleven moved from #49: the median over 243 closes (252), out over 54.5% (55.5%) into PSQ (SOXS); the sell line
-//   10% above the median (1.5% under it), 3 closes to buy back (11), a correction's re-entry line 10% of the way down
-//   (77%); the buy-back line 27.5% under (35%), its slice sold 11.5% under its price (6%), 57 slices (2); Big days 9.5%
-//   up, 23.5% down (8.5%, 16.4%). With $80K and $3K a month on 1984-2025 87.7% a year, max drawdown 63.6% (48.4%, 98.9%
-//   before; the map: 88.1%, 63.6% and 48.8%, 98.9%). No tip quotes a default.
+// #78: #72 at the user's pick on the map of Q1 1984 to Q4 2025 (28 November 2026, on their copy: "Add both of these,
+// call them same name but start with 84-25 instedad of 10-25"). It is built from the 10-25 entry as it is above, so its
+// card can say what moved from that entry. The other of the two, "84-25 - Extend buy-back turn" (#77, from #49), is gone
+// since 18 December 2026 (the user: "remove other variations if there are any").
 //   #78, nine moved from #72: QLD held and the down trend read on it (TQQQ, TQQQ), 3% (1.5%) over its 27-day median
 //   (30); the RSI over 6 days (10) at 38 (41.5); the lagging rule on GLD (SPXL) by more than 3.5% (1.5%), to the
 //   weekend (one day). 72.9% a year, max drawdown 69.5% (62.3%, 99.6%; the map: 73.3%, 69.5% and 62.8%, 99.6%). Its
 //   tips are #72's plain ones.
-const BUY_BACK_TURN_84_25 = "84-25 - Extend buy-back turn", MIN_LATE_WEEK_84_25 = "84-25 - Min - late-week SQQQ";
-// #77 at the user's next pick on the map of 1984-2025, 3 December 2026 ("set these defaults"), run at $100K once and
-// 0.1% a trade, shipped at 0.02%: out over 54.4% (54.5%). The map: 80.6% a year (80.1%), max drawdown 64.3% (64.3%).
-CODE[77] = withDefaults(CODE[49], { name: BUY_BACK_TURN_84_25, defaults: {
-  window: 243, overPct: 54.4, park: "psq", exitPct: 10, confirmDays: 3, dipReentry: 10, bbPct: -27.5, sliceStop: 11.5, sliceCap: 57, bigRise: 9.5, bigDrop: 23.5 } });
+const MIN_LATE_WEEK_84_25 = "84-25 - Min - late-week SQQQ";
 // #78 at the user's next pick on the same map, 3 December 2026 ("set these defaults"), run at $100K once and 0.1% a trade,
 // shipped at 0.02%: the down trend under the 28-day median (27) or less than 0.5% over it (3%). The map: 57.7% a year
 // (57.6%), max drawdown 69.8% (70.9%). #134 is built from #78 and names both, so it keeps its own.
-CODE[78] = withDefaults(CODE[72], { name: MIN_LATE_WEEK_84_25, defaults: {
+const MIN_LATE_WEEK_84_25_CODE = withDefaults(MIN_LATE_WEEK_10_25, { name: MIN_LATE_WEEK_84_25, defaults: {
   trendFund: "qld", trendUnder: -0.5, trendDays: 28, fund: "qld", rsiDays: 6, rsiLevel: 38, lagFund: "gld", lagBy: 3.5, lagHold: "weekend" } });
 // #134: the user's copy of #78 at their pick on the map of Q1 2010 to Q4 2025 (1 December 2026: "set this as new
 // strategy, call it min-late week soxs"). Fourteen moved from #78: SOXL held, the down trend and the RSI read on it
@@ -7028,9 +7084,16 @@ CODE[78] = withDefaults(CODE[72], { name: MIN_LATE_WEEK_84_25, defaults: {
 // (44); the lag read on SPY (SOXL) against BRKB (TQQQ) over 5 days (7), for one day (to the weekend). That is 10-25 - Min -
 // late-week SQQQ with SOXS in the days out and three readings moved. $100K once at 0.1%, the map's: 173.7% a year
 // (121.6%), max drawdown 48.0% (69.8%). The median and the weekend check are #78's own, named here all the same.
-CODE[134] = withDefaults(CODE[78], { name: "Min - late-week SOXS", defaults: {
+CODE[134] = withDefaults(MIN_LATE_WEEK_84_25_CODE, { name: "Min - late-week SOXS", defaults: {
   trendFund: "tqqq", trendUnder: -1.5, trendDays: 30, trendLine: "median", fund: "tqqq", park: "soxs", weekendCheck: true,
   rsiFund: "tqqq", rsiDays: 10, rsiLevel: 40.5, lagFund: "spy", lagDays: 5, lagVs: "brkb", lagBy: 1.5, lagHold: "day" } });
+// The user's pick on the map of 2010-2025 on 18 December 2026 ("set this as default, also change name it to say late week
+// tqqq"; was "Min - late-week SOXS"), $10,000 once, 2% on cash and 0.1% a trade, ten funds left out: cash in the days out
+// (SOXS); the RSI read on QQQ (TQQQ) at 41.5 (40.5); the lag over 245 days (5) against QQQ (BRKB) by more than 8.8% (1.5%;
+// 8.8 lies between the options, as the map can pick). The map: 98.1% a year (98.0%), max drawdown 46.2% (46.2%); one
+// setting 10% off, at worst 79.0% and 56.6%.
+CODE[134] = withDefaults(CODE[134], { name: "Min - late-week TQQQ", defaults: {
+  park: "cash", rsiFund: "qqq", rsiLevel: 41.5, lagDays: 245, lagVs: "qqq", lagBy: 8.8 } });
 // #79: #41 at the user's pick on the map of Q1 1984 to Q4 2025 (28 November 2026, on their copy of #41: "let's set this
 // as default in new strategy and start it with 84-25"). Ten moved: the median over 238 closes (250), out over 54.5%
 // (55%) into PSQ (SQQQ); the crash exit read on a 90-day moving average (the main median) at 7% under it (28%), into
@@ -7064,9 +7127,9 @@ CODE[79] = withDefaults(CODE[41], { name: "84-25 - Min - Overextension + crash e
 // at 0.02%: the start over ±78 (77), the overextended line 63.5% (59.5%), the credit veto 0.15 (1.15). The map: 108.8% a
 // year (117.4%), max drawdown 60.0% (77.5%): less return for a smaller fall.
 CODE[80] = withDefaults(CODE[50], { name: "84-25 - TQQQ-QQQ floor turns", defaults: {
-  lookbackDays: 559, startAvgDays: 78, topLead: 107, topDays: 10, backLead: 31, floorLead: -6, floorBackDays: 108, floorBackOver: 0.5, floorBackCloses: 7,
-  reentryLead: -60, reentryCloses: 14, deepLead: -57, overPct: 63.5, overWindow: 237, sqqqMaxDays: 18, deepGuard: 19, nfciVeto: 0.15, bigRise: 14.5, bigDrop: 20.5,
-  splitDays: true, runUpSignal: "qld", runUpLevel: 44.5, runUpNear: 175, runUpFar: 325 } });
+  lookbackDays: 559, startAvgDays: 78, topLead: 107, backLead: 31, floorLead: -6, floorBackDays: 108, floorBackOver: 0.5, floorBackCloses: 7,
+  reentryLead: -60, reentryCloses: 14, deepLead: -57, overPct: 63.5, overWindow: 237, deepGuard: 19, nfciVeto: 0.15, bigRise: 14.5, bigDrop: 20.5,
+  splitDays: true } });
 // #81, #82 and #83: #44, #48 and #45 at the user's picks on the map of Q1 1984 to Q4 2025 (28 November 2026: "set these
 // defaults for three new strategies, but start with 84-25 like with others"). No tip quotes a default.
 //   #81, nine moved from #44: the median over 340 closes (251), out over 74.5% (55.5%) into PSQ (SOXS); the crash exit
@@ -7093,13 +7156,13 @@ CODE[81] = withDefaults(CODE[44], { name: "84-25 - NFCI, overextend, crash", def
 // shipped at 0.02%: out over 85% (80%) into BRKB (QID); the crash exit into BRKB (cash) after 17 closes under (22); the
 // credit veto 0.22 (0.24); Big days in after a 18.5% fall (23%). The map: 58.0% a year (60.8%), max drawdown 61.4%
 // (74.1%).
-CODE[82] = withDefaults(CODE[48], { name: "84-25 - Extend floor turn", defaults: {
+CODE[82] = withDefaults(EXTEND_FLOOR_TURN_3_DEC, { name: "84-25 - Extend floor turn", defaults: {
   stat: "median", window: 214, overPct: 80, park: "brkb", crashStat: "rsi", crashWindow: 50, exitPct: 9, crashAsset: "brkb", belowGate: 17, nfciTh: 0.22, bigRise: 10.5, bigDrop: 18.5 } });
 // #83 at the user's next pick on the same map, 3 December 2026 ("set this as default"), run at $100K once and 0.1% a trade,
 // shipped at 0.02%: out over 54.4% (54.5%) into cash (PSQ); the sell line 9.8% over the median (10%); a correction's
 // re-entry line 58% of the way down (51%); the buy-back line 32.9% under (33%); a switch over two days (one close). The
 // map: 53.0% a year (52.4%), max drawdown 52.1% (56.2%).
-CODE[83] = withDefaults(CODE[45], { name: "84-25 - Stretch buy-back", defaults: {
+CODE[83] = withDefaults(STRETCH_BUY_BACK_27_NOV, { name: "84-25 - Stretch buy-back", defaults: {
   window: 243, overPct: 54.4, park: "cash", exitPct: 9.8, confirmDays: 9, dipReentry: 58, bbPct: -32.9, sliceStop: 7, splitDays: true } });
 
 // ===== Bare test entries (#84-#107): the building blocks of 28 November 2026 =====
@@ -7145,6 +7208,8 @@ const btFundParam = (text) => btChoice("fund", "Fund held", "The fund held while
 const btSignalParam = (text, def = "qqq", options = BT_SIGNAL_OPTIONS, tip = "The fund the rule watches.") => btChoice("signal", "Signal fund", tip, text, def, options);
 const btWhenParam = (text = "Checked at {}.", def = "month") => btChoice("when", "Checked", "How often the rule checks and moves the money.\nEvery close, or only the last close of each week or month.", text, def, BT_WHEN);
 const btParkOut = (def = "cash") => ({ label: "Held while out", tip: "What the money is in while the rule is out.", text: "While out hold {}.", default: def });
+// The same setting under the sentence a rule's own words call for ("Otherwise hold {}.", "In that case hold {}.").
+const btParkAs = (text, def) => ({ ...btParkOut(def), text });
 
 // ---- Arithmetic the readings share, as source each entry embeds ----
 // Prefix sums over the daily log returns of a price series to row `to`: of the returns, of their
@@ -7181,7 +7246,8 @@ function btRateSums(rate, to) {
 // chart"): the words its tooltip ends with, and, as source, a panel of its own under the rule's while
 // the setting is Yes, its constant named by `on`. The panel is on an even axis: from 0.04% in 2011 to
 // 5.33% in 2023, a log one would give the near-zero years as much room as the rest.
-const BT_FED_RATE_NOTE = "Fed rate: the US overnight rate, 0.1% in 2010–15, 5.3% in 2023. Apart from Cash earns.\nWhile Yes, the signal chart shows it.";
+const btFedRateNote = (on = "Yes") => "Fed rate: the US overnight rate, 0.1% in 2010–15, 5.3% in 2023. Apart from Cash earns.\nWhile " + on + ", the signal chart shows it.";
+const BT_FED_RATE_NOTE = btFedRateNote();
 const btFedRateLines = (on) => `(${on} ? [{ key: "fedRate", label: "Fed rate", unit: "%", group: "Fed rate", tall: false, linear: true }] : [])`;
 const btFedRateRow = (on) => `          ...(${on} && isFinite(data.shortRate[i]) ? { fedRate: data.shortRate[i] } : {}),`;
 // The highest value over the last W rows (every row so far when W is 0) and the row it stands at,
@@ -7242,11 +7308,16 @@ ${spec.setup}
 // over the lookback is above the level, plus what cash earned at the Fed rate over the same days when that is on.
 CODE[84] = bareReading({
   name: BT + "Time-series momentum",
+  // The Fed-rate choice sits where the verb is ("is" or "minus the Fed rate is"), so the plain rule reads with no words
+  // about it (the user, 20 December 2026, of "in the last 645 days, with nothing taken off, is more than 29.5%": "what
+  // the fuck is with nothing taken off").
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {}'s return"),
-    btNum("lookback", "Return over (days)", "How many trading days the return covers.\n252 is 1 year, the length the momentum papers use.", "over the last {} days", 252, BT_DAYS),
-    btNum("level", "Is above (%)", "The return the signal fund must beat.\n0 is the plain rule.\nA negative number stays in through small losses.", "is above {}", 0, btSteps(-30, 30, 0.5), "%"),
-    btBool("hurdle", "Plus the Fed rate", "Yes: the level goes up by what cash earned at the Fed rate over the same days, so the return must beat cash too.\nNo: the level alone.\n" + BT_FED_RATE_NOTE, "plus what cash earned at the Fed rate over those days: {}.", false)],
+    btSignalParam("while {}'s gain"),
+    btNum("lookback", "Return over (days)", "How many trading days the return covers.\n252 is 1 year, the length the momentum papers use.", "in the last {} days", 252, BT_DAYS),
+    btParam("hurdle", "The gain", "is: the gain as it is.\nminus the Fed rate is: what cash earned at the Fed rate in those days comes off the gain first.\n" + btFedRateNote("taken off"), "{}", false,
+      [{ value: true, label: "minus the Fed rate is" }, { value: false, label: "is" }], { type: "bool" }),
+    btNum("level", "Is above (%)", "The return the signal fund must beat.\n0 is the plain rule.\nA negative number stays in through small losses.", "more than {}.", 0, btSteps(-30, 30, 0.5), "%")],
+  park: btParkAs("Otherwise hold {}."),
   unit: "%", icon: "trending-up",
   panel: '"Momentum of " + SIG_NAME', readLabel: 'SIG_NAME + " " + L + "-day return"', levelLabel: 'WITH_RATE ? "Level + Fed rate over " + L + " days" : "Level"',
   column: ["Return", "The signal fund's return over the lookback, in percent."], levelColumn: ["Level", "The return to beat today: the level, plus what cash earned at the Fed rate over the lookback when that is on."],
@@ -7271,9 +7342,11 @@ CODE[86] = bareReading({
   name: BT + "Risk-adjusted momentum",
   params: [btFundParam("Hold {}"),
     btSignalParam("while {}'s steadiness", "qqq", BT_SIGNAL_OPTIONS, "Steadiness: its daily gain divided by its daily swing.\nSwing: how far it moves on a typical day, up or down.\nExample: +1%, +0.8%, +1.2% is steady: it scores 98. +4%, −3%, +2% ends about the same but swings: it scores 5."),
-    btNum("window", "Over (days)", "How many days back it looks.", "over the last {} days", 126, BT_DAYS),
+    btNum("window", "Over (days)", "How many days back it looks.", "in the last {} days", 126, BT_DAYS),
     btNum("level", "Is above", "Hold the fund while steadiness is above this.\n1: a calm rise. 0: any gain. Below 0: even a small fall.", "is above {},", 0.5, btSteps(-2, 4, 0.1)),
-    btBool("lessCash", "Less the Fed rate", "Yes: the Fed rate's interest comes off the gain first, so only gain above cash counts.\nNo: the whole gain.\n" + BT_FED_RATE_NOTE, "counting only the gain above the Fed rate: {}.", false)],
+    btParam("lessCash", "Fed rate", "counting only the gain above the Fed rate: the Fed rate's interest comes off the gain first.\ncounting the whole gain: nothing comes off.\n" + btFedRateNote("taken off"), "{}.", false,
+      [{ value: true, label: "counting only the gain above the Fed rate" }, { value: false, label: "counting the whole gain" }], { type: "bool" })],
+  park: btParkAs("Otherwise hold {}."),
   unit: "num", decimals: 2, icon: "trending-up",
   panel: '"Steadiness of " + SIG_NAME', readLabel: 'SIG_NAME + " steadiness, " + W + " days" + (LESS_CASH ? ", above the Fed rate" : "")', levelLabel: '"Level"',
   column: ["Steadiness", "Daily gain divided by daily swing, on a yearly scale.\nExample: +1%, +0.8%, +1.2% scores high; +4%, −3%, +2% scores low."],
@@ -7293,18 +7366,23 @@ ${bareFn(btRateSums)}
 
 // #87 Smooth momentum, the frog in the pan (row 33; row 34 as a setting): in while the signal's
 // return over the window is above its level and enough of the window's days were up days.
+// Its sentence reworded on 19 December 2026 (the user: "Change this slope text into something useful, non native would
+// understand plain words", then, of a first try with "rises in many small steps" and "Check the gain too: Yes": "it does
+// not say what small step is, also the fuck is look at the gains too"): one sentence that says the two tests, the
+// gain test's switch named by what it does.
 CODE[87] = bareReading({
   name: BT + "Smooth momentum",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {}'s return"),
-    btNum("window", "Over (days)", "How many trading days the return and the count of up days cover.", "over the last {} days", 252, BT_DAYS),
-    btBool("needReturn", "Return counts", "Yes: both the return and the share of up days count.\nNo: the share of up days alone.", "counting the return at all: {},", true),
-    btParam("level", "Is above (%)", "The return the signal fund must beat.", "with that return above {}", 0, btSteps(-30, 30, 0.5), { unit: "%", when: { needReturn: true } }),
-    btNum("upShare", "Up days above (%)", "The share of up days must be above this.\nGains made in many small steps keep going.\nGains made in a few jumps fade.", "and more than {} of those days were up days.", 52, btSteps(30, 70, 0.5), "%")],
+    btSignalParam("while {},"),
+    btNum("window", "Days back", "How many trading days back both tests look.", "in the last {} days,", 252, BT_DAYS),
+    btParam("needReturn", "Gain test", "gained more than: it must also have gained more than the level next to it.\nno matter its gain: only the count of days that closed higher counts.", "{}", true, [{ value: true, label: "gained more than" }, { value: false, label: "no matter its gain," }], { type: "bool" }),
+    btParam("level", "Gain more than (%)", "How much the signal fund must have gained in these days.", "{} and", 0, btSteps(-30, 30, 0.5), { unit: "%", when: { needReturn: true } }),
+    btNum("upShare", "Days higher, more than (%)", "How many of these days must have closed higher than the day before.\nA rise made of many up days tends to last; a rise made of a few big jumps tends to fade.", "closed higher than the day before on more than {} of those days.", 52, btSteps(30, 70, 0.5), "%")],
+  park: { ...btParkOut(), text: "Otherwise hold {}." },
   unit: "%", icon: "trending-up",
-  panel: '"Up days of " + SIG_NAME', readLabel: 'SIG_NAME + " up days in " + W', levelLabel: '"Up-days level"',
-  column: ["Up days", "The share of days the signal fund closed up, in percent."],
-  lines: '[{ key: "ret", label: SIG_NAME + " " + W + "-day return", unit: "%" }]',
+  panel: '"Days " + SIG_NAME + " closed higher"', readLabel: '"Days " + SIG_NAME + " closed higher, of the last " + W', levelLabel: '"Needed"',
+  column: ["Days higher", "Of the last days, the share that closed higher than the day before, in percent."],
+  lines: '[{ key: "ret", label: SIG_NAME + " gain over " + W + " days", unit: "%" }]',
   row: `          ret: retPct(S, i, W),`,
   setup: `${BT_RETURN_SNIPPET}
     const W = Math.max(2, Math.round(+p.window) || 252), LEVEL = +p.level || 0, NEED_RETURN = p.needReturn !== false, UP = +p.upShare || 0;
@@ -7314,19 +7392,22 @@ CODE[87] = bareReading({
     const levelAt = (i) => UP;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const share = readingAt(i), r = retPct(S, i, W); inAt[i] = share !== null && share > UP && (!NEED_RETURN || (r !== null && r > LEVEL)) ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while " + (NEED_RETURN ? SIG_NAME + "\'s " + W + "-day return is above " + LEVEL + "% and " : "") + "more than " + UP + "% of the last " + W + " days were up days for " + SIG_NAME + ".\\nOtherwise hold " + OUT_NAME + "."',
-  inNote: '"up days above " + UP + "%" + (NEED_RETURN ? " and the return above " + LEVEL + "%" : "")', outNote: '"up days at or under " + UP + "%" + (NEED_RETURN ? ", or the return at or under " + LEVEL + "%" : "")',
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + ", in the last " + W + " days, " + (NEED_RETURN ? "gained more than " + LEVEL + "% and " : "") + "closed higher than the day before on more than " + UP + "% of those days.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"closed higher on more than " + UP + "% of days" + (NEED_RETURN ? " and gained more than " + LEVEL + "%" : "")', outNote: '"closed higher on " + UP + "% of days or fewer" + (NEED_RETURN ? ", or gained " + LEVEL + "% or less" : "")',
 });
 
 // #88 Distance from the high (row 41; rows 96 and 97 as settings): out once the signal closes more
 // than the out level under its high of the window, back once within the back level of it.
+// Its sentence reworded on 18 December 2026 (the user: "how tf is this worderd, use plain simple non natvie reader
+// worda"): "below the high" in place of "within ... of it", the look-back as a sentence of its own.
 CODE[88] = bareReading({
   name: BT + "Distance from the high",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {} closes within"),
-    btNum("outPct", "Out beyond (%)", "How far under the high the close must be to leave.", "{} of its highest close", 10, btSteps(0.5, 80, 0.5), "%"),
-    btChoice("window", "The high of (days)", "How many days back the high is taken.\nAll days so far: the all-time high.", "of the last {} days.", 252, [{ value: 0, label: "all days so far" }].concat(BT_DAYS)),
-    btNum("backPct", "Back within (%)", "Once out, how close to the high the close must come to buy back.\nAt the out level the two are one line.\nLower makes the way back stricter.", "Once out, come back within {} of it.", 7, btSteps(0, 80, 0.5), "%")],
+    btSignalParam("until {} closes more than"),
+    btNum("outPct", "Sell below the high (%)", "Sell when the close is more than this far below the high.", "{} below its high.", 10, btSteps(0.5, 80, 0.5), "%"),
+    btParam("window", "Look back for the high (days)", "How many days back to look for the highest close.\nTo the first day: the highest close ever.", "Look back {} for the high.", 252, [{ value: 0, label: "to the first day" }].concat(BT_DAYS), { unit: " days" }),
+    btNum("backPct", "Buy back below the high (%)", "After a sale, buy back when the close is this far or less below the high.\nAt the sell level the two are one line.\nLower: it waits longer.", "Buy back when it closes {} or less below the high.", 7, btSteps(0, 80, 0.5), "%")],
+  park: { label: "Held until then", tip: "What the money is in after a sale, until the buy back.", text: "Until then hold {}.", default: "cash" },
   unit: "%", icon: "trending-down",
   panel: 'SIG_NAME + " under its high"', readLabel: 'SIG_NAME + " under its " + (W ? W + "-day" : "all-time") + " high"', levelLabel: '"Out level"',
   column: ["Under high", "How far the signal fund closed under its high, in percent.\n0 at a new high."],
@@ -7339,8 +7420,8 @@ CODE[88] = bareReading({
     const levelAt = (i) => OUT_PCT;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0, out = false; i <= p.endIdx; i++) { const under = readingAt(i); if (under !== null) { if (!out && under > OUT_PCT) out = true; else if (out && under <= BACK) out = false; } inAt[i] = under !== null && !out ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + " closes within " + OUT_PCT + "% of its " + (W ? W + "-day" : "all-time") + " high.\\nFurther under, hold " + OUT_NAME + " until it is back within " + BACK + "%."',
-  inNote: '"within " + OUT_PCT + "% of the high"', outNote: '"out until back within " + BACK + "% of the high"',
+  tip: '"Hold " + FUND_NAME + " until " + SIG_NAME + " closes more than " + OUT_PCT + "% below its " + (W ? W + "-day" : "all-time") + " high.\\nThen hold " + OUT_NAME + " until it closes " + BACK + "% or less below its high."',
+  inNote: '"at most " + OUT_PCT + "% below the high"', outNote: '"out until it is " + BACK + "% or less below the high"',
 });
 
 // #89 Short-term reversal (row 58): the fund after a short fall of the signal; the other fund the
@@ -7348,8 +7429,8 @@ CODE[88] = bareReading({
 CODE[89] = bareReading({
   name: BT + "Short-term reversal",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {}'s return"),
-    btNum("days", "Return over (days)", "How many trading days the return covers.\nKeep it short: the reversal in the papers lasts days to a month.", "over the last {} days", 5, btSweep(btSteps(1, 30, 1), btSteps(35, 120, 5))),
+    btSignalParam("while {}'s change"),
+    btNum("days", "Return over (days)", "How many trading days the return covers.\nKeep it short: the reversal in the papers lasts days to a month.", "in the last {} days", 5, btSweep(btSteps(1, 30, 1), btSteps(35, 120, 5))),
     btNum("level", "Is under (%)", "The fall that puts the money in. −3 is a 3% fall.", "is under {}.", -3, btSteps(-40, 0, 0.5), "%")],
   rest: '"cash"', park: { label: "Held otherwise", tip: "What the money is in while the signal has not fallen that far.", text: "Otherwise hold {}.", default: "qqq" },
   unit: "%", icon: "rotate-ccw",
@@ -7390,16 +7471,19 @@ CODE[90] = bareReading({
 
 // #91 Volatility trend (rows 66 and 67): in while the signal's short volatility is under its long
 // one by the ratio, whatever the level of either.
+// 19 Dec 2026, the user: "change the wording from fuckup to normal". The sentence says the test: the daily swings of
+// the recent days against those of the longer stretch, the level as "times", in the order it is read.
 CODE[91] = bareReading({
   name: BT + "Volatility trend",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {}'s volatility over"),
-    btNum("shortDays", "Short window (days)", "How many days the recent volatility covers.", "the last {} days", 10, BT_DAYS),
-    btNum("longDays", "Long window (days)", "How many days the longer volatility covers.\nThe recent one is compared with it.", "divided by its volatility over the last {} days", 60, BT_DAYS),
-    btNum("level", "Is under", "The recent volatility divided by the longer one.\nUnder 1 means volatility is falling.", "is under {}.", 1, btSteps(0.4, 2.5, 0.02))],
+    btSignalParam("while {}'s daily swings"),
+    btNum("shortDays", "Recent swings over (days)", "How many trading days the recent daily swings cover.\nDaily swings: the volatility, the standard deviation of the daily moves.", "in the last {} days", 10, BT_DAYS),
+    btNum("level", "Under (times the longer swings)", "The recent daily swings divided by the longer ones.\nUnder 1: the fund swings less than over the longer stretch.", "are under {} times", 1, btSteps(0.4, 2.5, 0.02)),
+    btNum("longDays", "Longer swings over (days)", "How many trading days the longer daily swings cover.\nThe recent ones are compared with them.", "its daily swings in the last {} days.", 60, BT_DAYS)],
+  park: { ...btParkOut(), text: "Otherwise hold {}." },
   unit: "num", decimals: 2, icon: "activity",
-  panel: '"Volatility trend of " + SIG_NAME', readLabel: 'SIG_NAME + " " + WS + "-day / " + WL + "-day volatility"', levelLabel: '"Level"',
-  column: ["Ratio", "The signal fund's short volatility divided by its long one."],
+  panel: '"Volatility trend of " + SIG_NAME', readLabel: 'SIG_NAME + " " + WS + "-day swings / " + WL + "-day swings"', levelLabel: '"Level"',
+  column: ["Swings ratio", "The signal fund's daily swings over the recent days divided by its daily swings over the longer stretch."],
   setup: `${BT_SUMS_SNIPPET}
     const WS = Math.max(2, Math.round(+p.shortDays) || 10), WL = Math.max(2, Math.round(+p.longDays) || 60), LEVEL = +p.level || 0;
     const sums = btReturnSums(S, p.endIdx);
@@ -7407,26 +7491,29 @@ CODE[91] = bareReading({
     const levelAt = (i) => LEVEL;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r < LEVEL ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s " + WS + "-day volatility is under " + LEVEL + " times its " + WL + "-day one.\\nOtherwise hold " + OUT_NAME + "."',
-  inNote: '"the ratio is under " + LEVEL', outNote: '"the ratio is at or over " + LEVEL',
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s daily swings in the last " + WS + " days are under " + LEVEL + " times its daily swings in the last " + WL + " days.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"recent swings under " + LEVEL + " times the longer ones"', outNote: '"recent swings at or over " + LEVEL + " times the longer ones"',
 });
 
 // #93 Drift against drag, the Kelly condition (row 76; rows 77 and 78 as settings): a fund at
 // leverage L grows at L·μ − L²σ²/2 a day, so 3x beats 1x while μ > 2σ² and beats cash while
 // μ > 1.5σ². In while the signal's average daily return over the drift window is more than the
 // multiple times its daily variance over the variance window.
+// 19 Dec 2026, the user: "defuck the words". The sentence says the test in plain words: average
+// daily gain, the Fed rate switch named by what it does, the variance of the daily moves.
 CODE[93] = bareReading({
   name: BT + "Drift against drag",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {}'s average daily return"),
-    btNum("driftDays", "Return over (days)", "How many trading days the average daily return covers.", "over the last {} days", 252, BT_DAYS),
-    btBool("lessRate", "Less the Fed rate", "Yes: the Fed rate's daily share comes off the average daily return, the cost a leveraged fund pays to borrow.\nNo: the whole return.\n" + BT_FED_RATE_NOTE, "less the Fed rate: {},", false),
-    btNum("multiple", "Is more than (× variance)", "How many times the daily variance the return must beat.\n2: where 3x beats 1x.\n1.5: where 3x beats cash.\n0: plain momentum.", "is more than {} times", 2, btSteps(0, 6, 0.1)),
-    btNum("varDays", "Variance over (days)", "How many trading days the daily variance covers.", "its daily variance over the last {} days.", 63, BT_DAYS)],
-  park: btParkOut("qqq"),
+    btSignalParam("while {}'s average daily gain"),
+    btNum("driftDays", "Gain over (days)", "How many trading days the average daily gain covers.", "in the last {} days,", 252, BT_DAYS),
+    btParam("lessRate", "Fed rate", "minus the Fed rate: each day's share of the Fed rate comes off the gain. A 3x fund pays about that to borrow.\nwith nothing taken off: the whole gain.\n" + btFedRateNote("taken off"), "{},", false,
+      [{ value: true, label: "minus the Fed rate" }, { value: false, label: "with nothing taken off" }], { type: "bool" }),
+    btNum("multiple", "Times the variance", "How many times the variance the average daily gain must beat. Swings cost a 3x fund more than the plain fund.\n2: the 3x fund grows faster than the plain fund.\n1.5: the 3x fund grows faster than cash.\n0: any gain.", "is more than {} times", 2, btSteps(0, 6, 0.1)),
+    btNum("varDays", "Variance over (days)", "How many trading days the variance covers.\nVariance: each day's move minus the average move, squared, then averaged. Big swings make it big.", "the variance of its daily moves in the last {} days.", 63, BT_DAYS)],
+  park: { ...btParkOut("qqq"), text: "Otherwise hold {}." },
   unit: "num", decimals: 2, icon: "divide",
-  panel: '"Drift over variance of " + SIG_NAME', readLabel: 'SIG_NAME + " drift" + (LESS_RATE ? " less Fed rate" : "") + " / variance"', levelLabel: '"Multiple"',
-  column: ["Drift / variance", "The signal fund's average daily return, less the Fed rate's daily share when that is on, divided by its daily variance.\nEach is taken over its own number of days."],
+  panel: '"Gain over variance of " + SIG_NAME', readLabel: 'SIG_NAME + " gain" + (LESS_RATE ? " minus Fed rate" : "") + " / variance"', levelLabel: '"Times the variance"',
+  column: ["Gain / variance", "The signal fund's average daily gain, minus each day's share of the Fed rate when that is on, divided by the variance of its daily moves.\nEach over its own number of days."],
   lines: btFedRateLines("LESS_RATE"), row: btFedRateRow("LESS_RATE"),
   setup: `${BT_SUMS_SNIPPET}
 ${bareFn(btRateSums)}
@@ -7437,8 +7524,8 @@ ${bareFn(btRateSums)}
     const levelAt = (i) => K;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r > K ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s average daily return over " + WD + " days" + (LESS_RATE ? ", less the Fed rate," : "") + " is more than " + K + " times its daily variance over " + WV + " days.\\nOtherwise hold " + OUT_NAME + "."',
-  inNote: '"drift above " + K + " times the variance"', outNote: '"drift at or under " + K + " times the variance"',
+  tip: '"Hold " + FUND_NAME + " while " + SIG_NAME + "\'s average daily gain in the last " + WD + " days" + (LESS_RATE ? ", minus the Fed rate," : "") + " is more than " + K + " times the variance of its daily moves in the last " + WV + " days.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"gain over " + K + " times the variance"', outNote: '"gain at or under " + K + " times the variance"',
 });
 
 // #94 Autocorrelation regime (row 82; rows 83, 91, 92 and 94 measure the same): in while the
@@ -7447,10 +7534,10 @@ ${bareFn(btRateSums)}
 CODE[94] = bareReading({
   name: BT + "Autocorrelation regime",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while the day-to-day autocorrelation of {}'s returns"),
-    btNum("window", "Over (days)", "How many trading days the autocorrelation is measured over.", "over the last {} days", 126, BT_DAYS),
-    btNum("level", "Is at or above", "The autocorrelation to reach.\n0 is the line between trending and mean-reverting returns.", "is at or above {}.", 0, btSteps(-0.5, 0.5, 0.01))],
-  park: btParkOut("qqq"),
+    btSignalParam("while {}'s days tend to go the same way as the day before.", "qqq", BT_SIGNAL_OPTIONS, "The fund the rule watches.\nThe score runs from −1 to 1 (the autocorrelation of its daily moves).\nAbove 0: a day tends to go the same way as the day before. Under 0: the other way.\nExample: up, up, up, down, down, down scores above 0. Up, down, up, down scores under 0."),
+    btNum("window", "Over (days)", "How many trading days the autocorrelation is measured over.", "The score of the last {} days", 126, BT_DAYS),
+    btNum("level", "Is at or above", "The autocorrelation to reach.\n0 is the line between trending and mean-reverting returns.", "must be {} or more.", 0, btSteps(-0.5, 0.5, 0.01))],
+  park: btParkAs("Otherwise hold {}.", "qqq"),
   unit: "num", decimals: 3, icon: "repeat",
   panel: '"Autocorrelation of " + SIG_NAME', readLabel: 'SIG_NAME + " " + W + "-day autocorrelation"', levelLabel: '"Level"',
   column: ["Autocorrelation", "The correlation of the signal fund's daily return with the day before's, over the days set."],
@@ -7469,9 +7556,10 @@ CODE[94] = bareReading({
 // whatever its level. The readings are weekly, forward-filled; a week is taken as 5 trading days.
 CODE[96] = bareReading({
   name: BT + "Credit change",
-  params: [btFundParam("Hold {}"),
-    btNum("weeks", "Over (weeks)", "How many weeks back the NFCI is compared with.\nA week is 5 trading days.", "unless the NFCI has risen over the last {} weeks", 8, btSteps(1, 52, 1)),
+  params: [btFundParam("Hold {},"),
+    btNum("weeks", "Over (weeks)", "How many weeks back the NFCI is compared with.\nA week is 5 trading days.", "but not while credit stress (NFCI) rose in the last {} weeks", 8, btSteps(1, 52, 1)),
     btNum("rise", "By more than", "The rise in the NFCI that puts the money out.\nThe index is a z-score: 0.3 is a third of a standard deviation.", "by more than {}.", 0.3, btSteps(0, 2, 0.02))],
+  park: btParkAs("In that case hold {}."),
   unit: "num", decimals: 2, icon: "shield",
   panel: '"Credit change (NFCI)"', readLabel: '"NFCI change over " + WEEKS + " weeks"', levelLabel: '"Rise level"',
   column: ["NFCI change", "The change in the Chicago Fed's NFCI over the weeks set.\nEach weekly reading is used a week after its week ends."],
@@ -7489,10 +7577,11 @@ CODE[96] = bareReading({
 // above the level, or above its own average over the window.
 CODE[97] = bareReading({
   name: BT + "Credit spread",
-  params: [btFundParam("Hold {}"),
-    btChoice("mode", "Out while the spread is above", "A fixed level in points, or the spread's own average.\nAbove its average means the spread is widening.", "unless the Baa credit spread is above {}", "level", [{ value: "level", label: "a level" }, { value: "average", label: "its own average" }]),
-    btParam("level", "The level (points)", "The spread, in percentage points, above which the money is out.\nFor scale: 2.15 is the median since 1986, 6.16 the 2008 peak.", "the level {}.", 3, btSteps(0.5, 8, 0.1), { when: { mode: "level" } }),
-    btParam("avgDays", "The average over (days)", "How many days the spread's own average covers.", "the average over the last {} days.", 50, BT_DAYS, { when: { mode: "average" } })],
+  params: [btFundParam("Hold {},"),
+    btChoice("mode", "Out while the spread is above", "Baa credit spread: how much more interest risky companies pay than the US government, in percentage points.\nExample: 2.15 is the median since 1986, 6.16 the 2008 peak.\nA set level, or the spread's own average.", "but not while the Baa credit spread is above {}", "level", [{ value: "level", label: "a set level" }, { value: "average", label: "its own average" }]),
+    btParam("level", "The level (points)", "The spread, in percentage points, above which the money is out.\nFor scale: 2.15 is the median since 1986, 6.16 the 2008 peak.", "of {}.", 3, btSteps(0.5, 8, 0.1), { when: { mode: "level" } }),
+    btParam("avgDays", "The average over (days)", "How many days the spread's own average covers.", "of the last {} days.", 50, BT_DAYS, { when: { mode: "average" } })],
+  park: btParkAs("In that case hold {}."),
   unit: "num", decimals: 2, icon: "shield",
   panel: '"Credit spread (Baa − 10y)"', readLabel: '"Baa − 10-year spread"', levelLabel: 'MODE === "average" ? W + "-day average" : "Level"',
   column: ["Spread", "Moody's Baa corporate yield minus the 10-year Treasury yield, in percentage points.\nEach day's reading is used from the next day."],
@@ -7513,12 +7602,12 @@ CODE[97] = bareReading({
 // rate taxes less.
 CODE[98] = bareReading({
   name: BT + "Short rate",
-  params: [btFundParam("Hold {}"),
-    btChoice("mode", "Out while the short rate", "Its level, or how much it has risen over the months.", "unless the short rate {}", "level", [{ value: "level", label: "is above a level" }, { value: "rise", label: "has risen too far" }]),
-    btParam("level", "The level (%)", "The yearly rate, in percent, above which the money moves out.\nA 3x fund pays about twice this rate a year to borrow.", "the level {}.", 4, btSteps(0, 12, 0.1), { unit: "%", when: { mode: "level" } }),
-    btParam("months", "The rise over (months)", "How many months back the rate is compared with.\nA month is 21 trading days.", "over the last {} months", 12, btSteps(1, 36, 1), { when: { mode: "rise" } }),
-    btParam("rise", "By more than (points)", "The rise in the rate, in percentage points, that puts the money out.", "by more than {} points.", 1, btSteps(0.1, 6, 0.1), { when: { mode: "rise" } })],
-  park: btParkOut("qld"),
+  params: [btFundParam("Hold {},"),
+    btChoice("mode", "The Fed's rate", "Its level, or how much it has risen over the months.", "but not while the Fed's rate {}", "level", [{ value: "level", label: "is above" }, { value: "rise", label: "rose" }]),
+    btParam("level", "The level (%)", "The yearly rate, in percent, above which the money moves out.\nA 3x fund pays about twice this rate a year to borrow.", "{}.", 4, btSteps(0, 12, 0.1), { unit: "%", when: { mode: "level" } }),
+    btParam("rise", "By more than (points)", "The rise in the rate, in percentage points, that puts the money out.", "by more than {} percentage points", 1, btSteps(0.1, 6, 0.1), { when: { mode: "rise" } }),
+    btParam("months", "The rise over (months)", "How many months back the rate is compared with.\nA month is 21 trading days.", "in the last {} months.", 12, btSteps(1, 36, 1), { when: { mode: "rise" } })],
+  park: btParkAs("In that case hold {}.", "qld"),
   unit: "%", icon: "percent",
   panel: '"Short rate"', readLabel: 'MODE === "rise" ? "Short rate change over " + MONTHS + " months" : "Short rate"', levelLabel: 'MODE === "rise" ? "Rise level" : "Level"',
   column: ["Short rate", "The Fed Funds rate in percent a year, or the 3-month bill before 1954.\nIn the rise mode: its change over the months, in points.\nEach day's reading is used from the next day."],
@@ -7540,9 +7629,9 @@ CODE[98] = bareReading({
 CODE[99] = bareReading({
   name: BT + "IBS",
   params: [btFundParam("Buy {}"),
-    btSignalParam("at the close when {} closed", "qqq", bareFundOptions(BT_HL_FUNDS)),
-    btNum("buyAt", "Buy under", "A close with the IBS under this buys.\nIBS: 0 at the day's low, 1 at its high.", "in the bottom {} of its day's range (its IBS under that),", 0.2, btSteps(0, 1, 0.02)),
-    btNum("sellAt", "Sell over", "A close with the IBS over this sells.", "and sell when it closed above {} of the range.", 0.8, btSteps(0, 1, 0.02))],
+    btSignalParam("when {} closes", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("buyAt", "Buy under", "Where the close sits between that day's low and high: 0 at the low, 1 at the high.\nExample: low $590, high $600. At 0.2 it buys at a close under $592.", "in the lower {} of that day's range.", 0.2, btSteps(0, 1, 0.02)),
+    btNum("sellAt", "Sell over", "Example: low $590, high $600. At 0.8 it sells at a close above $598.", "Sell when it closes above {} of that day's range.", 0.8, btSteps(0, 1, 0.02))],
   rest: '"cash"', park: BARE_PARK_BETWEEN_TRADES,
   unit: "num", decimals: 2, icon: "bar-chart",
   panel: '"IBS of " + SIG_NAME', readLabel: 'SIG_NAME + " IBS"', levelLabel: '"Buy under"',
@@ -7564,10 +7653,11 @@ CODE[99] = bareReading({
 CODE[101] = bareReading({
   name: BT + "ADX",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {}'s ADX", "qqq", bareFundOptions(BT_HL_FUNDS)),
-    btNum("days", "Over (days)", "The smoothing length, in days, for the ADX and its +DI and −DI lines.\nWilder used 14.", "over {} days", 14, btSteps(2, 100, 1)),
+    btSignalParam("while {}'s", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("days", "Over (days)", "How many days the ADX covers. Wilder used 14.\nADX: how strong the trend is, 0 to 100, up or down alike.\nExample: over 25 is a strong trend, under 20 is no trend.", "{}-day ADX", 14, btSteps(2, 100, 1)),
     btNum("level", "Is above", "The ADX, 0 to 100, above which a trend counts as one.\nWilder's line is 20 to 25.", "is above {}", 20, btSteps(0, 60, 1)),
-    btBool("direction", "And it points up", "Yes: +DI must also be above −DI, so the trend points up.\nNo: any strong trend.", "and the trend points up (+DI over −DI): {}.", true)],
+    btParam("direction", "Trend direction", "and the trend is up: +DI must be above −DI.\nin an up or a down trend: any strong trend.", "{}.", true, [{ value: true, label: "and the trend is up" }, { value: false, label: "in an up or a down trend" }], { type: "bool" })],
+  park: btParkAs("Otherwise hold {}."),
   unit: "num", decimals: 1, icon: "compass",
   panel: '"ADX of " + SIG_NAME', readLabel: 'SIG_NAME + " ADX(" + N + ")"', levelLabel: '"Level"',
   column: ["ADX", "Wilder's average directional index of the signal fund, 0 to 100."],
@@ -7603,10 +7693,11 @@ CODE[101] = bareReading({
 CODE[102] = bareReading({
   name: BT + "Efficiency ratio",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {}'s efficiency ratio"),
-    btNum("window", "Over (days)", "How many trading days the ratio covers.\nThe ratio: the net change over the sum of the daily changes.", "over the last {} days", 20, btSweep(btSteps(2, 60, 1), btSteps(65, 300, 5))),
-    btNum("level", "Is above", "The ratio, 0 to 1.\n1 is a straight line, 0 a path that went nowhere.", "is above {}", 0.3, btSteps(0, 1, 0.02)),
-    btBool("needRise", "And it rose", "Yes: the net change over the days must be up.\nNo: a straight fall counts too.", "and the net change is up: {}.", true)],
+    btSignalParam("while {}'s path"),
+    btNum("window", "Over (days)", "How many trading days the ratio covers.\nThe ratio: the net change over the sum of the daily changes.", "in the last {} days", 20, btSweep(btSteps(2, 60, 1), btSteps(65, 300, 5))),
+    btNum("level", "Is above", "Straightness, 0 to 1 (the efficiency ratio): the change from start to end divided by the sum of all daily changes.\nExample: +1, +1, +1 is 1, a straight line. +1, −1, +1 is 0.33.", "was straighter than {}", 0.3, btSteps(0, 1, 0.02)),
+    btParam("needRise", "Direction", "and it ended higher: only a rise counts.\nand it ended higher or lower: a straight fall counts too.", "{}.", true, [{ value: true, label: "and it ended higher" }, { value: false, label: "and it ended higher or lower" }], { type: "bool" })],
+  park: btParkAs("Otherwise hold {}."),
   unit: "num", decimals: 2, icon: "activity",
   panel: '"Efficiency ratio of " + SIG_NAME', readLabel: 'SIG_NAME + " " + W + "-day efficiency ratio"', levelLabel: '"Level"',
   column: ["Efficiency", "The signal fund's net change divided by the sum of its daily moves, 0 to 1."],
@@ -7626,10 +7717,11 @@ CODE[102] = bareReading({
 CODE[103] = bareReading({
   name: BT + "Parabolic SAR",
   params: [btFundParam("Hold {}"),
-    btSignalParam("while {} is above its parabolic SAR"),
-    btNum("step", "Step", "How much the acceleration grows at each new extreme of the move.\nWilder used 0.02.", "(step {},", 0.02, btSteps(0.005, 0.1, 0.005)),
-    btNum("cap", "Cap", "The most the acceleration can reach.\nWilder used 0.2.", "cap {}),", 0.2, btSteps(0.05, 0.5, 0.01)),
-    btChoice("on", "Read on", "The closes alone, or the days' highs and lows, as Wilder wrote it.\nHighs and lows start for TQQQ in 2010, QQQ in 1985, SPY in 1993.\nBefore that, the closes are used.", "read on the {}.", "close", [{ value: "close", label: "closes" }, { value: "hl", label: "highs and lows" }])],
+    btSignalParam("while {} is above its parabolic SAR line.", "qqq", BT_SIGNAL_OPTIONS, "The fund the rule watches.\nParabolic SAR: a line that follows the price and moves closer to it each day.\nExample: in a rise the line sits under the price. A close under the line ends the rise, and the line jumps above the price."),
+    btNum("step", "Step", "How much the acceleration grows at each new extreme of the move.\nWilder used 0.02.", "The line speeds up by {} at each new high or low,", 0.02, btSteps(0.005, 0.1, 0.005)),
+    btNum("cap", "Cap", "The most the acceleration can reach.\nWilder used 0.2.", "up to {}.", 0.2, btSteps(0.05, 0.5, 0.01)),
+    btChoice("on", "Read on", "The closes alone, or the days' highs and lows, as Wilder wrote it.\nHighs and lows start for TQQQ in 2010, QQQ in 1985, SPY in 1993.\nBefore that, the closes are used.", "It is read on the {}.", "close", [{ value: "close", label: "closes" }, { value: "hl", label: "highs and lows" }])],
+  park: btParkAs("Otherwise hold {}."),
   unit: "%", icon: "git-commit",
   panel: '"Parabolic SAR of " + SIG_NAME', readLabel: 'SIG_NAME + " over its SAR"', levelLabel: '"SAR"',
   column: ["vs SAR", "How far the signal fund's close sits above (+) or below (−) its SAR, in percent."],
@@ -7662,9 +7754,10 @@ CODE[104] = bareReading({
   name: BT + "Days since the high",
   params: [btFundParam("Hold {}"),
     btSignalParam("while {}'s highest close"),
-    btChoice("window", "The high of (days)", "How many days back the high is taken.\nAll days so far: the all-time high.", "of the last {} days", 252, [{ value: 0, label: "all days so far" }].concat(BT_DAYS)),
-    btNum("age", "Is at most (days old)", "How many trading days old the high may be.\nOlder, and the money is out.", "is at most {} trading days old.", 60, btSweep(btSteps(1, 60, 1), btSteps(65, 500, 5))),
-    btChoice("wayBack", "Once out, back", "At a new high, or as soon as the high is young enough again.\nWhen an old high drops out of the period, a younger one becomes the high.", "Once out, back {}.", "newHigh", [{ value: "newHigh", label: "at a new high" }, { value: "age", label: "once the high is young again" }])],
+    btNum("age", "Is at most (days old)", "How many trading days old the high may be.\nOlder, and the money is out.", "is {} trading days old or less.", 60, btSweep(btSteps(1, 60, 1), btSteps(65, 500, 5))),
+    btParam("window", "Look back for the high (days)", "How many days back to look for the highest close.\nTo the first day: the highest close ever.", "Look back {} for the highest close.", 252, [{ value: 0, label: "to the first day" }].concat(BT_DAYS), { unit: " days" }),
+    btChoice("wayBack", "Buy back", "At a new high, or as soon as the high is young enough again.\nWhen an old high drops out of the period, a younger one becomes the high.", "After a sale, buy back {}.", "newHigh", [{ value: "newHigh", label: "at a new high" }, { value: "age", label: "when the highest close is young enough again" }])],
+  park: btParkAs("Until then hold {}."),
   unit: "num", decimals: 0, icon: "clock",
   panel: '"Age of " + SIG_NAME + "\'s high"', readLabel: '"Days since " + SIG_NAME + "\'s " + (W ? W + "-day" : "all-time") + " high"', levelLabel: '"Age limit"',
   column: ["Days since high", "Trading days since the signal fund's highest close over the days set."],
@@ -7683,10 +7776,11 @@ CODE[104] = bareReading({
 // while the worst daily move of the fund read, over the window, is below the fall.
 CODE[105] = bareReading({
   name: BT + "Worst day",
-  params: [btFundParam("Hold {}"),
-    btSignalParam("unless {}'s worst day", "tqqq", BT_FUND_OPTIONS),
-    btNum("window", "Over (days)", "How many trading days back the worst daily move is looked for.", "over the last {} days", 20, BT_DAYS),
-    btNum("fall", "Is below (%)", "The one-day fall that puts the money out.\nIt stays out until that day is older than the days set.", "is below {}.", -10, btSteps(-50, -1, 0.5), "%")],
+  params: [btFundParam("Hold {},"),
+    btSignalParam("but not while {}'s worst day", "tqqq", BT_FUND_OPTIONS),
+    btNum("window", "Over (days)", "How many trading days back the worst daily move is looked for.", "of the last {} days", 20, BT_DAYS),
+    btNum("fall", "Is below (%)", "The one-day fall that puts the money out.\nIt stays out until that day is older than the days set.", "was worse than {}.", -10, btSteps(-50, -1, 0.5), "%")],
+  park: btParkAs("In that case hold {}."),
   unit: "%", icon: "alert-triangle",
   panel: '"Worst day of " + SIG_NAME', readLabel: 'SIG_NAME + " worst day in " + W', levelLabel: '"Fall level"',
   column: ["Worst day", "The fund's worst daily move over the days set, in percent."],
@@ -7709,12 +7803,13 @@ CODE[105] = bareReading({
 // over the window is above the level: the flight to safety.
 CODE[106] = bareReading({
   name: BT + "Gold against stocks",
-  params: [btFundParam("Hold {}"),
-    btChoice("signal", "Safe fund", "The fund a flight to safety runs to.", "unless {}", "gld", BT_SIGNAL_OPTIONS),
-    btChoice("mode", "Is", "The safe fund against the risk fund, or on its own.", "{}", "ratio", [{ value: "ratio", label: "ahead of the risk fund: their ratio is above its own average" }, { value: "return", label: "up on its own: its return is above the level" }]),
-    btParam("riskFund", "Risk fund", "The fund the safe one is measured against in the ratio mode.", "against {}", "spy", BT_SIGNAL_OPTIONS, { when: { mode: "ratio" } }),
-    btNum("window", "Over (days)", "How many days the ratio's average, or the safe fund's return, covers.", "over the last {} days,", 200, BT_DAYS),
-    btParam("level", "Return above (%)", "In the return mode, the safe fund's return that puts the money out.", "the level {}.", 5, btSteps(0, 50, 0.5), { unit: "%", when: { mode: "return" } })],
+  params: [btFundParam("Hold {},"),
+    btChoice("signal", "Safe fund", "The fund money runs to when it leaves stocks.", "but not while {}", "gld", BT_SIGNAL_OPTIONS),
+    btChoice("mode", "Test", "divided by: the safe fund's price divided by the other fund's price, against that number's own average.\nExample: GLD $400, SPY $600 is 0.67. Above its average: gold is doing better than stocks.\ngained more than: the safe fund's own gain.", "{}", "ratio", [{ value: "ratio", label: "divided by" }, { value: "return", label: "gained more than" }]),
+    btParam("riskFund", "Divided by", "The fund the safe fund's price is divided by.", "{} is above its average", "spy", BT_SIGNAL_OPTIONS, { when: { mode: "ratio" } }),
+    btParam("level", "Gain above (%)", "The safe fund's gain that moves the money.", "{}", 5, btSteps(0, 50, 0.5), { unit: "%", when: { mode: "return" } }),
+    btNum("window", "In the last (days)", "How many days the average, or the gain, covers.", "in the last {} days.", 200, BT_DAYS)],
+  park: btParkAs("In that case hold {}."),
   unit: "%", icon: "shield",
   panel: 'SIG_NAME + (MODE === "ratio" ? " / " + RISK_NAME : " return")', readLabel: 'MODE === "ratio" ? SIG_NAME + "/" + RISK_NAME + " over its " + W + "-day average" : SIG_NAME + " " + W + "-day return"', levelLabel: '"Level"',
   column: ["Reading", "Ratio mode: the safe fund over the risk fund, against the ratio's own average, in percent.\nReturn mode: the safe fund's return over the days set."],
@@ -7737,9 +7832,10 @@ CODE[106] = bareReading({
 CODE[107] = bareReading({
   name: BT + "CUSUM",
   params: [btFundParam("Hold {}"),
-    btSignalParam("until the running shortfall of {}'s daily returns"),
-    btNum("drift", "Below a drift of (% a day)", "The daily return the sums are measured against.\nA day under minus the drift adds to the shortfall.\nA day over plus the drift adds to the mirror sum.", "below {} a day", 0.1, btSteps(0, 1, 0.01), "%"),
-    btNum("threshold", "Passes (%)", "The sum, in percent, that fires an alarm.\nOut on the shortfall, back in on the mirror sum.", "passes {}; back when the mirror sum above the drift passes it.", 5, btSteps(0.5, 40, 0.5), "%")],
+    btSignalParam("and count the falls of {}."),
+    btNum("drift", "Taken off each day (%)", "Example at 0.5%: a day of −2% adds 1.5 to the count. A day of +1% takes 1.5 off it.", "Each day add its fall minus {}. A smaller fall, or a gain, takes the count down, never under 0.", 0.1, btSteps(0, 1, 0.01), "%"),
+    btNum("threshold", "Count that sells (%)", "Example at 4%, with 0.5% taken off each day: falls of 2%, 2.5% and 2% in a row count 1.5 + 2 + 1.5 = 5 and sell.\nThe count of gains that buys back is the same number.", "Sell when the count passes {}. Then count the gains the same way and buy back when that count passes it.", 5, btSteps(0.5, 40, 0.5), "%")],
+  park: btParkAs("Until then hold {}."),
   unit: "%", icon: "zap",
   panel: '"CUSUM of " + SIG_NAME', readLabel: 'SIG_NAME + " running sum"', levelLabel: '"Alarm"',
   column: ["Running sum", "While in: the shortfall below the drift, negative, toward the alarm.\nWhile out: the mirror sum above it."],
@@ -7780,14 +7876,17 @@ const btLevelChoices = (values, unit = "") => values.map(v => ({ value: v, label
 // at the close before the Thursday and kept for the Friday.
 CODE[115] = bareReading({
   name: BT + "Expiry day",
-  params: [btFundParam("Hold {}"),
-    btChoice("span", "Sessions out", "Monthly options expire on the third Friday, or the Thursday before when that Friday is a holiday.\nThe expiry day alone, or the Thursday and Friday of that week.", "except on {}", 1,
-      [{ value: 1, label: "the expiry day" }, { value: 2, label: "the Thursday and Friday of expiry week" }]),
-    btSignalParam("when {}'s", "tqqq", BT_FUND_OPTIONS),
-    btNum("rsiDays", "RSI over (days)", "How many closes the RSI covers.", "RSI over {} days", 2, btSteps(2, 20, 1)),
-    btChoice("rsiUnder", "RSI under", "Expiry days are sat out only when the RSI at the close before is under this.\nAny level: every month.", "at the close before is under {}.", 50,
-      [{ value: 999, label: "any level" }].concat(btLevelChoices(btSteps(10, 95, 5))))],
-  park: btParkOut("sqqq"), splitDefault: false,
+  // The sentence follows the trade: what is read at which close, then what is held until when (the user, 20 December
+  // 2026, of "but not on the Thursday and Friday of expiry week when TQQQ's 5-day RSI was under 60 the day before":
+  // "could not you said this simpler").
+  params: [btFundParam("Hold {}."),
+    btSignalParam("In the week of the month's third Friday: if {}'s", "tqqq", BT_FUND_OPTIONS),
+    btNum("rsiDays", "RSI over (days)", "How many closes the RSI covers.", "{}-day RSI", 2, btSteps(2, 20, 1)),
+    btChoice("rsiUnder", "RSI under", "The days are sat out only when the RSI closes under this.\nAny level: every month.", "closes under {}", 50,
+      [{ value: 999, label: "any level" }].concat(btLevelChoices(btSteps(10, 95, 5)))),
+    btChoice("span", "Read on", "Wednesday: out on Thursday and Friday.\nThursday: out on Friday only.\nThe third Friday is the day monthly options expire.\nWhen that Friday is a holiday they expire on Thursday: read on Wednesday, out on Thursday.", "on {},", 1,
+      [{ value: 1, label: "Thursday" }, { value: 2, label: "Wednesday" }])],
+  park: btParkAs("hold {} from that close to Friday's close.", "sqqq"), splitDefault: false,
   unit: "num", decimals: 0, icon: "calendar",
   panel: '"Expiry day, RSI of " + SIG_NAME', readLabel: 'SIG_NAME + " RSI(" + RD + ")"', levelLabel: 'ANY ? null : "RSI level"',
   column: ["RSI", "The signal fund's RSI at the close."], levelColumn: ["RSI level", "The RSI the expiry days must be under to be sat out."],
@@ -7813,19 +7912,19 @@ ${BT_CALENDAR_SNIPPET}
       if (SPAN === 2 && thursdayBeforeAt(s)) inAt[i] = weakAt(i) ? 0 : 1;
       else if (expiryAt(s)) inAt[i] = SPAN === 2 && i > 0 && thursdayBeforeAt(i) ? inAt[i - 1] : (weakAt(i) ? 0 : 1);
     }`,
-  tip: '"Hold " + FUND_NAME + ", and " + OUT_NAME + " on " + (SPAN === 2 ? "the Thursday and Friday of" : "") + " monthly options expiry" + (ANY ? "" : " when " + SIG_NAME + "\'s RSI(" + RD + ") at the close before is under " + LEVEL) + ".\\nExpiry: the third Friday, or the Thursday before when that Friday is a holiday."',
+  tip: '"Hold " + FUND_NAME + ". In the week of the month\'s third Friday, " + (ANY ? "" : "if " + SIG_NAME + "\'s " + RD + "-day RSI closes under " + LEVEL + " on " + (SPAN === 2 ? "Wednesday" : "Thursday") + ", ") + "hold " + OUT_NAME + " from " + (SPAN === 2 ? "Wednesday" : "Thursday") + "\'s close to Friday\'s close.\\nThe third Friday is the day monthly options expire, or the Thursday before when that Friday is a holiday."',
   inNote: '"no expiry session next" + (ANY ? "" : ", or the RSI is not under " + LEVEL)', outNote: '"expiry next" + (ANY ? "" : ", RSI under " + LEVEL)',
 });
 
 // #116 Strong Friday (the hidden-strategy search, 11 November 2026): cash, and TQQQ for one session after a Friday
 // close above Thursday's high, held to Monday's close.
 CODE[116] = bareReading({
-  name: BT + "Strong Friday",
+  name: BT + "Strong day",
   params: [btFundParam("Hold {}"),
     btChoice("hold", "For", "How many sessions the fund is held after the close that buys.", "for {}", 1, BT_SESSIONS),
     btSignalParam("after {}", "tqqq", bareFundOptions(BT_HL_FUNDS)),
     btChoice("day", "Closes on a", "The weekday whose close can buy.", "closes on a {}", 5, BT_WEEKDAYS),
-    btChoice("compare", "Over the day before's", "High: the close must clear the day before's high, a strong close.\nClose: any up close.", "over the day before's {}.", "high",
+    btChoice("compare", "Over the day before's", "High: the close must clear the day before's high, a strong close.\nClose: any up close.", "above the day before's {}.", "high",
       [{ value: "high", label: "high" }, { value: "close", label: "close" }])],
   park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"', splitDefault: false,
   unit: "%", icon: "trending-up",
@@ -7890,14 +7989,22 @@ const BT_LINE_SNIPPET = `    const line = new Float64Array(p.endIdx + 1).fill(Na
 const BT_LINE_STATS = [{ value: "mean", label: "average" }, { value: "median", label: "median" }];
 const BT_SESSION_SETS = [["45", "Thursday and Friday"], ["4", "Thursday"], ["5", "Friday"], ["345", "Wednesday to Friday"], ["451", "Thursday to Monday"], ["51", "Friday and Monday"],
   ["1", "Monday"], ["2", "Tuesday"], ["3", "Wednesday"], ["12345", "every weekday"]].map(([value, label]) => ({ value, label }));
+// The same sets as "the next trading day is {}" reads them: "Thursday, Friday or Monday", "any weekday".
+const BT_NEXT_DAY_SETS = BT_SESSION_SETS.map(({ value }) => {
+  const names = value.split("").map(d => LATE_WEEK_DAYS[d - 1]);
+  return { value, label: names.length === LATE_WEEK_DAYS.length ? "any weekday" : names.slice(0, -1).join(", ") + (names.length > 1 ? " or " : "") + names[names.length - 1] };
+});
 CODE[118] = bareReading({
   name: BT + "Down-trend late week",
-  params: [btFundParam("Hold {}"),
-    btChoice("sessions", "Out on", "The weekday sessions sat out in a down trend.", "except on {}", "45", BT_SESSION_SETS),
-    btSignalParam("when {}", "tqqq", BT_FUND_OPTIONS),
-    btNum("days", "Line over (days)", "How many closes the line covers.", "closed under its {}-day", 50, BT_DAYS),
-    btChoice("stat", "Line", "The line the close is read against.", "{} the close before.", "mean", BT_LINE_STATS)],
-  park: btParkOut("cash"), splitDefault: false,
+  // The sentence follows the trade: what is read at a close, which day comes next, what is held for that day (the user,
+  // 20 December 2026, of "but not on Thursday to Monday when QQQ closed under its 15-day median the day before": "what
+  // the fuck the day before is and why the fuck can't we write it simply").
+  params: [btFundParam("Hold {}."),
+    btSignalParam("But when {}", "tqqq", BT_FUND_OPTIONS),
+    btNum("days", "Line over (days)", "How many closes the line covers.", "closes under its {}-day", 50, BT_DAYS),
+    btChoice("stat", "Line", "The line the close is read against.", "{}", "mean", BT_LINE_STATS),
+    btChoice("sessions", "Out on", "The days it can sit out.\nExample with Thursday: the fund closes under its line on Wednesday, so Thursday is sat out.", "and the next trading day is {},", "45", BT_NEXT_DAY_SETS)],
+  park: btParkAs("hold {} for that day.", "cash"), splitDefault: false,
   unit: "%", icon: "trending-down",
   panel: '"Down trend, " + SIG_NAME + " vs its " + W + "-day " + STAT_NAME', readLabel: 'SIG_NAME + " vs its " + W + "-day " + STAT_NAME', levelLabel: '"Level"',
   column: ["Vs line", "The signal fund's close against its line, in percent. Under 0 is a down trend."], levelColumn: ["Level", "Under 0, the chosen weekdays are sat out."],
@@ -7911,7 +8018,7 @@ ${BT_LINE_SNIPPET}
     const levelAt = (i) => 0;
     const inAt = new Uint8Array(p.endIdx + 1).fill(1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); if (r !== null && r < 0 && SET.includes(weekdayOf(nextDateOf(i)))) inAt[i] = 0; }`,
-  tip: '"Hold " + FUND_NAME + ", and " + OUT_NAME + " for the chosen weekday sessions when " + SIG_NAME + " closed under its " + W + "-day " + STAT_NAME + " the close before."',
+  tip: '"Hold " + FUND_NAME + ".\\nWhen " + SIG_NAME + " closes under its " + W + "-day " + STAT_NAME + " and the next trading day is one of the chosen days, hold " + OUT_NAME + " for that day."',
   inNote: '"no down-trend session next"', outNote: '"a down trend, and the next session is one sat out"',
 });
 
@@ -7954,14 +8061,14 @@ ${BT_MONTH_PLACE_SNIPPET}
 // strategies please") that beat random timing with the same days in TQQQ in both halves of 2010-2025.
 // #120 Bollinger dip-buy: cash, and TQQQ from a QQQ close under its 10-day lower band (2 deviations under the 10-day
 // average) until a close back over the average.
-const BT_BAND_EXITS = [{ value: "middle", label: "the middle line" }, { value: "upper", label: "the upper band" }];
+const BT_BAND_EXITS = [{ value: "middle", label: "above the average" }, { value: "upper", label: "that far above the average" }];
 CODE[120] = bareReading({
   name: BT + "Bollinger dip-buy",
-  params: [btFundParam("Hold {}"),
-    btSignalParam("from a close of {}", "qqq", BT_FUND_OPTIONS),
-    btNum("deviations", "Under the band by (deviations)", "How many standard deviations under its average the close must be: the lower band.", "more than {} deviations", 2, btSteps(0.5, 4, 0.25)),
-    btNum("window", "Band over (days)", "How many closes the average and the deviation cover.", "under its {}-day average", 10, BT_DAYS),
-    btChoice("exit", "Until a close over", "The middle line: the average. The upper band: as far over it as the lower band is under.", "until a close over {}.", "middle", BT_BAND_EXITS)],
+  params: [btFundParam("Buy {}"),
+    btSignalParam("when {} closes", "qqq", BT_FUND_OPTIONS),
+    btNum("deviations", "Under the band by (deviations)", "How far below its average the close must be.\nStandard deviation: how far the closes of those days usually are from their average.\nExample: average $100, standard deviation $2. At 2 it buys under $96.", "more than {} standard deviations", 2, btSteps(0.5, 4, 0.25)),
+    btNum("window", "Band over (days)", "How many closes the average and the deviation cover.", "below its {}-day average.", 10, BT_DAYS),
+    btChoice("exit", "Sell at a close", "above the average: the textbook exit.\nthat far above the average: as far above it as the buy level is below (the upper Bollinger band).", "Sell when it closes {}.", "middle", BT_BAND_EXITS)],
   park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
   unit: "num", decimals: 2, icon: "trending-up",
   panel: '"Bollinger band of " + SIG_NAME', readLabel: 'SIG_NAME + " deviations from its " + W + "-day average"', levelLabel: '"Lower band"',
@@ -7990,11 +8097,11 @@ const BT_PERIODS = [{ value: "week", label: "week" }, { value: "month", label: "
 CODE[121] = bareReading({
   name: BT + "Weekly reversal",
   params: [btFundParam("Hold {}"),
-    btChoice("period", "For the next", "The fund is held for the next week (or month) after one that ended the way set.", "for the next {}", "week", BT_PERIODS),
-    btSignalParam("after one where {}", "qqq", BT_FUND_OPTIONS),
-    btChoice("direction", "Ended", "Down: buys after a fall, a reversal. Up: buys after a rise, a continuation.", "ended {}", "down", [{ value: "down", label: "down" }, { value: "up", label: "up" }]),
+    btChoice("period", "For the next", "The fund is held for the next week (or month) after one that ended the way set.", "for the {}", "week", BT_PERIODS),
+    btSignalParam("after one in which {}", "qqq", BT_FUND_OPTIONS),
+    btChoice("direction", "Ended", "Down: buys after a fall, a reversal. Up: buys after a rise, a continuation.", "went {}", "down", [{ value: "down", label: "down" }, { value: "up", label: "up" }]),
     btNum("by", "By more than (%)", "How far the period's last close must be under (or over) the last close of the period before.", "by more than {}.", 0, btSweep(btSteps(0, 15, 0.5), [9.2]), "%")],   // 9.2: the user's pick of 3 December 2026, between the steps
-  park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
+  park: { ...BARE_PARK_BETWEEN_TRADES, text: "The rest of the time hold {}." }, rest: '"cash"',
   unit: "%", icon: "rotate-ccw",
   panel: '"The " + PERIOD + " of " + SIG_NAME', readLabel: 'SIG_NAME + " over the last " + PERIOD', levelLabel: '"Level"',
   column: ["Period", "The signal's return over the last full week (or month), in percent: its last close against the last close of the one before."], levelColumn: ["Level", "The return a period must end beyond to buy."],
@@ -8037,12 +8144,12 @@ const BT_DIP_EXIT_SETUP = `    if (p.exit !== "high" && p.exit !== "close") thro
 // quarter of its day's range (IBS under 0.25) with its 5-day RSI under 25, until a close over the day before's high.
 CODE[122] = bareReading({
   name: BT + "IBS and RSI dip",
-  params: [btFundParam("Hold {}"),
-    btSignalParam("from a close of {}", "qqq", bareFundOptions(BT_HL_FUNDS)),
-    btNum("ibsUnder", "IBS under", "Where the close sits in the day's range: 0 at the low, 1 at the high.", "in the bottom {} of its day's range", 0.25, btSteps(0.05, 0.6, 0.05)),
-    btNum("rsiDays", "RSI over (days)", "How many closes the RSI covers.", "with its RSI over {} days", 5, btSteps(2, 20, 1)),
-    btNum("rsiUnder", "RSI under", "The RSI the close must be under.", "under {}", 25, btSteps(5, 50, 1)),
-    btChoice("exit", "Until a close over", "The day before's high: the textbook exit. Its close: an earlier one.", "until a close over {}.", "high", BT_DIP_EXITS)],
+  params: [btFundParam("Buy {}"),
+    btSignalParam("when {} closes", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("ibsUnder", "IBS under", "Where the close sits between that day's low and high: 0 at the low, 1 at the high.\nExample: low $590, high $600. At 0.5 the close must be under $595.", "in the lower {} of that day's range", 0.25, btSteps(0.05, 0.6, 0.05)),
+    btNum("rsiDays", "RSI over (days)", "How many days the RSI covers.\nRSI: 0 to 100, from the up days against the down days.\nExample: mostly down days read under 30, mostly up days over 70.", "with its {}-day RSI", 5, btSteps(2, 20, 1)),
+    btNum("rsiUnder", "RSI under", "The RSI the close must be under.", "under {}.", 25, btSteps(5, 50, 1)),
+    btChoice("exit", "Until a close over", "The day before's high: the textbook exit. Its close: an earlier one.", "Sell when it closes above {}.", "high", BT_DIP_EXITS)],
   park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
   unit: "num", decimals: 2, icon: "trending-up",
   panel: '"IBS of " + SIG_NAME', readLabel: 'SIG_NAME + " IBS"', levelLabel: '"IBS level"',
@@ -8074,8 +8181,8 @@ CODE[123] = bareReading({
     btSignalParam("when {} closes", "qqq", bareFundOptions(BT_HL_FUNDS)),
     btNum("days", "%R days", "Williams %R: where the close sits between these days' lowest low and highest high.\n-100 at the low, 0 at the high.\nExample: low $90, high $100, close $92: -80.", "with its {}-day Williams %R", 5, btSteps(2, 30, 1)),
     btNum("buyUnder", "Buy under", "A close with the %R under this buys.", "under {}.", -90, btSteps(-99, -50, 1)),
-    btNum("sellOver", "Sell over", "A close with the %R over this sells.", "Sell when its %R is over {},", -30, btSteps(-80, -5, 5)),
-    btBool("sellOnHigh", "Sell on a close over the day before's high", "Yes: such a close sells too.", "or when it closes over the day before's high: {}.", true)],
+    btNum("sellOver", "Sell over", "A close with the %R over this sells.", "Sell when its %R is over {}", -30, btSteps(-80, -5, 5)),
+    btParam("sellOnHigh", "Also sell on a close above the day before's high", "or when it closes above the day before's high: such a close sells too.\nand at no other time: only the %R sells.", "{}.", true, [{ value: true, label: "or when it closes above the day before's high" }, { value: false, label: "and at no other time" }], { type: "bool" })],
   park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
   unit: "num", decimals: 0, icon: "trending-up",
   panel: '"Williams %R of " + SIG_NAME', readLabel: 'SIG_NAME + " %R(" + N + ")"', levelLabel: '"Buy under"',
@@ -8101,14 +8208,22 @@ ${BT_DIP_MACHINE}`,
 // days) under its 10-day high, in the bottom 0.3 of its day's range, until a close over the day before's high.
 CODE[124] = bareReading({
   name: BT + "Rubber band",
-  params: [btFundParam("Hold {}"),
-    btSignalParam("from a close of {}", "qqq", bareFundOptions(BT_HL_FUNDS)),
-    btNum("multiple", "Ranges under the high", "How many average day ranges under the recent high the close must be.", "more than {} average day ranges", 2.5, btSteps(0.5, 5, 0.25)),
-    btNum("rangeDays", "Range over (days)", "How many days the average high-to-low range covers.", "of the last {} days", 25, btSteps(5, 60, 1)),
-    btNum("highDays", "Under the high of (days)", "How many days back the high is taken from.", "under its {}-day high", 10, btSteps(3, 30, 1)),
-    btChoice("ibsUnder", "IBS under", "Where the close sits in the day's range: 0 at the low, 1 at the high.\nAny: no such condition.", "in the bottom {} of its day's range", 0.3,
-      [{ value: 1.01, label: "any part" }].concat(btSteps(0.05, 0.6, 0.05).map(v => ({ value: v, label: String(v) })))),
-    btChoice("exit", "Until a close over", "The day before's high: the textbook exit. Its close: an earlier one.", "until a close over {}.", "high", BT_DIP_EXITS)],
+  // 19 Dec 2026, the user: "change the wording from fuckup to normal", then of the first try "still reads like a
+  // slope", "still fuckup slope", "not plain, not focused on non native, not simple" (three tries: a bracket inside one
+  // long sentence; section headings with definitions after the rule; named measures with = signs). Now the idea first
+  // in everyday words (far under the high, near the day's low), then one short line for each of the two words.
+  // Then "are all of the words you put there necessary" and, of the cut text, "word salad which does not make sense for
+  // non native person". Now in the frame of the sentences the user accepted ("Bare Distance from the high": "closes more
+  // than 13.5% below its high. Look back 14 days for the high."): one plain verb a sentence, each term explained with a
+  // dollar example in the note beside it, not in the sentence.
+  params: [btFundParam("Buy {}"),
+    btSignalParam("when {} closes below its high", "qqq", bareFundOptions(BT_HL_FUNDS)),
+    btNum("multiple", "Below the high by (times the daily range)", "How far below the high the close must be.\nA day's range: its high minus its low.\nExample: the high is $600 and the average daily range is $5. At 3.5 the close must be under $582.50.", "by more than {} times its average daily range.", 2.5, btSteps(0.5, 5, 0.25)),
+    btNum("highDays", "High of the last (days)", "The high: the highest price of these days.", "Look back {} days for the high", 10, btSteps(3, 30, 1)),
+    btNum("rangeDays", "Daily range averaged over (days)", "The average daily range is taken over these days.\nExample: ranges of $4, $5 and $6 average $5.", "and {} days for the range.", 25, btSteps(5, 60, 1)),
+    btChoice("ibsUnder", "Close in the lower part of the day's range", "Where the close sits between that day's low and high.\nExample: low $590, high $600. At 0.5 the close must be under $595.\n1 (any close): no such condition.", "The close must also be in the lower {} of that day's range.", 0.3,
+      [{ value: 1.01, label: "1 (any close)" }].concat(btSteps(0.05, 0.6, 0.05).map(v => ({ value: v, label: String(v) })))),
+    btChoice("exit", "Sell at a close above", "the day before's high: sells later.\nthe day before's close: sells sooner.", "Sell when it closes above {}.", "high", BT_DIP_EXITS)],
   park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
   unit: "num", decimals: 2, icon: "trending-up",
   panel: '"Rubber band, " + SIG_NAME', readLabel: 'SIG_NAME + " ranges under its " + HD + "-day high"', levelLabel: '"Buy at"',
@@ -8126,8 +8241,8 @@ ${BT_DIP_EXIT_SETUP}
     const entryAt = (i) => { const b = ibsAt(i); return under[i] === under[i] && under[i] > M && b !== null && b < IBS; };
     const exitAt = overYesterday;
 ${BT_DIP_MACHINE}`,
-  tip: '"Hold " + FUND_NAME + " from a close of " + SIG_NAME + " more than " + M + " average day ranges (of the last " + RN + " days) under its " + HD + "-day high" + (IBS > 1 ? "" : ", in the bottom " + IBS + " of its day\'s range") + ", until a close over the day before\'s " + (EXIT_HIGH ? "high" : "close") + ".\\nBetween trades hold " + OUT_NAME + "."',
-  inNote: '"in since a stretched close under the high"', outNote: '"no stretched close under the high to act on"',
+  tip: '"Buy " + FUND_NAME + " when " + SIG_NAME + " closes below its high by more than " + M + " times its average daily range.\\nLook back " + HD + " days for the high and " + RN + " days for the range." + (IBS > 1 ? "" : "\\nThe close must also be in the lower " + IBS + " of that day\'s range.") + "\\nSell when it closes above the day before\'s " + (EXIT_HIGH ? "high" : "close") + ".\\nBetween trades hold " + OUT_NAME + "."',
+  inNote: '"in since a close far under the high"', outNote: '"no close far under the high to act on"',
 });
 
 
@@ -8140,8 +8255,8 @@ CODE[125] = bareReading({
   params: [btFundParam("Hold {}"),
     btChoice("hold", "For", "How many sessions the fund is held after the close that buys. Another pullback in that time extends it.", "for {}", 5, BT_SESSIONS),
     btSignalParam("after {}", "qqq", BT_FUND_OPTIONS),
-    btNum("lowDays", "Under its lowest close of (days)", "The close must be under the lowest of this many closes before it.", "closes under its lowest close of the {} before it", 3, btSteps(1, 20, 1)),
-    btChoice("trendDays", "While over its average of (days)", "The trend filter: the close must be over this average to buy. Off: no filter.", "while over its {}-day average.", 200,
+    btNum("lowDays", "Under its lowest close of (days)", "The close must be under the lowest of this many closes before it.", "closes under its lowest close of the {} days before,", 3, btSteps(1, 20, 1)),
+    btChoice("trendDays", "While over its average of (days)", "The trend filter: the close must be over this average to buy. Off: no filter.", "while above its {}-day average.", 200,
       [{ value: 0, label: "off" }].concat(btSteps(50, 300, 10).map(v => ({ value: v, label: String(v) }))))],
   park: BARE_PARK_BETWEEN_TRADES, rest: '"cash"',
   unit: "%", icon: "trending-up",
@@ -8191,7 +8306,9 @@ CODE[126] = bareReading({
 CODE[115] = withDefaults(CODE[115], { name: "Bare Expiry day", defaults: { span: 2, rsiDays: 5, rsiUnder: 60 } });
 // #116 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
 // ("set this default"): BRKB for the trades (GLD).
-CODE[116] = withDefaults(CODE[116], { name: "Bare Strong Friday", defaults: { fund: "brkb", hold: 8, signal: "spy", day: 2, park: "soxl" } });
+// Named "Bare Strong day" since 21 December 2026 (the user, of "Bare Strong Friday" at a Tuesday: "does this name makes sense?", then
+// "rename"), as "Bare Turnaround day" is. Its hidden test copies keep their names.
+CODE[116] = withDefaults(CODE[116], { name: "Bare Strong day", defaults: { fund: "brkb", hold: 8, signal: "spy", day: 2, park: "soxl" } });
 // #117, #118 and #119 at the user's picks on the same map, the same evening ("set these defaults"). #117: SOXS (TQQQ) for 8
 // sessions (1) after SOXL's (TQQQ's) 8-day (5) rise of 13.5% (3%) to 16% (8%) with its 5-day (2) RSI from 55 (85) to 72
 // (95), SOXL between trades (cash); the map 140.0%, 72.5% (16.0%, 10.0%). #118: SOXL (TQQQ), SOXS while out (cash),
@@ -8199,6 +8316,11 @@ CODE[116] = withDefaults(CODE[116], { name: "Bare Strong Friday", defaults: { fu
 // 60.5%). #119: TQQQ for 7 sessions (1) from the 5th to last trading day (1st), SOXX between trades (cash), a switch over
 // two days (one close); 35.1%, 46.9% (7.6%, 20.2%).
 CODE[117] = withDefaults(CODE[117], { name: "Bare Steady climb", defaults: { fund: "soxs", hold: 8, signal: "soxl", days: 8, riseMin: 13.5, riseMax: 16, rsiDays: 5, rsiMin: 55, rsiMax: 72, park: "soxl" } });
+// #117 since 18 December 2026: the user's pick ("set this as default"), with the ten funds left out, 2% on cash and 0.1% a
+// trade: TQQQ (SOXS) for 7 sessions (8) after SPY's (SOXL's) 8-day change of -2.5% (13.5%) to 16% with its 3-day (5) RSI
+// from 23 (55) to 48 (72), cash between trades (SOXL). The screenshot showed the settings only, not the map's numbers.
+// #130 below names all its own.
+CODE[117] = withDefaults(CODE[117], { name: "Bare Steady climb", defaults: { fund: "tqqq", hold: 7, signal: "spy", rsiDays: 3, riseMin: -2.5, rsiMin: 23, rsiMax: 48, park: "cash" } });
 // #118 again at the user's pick on the map of 2010-2025 (2 December 2026, "set this as default"), fitted at a 0.1% trading
 // cost and shipped at the library's 0.02% (the user: "make sure strategy still sets 0.02% as a transaction cost"): TQQQ
 // (SOXL), Thursday and Friday (Wednesday to Friday), read on SPY (QID) against its 85-day (2) median (average), QID while
@@ -8251,6 +8373,15 @@ const BT_MIX_CHECKS = `${NEXT_DATE_SNIPPET}
 ${DAY_NUMBER_SNIPPET}
     const weekOf = (d) => Math.floor((dayNumber(d) + 3) / 7);
     const isCheck = (i) => WHEN === "day" || (WHEN === "week" ? weekOf(nextDate(i)) !== weekOf(data.dates[i]) : nextDate(i).slice(0, 7) !== data.dates[i].slice(0, 7));`;
+// A share of the money in one fund and the rest in another, as a mix target; money in no fund is cash. The same fund
+// in both places is all of it: its two shares used to overwrite each other, so the account held the rest's share and
+// left the first share in cash (found 20 December 2026 on #100's map, TQQQ in both places: 44.8% a year for TQQQ held).
+const BT_TWO_SHARES = `    const twoShares = (fund, share, rest) => {
+      const t = {};
+      if (fund !== "cash" && share > 0) t[fund] = share;
+      if (rest !== "cash" && share < 1) t[rest] = fund === rest ? 1 : 1 - share;
+      return t;
+    };`;
 const BT_MIX_HEAD = `${MIX_BOOKS_SNIPPET}
 ${BT_MIX_CHECKS}
     const WHEN_SAID = WHEN === "day" ? "the close" : WHEN === "week" ? "the week's last close" : "the month's last close";
@@ -8374,25 +8505,26 @@ const btMixFundCheck = (id, said) => `    if (${id} !== "cash" && !data[${id}]) 
 // #85 Momentum vote (row 30; rows 12 and 197 are the same vote over lines or settings): the share
 // of the money in the fund equals the share of the periods over which the signal is up. Its settings read in the
 // order the rule runs (the user, 2026-11-29, of the sentence that began "Hold a share of the money in": "naming and
-// rule is kind of shit to understand make sure it's easy to process"); the ids are unchanged, so saved copies keep
-// their values.
+// rule is kind of shit to understand make sure it's easy to process"); reworded in plain words on 18 December 2026 (the
+// user: "What the fuck is written in here, improve wording, use plain simple to understand for non native person
+// words"): today's close "wins" against an older close. The ids and values are unchanged, so saved copies keep theirs.
 CODE[85] = `{
   name: "${BT}Momentum vote",
   params: [
-${btSignalParam("Compare {}'s close today")}
-${btNum("count", "Past closes", "How many past closes today's is compared with.\nThey are spread evenly from the nearest to the farthest.", "with {} past closes,", 4, btSteps(2, 12, 1))}
-${btNum("shortest", "Nearest (trading days back)", "How many trading days back the nearest past close is.", "from {} trading days back", 63, BT_DAYS)}
-${btNum("longest", "Farthest (trading days back)", "How many trading days back the farthest past close is.", "to {} days back.", 252, BT_DAYS)}
-${btNum("level", "Above by more than (%)", "Today's close counts against a past close when it is more than this above it.", "For every one of them it is more than {} above,", 0, btSteps(-30, 30, 0.5), "%")}
-${btChoice("fund", "Fund when above", "For every past close today's is above, an equal part of the money goes into this fund.", "an equal part of the money goes into {}.", "tqqq", BT_OUT_OPTIONS)}
-${btChoice("park", "The rest in", "Where the rest of the money is.", "The rest is in {}.", "cash", BT_OUT_OPTIONS)}
-${btChoice("parkCloses", "Hold the rest", "How long the rest is held after each switch into it, at most.\nThe rule's own switch out still comes first.\nAfter that, cash until the rule switches out and back in again.", "Hold it {}.", 0, [{ value: 0, label: "while the rule says so" }].concat([1, 2, 3, 5, 10, 21].map(n => ({ value: n, label: (n === 1 ? "for 1 close" : "for up to " + n + " closes") + " after each switch into it, then cash until the next" }))))}
-${btChoice("mixed", "Beats only some", "What the money is in when today's close beats some of the past closes but not all.\nThe split: an equal part per close beaten, as above.", "When it beats only some of them, hold {}.", "split", [{ value: "split", label: "the split" }].concat(BT_OUT_OPTIONS))}
-${btWhenParam("Checked, and the split reset, at {}.")}
+${btSignalParam("Watch {}.")}
+${btNum("count", "Older closes", "How many older closes today's close is compared with.\nThey are spaced evenly between the two days set next.", "Compare today's close with {} older closes,", 4, btSteps(2, 12, 1))}
+${btNum("shortest", "Nearest (days ago)", "How many trading days ago the newest of the older closes is.", "from {} trading days ago", 63, BT_DAYS)}
+${btNum("longest", "Farthest (days ago)", "How many trading days ago the oldest of them is.", "to {} days ago.", 252, BT_DAYS)}
+${btNum("level", "Wins at more than (%)", "Today's close wins against an older close when it changed by more than this since then.\n-5%: it wins unless it fell 5% or more.", "Today's close wins against one of them when it changed by more than {} since then.", 0, btSteps(-30, 30, 0.5), "%")}
+${btChoice("fund", "Fund for each win", "Each win puts an equal part of the money in this fund.\nAll wins: all the money.", "For each win, put an equal part of the money in {}.", "tqqq", BT_OUT_OPTIONS)}
+${btChoice("park", "The rest in", "Where the money of the lost comparisons goes.\nNo wins: all the money.", "Put the rest in {}.", "cash", BT_OUT_OPTIONS)}
+${btChoice("parkCloses", "Keep it there", "With no wins all the money is in the fund above. How long it stays there, at most.\nAfter that: cash, until a win comes and goes again.", "With no wins, keep it there {}.", 0, [{ value: 0, label: "as long as the rule says" }].concat([1, 2, 3, 5, 10, 21].map(n => ({ value: n, label: (n === 1 ? "for 1 day" : "for up to " + n + " days") + ", then cash" }))))}
+${btChoice("mixed", "Some wins", "What to hold when today's close wins against some of the older closes but not all.\nEqual parts: a part in each fund as above.", "With some wins but not all, hold {}.", "split", [{ value: "split", label: "equal parts" }].concat(BT_OUT_OPTIONS))}
+${btWhenParam("Check and move the money at {}.")}
     ${mixCostParams("Yearly rate earned on money held in cash.")}
   ],
   columns: [
-    { key: "votes", label: "Above", tip: "How many of the past closes today's was more than the level above, at the last check." },
+    { key: "votes", label: "Wins", tip: "How many of the older closes today's close won against at the last check." },
     { key: "share", label: "Share", tip: "The share of the money in the fund at the close, in percent." }
   ],
   run(data, p) {
@@ -8409,9 +8541,10 @@ ${BT_MIX_HEAD}
     // not do anything more than harm ... it's better to keep cash").
     const MIXED = p.mixed || "split";
     if (MIXED !== "split" && MIXED !== "cash" && !data[MIXED]) throw new Error("No prices for " + MIXED.toUpperCase() + " (data." + MIXED + ")");
+${BT_TWO_SHARES}
     const targetOf = (v) => {
       if (MIXED !== "split" && v !== null && v > 0 && v < K) return MIXED === "cash" ? {} : { [MIXED]: 1 };
-      const w = v === null ? 0 : v / K, t = {}; if (w > 0 && FUND !== "cash") t[FUND] = w; if (PARK !== "cash" && w < 1) t[PARK] = 1 - w; return t;
+      return twoShares(FUND, v === null ? 0 : v / K, PARK);
     };
     // Hold the rest only so many closes after each switch into it (the user, 29 November 2026: "buy soxl, go out on
     // the second day, even if spy stays low, then [when it] comes out and sygnals again, then I want to buy again").
@@ -8421,12 +8554,12 @@ ${BT_MIX_HEAD}
     // The last check before the Entry decides what the Entry holds.
     let votes = null;
     for (let j = p.startIdx - 1; j >= 0; j--) if (isCheck(j)) { votes = votesAt(j); break; }
-    let applied = null, waiting = false, pendingKey = null, why = votes === null ? "not enough history yet: all in " + (PARK === "cash" ? "cash" : PARK.toUpperCase()) : "above " + votes + " of " + K + " past closes at " + WHEN_SAID;
+    let applied = null, waiting = false, pendingKey = null, why = votes === null ? "not enough history yet: all in " + (PARK === "cash" ? "cash" : PARK.toUpperCase()) : "won against " + votes + " of " + K + " older closes at " + WHEN_SAID;
     for (let i = p.startIdx; i <= p.endIdx; i++) {
 ${BT_MIX_DAY_HEAD}
       let rebalance = false;
       const was = votes;
-      if (isCheck(i)) { const v = votesAt(i); if (v !== null) { rebalance = true; why = "above " + v + " of " + K + " past closes at " + WHEN_SAID + " (" + lookbacks.join(", ") + " trading days back)"; votes = v; } }
+      if (isCheck(i)) { const v = votesAt(i); if (v !== null) { rebalance = true; why = "won against " + v + " of " + K + " older closes at " + WHEN_SAID + " (" + lookbacks.join(", ") + " trading days ago)"; votes = v; } }
       if (votes === 0) sinceIn = was !== null && was > 0 ? 0 : (sinceIn === null ? null : sinceIn + 1); else sinceIn = null;
       const spent = PARK_CLOSES > 0 && votes === 0 && (sinceIn === null || sinceIn >= PARK_CLOSES);
       if (spent) { rebalance = true; why = sinceIn === null ? "no switch into " + (PARK === "cash" ? "cash" : PARK.toUpperCase()) + " yet: cash" : "held " + PARK_CLOSES + (PARK_CLOSES === 1 ? " close" : " closes") + " since the switch: cash"; }
@@ -8434,7 +8567,7 @@ ${BT_MIX_DAY_HEAD}
 ${btMixLoop(`          votes: votes, share: value > 0 ? (FUND === "cash" ? 100 - (PARK === "cash" ? 0 : (sh[PARK] || 0) * priceOf(PARK, i) / value * 100) : (sh[FUND] || 0) * priceOf(FUND, i) / value * 100) : 0,`)}
     }
     // The count is a plain number and the share a percent: each its own panel (a panel takes one unit).
-    return { log, holdings, lines: [{ key: "share", label: (FUND === "cash" ? "Cash" : FUND_NAME) + " share", unit: "%" }, { key: "votes", label: "Past closes beaten (of " + K + ")", unit: "num", group: "Past closes beaten" }] };
+    return { log, holdings, lines: [{ key: "share", label: (FUND === "cash" ? "Cash" : FUND_NAME) + " share", unit: "%" }, { key: "votes", label: "Wins (of " + K + ")", unit: "num", group: "Wins" }] };
   }
 }`;
 
@@ -8544,8 +8677,16 @@ ${BT_ROTATION_RET}
       let best = null;
       for (const s of slots) { const r = ret(data[s.sig], i); if (r !== r) return null; if (!best || r > best.r) best = { sig: s.sig, hold: s.hold, r: r }; }
       const fund = best.r > LEVEL ? best.hold : PARK;
-      return { fund: fund, leader: best.sig.toUpperCase(), r: best.r, why: best.sig.toUpperCase() + " led with " + pct(best.r) + " over " + L + " days at " + WHEN_SAID + (best.r > LEVEL ? "" : ", under the level " + pct(LEVEL) + ": " + (PARK === "cash" ? "cash" : PARK.toUpperCase())) };
+      return { fund: fund, sig: best.sig, leader: best.sig.toUpperCase(), r: best.r, why: best.sig.toUpperCase() + " led with " + pct(best.r) + " over " + L + " days at " + WHEN_SAID + (best.r > LEVEL ? "" : ", under the level " + pct(LEVEL) + ": " + (PARK === "cash" ? "cash" : PARK.toUpperCase())) };
     };
+    // The chart (the user, 18 December 2026: "make sure sygnal charts are clearer, so we see who leads"): each signal
+    // fund's return over the lookback in its own colour, named with what its slot holds (the first slot of a fund read
+    // twice, as it leads a tie), and the level the leader must beat. A trade's mark sits on the line that made it
+    // (markOn): the new leader's, or the level's when the leader fell under it.
+    const SIGS = [...new Set(slots.map(s => s.sig))];
+    const holdName = (sig) => { const h = slots.find(s => s.sig === sig).hold; return h === "cash" ? "cash" : h.toUpperCase(); };
+    const chartLines = SIGS.map(sig => ({ key: "ret_" + sig, label: sig.toUpperCase() + " " + L + "-day return → " + holdName(sig), unit: "%" }))
+      .concat([{ key: "mustBeat", label: "The leader must beat", unit: "%" }]);
     let pick = null;
     for (let j = p.startIdx - 1; j >= 0; j--) if (isCheck(j)) { pick = decide(j); break; }
     let applied = null, waiting = false, pendingKey = null, why = pick ? pick.why + " (before the Entry)" : "no full lookback yet: in " + (PARK === "cash" ? "cash" : PARK.toUpperCase());
@@ -8554,9 +8695,11 @@ ${BT_MIX_DAY_HEAD}
       let rebalance = false;
       if (isCheck(i)) { const d = decide(i); if (d && (!pick || d.fund !== pick.fund)) why = d.why; if (d) pick = d; }
       const fund = pick ? pick.fund : PARK, target = fund === "cash" ? {} : { [fund]: 1 };
-${btMixLoop(`          leader: pick ? pick.leader : null, leadRet: pick ? pick.r * 100 : null,`)}
+${btMixLoop(`          leader: pick ? pick.leader : null, leadRet: pick ? pick.r * 100 : null,
+          ...Object.fromEntries(SIGS.map(sig => { const r = ret(data[sig], i); return ["ret_" + sig, r === r ? r * 100 : null]; })), mustBeat: LEVEL * 100,
+          ...(pick && action !== "hold" && action !== "contribution" ? { markOn: pick.r > LEVEL ? "ret_" + pick.sig : "mustBeat" } : {}),`)}
     }
-    return { log, holdings, lines: [{ key: "leadRet", label: "Leader's " + L + "-day return", unit: "%" }] };
+    return { log, holdings, lines: chartLines };
   }${lean ? ",\n" + btRotationScore(slots, none) : ""}
 }`;
 CODE[95] = btRotation("Four-way rotation", [["qqq", "tqqq"], ["spy", "spxl"], ["soxx", "soxl"], ["gld", "gld"]], true, true);
@@ -8567,16 +8710,18 @@ CODE[271] = btRotation("Two-way rotation", [["qqq", "tqqq"], ["gld", "gld"]]);
 
 // #100 CPPI, constant-proportion portfolio insurance (row 191): the fund is held in the amount of
 // the multiplier times the cushion, the account's value above a floor; the rest in the park.
+// The sentence since 20 December 2026 (the user: "defuckslop the text"): the floor first, then the amount, the two
+// funds and the day, in the order the rule works. The ids and values are unchanged, so saved copies keep theirs.
 CODE[100] = `{
   name: "${BT}CPPI",
   params: [
-${btChoice("fund", "Fund held", "", "In {}:", "tqqq", BT_FUND_OPTIONS)}
-${btNum("multiplier", "Multiplier", "Example: high $100K, so the floor is $87K.\nAt $95K: 7 × ($95K − $87K) = $56K in the fund, $39K in the rest.\nAt $100K: 7 × $13K = $91K in the fund, $9K in the rest.\nIf it comes to more than the account, all of it is in the fund.", "{} × (account − floor).", 3, btSteps(1, 8, 0.25))}
-${btNum("floor", "Floor (%)", "At or under the floor, nothing is in the fund.\nExample: 87% of a $100K high is an $87K floor.", "Floor: {}", 80, btSteps(50, 98, 1), "%")}
-${btChoice("floorOf", "Of", "Highest value: the floor rises with each new high, and falls only with a withdrawal, by the share of the account taken out.\nStart: the value at the Entry, grown at the cash rate, plus that share of each deposit.", "of {}.", "peak", [{ value: "peak", label: "the account's highest value so far" }, { value: "start", label: "its start value, grown at the cash rate" }])}
-${btWhenParam("Reset the split at {}.", "week")}
-${btChoice("park", "The rest in", "Where the rest of the money goes.\nAt or under the floor, all of it.", "The rest in {}.", "cash", BT_OUT_OPTIONS)}
-    ${mixCostParams("Yearly rate earned on money held in cash, and the floor's growth in the start mode.")}
+${btNum("floor", "Floor (%)", "At or under the floor, all the money is in the second fund.\nExample: with a highest value of $100K, 87% is an $87K floor.", "Keep a floor at {}", 80, btSteps(50, 98, 1), "%")}
+${btChoice("floorOf", "Of", "Highest value: the floor rises with each new high. It falls only with a withdrawal, by the share of the account taken out.\nStart value: the account's value at the Entry, grown at the cash rate, plus the same share of each deposit.", "of {}.", "peak", [{ value: "peak", label: "the account's highest value so far" }, { value: "start", label: "the account's start value, grown at the cash rate" }])}
+${btNum("multiplier", "Multiplier", "Example with the floor at 87% and a highest value of $100K: the floor is $87K.\nAccount at $95K: 7 × ($95K − $87K) = $56K in the first fund, $39K in the second.\nAccount at $100K: 7 × $13K = $91K in the first fund, $9K in the second.\nMore than the account: all of it in the first fund.", "Put {} times the money above the floor", 3, btSteps(1, 8, 0.25))}
+${btChoice("fund", "Fund held", "The first fund: it gets this amount.\nThe same fund in both places: all the money is in it.", "into {},", "tqqq", BT_FUND_OPTIONS)}
+${btChoice("park", "The rest in", "The second fund: it gets the rest of the money.\nAt or under the floor, all of it.", "and the rest into {}.", "cash", BT_OUT_OPTIONS)}
+${btWhenParam("Split the money again at {}.", "week")}
+    ${mixCostParams("Yearly rate earned on money held in cash, and the floor's growth in the start mode.", true, true)}
   ],
   columns: [
     { key: "floorValue", label: "Floor", tip: "The floor in dollars at the close." },
@@ -8591,7 +8736,8 @@ ${BT_MIX_HEAD}
     let peak = p.initial, floorStart = p.initial * FLOOR, exposure = null;
     const floorAt = () => (PEAK ? peak * FLOOR : floorStart);
     const exposureAt = (value) => (value > 0 ? Math.max(0, Math.min(1, M * (value - floorAt()) / value)) : 0);
-    const targetOf = (e) => { const t = {}; if (e > 0) t[FUND] = e; if (PARK !== "cash" && e < 1) t[PARK] = 1 - e; return t; };
+${BT_TWO_SHARES}
+    const targetOf = (e) => twoShares(FUND, e, PARK);
     let applied = null, waiting = false, pendingKey = null, why = "";
     for (let i = p.startIdx; i <= p.endIdx; i++) {
 ${BT_MIX_DAY_HEAD}
@@ -8764,6 +8910,12 @@ CODE[97] = withDefaults(CODE[97], { name: "Bare Credit spread", defaults: { fund
 // ("set these two as default"): cash while SSO leads (PSQ), TQQQ while GLD leads (SOXL), up more than 17.2% (17%).
 const FOUR_WAY_PICK = { lookback: 480, sig1: "soxx", sig2: "sso", hold2: "cash", sig3: "gld", hold3: "tqqq", sig4: "qqq", hold4: "sqqq", level: 17.2, park: "soxl", when: "day", splitDays: false };
 CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: FOUR_WAY_PICK });
+// #95 since 18 December 2026: the user's pick on the map of 2010-2025 ("set this as default in bare four way rotation"),
+// $10,000 once, 2% on cash and 0.1% a trade, ten funds left out: returns over 110 days (480); BRKB read in slots 2 and
+// 3 (SSO, GLD); cash while QQQ leads (SQQQ); the leader up more than 10.5% (17.2%), else TQQQ (SOXL). Slot 2 leads a tie,
+// so while BRKB leads it is cash and slot 3 (TQQQ) never leads. The map: 65.7% a year (85.5%), max drawdown 58.1%
+// (47.0%); one setting 10% off, at worst 41.5% and 70.3%. #109 below names all its own.
+CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: { lookback: 110, sig2: "brkb", sig3: "brkb", hold4: "cash", level: 10.5, park: "tqqq" } });
 // #270 started where #95 stands, without its fourth slot (QQQ leads: SQQQ) (11 December 2026: asked which three funds,
 // the answer was SOXX, SSO and GLD, the slots whose loss costs #95 most). Since 12 December 2026 its defaults are the
 // user's pick on the map of 2010-2025 ("set this as default"), fitted and shipped at a 0.02% trading cost, six settings
@@ -8771,6 +8923,12 @@ CODE[95] = withDefaults(CODE[95], { name: "Bare Four-way rotation", defaults: FO
 // (cash while SSO leads), the leader up more than 6.5% (17.2%), else BRKB (SOXL). The map: 78.5% a year, max drawdown
 // 55.6%; a setting 10% off, at worst 39.9% and 70.2%.
 CODE[270] = withDefaults(CODE[270], { name: "Bare Three-way rotation", defaults: { lookback: 130, sig1: "spxl", hold1: "tqqq", sig2: "brkb", hold2: "sqqq", sig3: "gld", hold3: "tqqq", level: 6.5, park: "brkb", when: "day", splitDays: false } });
+// #270 since 18 December 2026: the user's pick on the map of 2010-2025 ("set this as defult"), $10,000 once, 2% on cash
+// and 0.1% a trade, ten funds left out (the ones before in brackets): returns over 40 days (130), TQQQ while SPY leads
+// (SPXL), cash while BRKB leads (SQQQ), BRKB while QQQ leads (TQQQ while GLD leads), the leader up more than 7.7% (6.5%;
+// between the options, as the map can pick), else TQQQ (BRKB), checked at each week's last close (every close). The
+// map: 64.1% a year (61.7%), max drawdown 60.1% (60.1%); a setting 10% off, at worst 42.8% and 62.4%.
+CODE[270] = withDefaults(CODE[270], { name: "Bare Three-way rotation", defaults: { lookback: 40, sig1: "spy", hold2: "cash", sig3: "qqq", hold3: "brkb", level: 7.7, park: "tqqq", when: "week" } });
 // #271 started where #95 stands, without its third and fourth slots (TQQQ while SOXX leads, cash while SSO leads, the
 // leader up more than 17.2% over 480 days, else SOXL). Since 12 December 2026 its defaults are the user's pick on the
 // map of 2010-2025 ("set this as defaylt"), fitted and shipped at a 0.02% trading cost, six settings moved (the start
@@ -8778,6 +8936,11 @@ CODE[270] = withDefaults(CODE[270], { name: "Bare Three-way rotation", defaults:
 // leads), the leader up more than 8.5% (17.2%), else TQQQ (SOXL). The map: 84.7% a year, max drawdown 69.9% (55.1%,
 // 69.7%); a setting 10% off, at worst 51.6% and 74.4%.
 CODE[271] = withDefaults(CODE[271], { name: "Bare Two-way rotation", defaults: { lookback: 46, sig1: "spy", hold1: "tqqq", sig2: "brkb", hold2: "sqqq", level: 8.5, park: "tqqq", when: "day", splitDays: false } });
+// #271 since 18 December 2026: the user's pick on the map of 2010-2025 ("set this as default"), $10,000 once, 2% on cash
+// and 0.1% a trade, ten funds left out (the ones before in brackets): returns over 40 days (46), BRKB while QQQ leads
+// (TQQQ while SPY leads), cash while BRKB leads (SQQQ), the leader up more than 7.7% (8.5%; between the options, as the
+// map can pick), else TQQQ, checked at each week's last close (every close). The map: 62.5% a year, max drawdown 60.1%.
+CODE[271] = withDefaults(CODE[271], { name: "Bare Two-way rotation", defaults: { lookback: 40, sig1: "qqq", hold1: "brkb", hold2: "cash", level: 7.7, when: "week" } });
 CODE[98] = withDefaults(CODE[98], { name: "Bare Short rate", defaults: { level: 0.2, park: "gld", splitDays: false } });
 // #99 sell over 0.78 (0.8), cash between trades (GLD): since 2 December 2026 the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at
 // 0.02% ("set these two as default").
@@ -8843,8 +9006,9 @@ CODE[135] = bareReading({
   name: BT + "Downside volatility",
   params: [btFundParam("Hold {}"),
     btSignalParam("while {}'s downside swing", "qqq", BT_SIGNAL_OPTIONS, "The fund the rule watches.\nDownside swing: how big its down days are; up days count as 0.\nExample: −2%, +3%, −1%, +2% is a downside swing of 1.1% a day, 18% a year."),
-    btNum("window", "Over (days)", "How many trading days back it looks.\n21 is a month, the paper's window.", "over the last {} days", 21, BT_DAYS),
+    btNum("window", "Over (days)", "How many trading days back it looks.\n21 is a month, the paper's window.", "in the last {} days", 21, BT_DAYS),
     btNum("level", "Is under (%)", "Hold the fund while the downside swing, as a yearly rate, is under this.", "is under {} a year.", 15, btSweep(btSteps(2, 60, 0.5), btSteps(62, 150, 2)), "%")],
+  park: btParkAs("Otherwise hold {}."),
   unit: "%", icon: "activity",
   panel: '"Downside swing of " + SIG_NAME', readLabel: 'SIG_NAME + " downside swing, " + W + " days"', levelLabel: '"Level"',
   column: ["Downside swing", "The signal fund's downside swing over the window, a yearly rate in percent: up days count as 0."],
@@ -8879,8 +9043,9 @@ const FOMC_MEETINGS = ["1994-02-04", "1994-03-22", "1994-05-17", "1994-07-06", "
 CODE[136] = bareReading({
   name: BT + "Fed-cycle weeks",
   params: [btFundParam("Hold {}"),
-    btChoice("weeks", "Weeks held", "Week 0: the day before a Fed meeting to three days after. Week 1: the next five trading days, and so on to the next meeting.\nThe paper: stocks earned their whole premium in weeks 0, 2, 4 and 6.", "in the {} weeks of the Fed's meeting cycle.", "even", [{ value: "even", label: "even" }, { value: "odd", label: "odd" }]),
-    btNum("shift", "Week start (days)", "Moves the weeks later (or earlier, below 0) by this many trading days.\n0: week 0 starts the day before the meeting, as the paper counts.", "The weeks start {} trading days from the paper's count.", 0, btSteps(-3, 3, 1))],
+    btChoice("weeks", "Weeks held", "Week 0: the day before a Fed meeting to three days after. Week 1: the next five trading days, and so on to the next meeting.\nThe paper: stocks earned their whole premium in weeks 0, 2, 4 and 6.", "in the {} weeks counted from each Fed meeting.", "even", [{ value: "even", label: "even" }, { value: "odd", label: "odd" }]),
+    btNum("shift", "Week start (days)", "Moves the weeks later (or earlier, below 0) by this many trading days.\n0: week 0 starts the day before the meeting, as the paper counts.", "Week 0 starts the day before a meeting, moved by {} trading days.", 0, btSteps(-3, 3, 1))],
+  park: btParkAs("In the other weeks hold {}."),
   unit: "num", decimals: 0, icon: "calendar",
   panel: '"Week of the Fed cycle"', readLabel: '"Week since the Fed meeting"',
   column: ["Week", "The week of the Fed's meeting cycle at this close: 0 around the meeting, then one more every five trading days."],
@@ -8913,9 +9078,10 @@ CODE[136] = withDefaults(CODE[136], { name: "Bare - Fed-cycle weeks", defaults: 
 CODE[137] = bareReading({
   name: BT + "Fed direction",
   params: [btFundParam("Hold {}"),
-    btChoice("after", "After a", "Cut: hold the fund from a fall of the Fed's rate until the next rise.\nHike: the other way round.", "after a Fed rate {}", "cut", [{ value: "cut", label: "cut" }, { value: "hike", label: "hike" }]),
-    btNum("step", "A move is at least (points)", "How far the rate must move to count as a cut or a hike.\nThe Fed moves in steps of 0.25.\nThe daily rate wobbles by a few hundredths, so a small step reads noise.", "of at least {} percentage points", 0.25, btSteps(0.05, 2, 0.05)),
-    btNum("days", "Over (days)", "How many trading days the move is measured over: today's rate against the rate that many days back.", "over {} trading days, until the next move the other way.", 21, BT_DAYS)],
+    btChoice("after", "After a", "falls: hold the fund from a fall of the Fed's rate until the next rise.\nrises: the other way round.", "after the Fed's rate {}", "cut", [{ value: "cut", label: "falls" }, { value: "hike", label: "rises" }]),
+    btNum("step", "A move is at least (points)", "How far the rate must move to count as a cut or a hike.\nThe Fed moves in steps of 0.25.\nThe daily rate wobbles by a few hundredths, so a small step reads noise.", "by {} percentage points or more", 0.25, btSteps(0.05, 2, 0.05)),
+    btNum("days", "Over (days)", "How many trading days the move is measured over: today's rate against the rate that many days back.", "in {} trading days. Keep it until the rate moves that much the other way.", 21, BT_DAYS)],
+  park: btParkAs("The rest of the time hold {}."),
   unit: "num", decimals: 2, icon: "percent",
   panel: '"Fed rate move"', readLabel: '"Fed rate change over " + D + " days"', levelLabel: 'AFTER_CUT ? "Cut level" : "Hike level"',
   column: ["Rate change", "The Fed's rate today less its rate the days set back, in percentage points."],
@@ -8949,8 +9115,9 @@ CODE[137] = withDefaults(CODE[137], { name: "Bare - Fed direction", defaults: { 
 CODE[138] = bareReading({
   name: BT + "Relative short rate",
   params: [btFundParam("Hold {}"),
-    btNum("window", "Average over (days)", "How many trading days the rate's average covers.\n252 is the paper's 12 months.", "while the Fed's rate minus its average over the last {} days", 252, BT_DAYS),
+    btNum("window", "Average over (days)", "How many trading days the rate's average covers.\n252 is the paper's 12 months.", "while the Fed's rate, minus its average of the last {} days,", 252, BT_DAYS),
     btNum("level", "Is under (points)", "Hold the fund while the rate minus its average is under this.\n0: while the rate is under its average.\n−1: while it is more than 1 point under it, as after fast cuts. Example: on 17 March 2020 the rate was 0.25% and its 504-day average 2.00%: −1.75.\nAbove 0 leaves room for a small rise.", "is under {} percentage points.", 0, btSteps(-3, 3, 0.05))],
+  park: btParkAs("Otherwise hold {}."),
   unit: "num", decimals: 2, icon: "percent",
   panel: '"Fed rate against its average"', readLabel: '"Fed rate minus its " + W + "-day average"', levelLabel: '"Level"',
   column: ["Rate gap", "The Fed's rate minus its average over the window, in percentage points."],
@@ -9028,7 +9195,7 @@ ${btMixLoop(`          slow: at === null ? null : retAt(at, SLOW) * 100, fast: a
 // A later pick of the same entry leaves the values first kept.
 const BARE_COPIED_AT = {};
 function pickAfterCopies(n, name, pick) {
-  BARE_COPIED_AT[n] = { ...Object.fromEntries(Object.keys(pick).map(id => [id, hostDefault(CODE[n], id)])), ...BARE_COPIED_AT[n] };
+  BARE_COPIED_AT[n] = { ...Object.fromEntries(Object.keys(pick).map(id => [id, defaultOf(CODE[n], id, `pickAfterCopies(${name})`)])), ...BARE_COPIED_AT[n] };
   CODE[n] = withDefaults(CODE[n], { name, defaults: pick });
 }
 // #139 since 12 December 2026: the user's pick on the map of 2010-2025 ("set this as default, remove test from title",
@@ -9038,6 +9205,44 @@ function pickAfterCopies(n, name, pick) {
 // both down (cash), a switch at one close (two). The map: 66.2% a year, max drawdown 58.1%; a setting 10% off, at worst
 // 48.2% and 75.8%.
 pickAfterCopies(139, "Bare - Momentum turning points", { slowDays: 48, fastDays: 63, fundCorrection: "sqqq", fundRebound: "brkb", fundBear: "tqqq", splitDays: false });
+// #85 since 18 December 2026: the user's pick ("set this as default"), with the ten funds left out, 2% on cash and 0.1% a
+// trade. It sits here, after #111-#113 are built from #85, and goes through pickAfterCopies so the 6-25 copy keeps the
+// old values. TQQQ (SOXX) watched against 5 (2) older closes from 7 (294) to 12 (440) trading days ago (7, 8, 10, 11
+// and 12), a win at a change of more than -8.9% (21.2%; between the options, as the map can pick), the rest in QQQ
+// (SOXL), cash with some wins but not all (SQQQ). So: TQQQ while TQQQ has not fallen 8.9% against any of them, QQQ
+// once it has against all, cash in between. The screenshot showed the settings, not the map's numbers.
+pickAfterCopies(85, "Bare Run-up switch", { signal: "tqqq", count: 5, shortest: 7, longest: 12, level: -8.9, park: "qqq", mixed: "cash" });
+// #87 since 19 December 2026: the user's pick ("set these defaults"), with the ten funds left out, 2% on cash and 0.1% a
+// trade, through pickAfterCopies so its 6-25 copy keeps the old values (the ones before in brackets): QQQ held (SOXS)
+// while QQQ (BRKB), in the last 600 days (46), gained more than 27% (8.5%) and closed higher than the day before on
+// more than 56% (38%) of those days, the gain checked as before, TQQQ otherwise (SOXL), a switch at one close as before. The screenshot showed the
+// settings, not the map's numbers.
+pickAfterCopies(87, "Bare Steady-climb switch", { fund: "qqq", signal: "qqq", window: 600, needReturn: true, level: 27, upShare: 56, park: "tqqq" });
+// 19 Dec 2026, the user's pick on the map with eleven funds left out (BRKB too): QQQ on SPY, gain over
+// 595 days minus the Fed rate, more than 3.56 times the variance over 456 days, TQQQ otherwise.
+// Map: 55.0% a year, max drawdown 57.6%; a setting 10% off at worst 42.8% and 63.7%.
+pickAfterCopies(93, "Bare Drift against drag", { fund: "qqq", signal: "spy", driftDays: 595, lessRate: true, multiple: 3.56, varDays: 456, park: "tqqq", splitDays: false });
+// #66 and #92 since 18 December 2026: the user's picks on their maps of 2010-2025 ("set these defaults"), $10,000 once,
+// 2% on cash and 0.1% a trade, ten funds left out, through pickAfterCopies so their 7-21 and 6-25 copies keep the old
+// values (the ones before in brackets). #66: the start averaged over ±197 days (198), armed under -24% (-22%), bought at
+// -24% or lower (-26.5%), BRKB between trades (SQQQ), a switch over two days (one close); the map 61.2% a year (75.9%),
+// max drawdown 58.5% (69.9%); a setting 10% off, at worst 40.0% and 81.7%. #92: QQQ's volatility (SOXX's) over 16 days
+// (27), TQQQ under 26% (37.8%), cash between (SOXS), TQQQ over 41% (SOXX), checked at each month's last close (week's);
+// the map 62.0% (84.6%), max drawdown 43.9% (52.0%); at worst 48.9% and 61.4%.
+pickAfterCopies(66, "Bare deep buy", { startAvgDays: 197, floorLead: -24, deepLead: -24, park: "brkb", splitDays: true });
+pickAfterCopies(92, "Bare Volatility ladder", { signal: "qqq", window: 16, level1: 26, fundMid: "cash", fundHigh: "tqqq", when: "month" });
+// #64 since 18 December 2026: the user's pick on the map of 2010-2025 ("set this as default"), $10,000 once, 2% on cash
+// and 0.1% a trade, ten funds left out, through pickAfterCopies so its 7-21 and 6-25 copies keep the old values (the
+// ones before in brackets): the lead over 800 days (582) with the start averaged over ±79 (97), aside at 117% (89%),
+// back at 78% (87%), cash while aside (SOXS). The map: 70.6% a year (111.5%), max drawdown 62.3% (71.7%); a setting 10%
+// off, at worst 26.1% and 74.8%.
+pickAfterCopies(64, "Bare ceiling", { lookbackDays: 800, startAvgDays: 79, topLead: 117, backLead: 78, park: "cash" });
+// #139 since 18 December 2026: the user's next pick on the map of 2010-2025 ("set this as default"), $10,000 once, 2%
+// on cash and 0.1% a trade, ten funds left out (the ones before in brackets): QQQ's slow return over 270 days (48), the
+// fast over 2 (63), BRKB when slow up and fast down (SQQQ), cash when slow down and fast up (BRKB), checked at each
+// week's last close (month's). The map: 53.7% a year (40.0%), max drawdown 39.9% (81.7%); a setting 10% off, at worst
+// 32.3% and 53.8%.
+pickAfterCopies(139, "Bare - Momentum turning points", { slowDays: 270, fastDays: 2, fundCorrection: "brkb", fundRebound: "cash", when: "week" });
 
 // The day's unusualness across several funds (Kritzman and Li, FAJ 2010): each day's moves (log returns of prices,
 // changes of a spread) against their means and covariance over the W days before it, as a Mahalanobis distance, and the
@@ -9088,10 +9293,6 @@ function btTurbulence(series, W, to) {
 // read as off the scale (over 1,000 for the hike of September 2018 on a 40-day normal). The setting keeps its id,
 // "withRates", so saved copies and share links that turned it on still do.
 const BT_TURB_FUNDS = ["qqq", "spy", "soxx", "gld", "brkb"];
-const btTurbParams = (smoothDef) => [
-  btBool("withRates", "With credit", "Yes: the day's change in the Baa credit spread counts too (from 1986).\nNo: the five funds alone.", "With the credit spread too: {}.", false),
-  btNum("window", "Normal from (days)", "How many trading days back set what a normal day looks like.\n504 is two years.", "Normal is set by the last {} days,", 504, BT_DAYS.filter(d => d >= 20)),
-  btNum("smooth", "Averaged over (days)", "The reading is the average of this many days.\n1: the day alone.", "and the reading averaged over {} days.", smoothDef, btSteps(1, 60, 1))];
 const BT_TURB_SETUP = `${bareFn(btTurbulence)}
     const WITH_CREDIT = p.withRates === true, W = Math.max(20, Math.round(+p.window) || 504), M = Math.max(1, Math.round(+p.smooth) || 1);
     const names = ${JSON.stringify(BT_TURB_FUNDS)}.concat(WITH_CREDIT ? ["baaSpread"] : []);
@@ -9105,22 +9306,29 @@ const BT_TURB_SETUP = `${bareFn(btTurbulence)}
       return out; };`;
 
 // #140 Market turbulence: in while the day's unusualness, averaged, is under the level.
+// 19 Dec 2026, the user: "change the wording from fuckup to normal". Its own words for the three shared settings
+// the funds first, then what normal is, then the distance and its level. #142 has its own words the same way.
+const BT_TURB_FUNDS_SAID = BT_TURB_FUNDS.map(f => f.toUpperCase()).join(", ").replace(/, ([^,]+)$/, " and $1");
 CODE[140] = bareReading({
   name: BT + "Market turbulence",
   params: [btFundParam("Hold {}"),
-    btNum("level", "Is under", "Hold the fund while the reading is under this.\nA normal day reads about 1; a crash day 10 or more.", "while the day's unusualness across QQQ, SPY, SOXX, GLD and BRKB is under {}.", 1.5, btSweep(btSteps(0.3, 5, 0.05), btSteps(5.5, 20, 0.5))),
-    ...btTurbParams(10)],
+    btParam("withRates", "Credit spread", "and the Baa credit spread: the day's change in the Baa credit spread counts too (from 1986).\nonly: the five funds alone.", "while the daily moves of " + BT_TURB_FUNDS_SAID + " {} stay close to normal.", false,
+      [{ value: true, label: "and the Baa credit spread" }, { value: false, label: "only" }], { type: "bool" }),
+    btNum("window", "Normal from (days)", "How many trading days back set what a normal day looks like.\n504 is two years.", "Normal: how they moved in the last {} days.", 504, BT_DAYS.filter(d => d >= 20)),
+    btNum("smooth", "Averaged over (days)", "The distance from normal is the average of this many days.\n1: the day alone.", "A day's distance from normal, averaged over the last {} days,", 10, btSteps(1, 60, 1)),
+    btNum("level", "Distance under", "Hold the fund while the distance from normal is under this.\nA typical day reads about 1; a crash day 10 or more.\nIt counts how the funds usually move together (a Mahalanobis distance).", "must be under {}. A typical day reads about 1, a crash day 10 or more.", 1.5, btSweep(btSteps(0.3, 5, 0.05), btSteps(5.5, 20, 0.5)))],
+  park: { ...btParkOut(), text: "Otherwise hold {}." },
   unit: "num", decimals: 2, icon: "activity",
-  panel: '"Market turbulence"', readLabel: '"Turbulence, " + M + "-day average"', levelLabel: '"Level"',
-  column: ["Turbulence", "How unusual the day's moves across the funds were against the window's normal: about 1 on a typical day; averaged over the days set."],
+  panel: '"Market turbulence"', readLabel: '"Distance from normal, " + M + "-day average"', levelLabel: '"Level"',
+  column: ["Distance from normal", "How far the day's moves across the funds were from the window's normal: about 1 on a typical day; averaged over the days set."],
   setup: `${BT_TURB_SETUP}
     const LEVEL = +p.level || 0, smooth = avgOf(turb.full);
     const readingAt = (i) => (smooth[i] === smooth[i] ? smooth[i] : null);
     const levelAt = (i) => LEVEL;
     const inAt = new Uint8Array(p.endIdx + 1);
     for (let i = 0; i <= p.endIdx; i++) { const r = readingAt(i); inAt[i] = r !== null && r < LEVEL ? 1 : 0; }`,
-  tip: '"Hold " + FUND_NAME + " while the day\'s unusualness across " + names.map(k => k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + ", averaged over " + M + " days, is under " + LEVEL + ".\\nA normal day reads about 1.\\nOtherwise hold " + OUT_NAME + "."',
-  inNote: '"turbulence is under " + LEVEL', outNote: '"turbulence is at or over " + LEVEL',
+  tip: '"Hold " + FUND_NAME + " while the daily moves of " + names.map(k => k === "baaSpread" ? "the credit spread" : k.toUpperCase()).join(", ") + " stay close to normal: their distance from the normal of the last " + W + " days, averaged over " + M + " days, is under " + LEVEL + ".\\nA typical day reads about 1.\\nOtherwise hold " + OUT_NAME + "."',
+  inNote: '"distance from normal under " + LEVEL', outNote: '"distance from normal at or over " + LEVEL',
 });
 // #140 since 3 December 2026: the user's pick on the map of 2010-2025, fitted at a 0.1% trading cost and shipped at 0.02%
 // ("include this defaults"): under 1.4 (1.5), the credit spread counted (not), normal from 110 days (504), averaged over
@@ -9133,8 +9341,12 @@ CODE[140] = withDefaults(CODE[140], { name: "Bare - Market turbulence", defaults
 CODE[142] = bareReading({
   name: BT + "Correlation surprise",
   params: [btFundParam("Hold {}"),
-    btNum("level", "Is under", "Hold the fund while the reading is under this.\n1: the funds move together as usual. Above 1: in an unusual way, whatever the size of the moves.", "while the funds' correlation surprise is under {}.", 1, btSteps(0.3, 4, 0.05)),
-    ...btTurbParams(20)],
+    btParam("withRates", "Credit spread", "and the Baa credit spread: the day's change in the Baa credit spread counts too (from 1986).\nonly: the five funds alone.", "while " + BT_TURB_FUNDS_SAID + " {} move together in their usual way.", false,
+      [{ value: true, label: "and the Baa credit spread" }, { value: false, label: "only" }], { type: "bool" }),
+    btNum("window", "Usual way from (days)", "How many trading days back set the usual way.\n504 is two years.", "The usual way: how they moved together in the last {} days.", 504, BT_DAYS.filter(d => d >= 20)),
+    btNum("smooth", "Averaged over (days)", "The score is the average of this many days.\n1: the day alone.", "A day's score, averaged over the last {} days,", 20, btSteps(1, 60, 1)),
+    btNum("level", "Score under", "Hold the fund while the score is under this.\nThe score looks at which funds rose and fell together, not at how big the moves were.\nExample: QQQ and SPY usually rise and fall together. A day when one rises and the other falls scores above 1.", "must be under {}. A usual day scores about 1.", 1, btSteps(0.3, 4, 0.05))],
+  park: btParkAs("Otherwise hold {}."),
   unit: "num", decimals: 2, icon: "activity",
   panel: '"Correlation surprise"', readLabel: '"Correlation surprise, " + M + "-day average"', levelLabel: '"Level"',
   column: ["Correlation surprise", "The day's unusualness across the funds over the same with their correlations set to 0: about 1 when they move together as usual; averaged over the days set."],
@@ -9256,7 +9468,9 @@ CODE[141] = withDefaults(CODE[141], { name: "Bare - Two-state regime", defaults:
 
 // #143 Bubble run-up (Greenwood, Shleifer and You, JFE 2019): out once the signal has beaten the market fund by more
 // than the level over the lookback, has risen more than its own level over the recent days, and (as a setting) swings
-// more than over the year; back in after a fall of the drop set from its highest close since, or after the days set.
+// more than over the year; back in after a fall of the drop set from its highest close since. Its "or after {} days"
+// way back is gone since 18 December 2026 (the user: "cam we remove this from bubble run up?"): only the fall brings it
+// back, as its "never" did.
 CODE[143] = bareReading({
   name: BT + "Bubble run-up",
   params: [btFundParam("Hold {}"),
@@ -9267,8 +9481,7 @@ CODE[143] = bareReading({
     btNum("accelDays", "Rising over (days)", "The run-up must still be speeding: the signal fund's own return over this many recent days is above the level below.", "and has risen over the last {} days", 126, BT_DAYS),
     btNum("accelPct", "By more than (%)", "The signal fund's return over those recent days must be above this.", "by more than {}", 20, btSteps(-20, 150, 5), "%"),
     btBool("volUp", "Swings rising", "Yes: also only while its swings over 63 days are bigger than over 252 days, the paper's third sign.\nNo: the two returns alone.", "with its swings rising: {}.", true),
-    btNum("backDrop", "Back after a fall of (%)", "Back in once the signal fund has fallen this far from its highest close since it went out.\nThe paper calls a 40% fall a crash.", "Back in after a fall of {} from its high since", 40, btSteps(5, 80, 5), "%"),
-    btChoice("backDays", "Or after (days)", "Back in after this many trading days out, fallen or not.\nNever: only the fall brings it back.", "or after {}.", 252, [{ value: 0, label: "never" }].concat(BT_DAYS.map(d => ({ value: d, label: d + " days" }))))],
+    btNum("backDrop", "Back after a fall of (%)", "Back in once the signal fund has fallen this far from its highest close since it went out.\nThe paper calls a 40% fall a crash.", "Back in after a fall of {} from its high since it went out.", 40, btSteps(5, 80, 5), "%")],
   unit: "%", icon: "trending-up",
   panel: '"Run-up of " + SIG_NAME', readLabel: 'SIG_NAME + " less " + VS_NAME + ", " + L + " days"', levelLabel: '"Level"',
   column: ["Run-up", "The signal fund's return less the market's over the lookback, in percentage points."],
@@ -9279,37 +9492,43 @@ ${BT_SUMS_SNIPPET}
     const VS = p.versus || "spy", V = data[VS], VS_NAME = VS.toUpperCase();
     if (!V) throw new Error("No prices for " + VS_NAME + " (data." + VS + ")");
     const L = Math.max(1, Math.round(+p.lookback) || 504), LEVEL = +p.level || 0, AD = Math.max(1, Math.round(+p.accelDays) || 126), ACCEL = +p.accelPct || 0;
-    const VOL_UP = p.volUp !== false, DROP = (+p.backDrop || 40) / 100, BACK_DAYS = Math.max(0, Math.round(+p.backDays) || 0);
+    const VOL_UP = p.volUp !== false, DROP = (+p.backDrop || 40) / 100;
     const sums = btReturnSums(S, p.endIdx), sd = (i, W) => { const w = btWindow(sums, i, W); return w ? w.sd : null; };
     const readingAt = (i) => { const a = retPct(S, i, L), b = retPct(V, i, L); return a === null || b === null ? null : a - b; };
     const levelAt = (i) => LEVEL;
     const fires = (i) => { const run = readingAt(i), acc = retPct(S, i, AD); if (run === null || acc === null || !(run > LEVEL && acc > ACCEL)) return false; if (!VOL_UP) return true; const s63 = sd(i, 63), s252 = sd(i, 252); return s63 !== null && s252 !== null && s63 > s252; };
     const inAt = new Uint8Array(p.endIdx + 1);
-    for (let i = 0, out = false, since = 0, high = 0; i <= p.endIdx; i++) {
-      if (!out && fires(i)) { out = true; since = 0; high = S[i]; }
-      else if (out) { since++; high = Math.max(high, S[i] || 0); if (S[i] > 0 && S[i] <= high * (1 - DROP) || (BACK_DAYS && since >= BACK_DAYS)) out = false; }
+    for (let i = 0, out = false, high = 0; i <= p.endIdx; i++) {
+      if (!out && fires(i)) { out = true; high = S[i]; }
+      else if (out) { high = Math.max(high, S[i] || 0); if (S[i] > 0 && S[i] <= high * (1 - DROP)) out = false; }
       inAt[i] = readingAt(i) !== null && !out ? 1 : 0;
     }`,
-  tip: '"Hold " + FUND_NAME + " until " + SIG_NAME + " has beaten " + VS_NAME + " by more than " + LEVEL + "% over " + L + " days and risen more than " + ACCEL + "% over " + AD + (VOL_UP ? ", with its swings rising" : "") + ".\\nThen hold " + OUT_NAME + " until it falls " + Math.round(DROP * 100) + "% from its high since" + (BACK_DAYS ? ", or for " + BACK_DAYS + " trading days" : "") + "."',
+  tip: '"Hold " + FUND_NAME + " until " + SIG_NAME + " has beaten " + VS_NAME + " by more than " + LEVEL + "% over " + L + " days and risen more than " + ACCEL + "% over " + AD + (VOL_UP ? ", with its swings rising" : "") + ".\\nThen hold " + OUT_NAME + " until it falls " + Math.round(DROP * 100) + "% from its high since."',
   inNote: '"no run-up out"', outNote: '"out after a run-up"',
 });
 // #143 since 4 December 2026: the user's copy at its map ("also set this as default"), twelve moved: SOXL held (TQQQ)
 // until TQQQ (SOXX) has beaten QQQ (SPY) by more than 145% (100%) over 600 days (504) and risen more than -5% (20%) over
 // 15 days (126), rising swings not counted (counted); back after a fall of 30% (40%) or 18 trading days (252); SOXS while
 // out (cash); a switch at one close (two days). The map at 0.1%: 147.1% a year, max drawdown 72.5% (40.0%, 81.7%).
-CODE[143] = withDefaults(CODE[143], { name: "Bare - Bubble run-up", defaults: { fund: "soxl", signal: "tqqq", versus: "qqq", lookback: 600, level: 145, accelDays: 15, accelPct: -5, volUp: false, backDrop: 30, backDays: 18, park: "soxs", splitDays: false } });
+CODE[143] = withDefaults(CODE[143], { name: "Bare - Bubble run-up", defaults: { fund: "soxl", signal: "tqqq", versus: "qqq", lookback: 600, level: 145, accelDays: 15, accelPct: -5, volUp: false, backDrop: 30, park: "soxs", splitDays: false } });
+// #143 since 18 December 2026: the user's pick ("set this as default"), with the ten funds left out, 2% on cash and 0.1%
+// a trade, through pickAfterCopies so its 7-21 and 6-25 copies keep the old values: TQQQ held (SOXL) until TQQQ has
+// beaten QQQ by more than 155% (145%) over 700 days (600) and risen more than 145% (-5%) over 550 days (15); back after
+// a fall of 20% (30%); cash while out (SOXS). The screenshot showed the settings, not the map's numbers.
+pickAfterCopies(143, "Bare - Bubble run-up", { fund: "tqqq", lookback: 700, level: 155, accelDays: 550, accelPct: 145, backDrop: 20, park: "cash" });
 
 // #144 Volatility follow or fade (LeBaron, J. Business 1992): when the signal swings more than its usual, the next day
 // tends to reverse its move; when it is calmer, to repeat it. At each close: in after a down day when swings are high
 // (fade), after an up day when they are low (follow); each mode a setting.
 CODE[144] = bareReading({
   name: BT + "Volatility follow or fade",
-  params: [btFundParam("Hold {}"),
-    btSignalParam("as {}'s day says,"),
-    btNum("volDays", "Swing over (days)", "How many trading days the swing covers.", "its swing over the last {} days", 20, BT_DAYS),
-    btNum("avgDays", "Against its average over (days)", "The swing is high when it is above its own average over this many days.", "against its average over {} days.", 252, BT_DAYS),
-    btChoice("highMode", "Swing high", "Fade: in after a down day, out after an up day.\nFollow: the other way round.", "When the swing is high, {} the day,", "fade", [{ value: "fade", label: "fade" }, { value: "follow", label: "follow" }]),
-    btChoice("lowMode", "Swing low", "Follow: in after an up day, out after a down day.\nFade: the other way round.", "when it is low, {} it.", "follow", [{ value: "follow", label: "follow" }, { value: "fade", label: "fade" }])],
+  params: [btSignalParam("Watch {}'s daily swings"),
+    btNum("volDays", "Swing over (days)", "How many trading days the daily swings cover.\nDaily swings: the volatility, the standard deviation of the daily moves.\nExample: +2%, −2%, +2% swings more than +0.5%, −0.5%, +0.5%.", "in the last {} days.", 20, BT_DAYS),
+    btNum("avgDays", "Against its average over (days)", "The swing is high when it is above its own average over this many days.", "They are high when above their average of the last {} days.", 252, BT_DAYS),
+    btFundParam("While they are high, hold {}"),
+    btChoice("highMode", "Swing high", "a down day: buys after a fall, sells after a rise.\nan up day: buys after a rise, sells after a fall.", "after {}.", "fade", [{ value: "fade", label: "a down day" }, { value: "follow", label: "an up day" }]),
+    btChoice("lowMode", "Swing low", "an up day: buys after a rise, sells after a fall.\na down day: buys after a fall, sells after a rise.", "While they are low, hold it after {}.", "follow", [{ value: "follow", label: "an up day" }, { value: "fade", label: "a down day" }])],
+  park: btParkAs("Otherwise hold {}."),
   unit: "%", icon: "activity",
   panel: 'SIG_NAME + " swing"', readLabel: 'SIG_NAME + " swing, " + VD + " days"', levelLabel: '"Its " + AV + "-day average"',
   column: ["Swing", "The signal fund's swing over the days set, a yearly rate in percent."],
@@ -9555,6 +9774,150 @@ ${BT_LINE_SNIPPET}
 // days (90), back within 15.5% (19%), SOXL while out (GLD). The map: 31.9% a year (30.9%), max drawdown 54.2% (58.6%).
 CODE[108] = withDefaults(CODE[88], { name: "84-25 - Bare Distance from the high", defaults: {
   fund: "brkb", signal: "brkb", outPct: 24.5, window: 150, backPct: 15.5, park: "soxl" } });
+// #88 since 18 December 2026: the user's pick on the map of 2010-2025 ("use this as default"), $10,000 once, 2% on cash
+// and 0.1% a trade, ten funds left out, set here after #108 is built from it, through pickAfterCopies so its 7-21 and
+// 6-25 copies keep the old values (the ones before in brackets): sold when TQQQ (QLD) closes more than 13.3% (3.5%;
+// between the options, as the map can pick) below its 14-day (2) high, bought back at 10% (0.1%) or less below it,
+// BRKB until then (SOXL), a switch at one close (two days). The map: 50.7% a year (45.5%), max drawdown 41.2% (41.9%);
+// a setting 10% off, at worst 44.2% and 58.4%.
+pickAfterCopies(88, "Bare Distance from the high", { signal: "tqqq", outPct: 13.3, window: 14, backPct: 10, park: "brkb", splitDays: false });
+// #141 since 18 December 2026: the user's pick on the map of 2010-2025 ("set this as default"), $10,000 once, 2% on
+// cash and 0.1% a trade, ten funds left out, through pickAfterCopies so its 7-21 and 6-25 copies keep the old values
+// (the ones before in brackets): QQQ read (QLD), fitted on its last 21 years (15), refitted every 500 days (360), a
+// calm chance above 0.3 (0.4) averaged over 11 days (12), cash while out (GLD). The map: 55.1% a year (56.9%), max
+// drawdown 45.6% (41.9%); a setting 10% off, at worst 45.8% and 65.6%.
+pickAfterCopies(141, "Bare - Two-state regime", { signal: "qqq", years: 21, refit: 500, level: 0.3, smooth: 11, park: "cash" });
+// #91 since 18 December 2026: the user's pick on the map of 2010-2025 ("set this"), $10,000 once, 2% on cash and 0.1% a
+// trade, ten funds left out, through pickAfterCopies so its 7-21 and 6-25 copies keep the old values (the ones before
+// in brackets): TQQQ held (SOXL) while TQQQ's (BRKB's) volatility over 12 days (550) divided by its volatility over 380
+// days (440) is under 1, cash while out (GLD). The map: 54.3% a year (81.5%), max drawdown 33.1% (63.9%); a setting
+// 10% off, at worst 33.0% and 47.3%.
+pickAfterCopies(91, "Bare Volatility trend", { fund: "tqqq", signal: "tqqq", shortDays: 12, longDays: 380, park: "cash" });
+// 19 Dec 2026, "set these three as default", the user's map picks with eleven funds left out (BRKB too), 2% on cash,
+// 0.1% a trade (the ones before in brackets). #91: volatility over 379 days (380), under 1.004 (1); map 55.0% a year,
+// max drawdown 33.1%; a setting 10% off at worst 33.4% and 52.1%.
+pickAfterCopies(91, "Bare Volatility trend", { longDays: 379, level: 1.004 });
+// #140: under 0.95 (1.4), normal from 273 days (110), averaged over 27 days (4), SPY while out (QLD); map 40.9% a year
+// (53.2%), max drawdown 38.5% (52.6%); a setting 10% off at worst 30.5% and 49.4%.
+pickAfterCopies(140, "Bare - Market turbulence", { fund: "tqqq", level: 0.95, withRates: true, window: 273, smooth: 27, park: "spy", splitDays: true });
+// #124: TQQQ held (SOXL), under its 19-day high (22), in the bottom 0.52 of its day's range (0.45), QQQ between trades
+// (TQQQ); map 45.5% a year (76.8%), max drawdown 37.3% (57.3%); a setting 10% off at worst 38.9% and 42.6%.
+pickAfterCopies(124, "Bare Rubber band", { fund: "tqqq", signal: "spy", multiple: 3.5, rangeDays: 6, highDays: 19, ibsUnder: 0.52, exit: "high", park: "qqq", splitDays: true });
+// 19 Dec 2026, "set this as default", the user's next map pick, eleven funds left out, 2% on cash, 0.1% a trade (the
+// ones before in brackets). #144: QQQ read (SPY), its swings in the last 320 days (7) against their average of the last
+// 9 (90), cash otherwise (SOXL). 2010-2025 at 0.1%: 39.0% a year (49.8%), max drawdown 45.8% (56.6%). A narrow peak:
+// with one setting 10% off, at worst 9.4% a year (360 days) and a 77.1% drawdown.
+pickAfterCopies(144, "Bare - Volatility follow or fade", { fund: "tqqq", signal: "qqq", volDays: 320, avgDays: 9, highMode: "fade", lowMode: "follow", park: "cash", splitDays: true });
+// #142, the same day and map terms ("set this as default"): SPY held (GLD) while the score is under 1.25 (1.2), the usual
+// way from 40 days (46), averaged over 23 days (20), TQQQ otherwise (SOXL); map 48.7% a year (50.7%), max drawdown 35.7%
+// (46.8%); a setting 10% off at worst 32.0% and 51.8%.
+pickAfterCopies(142, "Bare - Correlation surprise", { fund: "spy", level: 1.25, withRates: true, window: 40, smooth: 23, park: "tqqq", splitDays: false });
+// #61, the same day and map terms ("set this as default"): a 140-day median (7), 7.5% under it (8.2%), only while the
+// line rises less than 89% a year (no limit), QQQ while out (SOXL); map 45.8% a year (68.5%), max drawdown 50.2% (61.8%);
+// a setting 10% off at worst 37.7% and 70.5%. It is the user's pick of 1 December 2026 with QQQ in place of BRKB.
+pickAfterCopies(61, "Bare Below-median switch", { window: 140, exitPct: -7.5, slopeGate: 89, belowGate: 1, park: "qqq", splitDays: true });
+// #104, the same day ("set this as default"; the map of 2010-2025, $10,000 once, 0.1% a trade): QQQ held (GLD) while
+// QQQ's (SPXL's) highest close of the last 54 days (all days) is 30 trading days old or less (85), back when it is that
+// young again (at a new high), TQQQ until then as before; map 38.2% a year (54.7%), max drawdown 50.1% (58.2%); a
+// setting 10% off at worst 30.4% and 53.8%.
+pickAfterCopies(104, "Bare Days since the high", { fund: "qqq", signal: "qqq", age: 30, window: 54, wayBack: "age", park: "tqqq", splitDays: true });
+// #94, the same day and map terms, eleven funds left out ("include this new default"): read on TQQQ (QLD), the score of
+// the last 18 days (16) at -0.082 or more (-0.08), cash otherwise (GLD); map 50.4% a year (58.1%), max drawdown 54.9%
+// (48.8%); a setting 10% off at worst 38.1% and 60.2%.
+pickAfterCopies(94, "Bare Autocorrelation regime", { fund: "tqqq", signal: "tqqq", window: 18, level: -0.082, park: "cash", splitDays: true });
+// #106, the same day ("set this as default"; the map of 2010-2025, $10,000 once, 0.1% a trade): SPY read (BRKB), a gain
+// of more than 46% (8.5%) in the last 700 days (46), cash then (SQQQ); map 56.1% a year, max drawdown 62.9% (the
+// defaults before: 80.6% and 69.9%, with SQQQ); a setting 10% off at worst 33.5% and 69.9%.
+// 20 December 2026, the user's next pick on that map ("set this as default"): a gain of more than 45.1% (46%) in the
+// last 690 days (700); map 59.5% a year, max drawdown 62.9%; a setting 10% off at worst 29.1% and 70.1%.
+pickAfterCopies(106, "Bare Two-fund ratio switch", { fund: "tqqq", signal: "spy", mode: "return", level: 45.1, window: 690, park: "cash" });
+// #135, 20 December 2026 ("set this as default"; the map of 2010-2025, $10,000 once, 0.1% a trade), five moved: TQQQ
+// held (GLD) while TQQQ's (GLD's) downside swing over 23 days (280) is under 52% a year (10.5%), QQQ otherwise (TQQQ);
+// map 44.9% a year, max drawdown 44.3% (52.1% and 43.1% before); a setting 10% off at worst 34.3% and 63.5%.
+pickAfterCopies(135, "Bare - Downside volatility", { fund: "tqqq", signal: "tqqq", window: 23, level: 52, park: "qqq", splitDays: true });
+// #107, the same day ("set this as default"; the same map terms, eleven funds left out), five moved: QQQ held (TQQQ),
+// SPY's falls counted (TQQQ's), 0.34% taken off each day (0.592%), the count that sells 3% (2%), TQQQ until the way
+// back (SOXL); map 45.2% a year, max drawdown 46.0% (the defaults before: 84.4% and 60.8%, with SOXL); a setting 10%
+// off at worst 33.1% and 55.2%.
+pickAfterCopies(107, "Bare CUSUM", { fund: "qqq", signal: "spy", drift: 0.34, threshold: 3, park: "tqqq", splitDays: true });
+// #84, the same day ("use this as default"; the picture showed the settings, not the map's figures), four moved: QQQ held
+// (SQQQ) while SPY's (BRKB's) gain in the last 645 days (38) is more than 29.5% (5.9%); TQQQ otherwise, the Fed rate
+// off and a switch over two days as before. Here on 2010-2025, $10,000 once, 2% on cash and 0.1% a trade: 45.0% a year,
+// max drawdown 49.8% (74.4% and 69.9% before).
+pickAfterCopies(84, "Bare Return switch", { fund: "qqq", signal: "spy", lookback: 645, level: 29.5, hurdle: false, park: "tqqq", splitDays: true });
+// #102, the same day ("set this as default"; the map of 2010-2025, $10,000 once, 2% on cash and 0.1% a trade), six
+// moved: TQQQ held (SOXS) while QQQ's (BRKB's) path in the last 22 days (45) was straighter than 0.32 (0.22), ended
+// higher or lower (higher only), cash otherwise (TQQQ); map 37.5% a year, max drawdown 33.8% (the defaults before:
+// 86.4% and 73.3%, with SOXS and BRKB); a setting 10% off at worst 18.7% and 42.4%.
+pickAfterCopies(102, "Bare Efficiency ratio", { fund: "tqqq", signal: "qqq", window: 22, level: 0.32, needRise: false, park: "cash" });
+// #105, the same day ("set this as default"; the same map terms), four moved: TQQQ held, but not while TQQQ's (SOXL's)
+// worst day of the last 21 days (18) was worse than -11.5% (-13%), cash then (GLD); map 43.4% a year, max drawdown
+// 49.3% (49.6% and 37.3% before); a setting 10% off at worst 39.2% and 62.4%.
+pickAfterCopies(105, "Bare Worst day", { fund: "tqqq", signal: "tqqq", window: 21, fall: -11.5, park: "cash" });
+// #122, the same day ("set this as default"; the same map terms), six moved: TQQQ bought (SOXL) when QQQ (SPY) closes in
+// the lower 0.5 of that day's range with its 12-day RSI (13) under 38 (45), sold over the day before's close (high),
+// QQQ between trades (QLD); map 35.3% a year, max drawdown 26.7% (61.1% and 48.6% before); a setting 10% off at worst
+// 22.3% and 42.4%.
+pickAfterCopies(122, "Bare IBS and RSI dip", { fund: "tqqq", signal: "qqq", ibsUnder: 0.5, rsiDays: 12, rsiUnder: 38, exit: "close", park: "qqq", splitDays: true });
+// #59, the same day ("set this as default"; the picture showed the settings, not the map's figures), two moved: at least
+// 4.7% under the 1-year high (5%), QQQ between trades (SOXX). Here on 2010-2025, $10,000 once, 2% on cash and 0.1% a
+// trade: 38.3% a year, max drawdown 40.4% (39.9% and 41.9% before).
+pickAfterCopies(59, "Bare month-end dip", { dipDay: 6, dipUnder: 4.7, dipUnderMax: 68, dipSellDay: 3, park: "qqq", splitDays: true });
+// #120, the same day ("set this a default"; the map of 2010-2025, $10,000 once, 2% on cash and 0.1% a trade, eleven funds
+// left out), six moved: TQQQ bought (SOXL) when TQQQ (SOXX) closes more than 2.75 standard deviations (0.5) below its
+// 210-day average (3), sold that far above the average (above it), QQQ between trades (TQQQ); map 41.9% a year, max
+// drawdown 43.1% (the defaults before: 62.0% and 71.4%, with SOXL; the user's copy before: 50.1% and 60.1%); a setting
+// 10% off at worst 31.7% and 62.1%.
+pickAfterCopies(120, "Bare Bollinger dip-buy", { fund: "tqqq", signal: "tqqq", deviations: 2.75, window: 210, exit: "upper", park: "qqq", splitDays: true });
+// #89, the same day ("set this as default"; the same map terms, eleven funds left out; the picture cut off the map's two
+// figures), four moved: QQQ held (SOXL) while SPY's (TQQQ's) change in the last 11 days (4) is under -1.5% (-7.6%),
+// TQQQ otherwise as before. Here 43.5% a year, max drawdown 49.9% (68.4% and 67.1% before, with SOXL); a setting 10%
+// off at worst 36.2% and 68.6% on the map.
+pickAfterCopies(89, "Bare Short-term reversal", { fund: "qqq", signal: "spy", days: 11, level: -1.5, park: "tqqq", splitDays: true });
+// #125, the same day ("set this as default"; the map of 2010-2025, $10,000 once, 2% on cash and 0.1% a trade), five
+// moved: TQQQ (SOXL) for 9 sessions (5) after SPY (BRKB) closes under its lowest close of the 5 days before while above
+// its 207-day average, SPY between trades (BRKB), a switch over two days (one close); map 34.6% a year, max drawdown
+// 42.0% (63.8% and 59.0% before); a setting 10% off at worst 29.0% and 50.4%. #131 below names every setting, so it
+// stays as it is.
+pickAfterCopies(125, "Bare Pullback in an up trend", { fund: "tqqq", hold: 9, signal: "spy", lowDays: 5, trendDays: 207, park: "spy", splitDays: true });
+// #118, the same day ("set this default"; the same map terms), four moved: Thursday, Friday and Monday sat out (Thursday
+// and Friday) after a close of QQQ (SPY) under its 15-day median (87), cash for those days (QID); map 54.2% a year, max
+// drawdown 47.5% (56.3% and 46.4% before); a setting 10% off at worst 50.6% and 53.1%. #128 names every setting.
+pickAfterCopies(118, "Bare Down-trend late week", { fund: "tqqq", sessions: "451", signal: "qqq", days: 15, stat: "median", park: "cash", splitDays: true });
+// #103, the same day ("set this as default"; the same map terms), five moved: the line of QQQ (SPY), speeding up by 0.075
+// (0.1) up to 0.05 (0.46), QQQ otherwise (SOXL), sold and bought at the same close (over two days); map 36.5% a year,
+// max drawdown 59.3% (63.7% and 67.9% before); a setting 10% off at worst 30.6% and 64.4%.
+pickAfterCopies(103, "Bare Parabolic SAR", { fund: "tqqq", signal: "qqq", step: 0.075, cap: 0.05, on: "close", park: "qqq", splitDays: false });
+// #101, the same day ("set this as default"; the same map terms), five moved: SPY held (QLD) while TQQQ's 67-day ADX (5)
+// is above 13 (37), in an up or a down trend as before, TQQQ otherwise (SOXL), sold and bought at the same close (over
+// two days); map 49.3% a year, max drawdown 58.0% (53.5% and 58.8% before); a setting 10% off at worst 36.0% and 74.1%.
+pickAfterCopies(101, "Bare ADX", { fund: "spy", signal: "tqqq", days: 67, level: 13, direction: false, park: "tqqq", splitDays: false });
+// #26, the same day ("set this as default"; the same map terms), two moved: cash while overextended (SOXS), the median of
+// the last 242 days (240); map 58.9% a year, max drawdown 81.3% (81.4% and 81.3% before, with SOXS); a setting 10% off
+// at worst 50.4% and 81.3%. #114, built from #26 above, keeps SOXS's place and the 240 days it had.
+pickAfterCopies(26, "Bare overextension", { asset: "tqqq", park: "cash", threshold: 54, window: 242 });
+// #138, the same day ("set this as default"; the same map terms), four moved: TQQQ held (SOXL) while the rate minus its
+// 44-day average (504) is under 0.15 points (-1.05), cash otherwise (QQQ). So TQQQ, with cash for some weeks after each
+// rise of the rate: 413 of 4,025 closes. Map 46.2% a year, max drawdown 69.9% (32.7% and 35.1% before); a setting 10%
+// off at worst 38.9% and 73.8%.
+pickAfterCopies(138, "Bare - Fed rate against its average", { fund: "tqqq", window: 44, level: 0.15, park: "cash" });
+// #100, the same day ("set this as default"; the same map terms), four moved: 6 (8) × (account − floor) in QQQ, the
+// floor 78% (86%) of the account's highest value, the rest in TQQQ (SOXL), a switch at one close (two days). So QQQ
+// within 6.4% of the account's high, more TQQQ the further it falls, all TQQQ at or under the floor (42 of 4,025
+// closes). Map 27.3% a year, max drawdown 32.5% (39.9% and 37.1% before); a setting 10% off at worst 22.9% and 78.6%.
+pickAfterCopies(100, "Bare CPPI", { multiplier: 6, floor: 78, park: "tqqq", splitDays: false });
+// #137, the same day ("set this as default"; the same map terms), two moved: the move measured over 11 trading days
+// (17), QQQ while out (GLD). 103 switches in 2010-2025 (91 before). Map 41.0% a year, max drawdown 59.6% (42.3% and
+// 58.0% before); a setting 10% off at worst 29.2% and 69.9%.
+pickAfterCopies(137, "Bare - Fed direction", { days: 11, park: "qqq" });
+// #96, the same day ("set this"; the same map terms), four moved: TQQQ held (QLD) unless the NFCI is higher than 41
+// weeks before (rose by more than 0.06 over 3 weeks), QQQ then (SOXL). 64 switches in 2010-2025. Map 42.3% a year, max
+// drawdown 46.1% (47.8% and 55.8% before); a setting 10% off at worst 29.6% and 58.0%.
+pickAfterCopies(96, "Bare Credit change", { fund: "tqqq", weeks: 41, rise: 0, park: "qqq" });
+// #115, the same day ("also set these defaults"), one moved: cash on the days out (SQQQ). $10,000 once on 2010-2025,
+// 2% on cash and 0.1% a trade: 54.5% a year, max drawdown 71.2% (66.6% and 68.4% with SQQQ); the picture did not show
+// the map's two figures.
+pickAfterCopies(115, "Bare Expiry day", { park: "cash" });
 // The user's next pick on that map, 3 December 2026 ("also set these as defaults"), run at $100K once and 0.1% a trade,
 // shipped at 0.02%: returns over 168 days (210); QLD (SSO), SOXL (SPY), QLD and TQQQ (QQQ) compared, SOXL's slot holding
 // BRKB (PSQ) and TQQQ's BRKB (SPXL); the leader up more than -24% (-18.5%), else PSQ (SOXX); checked at each month's last
@@ -9578,6 +9941,63 @@ CODE[110] = withDefaults(CODE[99], { name: "84-25 - Bare IBS", defaults: { signa
 // BRKB between trades (GLD) since the user's pick of 3 December 2026 ("also set these as defaults"; run at $100K once and
 // 0.1% a trade, shipped at 0.02%); the map: 45.5% a year (35.4%), max drawdown 43.6% (39.5%).
 CODE[127] = withDefaults(CODE[123], { name: "84-25 - Bare Williams %R dip", defaults: { signal: "spy", days: 10, buyUnder: -93, sellOver: -80, sellOnHigh: true, park: "brkb", splitDays: false } });
+// #123 since 20 December 2026: the user's pick ("set this as default"; the map of 2010-2025, $10,000 once, 2% on cash and
+// 0.1% a trade, eleven funds left out), set here after #127 is built from it, through pickAfterCopies so its 7-21 and
+// 6-25 copies keep the old values (the ones before in brackets): TQQQ bought (SOXL) on TQQQ's (QQQ's) 2-day %R (15)
+// under -81 (-51), sold over -5 (-75) and at no other time (or on a close above the day before's high), cash between
+// trades (TQQQ); map 53.2% a year, max drawdown 58.7% (81.5% and 58.0% before, with SOXL); a setting 10% off at worst
+// 39.4% and 66.8%. The same day, the user's next pick on that map ("set this as default"): sold over -6 (-5); here
+// 53.1% a year, max drawdown 51.6% (the picture did not show the map's two figures); a setting 10% off at worst 41.0%
+// and 58.9% on the map.
+pickAfterCopies(123, "Bare Williams %R dip", { fund: "tqqq", signal: "tqqq", days: 2, buyUnder: -81, sellOver: -6, sellOnHigh: false, park: "cash", splitDays: true });
+// #99 since 21 December 2026: the user's pick ("also set this as default"; the map of 2010-2025, $10,000 once, 2% on cash
+// and 0.1% a trade), set here, after #110 is built from #99, and through pickAfterCopies, so #110 and the 7-21 and 6-25
+// copies keep SOXL and QQQ. Four moved: TQQQ bought (SOXL) when TQQQ (QQQ) closes in the lower 0.132 (0.208) of its
+// day's range, sold above 0.964 (0.78). Map 68.5% a year, max drawdown 56.8% (74.7% and 62.1% before); a setting 10%
+// off at worst 39.7% and 81.7%. January to 17 December 2026: -39.8% (TQQQ -1.7%).
+pickAfterCopies(99, "Bare IBS", { fund: "tqqq", signal: "tqqq", buyAt: 0.132, sellAt: 0.964 });
+// #68, the same day ("set this as default", then "sorry set this instead" with a second map; the same map terms), three
+// moved: QQQ's RSI over 20 days (6), out at 80 (92), back under 28 (23). Two trades in 2010-2025: QQQ from 23 January
+// 2018, TQQQ again from 8 April 2025. Map 39.4% a year, max drawdown 44.5% (49.6% and 77.1% before); a setting 10% off
+// at worst 27.2% and 81.7%.
+pickAfterCopies(68, "Bare RSI overheat", { rsiDays: 20, oh: 80, cool: 28 });
+// #121, the same day ("set this as default"; the same map terms), four moved: TQQQ (SOXL) for the week after a week SPY
+// (TQQQ) ended down by more than 2.5% (9.2%), QQQ between trades (QLD). Map 27.5% a year, max drawdown 36.7% (42.5% and
+// 49.2% before); a setting 10% off at worst 23.9% and 43.6%.
+pickAfterCopies(121, "Bare Weekly reversal", { fund: "tqqq", signal: "spy", by: 2.5, park: "qqq" });
+// #7, 21 December 2026 ("set this as default"; the same map terms), four moved: returns over 56 trading days (250), TQQQ
+// when SPY leads (BRKB), QQQ when QQQ leads (TQQQ), SPY when the better one earned less than cash (SOXL). Map 31.0% a
+// year, max drawdown 30.1% (45.8% and 75.2% before); a setting 10% off at worst 25.2% and 45.0%. The name is the one
+// the code had.
+pickAfterCopies(7, "Antonacci dual momentum — SPY vs QQQ → SPXL/TQQQ or cash", { lookback: 56, spFund: "tqqq", nqFund: "qqq", park: "spy" });
+// #56, the same day ("Set this as default"; the same map terms), one moved: the stop 4.6 average moves under the highest
+// close since the buy (4), as it was from 27 November to 2 December. Map 32.9% a year, max drawdown 36.1% (32.2% and
+// 34.4% before); a setting 10% off at worst 27.7% and 43.7%. The name is the one the code had.
+pickAfterCopies(56, "Donchian breakout + ATR stop", { atrMult: 4.6 });
+// #97, the same day ("Set this as default"; the same map terms, eleven funds left out), one moved: QQQ held (GLD) while
+// the spread is at or under 2.14 points. Map 41.4% a year, max drawdown 60.1% (45.7% and 60.1% before); a setting 10%
+// off at worst 34.4% and 69.9%.
+pickAfterCopies(97, "Bare Credit spread", { fund: "qqq" });
+// #116, the same day ("Set this as default"; the same map terms), one moved: TQQQ between trades (SOXL). Map 48.1% a
+// year, max drawdown 51.4% (60.0% and 62.8% before); a setting 10% off at worst 48.1% and 51.4%.
+pickAfterCopies(116, "Bare Strong day", { park: "tqqq" });
+// #98, the same day ("Set this as default"; the same map terms, eleven funds left out), one moved: QQQ while the rate is
+// at or above 0.2% (GLD). Map 37.5% a year, max drawdown 55.4% (40.3% and 55.0% before); a setting 10% off at worst
+// 27.4% and 55.4%.
+pickAfterCopies(98, "Bare Short rate", { park: "qqq" });
+// #10, the same day ("Set this as default"; the same map terms, six funds left out), three moved: QQQ watched (SOXX)
+// against its 160-day (276) median (moving average), the user's pick of 30 November again. Map 36.2% a year, max
+// drawdown 54.9% (42.7% and 57.1% before); a setting 10% off at worst 29.9% and 58.0%. The name is the one the code
+// had. The renamed copy "6-25 bare - Trend line" names no setting, so it keeps SOXX and the 276-day average from here.
+pickAfterCopies(10, "QQQ 200-day SMA → TQQQ else cash", { signal: "qqq", window: 160, stat: "median" });
+// #136, the same day ("Set this as default"; the same map terms), three moved: TQQQ in the even weeks (QLD), QQQ in the
+// odd ones (QLD), the weeks one trading day later (0). Map 23.8% a year, max drawdown 50.3% (31.2% and 63.7% before,
+// QLD held on every close); a setting 10% off at worst 12.2% and 67.3%.
+pickAfterCopies(136, "Bare - Fed-cycle weeks", { fund: "tqqq", shift: 1, park: "qqq" });
+// #57, the same day ("Set this as default"; the same map terms; the picture showed the settings, its top line cut off),
+// three moved: a Monday close (Friday), QQQ between trades (QLD), a switch at one close (two days). On 2010-2025: 31.3%
+// a year, max drawdown 36.2% (36.3% and 48.8% before).
+pickAfterCopies(57, "Bare Turnaround day", { tmDay: 1, park: "qqq", splitDays: false });
 // It names every setting #118's picks have moved, so a new pick of #118 leaves it as it is (#118's of 2 December 2026
 // moved the line, its kind and one trade per day).
 // #128 since the user's next pick on that map, 3 December 2026 ("set these defaults"), run at $100K once and 0.1% a trade,
@@ -9593,6 +10013,12 @@ CODE[128] = withDefaults(CODE[118], { name: "84-25 - Bare Down-trend late week",
 // (TQQQ) for 3 sessions (5) after PSQ (QQQ) closed under its lowest close of the 2 (3) before it while over its 60-day
 // (200) average, QLD between trades (cash), one close (two); 31.9%, 56.8% (21.0%, 80.4%).
 CODE[129] = withDefaults(CODE[65], { name: "84-25 - Bare floor", defaults: { startAvgDays: 127, floorLead: -30, floorBackOver: 1, floorBackCloses: 2, reentryLead: -69, reentryCloses: 12, park: "psq", splitDays: false } });
+// #65 since 18 December 2026: the user's pick ("set this as default"), with the ten funds left out, 2% on cash and 0.1% a
+// trade, set here after #129 is built from it, through pickAfterCopies so its 7-21 and 6-25 copies keep the old values
+// (the ones before in brackets): the lead over 360 days (252), the start averaged over ±95 days (51), the floor at 0%
+// (5%), back within 20 days at 0 points over the floor (2) for 2 closes (4), re-entry at -62% (-66%) for 3 closes (4),
+// cash after the break (SOXL). The screenshot showed the settings, not the map's numbers.
+pickAfterCopies(65, "Bare floor", { lookbackDays: 360, startAvgDays: 95, floorLead: 0, floorBackOver: 0, floorBackCloses: 2, reentryLead: -62, reentryCloses: 3, park: "cash" });
 // #130 since the user's next pick on that map, 3 December 2026: SQQQ moving -0.3% (-0.5%) to 8% (7.5%) over the 5 days; the
 // map at $100K once and 0.1% a trade: 44.5% a year (43.3%), max drawdown 55.5% (60.5%).
 CODE[130] = withDefaults(CODE[117], { name: "84-25 - Bare Steady climb", defaults: { fund: "tqqq", hold: 10, signal: "sqqq", days: 5, riseMin: -0.3, riseMax: 8, rsiDays: 2, rsiMin: 77, rsiMax: 92, park: "gld", splitDays: true } });
@@ -9638,7 +10064,7 @@ if (typeof simulateSMA === 'undefined' && typeof require === 'function') {
   if (typeof rollingSMA === 'undefined') vm.runInThisContext(fs.readFileSync(path.join(__dirname, 'data.js'), 'utf8'));
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, 'simulate.js'), 'utf8'));
 }
-const SMA_ENGINE_SOURCE = [wilderAverages, rollingSMA, rollingRSI, makeLazyIndicator, precomputeSMASeries, lastOfPeriod,
+const SMA_ENGINE_SOURCE = [rollingSMA, makeLazyIndicator, precomputeSMASeries, lastOfPeriod,
   getQuarter, getMonth, periodRows, _mondayOf, isWeekEnd, buildFormulaSchedule, simulateSMA].map(String).join('\n')
   + `\nconst SMA_ASSET_COL = ${JSON.stringify(SMA_ASSET_COL)}, SMA_UNLEVERAGED_OF = ${JSON.stringify(SMA_UNLEVERAGED_OF)};`;
 
@@ -9653,27 +10079,15 @@ const SMA_SETTINGS = [
   {id: "window",select: "select-sma-window",label: "Average window (days)",text: "closes above its {}-day average price.",options: [5].concat(Array.from({ length: 18 }, (_, k) => 10 + 10 * k), Array.from({ length: 40 }, (_, k) => 181 + k), Array.from({ length: 22 }, (_, k) => 230 + 10 * k), Array.from({ length: 52 }, (_, k) => 449 + k))},
   {id: "entryBuf",select: "select-sma-entry-buf",label: "Buy buffer (%)",text: "Require at least {} above the average to buy,",unit: "%",options: Array.from({ length: 21 }, (_, k) => +(0.1 * k).toFixed(1)).concat([2.5, 3], Array.from({ length: 81 }, (_, k) => +(3.2 + 0.1 * k).toFixed(1)), Array.from({ length: 39 }, (_, k) => 12 + k))},
   {id: "exitBuf",select: "select-sma-exit-buf",label: "Sell buffer (%)",text: "and {} below it to sell.",unit: "%",options: Array.from({ length: 21 }, (_, k) => +(0.1 * k).toFixed(1)).concat(Array.from({ length: 6 }, (_, k) => +(2.5 + 0.5 * k).toFixed(1)), Array.from({ length: 7 }, (_, k) => 6 + k), Array.from({ length: 81 }, (_, k) => +(12.4 + 0.1 * k).toFixed(1)), Array.from({ length: 30 }, (_, k) => 21 + k))},
-  {section: "Confirmation"},
-  {id: "confirmBuy",select: "select-sma-confirm-buy",label: "Buy confirmation (days)",text: "Only buy after the signal holds for {} days,",options: [{ value: 0, label: "0 (instant)" }].concat(Array.from({ length: 100 }, (_, k) => 1 + k))},
-  {id: "confirmSell",select: "select-sma-confirm-sell",label: "Sell confirmation (days)",text: "and sell after {} days.",options: [{ value: 0, label: "0 (instant)" }].concat(Array.from({ length: 100 }, (_, k) => 1 + k)),tip: "Days in a row the signal must hold before a trade.\nIt stops jumpy in-and-out trading.\nExample: at 3, QQQ must close below the line 3 days in a row to sell.\n0: trade the first day it crosses."},
-  {id: "settleDays",select: "select-sma-settle",label: "Settlement days",text: "After any trade, wait {} trading days before the next.",fit: false,options: [{value: 0,label: "0 (instant)"},1,2,3,4,5],tip: "Trading days to wait after a trade before the next one.\nLike a cash account (T+N): money or shares take this long to settle.\nExample: at 2, a Monday sale can buy back on Wednesday at the earliest.\n0: no wait."},
-  {section: "RSI", switch: true},
-  {id: "rsiSellWindow",select: "select-sma-rsi-oh-window",label: "RSI sell window (days)",text: "Also sell when RSI({})",options: Array.from({ length: 100 }, (_, k) => 2 + k),tip: "How many days the RSI looks back.\nFewer days swing faster. 10 is a common middle.\nRSI runs 0 to 100.\nOver 70 or so, the price often pulls back. Under 30 or so, it often bounces.\nThis is the sell RSI. The buy rule has its own."},
-  {id: "rsiSell",select: "select-sma-rsi-oh",label: "RSI sell level",text: "is {}.",options: (Array.from({ length: 190 }, (_, k) => +(5 + 0.5 * k).toFixed(1))).map(v => ({ value: v, label: "above " + v })).concat([{ value: 0, label: "off — never force a sell" }])},
-  {id: "rsiBuyWindow",select: "select-sma-rsi-cool-window",label: "RSI buy window (days)",text: "Only buy once RSI({})",options: Array.from({ length: 100 }, (_, k) => 2 + k)},
-  {id: "rsiBuy",select: "select-sma-rsi-cool",label: "RSI buy level",text: "is {}.",options: (Array.from({ length: 190 }, (_, k) => +(5 + 0.5 * k).toFixed(1))).map(v => ({ value: v, label: "below " + v })).concat([{ value: 0, label: "at any level (off)" }]),tip: "After a buy signal, waits to buy until the RSI is under this.\nExample: at 40, it waits for a pullback that takes the RSI under 40.\nThe number in RSI( ) is how many days it looks back.\nOff: buy as soon as the buy signal appears."},
   {section: "What to hold when you sell"},
   {id: "outAsset",select: "select-sma-out-asset",label: "Held when out",text: "When out of the market, hold {} instead.",options: ["cash",{value: "qqq",label: "QQQ"},{value: "spy",label: "SPY"},{value: "tqqq",label: "TQQQ"},{value: "qld",label: "QLD"},{value: "sso",label: "SSO"},{value: "spxl",label: "SPXL"},{value: "sqqq",label: "SQQQ"},{value: "gld",label: "GLD"},{value: "soxl",label: "SOXL"},{value: "soxx",label: "SOXX"},{value: "soxs",label: "SOXS"},{value: "psq",label: "PSQ"},{value: "qid",label: "QID"},{value: "brkb",label: "BRKB"}],tip: "What the money is in after a sell.\nCash: waits and earns the cash interest.\nQQQ or SPY: the plain market without leverage.\nMuch safer than a 3× fund, and it still grows if the market rises.\nExample: sell TQQQ, hold QQQ, back to TQQQ when the buy signal returns."},
   {id: "cashRate",select: "select-sma-cashrate",label: "Cash interest (%/yr)",text: "That cash earns {} a year.",fit: false,when: {outAsset: "cash"},options: [{value: 0,label: "0.0%"},{value: 0.5,label: "0.5%"},{value: 1,label: "1.0%"},{value: 1.5,label: "1.5%"},{value: 2,label: "2.0%"},{value: 2.5,label: "2.5%"},{value: 3,label: "3.0%"},{value: 3.5,label: "3.5%"},{value: 4,label: "4.0%"},{value: 4.5,label: "4.5%"},{value: 5,label: "5.0%"},{value: 5.5,label: "5.5%"},{value: 6,label: "6.0%"},{value: 6.5,label: "6.5%"},{value: 7,label: "7.0%"},{value: 7.5,label: "7.5%"},{value: 8,label: "8.0%"},{value: 8.5,label: "8.5%"},{value: 9,label: "9.0%"},{value: 9.5,label: "9.5%"},{value: 10,label: "10.0%"},{value: 10.5,label: "10.5%"},{value: 11,label: "11.0%"},{value: 11.5,label: "11.5%"},{value: 12,label: "12.0%"},{value: 12.5,label: "12.5%"},{value: 13,label: "13.0%"},{value: 14,label: "14.0%"},{value: 15,label: "15.0%"},{value: 16,label: "16.0%"},{value: 18,label: "18.0%"},{value: 20,label: "20.0%"}],tip: "Yearly rate earned on money held in cash."},
-  {section: "Ease into your trades",tip: "Spreads a buy over days or months, a slice each trading day.\nSells always happen at once.\nExample: Ease out at 5 days sells the primary fund to cash at once.\nIt then buys the backup holding over the next 5 trading days.\nA buy signal before it ends stops it and switches to the primary fund."},
-  {id: "easeIn",select: "select-sma-dca-in",label: "Ease in",text: "When you buy, ease into the primary fund over {}.",options: [{ value: 0, label: "instant" }].concat((Array.from({ length: 130 }, (_, k) => 1 + k).concat(Array.from({ length: 6 }, (_, k) => 147 + 21 * k))).map(v => ({ value: v, label: v >= 42 && v % 21 === 0 ? v / 21 + " months" : v + (v === 1 ? " day" : " days") })))},
-  {id: "easeOut",select: "select-sma-dca-to-out",label: "Ease out",text: "When you sell, ease into your backup holding over {}.",options: [{ value: 0, label: "instant" }].concat((Array.from({ length: 130 }, (_, k) => 1 + k).concat(Array.from({ length: 6 }, (_, k) => 147 + 21 * k))).map(v => ({ value: v, label: v >= 42 && v % 21 === 0 ? v / 21 + " months" : v + (v === 1 ? " day" : " days") }))),tip: "After a sell, buys the backup holding over this many days or months.\nThe primary fund is sold at once.\nExample: 6 months buys about a sixth of the money each month.\nA buy signal midway stops it and goes back to the primary fund.\nNot used when the money is held in cash while out."},
   {section: "Trading cost"},
   {id: "tradeCost",select: "select-sma-cost",label: "Trading cost (%)",text: "Each buy or sell costs {} in fees and slippage.",unit: "%",fit: false,options: [0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1],tip: "Charged on every buy and sell, as a share of the amount traded."},
   {section: "Bubble insurance", switch: true, tip: "Sells everything to cash when a fund runs far above its average.\nA brake for bubbles like 1999 or late 2021, when a 3× fund is extra risky.\nIt acts whatever the main buy or sell signal says.\nIt always goes to cash. \"What to hold when you sell\" covers normal exits only."},
   {id: "brakeAsset",select: "select-sma-bg-asset",label: "Bubble brake reads",text: "Sell everything to cash when {}",options: [{value: "qqq",label: "QQQ"},{value: "spy",label: "SPY"},{value: "tqqq",label: "TQQQ"},{value: "qld",label: "QLD"},{value: "sso",label: "SSO"},{value: "spxl",label: "SPXL"},{value: "sqqq",label: "SQQQ"},{value: "gld",label: "GLD"},{value: "soxl",label: "SOXL"},{value: "soxx",label: "SOXX"},{value: "soxs",label: "SOXS"},{value: "psq",label: "PSQ"},{value: "qid",label: "QID"},{value: "brkb",label: "BRKB"}]},
   {id: "brakePct",select: "select-sma-bg-gtfo",label: "Bubble brake level",text: "is {}",options: (Array.from({ length: 200 }, (_, k) => 1 + k)).map(v => ({ value: v, label: "+" + v + "%" })).concat([{ value: 0, label: "off" }])},
-  {id: "brakeWindow",select: "select-sma-bg-window",label: "Bubble brake average (days)",text: "above its {}-day average.",options: [5].concat(Array.from({ length: 16 }, (_, k) => 10 + 10 * k), Array.from({ length: 81 }, (_, k) => 165 + k), Array.from({ length: 26 }, (_, k) => 250 + 10 * k))}
+  {id: "brakeWindow",select: "select-sma-bg-window",label: "Bubble brake average (days)",text: "above its {}-day average. Buy back once it is under that again and the buy signal is on.",options: [5].concat(Array.from({ length: 16 }, (_, k) => 10 + 10 * k), Array.from({ length: 81 }, (_, k) => 165 + k), Array.from({ length: 26 }, (_, k) => 250 + 10 * k))}
 ];
 const SMA_PARAM_OF_SELECT = Object.fromEntries(SMA_SETTINGS.filter(s => s.id).map(s => [s.select, s.id]));
 
@@ -9691,8 +10105,6 @@ function smaStrategyCode(name, defaults) {
   columns: [
     { key: "signalClose", label: "Signal", tip: "The signal fund's close, the price the rules compare with its average." },
     { key: "average", label: "Average", tip: "The signal fund's moving average over the window." },
-    { key: "rsiSell", label: "RSI sell", tip: "RSI over the sell window: a close at or above the sell level sells." },
-    { key: "rsiBuy", label: "RSI buy", tip: "RSI over the buy window: a buy waits until it is under the buy level." },
     { key: "brakeGauge", label: "Bubble gauge", tip: "How far the bubble brake's fund sits above its own average, in percent." } ],
   run(data, p) {
     // ---- The app's SMA engine and the tables it reads (js/data.js, js/simulate.js) ----
@@ -9701,7 +10113,7 @@ ${SMA_ENGINE_SOURCE}
     const daily = data.dates.map((date, i) => ({ date, tqqq: data.tqqq[i], qqq: data.qqq[i], spy: data.spy[i], qld: data.qld[i], sso: data.sso[i], spxl: data.spxl[i], sqqq: data.sqqq[i], gld: data.gld[i], soxl: data.soxl[i], soxx: data.soxx[i], soxs: data.soxs[i], psq: data.psq[i], qid: data.qid[i], brkb: data.brkb[i] }));
     const dailyDateToIdx = new Map(data.dates.map((d, i) => [d, i]));
     const quarterlyData = periodRows(daily, getQuarter), monthlyData = periodRows(daily, getMonth);
-    let smaAtDailyByKey, smaAtMonthlyByKey, rsiAtDailyByKey, rsiAtMonthlyByKey, dailyRows;
+    let smaAtDailyByKey, smaAtMonthlyByKey, dailyRows;
     precomputeSMASeries();
     const entryDate = p.entryDate || data.dates[p.startIdx], exitDate = p.exitDate || data.dates[p.endIdx];
     // The call a saved SMA strategy's line made (js/saved-configs.js), its
@@ -9713,11 +10125,9 @@ ${SMA_ENGINE_SOURCE}
       entryDateOverride: entryDate, exitDateOverride: exitDate,
       smaAsset: p.signal || "qqq", smaWindow: +p.window || 200, underlyingCol: SMA_ASSET_COL[p.fund] || 1,
       entryBufferPct: +p.entryBuf || 0, exitBufferPct: +p.exitBuf || 0,
-      rsiOverheatThreshold: +p.rsiSell || 0, rsiCoolThreshold: +p.rsiBuy || 0,
-      outAsset: p.outAsset || "cash", dcaInMonths: +p.easeIn || 0, dcaToOutMonths: +p.easeOut || 0,
+      outAsset: p.outAsset || "cash",
       bgGtfoPct: +p.brakePct || 0, bgAsset: p.brakeAsset || "qqq", bgWindow: +p.brakeWindow || 0, tradeCostPct: +p.tradeCost || 0,
-      rsiOhWindow: +p.rsiSellWindow || 10, rsiCoolWindow: +p.rsiBuyWindow || 10, rebalanceCheck: "daily",
-      confirmBuySteps: +p.confirmBuy || 0, confirmSellSteps: +p.confirmSell || 0, settleDays: +p.settleDays || 0,
+      rebalanceCheck: "daily",
       emitDD: true, sampleWeekly: !!p.weeklyDisplay,
     });
     return smaResult(r);
@@ -9726,27 +10136,14 @@ ${SMA_ENGINE_SOURCE}
     function smaResult(r) {
       const sig = p.signal || "qqq", SIG = sig.toUpperCase(), FUND = String(p.fund || "tqqq").toUpperCase();
       const W = +p.window || 200, entryBuf = +p.entryBuf || 0, exitBuf = +p.exitBuf || 0;
-      const rsiSellLvl = +p.rsiSell || 0, rsiBuyLvl = +p.rsiBuy || 0, brakeLvl = +p.brakePct || 0;
+      const brakeLvl = +p.brakePct || 0;
       const brakeAsset = p.brakeAsset || "qqq", brakeW = +p.brakeWindow || W;
       const avgArr = smaAtDailyByKey[sig + "_" + W] || [], brakeArr = smaAtDailyByKey[brakeAsset + "_" + brakeW] || [];
-      const rsiS = rsiAtDailyByKey[sig + "_" + (+p.rsiSellWindow || 10)] || [], rsiB = rsiAtDailyByKey[sig + "_" + (+p.rsiBuyWindow || 10)] || [];
       const num = (v) => (typeof v === "number" && isFinite(v)) ? v : undefined;
-      // The signal fund's close today that would put its RSI on a level, from
-      // yesterday's Wilder averages (as the app's SMA panel draws it): the level
-      // lines name it in brackets, for an order at a price.
-      const rsiLevel = (prev, ag, al, n, x) => {
-        if (!(x > 0 && x < 100) || !(prev > 0) || ag == null || al == null) return undefined;
-        const rs = x / (100 - x), m = n - 1, rise = m * (rs * al - ag);
-        return rise >= 0 ? prev + rise : prev - m * (ag / rs - al);
-      };
-      const wS = rsiSellLvl > 0 ? wilderAverages(data[sig], +p.rsiSellWindow || 10) : null, wB = rsiBuyLvl > 0 ? wilderAverages(data[sig], +p.rsiBuyWindow || 10) : null;
-      const rsiLevelPx = (w, n, lvl, i) => w && i > 0 ? rsiLevel(data[sig][i - 1], w.ag[i - 1], w.al[i - 1], n, lvl) : undefined;
       // The readings every log row carries, for the columns and the signal chart.
       const reading = (i) => {
         const a = num(avgArr[i]), b = num(brakeArr[i]), o = { signalClose: data[sig][i] };
         if (a != null) { o.average = a; if (entryBuf > 0) o.buyLine = a * (1 + entryBuf / 100); if (exitBuf > 0) o.sellLine = a * (1 - exitBuf / 100); }
-        if (num(rsiS[i]) != null) { o.rsiSell = rsiS[i]; if (rsiSellLvl > 0) { o.rsiSellLevel = rsiSellLvl; o.rsiSellLevelPx = rsiLevelPx(wS, +p.rsiSellWindow || 10, rsiSellLvl, i); } }
-        if (num(rsiB[i]) != null) { o.rsiBuy = rsiB[i]; if (rsiBuyLvl > 0) { o.rsiBuyLevel = rsiBuyLvl; o.rsiBuyLevelPx = rsiLevelPx(wB, +p.rsiBuyWindow || 10, rsiBuyLvl, i); } }
         if (b != null && data[brakeAsset][i] > 0) { o.brakeGauge = (data[brakeAsset][i] / b - 1) * 100; o.brakePrice = data[brakeAsset][i]; if (brakeLvl > 0) { o.brakeLevel = brakeLvl; o.brakeLevelPx = b * (1 + brakeLvl / 100); } }
         return o;
       };
@@ -9756,16 +10153,13 @@ ${SMA_ENGINE_SOURCE}
         const gap = rd.average ? (rd.signalClose / rd.average - 1) * 100 : null, vs = gap == null ? "" : SIG + " " + pct(gap) + " vs its " + W + "-day average";
         if (e.action === "BG-GTFO") return ["Sold to cash: the bubble brake, " + brakeAsset.toUpperCase() + " " + pct(rd.brakeGauge || 0) + " vs its " + brakeW + "-day average", "Bubble brake"];
         if (e.action === "BG-CLEAR") return ["Bought " + FUND + ": the bubble brake released, " + vs, "Bubble brake"];
-        if (e.action === "EXIT") {
-          if (rsiSellLvl > 0 && rd.rsiSell >= rsiSellLvl && !(gap != null && gap < -exitBuf)) return ["Sold " + FUND + ": RSI(" + (+p.rsiSellWindow || 10) + ") " + rd.rsiSell.toFixed(1) + " at or above " + rsiSellLvl, "RSI"];
-          return ["Sold " + FUND + " to " + (e.held === "cash" ? "cash" : String(e.held).toUpperCase()) + ": " + vs, SIG + " trend"];
-        }
-        if (e.action === "ENTER") return ["Bought " + FUND + ": " + vs + (rsiBuyLvl > 0 && rd.rsiBuy != null ? ", RSI(" + (+p.rsiBuyWindow || 10) + ") " + rd.rsiBuy.toFixed(1) : ""), SIG + " trend"];
-        if (e.action === "DCA-ADD") return ["Easing in: another slice of " + String(e.held).toUpperCase(), SIG + " trend"];
+        if (e.action === "EXIT") return ["Sold " + FUND + " to " + (e.held === "cash" ? "cash" : String(e.held).toUpperCase()) + ": " + vs, SIG + " trend"];
+        if (e.action === "ENTER") return ["Bought " + FUND + ": " + vs, SIG + " trend"];
+        if (e.action === "DCA-ADD") return ["Bought more " + String(e.held).toUpperCase(), SIG + " trend"];
         return ["", null];
       };
-      const ACTION = { START: "start", ENTER: "buy", EXIT: "sell", "BG-GTFO": "sell", "BG-CLEAR": "buy", "DCA-ADD": "ease-in", CONTRIB: "contribution", END: "end" };
-      // Which of a day's events names its row: a sale or buy over easing in, over a deposit.
+      const ACTION = { START: "start", ENTER: "buy", EXIT: "sell", "BG-GTFO": "sell", "BG-CLEAR": "buy", "DCA-ADD": "buy", CONTRIB: "contribution", END: "end" };
+      // Which of a day's events names its row: a sale or buy over a top-up, over a deposit.
       const RANK = { "BG-GTFO": 5, EXIT: 5, ENTER: 4, "BG-CLEAR": 4, "DCA-ADD": 3, CONTRIB: 2, START: 1, END: 1 };
       const HELD = (h) => h === "cash" ? "CASH" : String(h).toUpperCase();
       const events = new Map();
@@ -9798,11 +10192,6 @@ ${SMA_ENGINE_SOURCE}
         { key: "signalClose", label: SIG + " close", group: SIG + " trend" }, { key: "average", label: W + "-day average", group: SIG + " trend" } ];
       if (entryBuf > 0) lines.push({ key: "buyLine", label: "Buy above (+" + entryBuf + "%)", group: SIG + " trend" });
       if (exitBuf > 0) lines.push({ key: "sellLine", label: "Sell below (−" + exitBuf + "%)", group: SIG + " trend" });
-      if (rsiSellLvl > 0 || rsiBuyLvl > 0) {
-        // The RSI panel is drawn at full height with one rule on as with both: a reading that swings between 0 and 100 needs the room.
-        if (rsiSellLvl > 0) lines.push({ key: "rsiSell", label: "RSI(" + (+p.rsiSellWindow || 10) + ")", unit: "num", group: "RSI", priceKey: "signalClose", tall: true }, { key: "rsiSellLevel", label: "Sell at " + rsiSellLvl, unit: "num", group: "RSI", priceKey: "rsiSellLevelPx" });
-        if (rsiBuyLvl > 0) lines.push({ key: "rsiBuy", label: "RSI(" + (+p.rsiBuyWindow || 10) + ")", unit: "num", group: "RSI", priceKey: "signalClose", tall: true }, { key: "rsiBuyLevel", label: "Buy under " + rsiBuyLvl, unit: "num", group: "RSI", priceKey: "rsiBuyLevelPx" });
-      }
       if (brakeLvl > 0) lines.push({ key: "brakeGauge", label: brakeAsset.toUpperCase() + " vs " + brakeW + "-day average", unit: "%", group: "Bubble brake", priceKey: "brakePrice" }, { key: "brakeLevel", label: "To cash at +" + brakeLvl + "%", unit: "%", group: "Bubble brake", priceKey: "brakeLevelPx" });
       return { log, holdings: r.ddControls || [], lines, signals: smaSignals() };
     }
@@ -9813,20 +10202,14 @@ ${SMA_ENGINE_SOURCE}
       const avg = (smaAtDailyByKey[sig + "_" + W] || [])[di];
       if (avg == null) return null;
       const price = data[sig][di], gap = (price / avg - 1) * 100, above = price > avg;
-      const entryBuf = +p.entryBuf || 0, exitBuf = +p.exitBuf || 0, ohWin = +p.rsiSellWindow || 10, coolWin = +p.rsiBuyWindow || 10;
-      const rsiOh = +p.rsiSell || 0, rsiCool = +p.rsiBuy || 0, bgAsset = p.brakeAsset || "qqq", bgGtfo = +p.brakePct || 0, bgWin = +p.brakeWindow || W;
+      const entryBuf = +p.entryBuf || 0, exitBuf = +p.exitBuf || 0;
+      const bgAsset = p.brakeAsset || "qqq", bgGtfo = +p.brakePct || 0, bgWin = +p.brakeWindow || W;
       const arr = smaAtDailyByKey[sig + "_" + W];
       let runDays = 0;
       for (let j = di; j >= 0; j--) { const s = arr[j]; if (s == null) break; if ((data[sig][j] > s) === above) runDays++; else break; }
       const money = (v) => "$" + (v >= 100 ? v.toFixed(2) : v.toPrecision(4));
       const pctS = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + "%";
-      const rsiAt = (w) => { const a = rsiAtDailyByKey[sig + "_" + w]; return a && a[di] != null ? a[di] : null; };
-      const ohV = rsiAt(ohWin), clV = rsiAt(coolWin);
       const bgArr = smaAtDailyByKey[bgAsset + "_" + bgWin], bgPct = bgArr && bgArr[di] != null ? (data[bgAsset][di] / bgArr[di] - 1) * 100 : null;
-      const rsiCard = (label, w, v, thr, cmp) => ({ label: "RSI(" + w + ") · " + label, icon: "activity", value: v == null ? "—" : v.toFixed(1),
-        sub: thr <= 0 ? "off" : v == null ? "" : cmp + " " + thr + ((cmp === "above" ? v >= thr : v <= thr) ? " · hit" : ""),
-        tone: thr > 0 && v != null && (cmp === "above" ? v >= thr : v <= thr) ? "bad" : undefined,
-        tip: "Relative Strength Index of " + AN + " over " + w + " days, a 0 to 100 momentum gauge.\\n" + (cmp === "above" ? "Sell rule: sells when it climbs above the sell level." : "Buy rule: waits until it cools below the buy level before buying back.") });
       const cards = [
         { label: AN + " vs " + W + "-day avg", icon: above ? "trendUp" : "trendDown", value: (above ? "▲ " : "▼ ") + pctS(gap), tone: above ? "good" : "bad",
           sub: money(price) + " vs " + money(avg) + " avg", tip: AN + "'s latest close against its " + W + "-day moving average.\\nAbove it, the trend rule leans in. Below it, out." },
@@ -9835,19 +10218,15 @@ ${SMA_ENGINE_SOURCE}
       if (entryBuf > 0 || exitBuf > 0) cards.push({ label: "Buffer bands", icon: "sliders", value: "+" + entryBuf + "% / −" + exitBuf + "%",
         sub: "buy > " + money(avg * (1 + entryBuf / 100)) + " · sell < " + money(avg * (1 - exitBuf / 100)),
         tip: "Buys only once the price is " + entryBuf + "% above the average.\\nSells only once it is " + exitBuf + "% below." });
-      cards.push(rsiCard("sell", ohWin, ohV, rsiOh, "above"), rsiCard("buy", coolWin, clV, rsiCool, "below"));
       if (bgPct != null) cards.push({ label: bgAsset.toUpperCase() + " vs " + bgWin + "-day avg", icon: "shield", value: pctS(bgPct),
         tone: bgGtfo > 0 && bgPct >= bgGtfo ? "bad" : bgPct >= 0 ? "good" : "bad", sub: bgGtfo > 0 && bgPct >= bgGtfo ? "armed — would sell to cash" : bgGtfo > 0 ? "to cash at +" + bgGtfo + "%" : "off",
         tip: "The bubble-insurance gauge: how far " + bgAsset.toUpperCase() + " sits above its own " + bgWin + "-day average." + (bgGtfo > 0 ? "\\nAt +" + bgGtfo + "% the brake sells everything to cash." : "\\nThe brake is off.") });
       const P = String(p.fund || "tqqq").toUpperCase(), backup = p.outAsset || "cash", B = backup === "cash" ? "cash" : backup.toUpperCase();
-      const trendIn = gap > entryBuf, hot = rsiOh > 0 && ohV != null && ohV >= rsiOh, blocked = rsiCool > 0 && clV != null && clV >= rsiCool, armed = bgGtfo > 0 && bgPct != null && bgPct >= bgGtfo;
+      const trendIn = gap > entryBuf, armed = bgGtfo > 0 && bgPct != null && bgPct >= bgGtfo;
       const reasons = [{ name: "Trend", val: AN + " " + pctS(gap) + " vs " + W + "d", tag: trendIn ? "in · " + P : "out · " + B, lean: trendIn ? "buy" : "out" }];
-      if (rsiOh > 0) reasons.push({ name: "Overheat", val: "RSI(" + ohWin + ") " + (ohV == null ? "—" : ohV.toFixed(1)), tag: hot ? "sell ≥" + rsiOh : "clear", lean: hot ? "out" : "buy" });
-      if (rsiCool > 0) reasons.push({ name: "Re-entry", val: "RSI(" + coolWin + ") " + (clV == null ? "—" : clV.toFixed(1)), tag: blocked ? "wait <" + rsiCool : "open", lean: blocked ? "out" : "buy" });
       if (bgGtfo > 0) reasons.push({ name: "Bubble", val: bgAsset.toUpperCase() + " " + (bgPct == null ? "—" : pctS(bgPct)), tag: armed ? "cash +" + bgGtfo + "%" : "off", lean: armed ? "cash" : "buy" });
-      const easeIn = +p.easeIn || 0;
       const decision = armed ? { action: "Move to cash", note: "the bubble brake overrides the trend", tone: "bad", reasons }
-        : trendIn && !hot && !blocked ? { action: "Buy " + P, note: easeIn > 1 ? "eased in over " + easeIn + " trading days" : "all at once", tone: "good", reasons }
+        : trendIn ? { action: "Buy " + P, note: "all at once", tone: "good", reasons }
         : { action: B === "cash" ? "Stay in cash" : "Buy " + B, note: B === "cash" ? "buy signal is off" : "the backup fund — buy signal is off", tone: "bad", reasons };
       return { cards, decision };
     }
@@ -9856,11 +10235,19 @@ ${SMA_ENGINE_SOURCE}
 }
 
 // The library's SMA entries: the app's SMA 200 (#43) and the SMA overfit
-// explorer's rows (#33-#38), each at its own settings (its former preset).
+// explorer's max return row of 2010-2025 (#33), each at its own settings.
+// The explorer's other rows (#34-#38) are gone since 18 December 2026 (the user:
+// "only keep this sma and original sma - remove all of this sma variations").
 // SMA_LIBRARY_NUMBERS also tells js/saved-configs.js which entries a saved SMA
 // strategy of the old kind can be a copy of (smaAsCodeConfig).
+// Since 18 December 2026 every SMA trade is at once and whole: confirmBuy, confirmSell,
+// settleDays, easeIn and easeOut are gone from the settings, the panel and the engine
+// (the user: "Remove confirmation part completelly, so it's instant", "also remove this",
+// "do the same thing across all sma strategies"), and so are the RSI sell and buy rules
+// (rsiSellWindow, rsiSell, rsiBuyWindow, rsiBuy; the user: "remove rsi part").
+// The notes below name them as they were.
 const SMA_LIBRARY = {
-  43: ["SMA 200", {"fund": "tqqq", "signal": "qqq", "window": 200, "entryBuf": 0, "exitBuf": 0, "confirmBuy": 0, "confirmSell": 0, "settleDays": 1, "rsiSellWindow": 9, "rsiSell": 90, "rsiBuyWindow": 7, "rsiBuy": 80, "outAsset": "cash", "cashRate": 2, "easeIn": 15, "easeOut": 15, "tradeCost": 0.02, "brakeAsset": "tqqq", "brakePct": 40, "brakeWindow": 200}],
+  43: ["SMA 200", {"fund": "tqqq", "signal": "qqq", "window": 200, "entryBuf": 0, "exitBuf": 0, "outAsset": "cash", "cashRate": 2, "tradeCost": 0.1, "brakeAsset": "tqqq", "brakePct": 40, "brakeWindow": 200}],
   // #33 at the user's pick on the map of 2010-2025 (28 November 2026: "also set these two as defaults"), fifteen moved
   // from the explorer's row: fund sso, window 280, exitBuf 1.9, confirmBuy 3, confirmSell 10, rsiSellWindow 3, rsiSell 20,
   // rsiBuyWindow 22, rsiBuy 55, outAsset tqqq, easeIn 10, easeOut 5, brakeAsset tqqq, brakePct 55, brakeWindow 250. With
@@ -9869,21 +10256,11 @@ const SMA_LIBRARY = {
   // ("set these defaults"): fund sqqq (qid), signal spxl (spy), window 400 (360), entryBuf 10.7 (5), exitBuf 3 (14),
   // rsiSell 21 (23), rsiBuyWindow 4 (3), rsiBuy 29.5 (24), easeIn 28 days (252), brakePct 28 (41), brakeWindow 330 (480),
   // and cashRate 4 (0), the rate the user's copy was fitted with. The map 131.3% a year, max drawdown 73.4% (98.8%, 54.3%).
-  33: ["10-25 - SMA · max return", {"fund": "sqqq", "signal": "spxl", "window": 400, "entryBuf": 10.7, "exitBuf": 3, "confirmBuy": 4, "confirmSell": 13, "settleDays": 5, "rsiSellWindow": 2, "rsiSell": 21, "rsiBuyWindow": 4, "rsiBuy": 29.5, "outAsset": "soxl", "cashRate": 2, "easeIn": 28, "easeOut": 0, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 28, "brakeWindow": 330}],
-  // #34, #36, #37 and #38 since 3 December 2026: cash at 4% (0% in the explorer rows they came from), the rate every
-  // other SMA and 9sig entry uses (the user: "set cash 4% for sma please, it should have been 4%").
-  34: ["10-25 - SMA · min drawdown", {"fund": "tqqq", "signal": "qqq", "window": 30, "entryBuf": 0.1, "exitBuf": 3.5, "confirmBuy": 3, "confirmSell": 10, "settleDays": 1, "rsiSellWindow": 4, "rsiSell": 65, "rsiBuyWindow": 17, "rsiBuy": 65, "outAsset": "sso", "cashRate": 2, "easeIn": 7, "easeOut": 42, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 35, "brakeWindow": 270}],
-  // #35 at the user's pick on the map of 1984-2025, 3 December 2026 ("set this as default", "you do what I say please",
-  // then the next pick: "set these defaults"), run at $100K once and 0.1% a trade, shipped at 0.02% (the ones before in
-  // brackets): QID (SPY) on BRKB's (QQQ's) 120-day average (30), in 9.1% over it (13%), out 1% under (12%), after 3 days
-  // in (0) and 39 out (10), 4 days between trades (5); RSI(3) over 31 sells (RSI(6) over 80), RSI(41) under 58.5 to buy
-  // (RSI(16) under 70); cash at 4% (0%); eased in over 96 trading days (7) and out over 147, the "7 months" (25); the
-  // brake on QQQ (SSO) 27% (30%) over its 330-day average (270). The map: 61.6% a year, max drawdown 62.4% (43.6%, 84.4%
-  // at the settings before; the user's copy that morning 57.4%, 62.9%).
-  35: ["84-25 - SMA", {"fund": "qid", "signal": "brkb", "window": 120, "entryBuf": 9.1, "exitBuf": 1, "confirmBuy": 3, "confirmSell": 39, "settleDays": 4, "rsiSellWindow": 3, "rsiSell": 31, "rsiBuyWindow": 41, "rsiBuy": 58.5, "outAsset": "tqqq", "cashRate": 2, "easeIn": 96, "easeOut": 147, "tradeCost": 0.02, "brakeAsset": "qqq", "brakePct": 27, "brakeWindow": 330}],
-  36: ["SMA · min drawdown 1990–2025", {"fund": "tqqq", "signal": "spxl", "window": 220, "entryBuf": 0, "exitBuf": 5, "confirmBuy": 0, "confirmSell": 10, "settleDays": 0, "rsiSellWindow": 2, "rsiSell": 15, "rsiBuyWindow": 8, "rsiBuy": 45, "outAsset": "cash", "cashRate": 2, "easeIn": 4, "easeOut": 12, "tradeCost": 0.02, "brakeAsset": "sso", "brakePct": 30, "brakeWindow": 270}],
-  37: ["SMA · max return 1953–2025", {"fund": "tqqq", "signal": "spxl", "window": 20, "entryBuf": 0.4, "exitBuf": 0.4, "confirmBuy": 0, "confirmSell": 0, "settleDays": 0, "rsiSellWindow": 12, "rsiSell": 80, "rsiBuyWindow": 17, "rsiBuy": 0, "outAsset": "spy", "cashRate": 2, "easeIn": 1, "easeOut": 6, "tradeCost": 0.02, "brakeAsset": "qld", "brakePct": 35, "brakeWindow": 300}],
-  38: ["SMA · min drawdown 1953–2025", {"fund": "qld", "signal": "spxl", "window": 20, "entryBuf": 0.5, "exitBuf": 0.3, "confirmBuy": 0, "confirmSell": 0, "settleDays": 1, "rsiSellWindow": 8, "rsiSell": 85, "rsiBuyWindow": 25, "rsiBuy": 75, "outAsset": "cash", "cashRate": 2, "easeIn": 0, "easeOut": 5, "tradeCost": 0.02, "brakeAsset": "qqq", "brakePct": 20, "brakeWindow": 250}]
+  // #33 since 18 December 2026: the user's pick on the map of 2010-2025, $10,000 once, 2% on cash, 0.1% a trade, with
+  // trades at once and no RSI rules ("set these changed settings as defaults"): fund tqqq (sqqq), signal spy (spxl),
+  // window 170 (400), entryBuf 3.2 (10.7), exitBuf 2.5 (3), outAsset cash (soxl), brakeAsset tqqq (sso), brakePct 73 (28),
+  // brakeWindow 430 (330). The map: 55.1% a year, max drawdown 42.3% (49.1%, 54.2%); one setting 10% off, at worst 43.9%, 63.3%.
+  33: ["10-25 - SMA · max return", {"fund": "tqqq", "signal": "spy", "window": 170, "entryBuf": 3.2, "exitBuf": 2.5, "outAsset": "cash", "cashRate": 2, "tradeCost": 0.1, "brakeAsset": "tqqq", "brakePct": 73, "brakeWindow": 430}]
 };
 const SMA_LIBRARY_NUMBERS = Object.keys(SMA_LIBRARY).map(Number);
 for (const n of SMA_LIBRARY_NUMBERS) CODE[n] = smaStrategyCode(...SMA_LIBRARY[n]);
@@ -9941,7 +10318,8 @@ const NINESIG_SETTINGS = [
 const NINESIG_PARAM_OF_SELECT = Object.fromEntries(NINESIG_SETTINGS.filter(s => s.id).map(s => [s.select, s.id]));
 
 // `bare`: the engine's target rule on its own (#275). `bare.rails` gives the settings left out and the value each
-// runs at, where its rule is off; `bare.title` names the rule in the explanation, which then leaves the rails out.
+// runs at, where its rule is off; `bare.title` names the rule in the explanation, which then leaves the rails out;
+// `bare.words` gives a setting the entry's own label, sentence, tip or option labels, laid over the shared ones.
 function nineSigStrategyCode(name, defaults, bare) {
   const rails = bare ? bare.rails : {}, unknown = Object.keys(rails).find(id => !NINESIG_SETTINGS.some(s => s.id === id));
   if (unknown) throw new Error(`nineSigStrategyCode(${name}): no setting ${unknown} to leave out`);
@@ -9950,7 +10328,7 @@ function nineSigStrategyCode(name, defaults, bare) {
     if (!s.id) return s;
     const { select, ...p } = s;
     if (!(s.id in defaults)) throw new Error(`nineSigStrategyCode(${name}): no default for ${s.id}`);
-    return Object.assign(p, { default: defaults[s.id] });
+    return Object.assign(p, (bare && bare.words && bare.words[s.id]) || {}, { default: defaults[s.id] });
   });
   return `{
   name: ${JSON.stringify(name)},
@@ -10014,6 +10392,10 @@ ${NINESIG_ENGINE_SOURCE}
     // ---- The engine's result as this strategy's log, holdings, lines and explanation ----
     function nineSigResult(r, opts) {
       const FUND = String(p.fund || "tqqq").toUpperCase(), fundKey = String(p.fund || "tqqq"), PARK = p.parkAsset && p.parkAsset !== "cash" ? String(p.parkAsset).toUpperCase() : "cash";
+      // A reserve held in a fund is that fund's shares, as the engine keeps them: its dollars at a row over the fund's
+      // close that day. On a day the fund has no price the engine keeps the money as cash, and so does this.
+      // (19 December 2026: a reserve in SPY showed as "cash" in the tooltip and stayed flat between rebalances.)
+      const parkKey = PARK === "cash" ? null : String(p.parkAsset), reserveShares = (dollars, i) => parkKey && data[parkKey][i] > 0 ? dollars / data[parkKey][i] : 0;
       // The line: the engine's sample points when it samples, else its rebalance rows (as the page drew it).
       const sampling = opts.sampleQuarterly || opts.sampleWeekly;
       // On a rebalance day the row's values come from the line the page drew (the
@@ -10045,7 +10427,11 @@ ${NINESIG_ENGINE_SOURCE}
         log.push(row);
       }
       // The drawdown the page measured: the fund's shares and the cash after each rebalance, revalued daily.
-      for (const l of r.log || []) holdings.push({ date: l.date, h: { [fundKey]: l.price > 0 ? l.tqqqVal / l.price : 0 }, cash: l.cash });
+      for (const l of r.log || []) {
+        const i = dailyDateToIdx.get(l.date), h = { [fundKey]: l.price > 0 ? l.tqqqVal / l.price : 0 }, rs = reserveShares(l.cash, i);
+        if (rs > 0) h[parkKey] = (h[parkKey] || 0) + rs;
+        holdings.push({ date: l.date, h, cash: rs > 0 ? 0 : l.cash });
+      }
       // The detail run behind the signal chart's zoom: every day, the holding at that day's close against the target.
       // A day between two rows holds what the latest row holds, a rebalance or a sample point: a sample point is taken
       // after the day's deposit, which the engine puts to work at once (the shares it buys are in its holding), so the
@@ -10056,8 +10442,9 @@ ${NINESIG_ENGINE_SOURCE}
         for (let i = dailyDateToIdx.get(log[0].date); i <= p.endIdx; i++) {   // to the window's last day: after the last row its holdings stand
           const d = data.dates[i];
           if (byDate.has(d)) { at = byDate.get(d); continue; }
-          const hv = at.fundPrice > 0 ? at.holding / at.fundPrice * data[fundKey][i] : 0;
-          byDate.set(d, { date: d, value: hv + at.cashValue, action: "hold", holding: hv, target: at.target, cashValue: at.cashValue, fundPrice: data[fundKey][i], invested: at.invested });
+          const hv = at.fundPrice > 0 ? at.holding / at.fundPrice * data[fundKey][i] : 0, rs = reserveShares(at.cashValue, dailyDateToIdx.get(at.date));
+          const cv = rs > 0 && data[parkKey][i] > 0 ? rs * data[parkKey][i] : at.cashValue;
+          byDate.set(d, { date: d, value: hv + cv, action: "hold", holding: hv, target: at.target, cashValue: cv, fundPrice: data[fundKey][i], invested: at.invested });
         }
         log.length = 0; log.push(...[...byDate.values()].sort((a, b) => a.date < b.date ? -1 : 1));
       }
@@ -10099,7 +10486,7 @@ ${bare ? '' : `        "## Safety rails",
 // The library's 9sig entries: the app's 9sig (#42) and the 9sig overfit
 // explorer's rows (#27-#32), each at its own settings (its former preset).
 const NINESIG_LIBRARY = {
-  42: ["9sig", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "quarterly", "growth": 9, "crashDrop": 30, "crashWindow": 24, "spikeTarget": 60, "spike": 100, "buyPower": 90, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 0, "targetBase": "holding"}],
+  42: ["9sig", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "quarterly", "growth": 9, "crashDrop": 30, "crashWindow": 24, "spikeTarget": 60, "spike": 100, "buyPower": 90, "tradeCost": 0.1, "deploy": 0, "rebalancePoint": 0, "targetBase": "holding"}],
   // #27 at the user's pick on the map of 2010-2025 (28 November 2026: "also set these two as defaults"), ten moved from
   // the explorer's row: cashPct 90, parkAsset cash, fund tqqq, growth 130, crashDrop 5, crashWindow 24, spikeTarget 0,
   // spike 25, deploy 75, rebalancePoint 10 (a fit: false setting the user unticked under Freeze). With $80K and $3K a
@@ -10108,17 +10495,21 @@ const NINESIG_LIBRARY = {
   // ("set these defaults"): cashPct 97 (59), growth 52 (51), crashDrop 9 (16), spike 26 (28), rebalancePoint 85 (55),
   // targetBase target (holding). The map said 76.6% a year: it read the monthly rows, whose last is 5 December 2025 at
   // this pick. To 31 December it is 75.5%, max drawdown 52.3% (73.2%, 52.3%).
-  27: ["10-25 - 9sig · max return", {"cashPct": 97, "parkAsset": "gld", "fund": "soxl", "cashRate": 2, "period": "monthly", "growth": 52, "crashDrop": 9, "crashWindow": 28, "spikeTarget": 1, "spike": 26, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 85, "targetBase": "target"}],
-  28: ["10-25 - 9sig · min drawdown", {"cashPct": 70, "parkAsset": "qld", "fund": "tqqq", "cashRate": 2, "period": "yearly", "growth": 12, "crashDrop": 25, "crashWindow": 21, "spikeTarget": 0, "spike": 100, "buyPower": 70, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 10, "targetBase": "holding"}],
+  // #27 since 18 December 2026: the user's pick on the map of 2010-2025 ("set this"), $10,000 once, 2% on cash and 0.1% a
+  // trade, ten funds left out: cashPct 51 (97), parkAsset cash (GLD), fund TQQQ (SOXL), growth 5.5 (52), crashDrop 1 (9),
+  // spikeTarget 16 (1), spike 31 (26), buyPower 64 (100), rebalancePoint 10 (85), targetBase holding (target). The map:
+  // 51.5% a year (76.6%), max drawdown 58.0% (52.3%); one setting 10% off, at worst 42.3% and 79.9%.
+  27: ["10-25 - 9sig · max return", {"cashPct": 51, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "monthly", "growth": 5.5, "crashDrop": 1, "crashWindow": 28, "spikeTarget": 16, "spike": 31, "buyPower": 64, "tradeCost": 0.1, "deploy": 100, "rebalancePoint": 10, "targetBase": "holding"}],
+  28: ["10-25 - 9sig · min drawdown", {"cashPct": 70, "parkAsset": "qld", "fund": "tqqq", "cashRate": 2, "period": "yearly", "growth": 12, "crashDrop": 25, "crashWindow": 21, "spikeTarget": 0, "spike": 100, "buyPower": 70, "tradeCost": 0.1, "deploy": 0, "rebalancePoint": 10, "targetBase": "holding"}],
   // #29 at the user's pick on the map of 1984-2025, 3 December 2026 ("set these two as defaults"), run at $100K once and
   // 0.1% a trade, shipped at 0.02%: 79% (0%) of the entry held as BRKB (cash), the target grown 33% a year (150%), the
   // crash read on the high of the past 101 months (36), profits taken back down to 4% stock (0%) once gains hit 170%
   // (200%), rebalanced 95% of the way through each year (0%). The map: 31.9% a year (15.7%), max drawdown 50.8% (85.5%);
   // the map left the BRKB slice unrevalued between rebalances: revalued daily the fall is 60.3%, 2007-12-10 to 2009-03-09.
-  29: ["84-25 - 9sig", {"cashPct": 79, "parkAsset": "brkb", "fund": "tqqq", "cashRate": 2, "period": "yearly", "growth": 33, "crashDrop": 5, "crashWindow": 101, "spikeTarget": 4, "spike": 170, "buyPower": 100, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 95, "targetBase": "holding"}],
-  30: ["9sig · min drawdown 1990–2025", {"cashPct": 70, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "quarterly", "growth": 0.5, "crashDrop": 5, "crashWindow": 60, "spikeTarget": 0, "spike": 250, "buyPower": 70, "tradeCost": 0.02, "deploy": 50, "rebalancePoint": 30, "targetBase": "holding"}],
-  31: ["9sig · max return 1953–2025", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "quarterly", "growth": 40, "crashDrop": 25, "crashWindow": 24, "spikeTarget": 0, "spike": 160, "buyPower": 85, "tradeCost": 0.02, "deploy": 100, "rebalancePoint": 30, "targetBase": "target"}],
-  32: ["9sig · min drawdown 1953–2025", {"cashPct": 60, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "yearly", "growth": 15, "crashDrop": 20, "crashWindow": 48, "spikeTarget": 25, "spike": 50, "buyPower": 50, "tradeCost": 0.02, "deploy": 0, "rebalancePoint": 15, "targetBase": "holding"}]
+  29: ["84-25 - 9sig", {"cashPct": 79, "parkAsset": "brkb", "fund": "tqqq", "cashRate": 2, "period": "yearly", "growth": 33, "crashDrop": 5, "crashWindow": 101, "spikeTarget": 4, "spike": 170, "buyPower": 100, "tradeCost": 0.1, "deploy": 100, "rebalancePoint": 95, "targetBase": "holding"}],
+  30: ["9sig · min drawdown 1990–2025", {"cashPct": 70, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "quarterly", "growth": 0.5, "crashDrop": 5, "crashWindow": 60, "spikeTarget": 0, "spike": 250, "buyPower": 70, "tradeCost": 0.1, "deploy": 50, "rebalancePoint": 30, "targetBase": "holding"}],
+  31: ["9sig · max return 1953–2025", {"cashPct": 40, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "quarterly", "growth": 40, "crashDrop": 25, "crashWindow": 24, "spikeTarget": 0, "spike": 160, "buyPower": 85, "tradeCost": 0.1, "deploy": 100, "rebalancePoint": 30, "targetBase": "target"}],
+  32: ["9sig · min drawdown 1953–2025", {"cashPct": 60, "parkAsset": "cash", "fund": "tqqq", "cashRate": 2, "period": "yearly", "growth": 15, "crashDrop": 20, "crashWindow": 48, "spikeTarget": 25, "spike": 50, "buyPower": 50, "tradeCost": 0.1, "deploy": 0, "rebalancePoint": 15, "targetBase": "holding"}]
 };
 const NINESIG_LIBRARY_NUMBERS = Object.keys(NINESIG_LIBRARY).map(Number);
 for (const n of NINESIG_LIBRARY_NUMBERS) CODE[n] = nineSigStrategyCode(...NINESIG_LIBRARY[n]);
@@ -10199,13 +10590,12 @@ ${BT_LINE_SNIPPET}
 // 5.4% (1%) under it, checked at each quarter's last close (every close), a switch at one close (two days). The map at
 // 0.1%: 76.0% a year, max drawdown 69.9%; a setting 10% off, at worst 64.9% and 69.9%.
 CODE[272] = withDefaults(CODE[272], { name: "Bare Trend band", defaults: { fund: "sqqq", signal: "qld", buyPct: 12.8, window: 300, stat: "mean", buyCloses: 7, sellPct: 5.4, sellCloses: 1, when: "quarter", park: "tqqq", splitDays: false } });
-// One trade per day shows while out is a fund. The builder's list leaves TQQQ out, for rules that hold TQQQ; #272's
-// fund is a setting, and at the pick it holds SQQQ with TQQQ while out, a switch between two funds.
-CODE[272] = editSetting(CODE[272], "splitDays", "#272", (entry) => {
-  const list = `when: { park: ${JSON.stringify(BARE_PARK_FUNDS)} }`;
-  if (!entry.includes(list)) throw new Error("#272: one trade per day no longer shows with " + list);
-  return entry.replace(list, `when: { park: ${JSON.stringify(BARE_PARK_FUNDS.concat("tqqq"))} }`);
-});
+// #272 since 18 December 2026: the user's pick on the map of 2010-2025 ("set this as default"), $10,000 once, 2% on cash
+// and 0.1% a trade, ten funds left out: SPY bought (SQQQ) when SPY (QLD) closes 2.7% (12.8%) or more above its 75-day
+// (300) median (average) on 17 checked closes in a row (7), sold for TQQQ at 6.3% (5.4%) under it on 3 in a row (1),
+// checked at each week's last close (quarter's), a switch over two days (one close). The map: 60.2% a year (76.0%), max
+// drawdown 44.5% (69.9%); one setting 10% off, at worst 43.3% and 69.9%.
+CODE[272] = withDefaults(CODE[272], { name: "Bare Trend band", defaults: { fund: "spy", signal: "spy", buyPct: 2.7, window: 75, stat: "median", buyCloses: 17, sellPct: 6.3, sellCloses: 3, when: "week", splitDays: true } });
 
 // #273 Lagging fund: the fund, and out for a number of sessions after one fund's return trails another's by more than
 // the gap, read at any close or at one weekday's (Min reads Wednesday's). The reading is Min's lagAt.
@@ -10243,6 +10633,11 @@ CODE[273] = bareReading({
 // QLD's (QQQ's) by more than 9 points (2) at a Tuesday close (Wednesday). The map at 0.1%: 79.7% a year, max drawdown
 // 60.1%; a setting 10% off, at worst 45.9% and 69.0%.
 CODE[273] = withDefaults(CODE[273], { name: "Bare Lagging fund", defaults: { fund: "tqqq", hold: 8, signal: "soxx", days: 26, versus: "qld", gap: 9, day: 2, park: "sqqq", splitDays: false } });
+// #273 since 18 December 2026: the user's pick ("set this as default"), with the ten funds left out, 2% on cash and 0.1%
+// a trade (the ones before in brackets): out for 6 sessions (8) when TQQQ's (SOXX's) return over 6 days (26) is under
+// BRKB's (QLD's) by more than 5.5 points (9), read at any close (Tuesday's), BRKB while out (SQQQ). The screenshot
+// showed the settings, not the map's numbers.
+CODE[273] = withDefaults(CODE[273], { name: "Bare Lagging fund", defaults: { hold: 6, signal: "tqqq", days: 6, versus: "brkb", gap: 5.5, day: 0, park: "brkb" } });
 
 // #274 Fixed mix: a share of the account in one fund and the rest in another or in cash, set back to those shares at
 // every close or at a period's last close. On the mixed-fund books, as #100.
@@ -10252,8 +10647,8 @@ CODE[274] = `{
 ${btNum("share", "Share in the fund (%)", "The fund's share of the account at each reset.\nBetween resets it drifts with the prices.", "Hold {}", 55, btSteps(0, 100, 1), "%")}
 ${btChoice("fund", "Fund", "The fund that share is held in.", "in {}", "tqqq", BT_FUND_OPTIONS)}
 ${btChoice("park", "The rest in", "Where the rest of the money goes.", "and the rest in {}.", "gld", BT_OUT_OPTIONS)}
-${btChoice("when", "Reset", "How often the split is set back to its shares.\nA reset sells what grew past its share and buys what fell under.", "Reset the split at {}.", "quarter", BT_PERIOD_ENDS)}
-    ${mixCostParams("Yearly rate earned on money held in cash.")}
+${btChoice("when", "Reset", "How often the split is set back to its shares.\nA reset sells what grew past its share and buys what fell under.", "Set these shares again at {}.", "quarter", BT_PERIOD_ENDS)}
+    ${mixCostParams("Yearly rate earned on money held in cash.", true, true)}
   ],
   columns: [
     { key: "share", label: "Share", tip: "The share of the account in the fund at the close, in percent." }
@@ -10286,8 +10681,10 @@ ${btMixLoop(`          share: value > 0 ? (sh[FUND] || 0) * priceOf(FUND, i) / v
 // defaults are the user's pick on the map of 2010-2025 ("set ths as default"), fitted at a 0.1% trading cost and kept at
 // 0.02% here, three settings moved (the start ones in brackets): 71% in TQQQ (55%), the rest in BRKB (GLD), set back at
 // each year's last close (each quarter's). The map at 0.1%: 36.8% a year, max drawdown 60.5% (30.4%, 57.7%); a setting
-// 10% off, at worst 35.2% and 65.2%.
-CODE[274] = withDefaults(CODE[274], { name: "Bare Fixed mix", defaults: { share: 71, fund: "tqqq", park: "brkb", when: "year", splitDays: true } });
+// 10% off, at worst 35.2% and 65.2%. Since 21 December 2026 they are the user's next pick on that map ("set this as
+// default"; $10,000 once, 2% on cash, 0.1% a trade), two moved: 66% in TQQQ (71%), the rest in cash (BRKB). The map:
+// 32.1% a year, max drawdown 55.5% (36.8% and 60.5% before); a setting 10% off, at worst 30.0% and 60.2%.
+CODE[274] = withDefaults(CODE[274], { name: "Bare Fixed mix", defaults: { share: 66, fund: "tqqq", park: "cash", when: "year", splitDays: true } });
 
 // #275 Growth target: 9sig's engine with its rails off and their settings left out. The rails and the value that turns
 // each off: a fall of 100% never comes, a rally level of 0 is the engine's "off", and a buy may spend all the cash. The
@@ -10299,9 +10696,182 @@ CODE[274] = withDefaults(CODE[274], { name: "Bare Fixed mix", defaults: { share:
 // engine prices a fund on the cash side only when it marks it, at quarter ends: with GLD priced at every close the max
 // drawdown is 47.5%.
 const NINESIG_RAILS_OFF = { crashWindow: NINESIG_LIBRARY[42][1].crashWindow, spikeTarget: NINESIG_LIBRARY[42][1].spikeTarget, crashDrop: 100, spike: 0, buyPower: 100 };
-const GROWTH_TARGET_PICK = { cashPct: 0, parkAsset: "gld", period: "yearly", growth: 36, targetBase: "target" };
-const NINESIG_BARE = { 275: ["Bare Growth target", { ...NINESIG_LIBRARY[42][1], ...GROWTH_TARGET_PICK }, { rails: NINESIG_RAILS_OFF, title: "Growth target" }] };
+// Since 19 December 2026 the user's next pick ("set this default"), with the ten funds left out, 2% on cash and 0.1% a
+// trade: the reserve in SPY (GLD), the target grown 37% (36%) a year; the screenshot showed the settings, not the map's
+// numbers. Then, the same day, after the target was set to grow from the last holding: the user's pick on the map of
+// 2010-2025 ("set this as default"), $10,000 once, the target grown 44% (37%) a year; the map: CAGR 40.8% -> 42.4%, max
+// drawdown 55.7% -> 58.1%; a setting 10% off, at worst CAGR 41.9%, max drawdown 58.7%.
+const GROWTH_TARGET_PICK = { cashPct: 0, parkAsset: "spy", period: "yearly", growth: 44 };
+// Its "What if" section taken out the same day (the user: "remove this what if"): the three settings are left out and
+// run at the values they had: new deposits wait in the reserve, the check is at the start of each period. The target
+// grows from the main fund's value after the last check, not from the last target (the user, the same day: "let's use
+// prior holding as target, instead of prior target").
+const GROWTH_TARGET_FIXED = { deploy: 0, rebalancePoint: 0, targetBase: "holding" };
+// Its sentence in plain words (the user, 19 December 2026: "it is not clear what are you rebalancing and how. Also target
+// of wht"): the safety slice is the reserve, the rebalance says what is compared with the target and which way money
+// moves, and each period is named as a check. No "At the start" in the sentence: it sits under the "Start" heading
+// (the user: "why the fuck do we say start and then at the start"). "The fund" became "the main fund", named where it
+// is chosen (the user: "how the fuck would user know that the fund is ...").
+const GROWTH_TARGET_WORDS = {
+  cashPct: { label: "Reserve at the start (%)", text: "Put {} of the money", tip: "How much of the first money goes into the reserve.\nThe rest buys the main fund." },
+  parkAsset: { label: "Reserve held in", text: "into a reserve held in {}", tip: "What the reserve is held in.\nCash earns the cash interest.\nA fund: sales and new money buy it, and it pays no cash interest." },
+  fund: { label: "Main fund", text: "and the rest into the main fund, {}." },
+  cashRate: { text: "Reserve cash earns {} a year." },
+  period: { label: "Check every", text: "Every {}", tip: "How often the main fund is checked against its target.", options: [{ value: "weekly", label: "week" }, { value: "monthly", label: "month" }, { value: "quarterly", label: "quarter" }, { value: "yearly", label: "year" }] },
+  growth: { label: "Target growth (%)", text: "the main fund's target grows {}. Main fund worth more than the target: sell the extra into the reserve. Worth less: buy the gap with the reserve.", tip: "The target is what the main fund should be worth at this check.\nIt grows by this much at each check, plus half of any new money added since the last one.\nExample at 36%: last target $10,000, new target $13,600." },
+  tradeCost: { text: "Each buy and sell costs {} of the amount traded." },
+};
+const NINESIG_BARE = { 275: ["Bare Growth target", { ...NINESIG_LIBRARY[42][1], ...GROWTH_TARGET_PICK }, { rails: { ...NINESIG_RAILS_OFF, ...GROWTH_TARGET_FIXED }, title: "Growth target", words: GROWTH_TARGET_WORDS }] };
 for (const n of Object.keys(NINESIG_BARE)) CODE[n] = nineSigStrategyCode(...NINESIG_BARE[n]);
+
+// ===== #276 "10-25 - stretch, defence, dip" (the user, 18 December 2026, marking up the Freeze list of #74: "make these
+// changes in this strategy, call it just 10-25 - stretch, defence, dip") =====
+// #74 holding TQQQ or cash alone. The marks, rule by rule: the ceiling holds cash ("FIX" on Cash), with its SQQQ days
+// and its way back struck out, so TQQQ is bought back at the first close under the ceiling; the bear exit's closes in a
+// row go from 0 to 10; the overextended line holds cash, not SQQQ; Defence, SOXL instead of TQQQ, Contributions in SOXL
+// and SOXL after no run-up are crossed out; Big days take a rise and a fall over 5% (no Off: the section's switch turns
+// it off); the Month-end dip sells on day 1 to 4 of the next month; the late-week rule holds cash, not SOXS, and its
+// lagging week reads SPY against QQQ, not SOXX. The late-week rule now works on TQQQ: while the account holds TQQQ it
+// sells at one weekday's close and buys back at another's, under the same weekend check, RSI skip and down trend.
+// Turnaround Monday has no setting and stays. Execution and costs are #74's.
+const STRETCH_DEFENCE_DIP = "10-25 - stretch, defence, dip";
+// The late-week rule of #74 (withLateWeekCash) turned round: cash in place of TQQQ late in the week, the lag on SPY.
+function withLateWeekOutOfTqqq(base, spec) {
+  const what = (part) => `withLateWeekOutOfTqqq(${spec.name}): ${part}`;
+  const once = (t, find, repl, part) => replacedOnce(t, find, repl, what(part));
+  const funds = /lateFund: \["sqqq","tqqq","qqq","gld","spy","qld","sso","spxl","soxl","soxx","soxs","psq","qid","brkb"\]/g;
+  if ((base.match(funds) || []).length !== 13) throw new Error(what('the thirteen late-week settings shown with a fund must each appear once'));
+  let t = base.replace(funds, 'lateFund: ["cash"]');
+  t = once(t, '{ section: "Late-week SOXS", switch: true, tip: "Trades the idle cash late in the week.\\nWhile the rules hold cash, it buys a fund at one weekday\'s close and sells it at another\'s." }',
+    '{ section: "Late-week cash", switch: true, tip: "Sits out the end of the week in cash.\\nWhile the account holds TQQQ, it sells at one weekday\'s close and buys back at another\'s." }', 'the section');
+  t = editSetting(t, 'lateFund', what('the fund'), (entry) => {
+    if (!entry.endsWith(' },\n    ')) throw new Error(what('the fund setting must end its line'));
+    return '{ id: "lateFund", label: "Held late in the week", tip: "What is held for those days in place of TQQQ.\\nTQQQ turns the rule off.", text: "In TQQQ, hold {}", off: "off", default: "cash", options:\n'
+      + '      [{ value: "cash", label: "cash" }, { value: "off", label: "TQQQ" }] },\n    ';
+  });
+  const tips = [
+    ['label: "Late-week buy at", tip: "The weekday the fund is bought.\\nIt buys only if the money was already in cash the day before."',
+      'label: "Late-week sale at", tip: "The weekday TQQQ is sold.\\nIt sells only if TQQQ was held the day before."', 'the first day'],
+    ['label: "Late-week buy at the close or open", tip: "Close: bought at that day\'s close. The week is read at that close.\\nOpen: bought at that day\'s opening price.',
+      'label: "Late-week sale at the close or open", tip: "Close: TQQQ sold at that day\'s close. The week is read at that close.\\nOpen: sold at that day\'s opening price.', 'the first time'],
+    ['label: "Late-week sale at", tip: "The weekday the fund is sold.\\nThe same day and time as the buy means no trade."',
+      'label: "Late-week buy-back at", tip: "The weekday TQQQ is bought back.\\nThe same day and time as the sale means no trade."', 'the second day'],
+    ['label: "Late-week sale at the close or open", tip: "Close: sold at that day\'s close.\\nOpen: sold at that day\'s opening price.',
+      'label: "Late-week buy-back at the close or open", tip: "Close: TQQQ bought back at that day\'s close.\\nOpen: bought back at that day\'s opening price.', 'the second time'],
+    ['tip: "Yes: the fund is kept over a weekend only if TQQQ ends the week under its close on the buying day."',
+      'tip: "Yes: cash is kept over a weekend only if TQQQ ends the week under its close on the selling day."', 'the weekend check'],
+    ['is at the set level or under on the buying day.', 'is at the set level or under on the selling day.', 'the RSI skip'],
+    ['tip: "Yes: a week skipped for a low RSI is still taken for its first day when SOXX\'s return trails QQQ\'s.", text: "Still take such a week for a day when SOXX lags QQQ: {}."',
+      'tip: "Yes: a week skipped for a low RSI is still taken for its first day when SPY\'s return trails QQQ\'s.", text: "Still take such a week for a day when SPY lags QQQ: {}."', 'the lagging week'],
+    ['text: "Lagging is SOXX\'s return over {} days"', 'text: "Lagging is SPY\'s return over {} days"', 'the lag days'],
+    ['tip: "How far SOXX\'s return must trail QQQ\'s, in percentage points."', 'tip: "How far SPY\'s return must trail QQQ\'s, in percentage points."', 'the lag size'],
+    ['tip: "Yes: a week is taken only if TQQQ\'s close on the buying day is under its median.\\nOff here."',
+      'tip: "Yes: a week is taken only if TQQQ\'s close on the selling day is under its median."', 'the down trend'],
+    ['tip: "How many trading days the median covers, not counting the buying day."', 'tip: "How many trading days the median covers, not counting the selling day."', 'the median days'],
+    ['{ key: "lateTrade", label: "Late-week trade", tip: "The day the open late-week trade was bought, while the rule holds its fund. Blank otherwise." }',
+      '{ key: "lateTrade", label: "Late-week cash", tip: "The day the late-week rule sold TQQQ, while it holds the cash. Blank otherwise." }', 'the log column'],
+  ];
+  t = tips.reduce((text, [find, repl, part]) => once(text, find, repl, part), t);
+  // The run: cash or nothing, the lag on SPY, and the trade out of TQQQ.
+  t = once(t, '    // Late-week SQQQ (the Late-week SQQQ settings): while the rules hold cash, the fund is held\n    // over the sessions after the first weekday\'s through the second\'s.',
+    '    // Late-week cash (the Late-week cash settings): while the account holds TQQQ, cash is held\n    // over the sessions after the first weekday\'s through the second\'s.', 'the rule\'s comment');
+  t = once(t, '    const lateFund = p.lateFund == null ? "sqqq" : String(p.lateFund), LATE_NAME = lateFund.toUpperCase();\n    const LATE_ON = lateFund !== "off";\n    if (LATE_ON && !data[lateFund]) throw new Error("No prices for " + LATE_NAME + " (data." + lateFund + ")");\n',
+    '    const lateFund = p.lateFund == null ? "cash" : String(p.lateFund), LATE_NAME = "cash";\n    const LATE_ON = lateFund !== "off";\n    if (LATE_ON && lateFund !== "cash") throw new Error("Late in the week this strategy holds cash or TQQQ, not " + lateFund);\n', 'the fund read');
+  t = once(t, 'if (LATE_ON && LATE_LAG && !(data.soxx && data.qqq)) throw new Error("No prices for SOXX and QQQ (data.soxx, data.qqq)");',
+    'if (LATE_ON && LATE_LAG && !(data.spy && data.qqq)) throw new Error("No prices for SPY and QQQ (data.spy, data.qqq)");', 'the lag\'s prices');
+  t = once(t, 'const lateLags = (s) => LATE_LAG && s >= LATE_LAG_DAYS && data.soxx[s - LATE_LAG_DAYS] > 0 && data.qqq[s - LATE_LAG_DAYS] > 0\n      && (data.soxx[s] / data.soxx[s - LATE_LAG_DAYS] - ',
+    'const lateLags = (s) => LATE_LAG && s >= LATE_LAG_DAYS && data.spy[s - LATE_LAG_DAYS] > 0 && data.qqq[s - LATE_LAG_DAYS] > 0\n      && (data.spy[s] / data.spy[s - LATE_LAG_DAYS] - ', 'the lag');
+  t = once(t, '    // Late-week SQQQ at this close: read from the dates', '    // Late-week cash at this close: read from the dates', 'the trade\'s comment');
+  t = once(t, 'taken for its first day if SOXX lags: from the buy', 'taken for its first day if SPY lags: from the buy', 'the lag\'s comment');
+  t = once(t, '    const LATE_SOLD = (LATE_WEEKEND || LATE_LAG ? "sold by " : "sold at ") + LATE_BACK + "\'s " + LATE_BACK_TIME;',
+    '    const LATE_SOLD = (LATE_WEEKEND || LATE_LAG ? "TQQQ bought back by " : "TQQQ bought back at ") + LATE_BACK + "\'s " + LATE_BACK_TIME;', 'the buy-back day');
+  t = once(t, 'return "Late-week " + LATE_NAME + " for one day: TQQQ\'s RSI(" + LATE_RSI_DAYS + ") is low and SOXX lags QQQ; sold at the next " + (atOpen ? "open" : "close");\n      return "Late-week " + LATE_NAME + ": the rules hold cash; sold at " + LATE_BACK + "\'s " + LATE_BACK_TIME',
+    'return "Late-week cash for one day: TQQQ\'s RSI(" + LATE_RSI_DAYS + ") is low and SPY lags QQQ; TQQQ bought back at the next " + (atOpen ? "open" : "close");\n      return "Late-week cash: TQQQ bought back at " + LATE_BACK + "\'s " + LATE_BACK_TIME', 'the sale\'s reason');
+  // The rules' holding the trade takes the money out of is TQQQ here, and its end buys TQQQ back.
+  t = once(t, '    const LATE_REST = "cash", LATE_EXIT = "Late-week " + LATE_NAME + " exit, ";', '    const LATE_REST = "tqqq", LATE_EXIT = "Late-week cash over, ";', 'the rules\' holding');
+  t = once(t, '      // It starts from cash the account already sat in (held is the holding going into this close), and goes on while the rules still want cash.\n',
+    '      // It starts from TQQQ the account already held (held is the holding going into this close), and goes on while TQQQ is still wanted.\n', 'the trade\'s comment');
+  // The dashboard: its card, and today's call while the rule holds the cash.
+  const from = t.indexOf('    // Late-week SQQQ on the dashboard: its card, and today\'s call while its trade is open, or when the next open\n'), to = t.lastIndexOf('    return res;\n  }\n}');
+  if (from < 0 || to < from || to !== t.length - '    return res;\n  }\n}'.length || t.indexOf('    // Late-week SQQQ on the dashboard', from + 1) >= 0) throw new Error(what('the dashboard block must appear once, last before the result'));
+  return t.slice(0, from)
+    + '    // Late-week cash on the dashboard: its card, and today\'s call while the rule holds the cash, or when the next open\n'
+    + '    // starts or ends its days. The holding is the one of the last row: "held" of the run is not in reach here (a fit with an\n'
+    + '    // open time threw "held is not defined", 19 December 2026).\n'
+    + '    if (res.signals && LATE_ON && lateSpan > 0) {\n'
+    + '      const row = res.log[res.log.length - 1] || {}, inTrade = !!row.lateTrade, e = p.endIdx;\n'
+    + '      const startsNext = LATE_OPENS && !inTrade && (row.held || "").toLowerCase() === LATE_REST && lateDayOut(e + 1) && !lateNightOut(e + 1) && lateMayDay(e + 1);\n'
+    + '      const endsNext = LATE_OPENS && inTrade && !(lateDayOut(e + 1) && lateMayDay(e + 1));\n'
+    + '      res.signals.cards = (res.signals.cards || []).concat([{ label: "Late-week cash", icon: "clock", tone: "",\n'
+    + '        value: endsNext ? "Buys back at the open" : inTrade ? "In cash" : startsNext ? "Sells at the open" : "Waiting",\n'
+    + '        sub: inTrade ? "since " + row.lateTrade + ", " + LATE_SOLD : "sells TQQQ at " + LATE_OUT + "\'s " + LATE_OUT_TIME,\n'
+    + '        tip: "Sits out the end of the week in cash.\\nWhile the account holds TQQQ, it is sold at " + LATE_OUT + "\'s " + LATE_OUT_TIME + " and bought back at " + LATE_BACK + "\'s " + LATE_BACK_TIME\n'
+    + '          + (LATE_WEEKEND ? ", or before the weekend unless TQQQ is under its close on the selling day." : ".")\n'
+    + '          + (LATE_RSI_SKIP ? "\\nA week that starts with TQQQ\'s RSI(" + LATE_RSI_DAYS + ") at " + LATE_RSI_LEVEL + " or under is skipped" + (LATE_LAG ? ", or taken for one day when SPY\'s return over " + LATE_LAG_DAYS + " days is under QQQ\'s by more than " + LATE_LAG_BY + "%." : ".") : "")\n'
+    + '          + (LATE_TREND ? "\\nOnly weeks that start with TQQQ under its " + LATE_TREND_DAYS + "-day median are taken." : "")\n'
+    + '          + (LATE_OPENS ? "\\nA trade at an open is read at the close before it. A day with no opening price trades at its close." : "") }]);\n'
+    + '      if ((inTrade || startsNext) && res.signals.decision) {\n'
+    + '        const d = res.signals.decision, reasons = (d.reasons || []).concat([{ name: "Late-week cash", val: inTrade ? "since " + row.lateTrade : "starts at the next open", tag: endsNext ? "in · TQQQ" : "out · cash", lean: endsNext ? "buy" : "sell" }]);\n'
+    + '        res.signals.decision = endsNext ? { action: "Buy TQQQ at the open", note: "The late-week cash since " + row.lateTrade + " ends at the next open; the rules themselves hold TQQQ", tone: "good", reasons }\n'
+    + '          : startsNext ? { action: "Sell TQQQ at the open", note: "The late-week cash starts at " + LATE_DAYS[lateSessionDay(e + 1) - 1] + "\'s open; the rules themselves hold TQQQ", tone: "", reasons }\n'
+    + '          : { action: "Hold cash", note: "Late-week cash since " + row.lateTrade + ", " + LATE_SOLD + "; the rules themselves hold TQQQ", tone: "", reasons };\n'
+    + '      }\n'
+    + '    }\n'
+    + t.slice(to);
+}
+CODE[276] = (() => {
+  const name = STRETCH_DEFENCE_DIP, what = (part) => `#276: ${part}`;
+  let t = withDefaults(CODE[74], { name, defaults: { bearCloses: 10 } });
+  t = withoutSoxlPile(t, { name });
+  // SOXL instead of TQQQ: never, in the run and on the dashboard; its lead column leaves the log.
+  t = withoutSettings(t, { name, ids: ["soxlWhen", "soxlLeadDays", "soxlLeadEnter", "soxlSell", "soxlLeadExit", "soxlTrail", "soxlTrailFrom", "soxlDrop", "soxlWindow", "soxlConfirm"], sections: ["SOXL instead of TQQQ"] });
+  t = replacedOnce(t, 'const soxlWhen = p.soxlWhen || "lead",', 'const soxlWhen = "never",', what('the SOXL rule'));
+  t = replacedOnce(t, 'const sWhen = p.soxlWhen || "lead",', 'const sWhen = "never",', what('the SOXL card'));
+  // Its readings are not made either: a log row carries no SOXL value, so the log table has no SOXL column.
+  t = replacedOnce(t, '    if (data.soxl) {\n      const from = Math.max(SW,', '    if (soxlWhen !== "never" && data.soxl) {\n      const from = Math.max(SW,', what('SOXL\'s high and average'));
+  t = replacedOnce(t, '    if (data.soxl && data.soxx) {\n      let on = false,', '    if (soxlWhen !== "never" && data.soxl && data.soxx) {\n      let on = false,', what('SOXL\'s lead'));
+  t = replacedOnce(t, '    { key: "soxlLead", label: "SOXL ahead of SOXX", tip: "How far SOXL\'s growth over the lead lookback is ahead of SOXX\'s.\\nSOXL growth ÷ SOXX growth − 1, in %. Negative means behind." },\n', '', what('the SOXL lead column'));
+  // The lead's two settings belong to the ceiling, the one rule that reads the lead here (the user, 18 December 2026:
+  // "also should not this be part of ths group"): the Ceiling group starts with them.
+  t = replacedOnce(t, '    { section: "Ceiling — step aside", switch: true },\n', '', what('the ceiling\'s section'));
+  t = replacedOnce(t, '    { section: "Stretch" },\n', '    { section: "Ceiling — step aside", switch: true },\n', what('the lead\'s section'));
+  // Defence: no credit veto.
+  t = withoutSettings(t, { name, ids: ["nfciVeto"], sections: ["Credit veto — NFCI (Chicago Fed)"] });
+  // The ceiling: cash, and TQQQ back at the first close under it.
+  t = withoutSettings(t, { name, ids: ["topHold", "backLead"], sections: [] });
+  t = replacedOnce(t, 'back = p.backLead == null ? 25 : +p.backLead, band = back < top;', 'back = top, band = false;   // TQQQ back at the first close under the ceiling', what('the way back'));
+  t = replacedOnce(t, 'topHold = p.topHold || "sqqq";', 'topHold = "cash";   // cash at the ceiling', what('the ceiling\'s holding'));
+  t = editSetting(t, 'topLead', what('the ceiling'), (entry) => replacedOnce(replacedOnce(entry,
+    'Example: 90 means TQQQ grew 1.9 times as much."', 'Example: 90 means TQQQ grew 1.9 times as much.\\nCash from a close above it to the first close under it."', what('the ceiling\'s tip')),
+    'text: "Step aside when TQQQ is {} ahead of QQQ."', 'text: "Sell TQQQ to cash when it is {} ahead of QQQ, and buy it back at the first close under that."', what('the ceiling\'s text')));
+  // The bear exit: 0 to 10 closes in a row.
+  t = editSetting(t, 'bearCloses', what('the bear exit'), (entry) => replacedOnce(entry, 'Array.from({ length: 61 }, (_, k) => k)', 'Array.from({ length: 11 }, (_, k) => k)', what('the closes in a row')));
+  // The overextended line: cash, with no choice of it.
+  t = withoutSettings(t, { name, ids: ["overHold"], sections: [] });
+  t = replacedOnce(t, 'OVER_HOLD = p.overHold || "cash";', 'OVER_HOLD = "cash";', what('the overextended holding'));
+  t = replacedOnce(t, 'label: "Overextended above median (%)", tip: "Holds that while TQQQ closes this far above its median.\\nIt ends at the first close back under that level.", text: "while TQQQ closes {} above its median."',
+    'label: "Cash above median (%)", tip: "Holds cash while TQQQ closes this far above its median.\\nTQQQ is bought back at the first close under that level.", text: "Hold cash while TQQQ closes {} above its median."', what('the overextended setting'));
+  t = replacedOnce(t, '"a close under it ends the " + lbl(OVER_HOLD) + " hold"', '"a close under it buys TQQQ back"', what('the overextended level, held'));
+  t = replacedOnce(t, '"a close above it holds " + lbl(OVER_HOLD)', '"a close above it sells to cash"', what('the overextended level'));
+  // Big days: over 5%, no Off in the list; the section's switch turns it off at 0.
+  for (const id of ["bigRise", "bigDrop"]) {
+    t = editSetting(t, id, what(id), (entry) => replacedOnce(replacedOnce(entry, ', options:\n      [{ value: 0, label: "Off" }].concat(Array.from({ length: 111 }, (_, k) => +(5 + 0.5 * k).toFixed(1)))',
+      ', options:\n      Array.from({ length: 110 }, (_, k) => +(5.5 + 0.5 * k).toFixed(1))', what(id + '\'s list')), `{ id: "${id}", `, `{ id: "${id}", off: 0, `, what(id + '\'s off value')));
+  }
+  // The Month-end dip: sold on day 1 to 4 of the next month.
+  t = editSetting(t, 'dipSellDay', what('the dip\'s sale'), (entry) => replacedOnce(entry, '[1, 2, 3, 4, 5]', '[1, 2, 3, 4]', what('the dip\'s sale days')));
+  return withLateWeekOutOfTqqq(t, { name });
+})();
+// The user's pick on the map of 2010 to 2025, $10,000 once, 2% on cash and 0.1% a trade, 18 December 2026 ("set this as
+// default"): 18 moved (the ones before in brackets): the lookback 578 days (500) with the start averaged over ±86 (67),
+// the ceiling at 85% (133%); the bear exit 18.5% under the median (28%), only while it rises less than 7% a year (0%);
+// cash over 52.5% (55.2%) above a 217-day median (253); Big days 16% up and 16% down (8.6%, 16.5%); the Month-end dip on
+// the 4th to last day (3rd), from 36.5% (51.5%) to 73.5% (81.5%) under the high; the late-week RSI over 4 days (43) at
+// 36 (42.5), the lag over 180 days (14) by more than 3.5% (1%), the down trend on (off) over 31 days (37). The map:
+// 175.5% a year (59.0%), max drawdown 28.5% (33.7%); with one setting 10% off, at worst 136.6% and 30.4%.
+CODE[276] = withDefaults(CODE[276], { name: STRETCH_DEFENCE_DIP, defaults: {
+  lookbackDays: 578, startAvgDays: 86, topLead: 85, bearUnder: 18.5, bearSlope: 7, overPct: 52.5, overWindow: 217, bigRise: 16, bigDrop: 16,
+  dipDay: 4, dipUnder: 36.5, dipUnderMax: 73.5, lateRsiDays: 4, lateRsiLevel: 36, lateLagDays: 180, lateLagBy: 3.5, lateTrend: true, lateTrendDays: 31 } });
 // Every entry that runs the 9sig engine, for the tests that treat an engine run apart.
 const NINESIG_ENGINE_NUMBERS = NINESIG_LIBRARY_NUMBERS.concat(Object.keys(NINESIG_BARE).map(Number));
 
@@ -10321,7 +10891,7 @@ const NINESIG_ENGINE_NUMBERS = NINESIG_LIBRARY_NUMBERS.concat(Object.keys(NINESI
 // across all strategies?"), as on the 9sig and SMA panels; 4% before. The cards' figures were measured at 4%.
 const COST_CASH_PARAMS = `{ id: "cashRate", fit: false, label: "Cash interest (%/yr)", tip: "Yearly rate earned on money held in cash.", text: "Cash earns {} a year.", unit: "%", default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,10,11,12] },
-    { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.02, options: [
+    { id: "tradeCost", fit: false, label: "Trading cost (%)", tip: "Charged on every buy and sell, as a share of the amount traded.", text: "Each buy and sell costs {} of the amount traded.", unit: "%", default: 0.1, options: [
       0,0.01,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1] }`;
 const FEE_COLUMN = `{ key: "fee", label: "Fee", tip: "Trading cost paid on this row's trade." }`;
 function withCostAndCash(code, name) {
@@ -10666,7 +11236,7 @@ const TEST_721_PICKS = {
   // 62.8% (98.4%): Fund held TQQQ (SOXL), Signal fund BRKB (TQQQ), Against SPXL (QQQ), Over 460 (600), By more than 10%
   // (145%), Rising over 750 (15), By more than 10% (-5%), Swings rising Yes (No), Back after a fall of 5% (30%), Or
   // after 15 days (18 days).
-  205: { fund: "tqqq", signal: "brkb", versus: "spxl", lookback: 460, level: 10, accelDays: 750, accelPct: 10, volUp: true, backDrop: 5, backDays: 15 },
+  205: { fund: "tqqq", signal: "brkb", versus: "spxl", lookback: 460, level: 10, accelDays: 750, accelPct: 10, volUp: true, backDrop: 5 },
   // 5 December 2026, the scheduled map run, 28,652 tried in 1 min, the map done: 49.9% (29.3%), 48.2% (92.0%): Signal
   // fund SPXL (SPY), Swing over 85 (7), Against its average over 550 (90), Held while out cash (SOXL).
   206: { signal: "spxl", volDays: 85, avgDays: 550, park: "cash" },
@@ -10900,7 +11470,7 @@ const TEST_625_PICKS = {
   // 69.9% (98.9%): Fund held TQQQ (SOXL), Signal fund BRKB (TQQQ), Against SPY (QQQ), Over 300 (600), By more than 15%
   // (145%), Rising over 21 (15), By more than -15% (-5%), Swings rising Yes (No), Back after a fall of 20% (30%), Or
   // after 6 days (18 days).
-  267: { fund: "tqqq", signal: "brkb", versus: "spy", lookback: 300, level: 15, accelDays: 21, accelPct: -15, volUp: true, backDrop: 20, backDays: 6 },
+  267: { fund: "tqqq", signal: "brkb", versus: "spy", lookback: 300, level: 15, accelDays: 21, accelPct: -15, volUp: true, backDrop: 20 },
   // 6 December 2026, the scheduled map run, 38,429 tried in 3 min, the map done: 36.1% (36.6%), 47.0% (92.6%): Signal
   // fund SSO (SPY), Swing over 480 (7), Against its average over 2 (90), Held while out cash (SOXL).
   268: { signal: "sso", volDays: 480, avgDays: 2, park: "cash" },
@@ -10942,6 +11512,334 @@ for (const n of Object.keys(CODE)) {
 }
 for (const set of BARE_COPY_SETS) set.copies.forEach((copy, k) => { const n = set.first + k; if (!set.picks[n]) CODE[n] = testCopyCost(CODE[n], set.cost); });
 
+// ---- Stitched strategies ----
+// The user (21 December 2026): "I want to create some kind of strategy assembler/stitcker, where I will drag drops
+// strategies and then click fit/run that will start fitting", and of strategies that say what they hold in different
+// ways: "but they can still be merged". stitchCode writes one code strategy out of library entries in a list (the
+// window that makes the list is js/strategy-stitcher.js). The first is the base; each one after it is a layer with a
+// role. Every strategy of the list runs alone on paper inside the stitched one, on the same money, days, cash interest
+// and trading cost. After each close the stitched strategy follows one of them: the base, then the layers in the
+// list's order, each taking the lead from the pick so far
+//   exit   on a day it holds less stock than that pick,
+//   fill   on a day it holds more.
+// That is the rule of the stitch study of 10 December 2026 (~/.cache/tqqq-fitwin/stitch22.cjs; the user then: "they
+// are all stitched from bare strategies and I wanted to automatically stitch winning strategy"), with "on offense /
+// on defense" measured as stock held (STITCH_STOCK_RISK), so a strategy that waits in QQQ can be an exit for one in
+// TQQQ. With funds that are TQQQ or cash the two rules pick the same strategy.
+// The stitched strategy holds what the followed one holds, in the same parts of the money. While it follows one
+// strategy its account is that strategy's own, scaled: the same trades at the same closes, the same cost and the same
+// interest, whatever way that strategy counts them. So a stitch of one strategy is that strategy's own run, day by
+// day (tests/strategy-stitch.cjs). At a close where the lead passes to another strategy the stitched strategy sells
+// and buys its way to that strategy's parts, at its own trading cost, at one close or over two (its own setting).
+// Money added or taken out goes in and out by the followed strategy's parts; the strategies themselves run on the
+// start money alone, so their parts do not depend on the deposits.
+// Every setting of every strategy is a setting of the stitched one (its id after "m<place>_"), so Fit searches them
+// all, and each layer's role, which can be Off. A strategy's cash interest and trading cost are left out: the
+// stitched strategy's own are passed to each.
+//
+// How much of the stock market's day a fund takes: three times for a 3× fund, the opposite for a short fund, none for
+// gold. What a strategy holds is each fund's part of its money times this, added up; cash counts 0.
+const STITCH_STOCK_RISK = { tqqq: 3, soxl: 3, spxl: 3, qld: 2, sso: 2, qqq: 1, spy: 1, soxx: 1, brkb: 1, gld: 0, psq: -1, qid: -2, sqqq: -3, soxs: -3 };
+// Two strategies hold the same amount of stock unless they differ by more than this: a few dollars of cash a
+// strategy keeps back are no reason to pass the lead.
+const STITCH_RISK_EDGE = 0.05;
+const STITCH_ROLE_OFF = "off";
+const STITCH_ROLES = [
+  { value: "exit", name: "when it holds less", label: "Follow it on days when it holds less stock than the strategies above it" },
+  { value: "fill", name: "when it holds more", label: "Follow it on days when it holds more stock than the strategies above it" },
+];
+// How the stock a strategy holds is counted (STITCH_STOCK_RISK), in words, for the tips.
+const STITCH_STOCK_TEXT = "How stock is counted: TQQQ, SOXL and SPXL count 3, QLD and SSO 2, QQQ, SPY, SOXX and BRK.B 1, cash and gold 0, a short fund less than 0.";
+const STITCH_ROLE_TIP = "Each day the combined strategy holds what one of its strategies holds: the first one, unless one under it takes over.\nLess stock: this one takes over on days when it is more careful.\nMore stock: this one takes over on days when it is bolder.\n" + STITCH_STOCK_TEXT + "\nOff: this strategy is not used.";
+// A strategy's own cost settings, which the stitched strategy sets for all.
+const STITCH_SHARED_SETTINGS = ["cashRate", "tradeCost"];
+// The runs of each strategy of the list that a worker keeps (its holdings day by day, under its settings): a search
+// changes a few settings at a time, so most strategies of a new set have run already.
+const STITCH_RUNS_KEPT = 6;
+// The stitched strategy's own way of changing funds, for a close where the lead passes to another strategy. A trade
+// of the followed strategy is made as that strategy makes it.
+const STITCH_SWITCH_PARAM = { id: "splitDays", label: "Changing the strategy it follows", text: "When it starts to follow another strategy that holds other funds, {}.", type: "bool", default: true,
+  tip: "sell and buy at the same close: both trades at one close.\nsell at one close, buy at the next: the money waits one day in cash.\nA move into or out of cash is one trade either way.\nA trade of the strategy it follows is made the way that strategy's own setting says.",
+  options: [{ value: false, label: "sell and buy at the same close" }, { value: true, label: "sell at one close, buy at the next" }] };
+const stitchSettingId = (place, id) => "m" + place + "_" + id;
+const stitchRoleId = (place) => "s" + place + "_role";
+const stitchName = (names) => "Combined: " + names.join(" + ");
+// A library entry's settings as the stitched strategy's, for the strategy at `place` of the list under the heading
+// `title`: each id after its place, and every other setting a setting names (when, a button's set, toggle and shift)
+// renamed with it. `gate` is a `when` every one of them gets besides its own (a layer's: its role is not Off).
+function stitchMemberParams(params, place, title, gate) {
+  const own = params.filter(sp => sp && sp.id != null && !STITCH_SHARED_SETTINGS.includes(sp.id)).map(sp => sp.id);
+  const pre = (id) => {
+    if (!own.includes(id)) throw new Error(`stitchCode: ${title} names the setting ${id}, which the combined strategy does not carry`);
+    return stitchSettingId(place, id);
+  };
+  const setOf = (set) => Object.fromEntries(Object.entries(set).map(([id, value]) => [pre(id), typeof value === "string" && value.startsWith("@") ? "@" + pre(value.slice(1)) : value]));
+  const actionOf = (act) => Object.assign({}, act, act.toggle != null ? { toggle: pre(act.toggle) } : null, act.set ? { set: setOf(act.set) } : null,
+    act.shift ? { shift: { slots: act.shift.slots.map(slot => stitchSettingId(place, slot)), fields: act.shift.fields } } : null);
+  // A heading left with nothing under it goes: its settings were the costs the stitched strategy sets for all.
+  const isHeading = (sp) => sp.id == null && sp.section != null;
+  const carried = params.filter(sp => sp && !STITCH_SHARED_SETTINGS.includes(sp.id));
+  return carried.filter((sp, k) => !isHeading(sp) || (carried[k + 1] && !isHeading(carried[k + 1]))).map((sp) => {
+    const out = Object.assign({}, sp), when = Object.assign({}, gate);
+    for (const [id, want] of Object.entries(sp.when || {})) when[pre(id)] = want;
+    if (Object.keys(when).length) out.when = when;
+    if (sp.id != null) out.id = stitchSettingId(place, sp.id);
+    // A heading of the strategy's own goes under the strategy's. Its note and colour mark name parts of the
+    // strategy's own answer, which the stitched run does not give.
+    else if (sp.section != null) { out.section = title + " · " + sp.section; delete out.note; delete out.mark; }
+    if (sp.set) out.set = setOf(sp.set);
+    if (sp.actions) out.actions = sp.actions.map(actionOf);
+    return out;
+  });
+}
+// The stitched strategy's code. parts: [{ n, name, role }], library numbers in the list's order with the names their
+// cards carry; role is a layer's ("exit" or "fill"; the first, the base, has none). name: the stitched strategy's.
+// The name line comes first in the text: a saved copy's library entry is read off the first name line of its code
+// (libraryEntryOf), and this is none.
+function stitchCode(parts, name) {
+  if (!parts.length) throw new Error("stitchCode: pick at least one strategy");
+  if (libraryEntryOf(`  name: ${JSON.stringify(name)},`) != null) throw new Error(`stitchCode: "${name}" is the name of a library strategy. Type another name.`);
+  const members = parts.map((part, place) => {
+    const code = CODE[part.n];
+    if (!code) throw new Error(`stitchCode: the library has no code for ${part.name} (#${part.n})`);
+    if (place && !STITCH_ROLES.some(role => role.value === part.role)) throw new Error(`stitchCode: ${part.name} needs a role, exit or fill`);
+    const params = JSON.parse(JSON.stringify(new Function('"use strict"; return (' + code + '\n);')().params || []));
+    const title = (place + 1) + ". " + part.name, role = place ? stitchRoleId(place) : null;
+    const head = [{ section: title }].concat(place ? [{ id: role, label: "When to follow it", text: "{}.", default: part.role, off: STITCH_ROLE_OFF, tip: STITCH_ROLE_TIP,
+      options: STITCH_ROLES.map(({ value, label }) => ({ value, label })).concat([{ value: STITCH_ROLE_OFF, label: "Off: do not use it" }]) }] : []);
+    const settings = stitchMemberParams(params, place, title, place ? { [role]: STITCH_ROLES.map(r => r.value) } : {});
+    return { code, role, name: part.name, pre: stitchSettingId(place, ""), params: head.concat(settings),
+      ids: params.filter(sp => sp && sp.id != null && !STITCH_SHARED_SETTINGS.includes(sp.id)).map(sp => sp.id),
+      switched: settings.filter(sp => sp.id == null && sp.section != null && sp.switch).map(sp => sp.section) };
+  });
+  const list = members.map(({ name, role, pre, ids }) => ({ name, role, pre, ids }));
+  const ownIds = members.flatMap(m => m.ids.map(id => m.pre + id).concat(m.role ? [m.role] : [])).concat(["splitDays"]);
+  return `{
+  name: ${JSON.stringify(name)},
+  params: [
+    ${members.flatMap(m => m.params).map(sp => JSON.stringify(sp)).join(",\n    ")},
+    { section: "The combined strategy" },
+    ${JSON.stringify(STITCH_SWITCH_PARAM)},
+    ${mixCostParams("Yearly rate earned on the money the combined strategy keeps in cash. Each of its strategies runs at this rate and this trading cost.", null)}
+  ],
+  columns: [{ key: "lead", label: "Following", tip: "The strategy that the combined strategy follows after this close: it holds what that strategy holds." }],
+  run(data, p, memo) {
+    const kept = memo || {};
+    // The strategies of the list, each as its own code, read once for every run.
+    const members = kept.members || (kept.members = [
+${members.map(m => m.code).join(",\n")}
+    ]);
+    const PARTS = ${JSON.stringify(list)};
+    const RISK = ${JSON.stringify(STITCH_STOCK_RISK)}, EDGE = ${STITCH_RISK_EDGE}, ROLES = ${JSON.stringify(STITCH_ROLES.map(r => r.value))};
+    // The combined strategy's own settings, and the on and off switches of its strategies' sections (each named
+    // after its section). Everything else the run is given goes to every strategy of the list as it is.
+    const OWN = ${JSON.stringify(ownIds)}, SWITCHED = ${JSON.stringify(members.flatMap(m => m.switched))};
+    const first = p.startIdx, days = p.endIdx - first + 1, dates = data.dates, log = [];
+    const shared = {};
+    for (const id of Object.keys(p)) if (!OWN.includes(id) && !SWITCHED.some(section => id.endsWith(section))) shared[id] = p[id];
+    // Each strategy writes a lean row on every day: what it holds after each close is all that is read.
+    // It runs on the start money alone: money added later is the combined strategy's to place.
+    shared.scoreOnly = true; shared.dailyDisplay = true; shared.contributions = {};
+    delete shared.weeklyDisplay; delete shared.scoreEnds; delete shared.scoreEveryDay;
+    const sharedKey = JSON.stringify(shared);
+${MIX_BOOKS_SNIPPET}
+    // What a row says is held after its close, for a strategy that returns no holdings: the fund its \`held\` names
+    // with the row's shares; without shares, the row's \`share\` percent of its value for "TQQQ + CASH", else all of it.
+    const heldRead = {};   // each held text read once: the funds it names, and how many names it has with cash
+    const readHeld = (held) => { const said = held.toLowerCase().split("+").map(s => s.trim()).filter(s => s); return { said: said, funds: said.filter(s => s !== "cash") }; };
+    const rowHoldings = (row, i, who) => {
+      if (typeof row.held !== "string") throw new Error("Combined strategy: " + who + " does not say what it holds on " + row.date + ".");
+      const read = heldRead[row.held] || (heldRead[row.held] = readHeld(row.held)), said = read.said, funds = read.funds;
+      if (funds.length > 1) throw new Error("Combined strategy: " + who + " holds " + row.held + " on " + row.date + " without saying how much of each.");
+      if (!funds.length) return { h: {}, cash: typeof row.cash === "number" ? row.cash : row.value };
+      const f = funds[0], px = priceOf(f, i);
+      if (typeof row.shares === "number" && isFinite(row.shares)) return { h: { [f]: row.shares }, cash: typeof row.cash === "number" ? row.cash : row.value - row.shares * px };
+      const share = said.length === 1 ? 1 : row.share / 100;
+      if (!(px > 0) || !(share >= 0 && share <= 1)) throw new Error("Combined strategy: " + who + " holds " + row.held + " on " + row.date + " without saying how much.");
+      return { h: { [f]: row.value * share / px }, cash: row.value * (1 - share) };
+    };
+    // One strategy's run as the combined strategy reads it: its money after each close (value[day]), each fund's part of it
+    // (part[fund][day]), the stock it holds (risk[day]) and whether its shares changed at that close (traded[day]).
+    // Shares are its returned holdings, the last entry on or before the close, else its row's; its money is the
+    // row's value.
+    const readRun = (place, own) => {
+      const who = PARTS[place].name;
+      const res = members[place].run(data, own, kept["memo" + place] || (kept["memo" + place] = {}));
+      const rows = Array.isArray(res) ? res : res && res.log;
+      if (!Array.isArray(rows)) throw new Error("Combined strategy: " + who + " returned no rows.");
+      const controls = res && Array.isArray(res.holdings) && res.holdings.length ? res.holdings : null;
+      const part = {}, value = new Float64Array(days), risk = new Float64Array(days), traded = new Uint8Array(days);
+      let ri = 0, ci = 0, h = null, money = 0, before = {};
+      for (let d = 0; d < days; d++) {
+        const i = first + d, date = dates[i];
+        let row = null;
+        while (ri < rows.length && (!rows[ri] || rows[ri].date == null || rows[ri].date <= date)) { if (rows[ri] && rows[ri].date === date) row = rows[ri]; ri++; }
+        if (controls) while (ci < controls.length && controls[ci].date <= date) { h = controls[ci].h || {}; money = controls[ci].cash || 0; ci++; }
+        else if (row) { const said = rowHoldings(row, i, who); h = said.h; money = said.cash; }
+        if (!h) throw new Error("Combined strategy: " + who + " does not say what it holds on " + date + ".");
+        let held = 0;
+        for (const f in h) if (h[f] > 0) {
+          if (!(f in RISK) || !(priceOf(f, i) > 0)) throw new Error("Combined strategy: " + who + " holds " + f.toUpperCase() + " on " + date + ", a fund the combined strategy cannot hold there.");
+          held += h[f] * priceOf(f, i);
+        }
+        const total = row && typeof row.value === "number" && isFinite(row.value) ? row.value : held + money;
+        let moved = d === 0, stock = 0;
+        for (const f in h) if (h[f] > 0) {
+          const w = total > 0 ? h[f] * priceOf(f, i) / total : 0;
+          (part[f] || (part[f] = new Float64Array(days)))[d] = w;
+          stock += w * RISK[f];
+          if (!(Math.abs(h[f] - (before[f] || 0)) <= 1e-9 * h[f])) moved = true;
+        }
+        for (const f in before) if (!(h[f] > 0)) moved = true;
+        value[d] = total; risk[d] = stock; traded[d] = moved ? 1 : 0;
+        if (moved) { before = {}; for (const f in h) if (h[f] > 0) before[f] = h[f]; }
+      }
+      return { part: part, funds: Object.keys(part), value: value, risk: risk, traded: traded };
+    };
+    // A strategy's run at its settings of this run, kept for the next run that has the same.
+    const runOf = (place) => {
+      const own = Object.assign({}, shared), mine = {};
+      for (const id of PARTS[place].ids) own[id] = mine[id] = p[PARTS[place].pre + id];
+      const key = sharedKey + JSON.stringify(mine), earlier = kept["runs" + place] || (kept["runs" + place] = []);
+      const at = earlier.findIndex(entry => entry.key === key);
+      if (at >= 0) { const hit = earlier.splice(at, 1)[0]; earlier.unshift(hit); return hit.run; }
+      const fresh = readRun(place, own);
+      earlier.unshift({ key: key, run: fresh });
+      if (earlier.length > ${STITCH_RUNS_KEPT}) earlier.pop();
+      return fresh;
+    };
+    // The strategies that take part: the base, and each layer whose role is not Off.
+    const on = PARTS.map((part, place) => place).filter(place => !place || ROLES.includes(p[PARTS[place].role]));
+    const runs = {};
+    for (const place of on) runs[place] = runOf(place);
+    // Who is followed after close d: the base, then each layer in the list's order where it holds less stock (an
+    // exit) or more (a fill) than the pick so far.
+    const leadAt = (d) => {
+      let lead = 0;
+      for (const place of on) if (place) {
+        const gap = runs[place].risk[d] - runs[lead].risk[d];
+        if (p[PARTS[place].role] === "exit" ? gap < -EDGE : gap > EDGE) lead = place;
+      }
+      return lead;
+    };
+    const buyCost = cost / (1 - cost);   // a buy's cost as a share of what it adds to the fund: cost on the amount spent
+    // The books at the parts target of the money total at close i ({ fund: part }, the rest cash); what that sold and bought.
+    const setBooks = (target, total, i) => {
+      const sold = [], bought = [];
+      let paid = 0;
+      for (const f of Object.keys(sh).concat(Object.keys(target).filter(f => !(f in sh)))) {
+        const px = priceOf(f, i), now = (target[f] || 0) * total / px, had = sh[f] || 0, more = now - had;
+        if (Math.abs(more) > 1e-9 * Math.max(now, had)) { (more > 0 ? bought : sold).push(f); paid += more > 0 ? more * px * buyCost : -more * px * cost; }
+        if (now > 0) sh[f] = now; else delete sh[f];
+      }
+      cash = total - Object.keys(sh).reduce((sum, f) => sum + sh[f] * priceOf(f, i), 0);
+      return { sold: sold, bought: bought, fee: paid, waiting: false, queued: [] };
+    };
+    // The books moved to the parts target at close i by selling what is over its part and buying what is under,
+    // the cost paid out of the money, so the parts hold of what is left. With one trade a day, a close that sells
+    // buys nothing: the buys wait for the next close (waiting, queued), which only buys (buysOnly).
+    const reach = (target, i, oneTradePerDay, buysOnly) => {
+      const total = worth(i), funds = Object.keys(sh).concat(Object.keys(target).filter(f => !(f in sh)));
+      if (!(total > 0)) { const all = Object.keys(sh); for (const f of all) delete sh[f]; cash = 0; return { sold: all, bought: [], fee: 0, waiting: false, queued: [] }; }
+      const gap = (f, left) => (target[f] || 0) * left - (sh[f] || 0) * priceOf(f, i), tiny = total * 1e-9;
+      const over = buysOnly ? [] : funds.filter(f => gap(f, total) < -tiny), under = funds.filter(f => gap(f, total) > tiny);
+      const waits = !!oneTradePerDay && over.length > 0 && under.length > 0, moving = waits ? over : over.concat(under);
+      // The money left once the cost of these sales and buys is paid: each depends on the other.
+      let left = total;
+      for (let pass = 0; pass < 60; pass++) {
+        const next = total - moving.reduce((sum, f) => { const g = gap(f, left); return sum + (g < 0 ? -g * cost : g * buyCost); }, 0);
+        const settled = Math.abs(next - left) <= total * 1e-15;
+        left = next;
+        if (settled) break;
+      }
+      // Buys take no more than the cash there is: after a sale that waited a day the funds kept may have risen.
+      const sales = moving.reduce((sum, f) => sum + Math.max(0, -gap(f, left)) * (1 - cost), 0), wanted = moving.reduce((sum, f) => sum + Math.max(0, gap(f, left)) / (1 - cost), 0);
+      const fit = wanted > 0 ? Math.min(1, Math.max(0, cash + sales) / wanted) : 1;
+      const sold = [], bought = [];
+      let paid = 0;
+      for (const f of moving) {
+        const g = gap(f, left), px = priceOf(f, i);
+        if (g < 0) { paid += -g * cost; cash += -g * (1 - cost); sh[f] = (sh[f] || 0) + g / px; sold.push(f); }
+        else if (g > 0) { const net = g * fit; paid += net * buyCost; cash -= net / (1 - cost); sh[f] = (sh[f] || 0) + net / px; bought.push(f); }
+        if (!(sh[f] > total * 1e-15 / px)) delete sh[f];
+      }
+      return { sold: sold, bought: bought, fee: paid, waiting: waits, queued: waits ? under : [] };
+    };
+    // Whether the books stand at the parts target: only then can the account go on as the followed strategy's, scaled.
+    const settledAt = (target, i) => {
+      const total = worth(i);
+      return Object.keys(sh).concat(Object.keys(target)).every(f => Math.abs((target[f] || 0) * total - (sh[f] || 0) * priceOf(f, i)) <= total * 1e-9);
+    };
+    const targetAt = (run, d) => {
+      const target = {};
+      let sum = 0;
+      for (const f of run.funds) if (run.part[f][d] > 1e-12) { target[f] = run.part[f][d]; sum += target[f]; }
+      if (sum > 1) for (const f in target) target[f] /= sum;
+      return target;
+    };
+    // At the start the account is the followed strategy's own (scale 1): it starts on the same money.
+    let lead = leadAt(0), scale = 1, locked = true, waiting = false;
+    for (let i = p.startIdx; i <= p.endIdx; i++) {
+      const d = i - first, was = lead;
+      let contributed = 0, action = "hold", note = "", fee = 0;
+      lead = leadAt(d);
+      const run = runs[lead], passed = lead !== was, traded = run.traded[d] === 1;
+      const amt = p.contributions && p.contributions[dates[i]] || 0;
+      // While the lead stays, the account is the followed strategy's, scaled.
+      const copied = locked && !passed;
+      if (copied && !traded && !amt) {
+        // A quiet close: the followed strategy's shares stand, so these do, and the cash is the rest of its money.
+        let inFunds = 0;
+        for (const f in sh) inFunds += sh[f] * priceOf(f, i);
+        cash = scale * run.value[d] - inFunds;
+      } else {
+        // What is sold and bought at this close, and why.
+        const target = targetAt(run, d), sold = [], bought = [], reasons = [];
+        let queued = [];
+        const book = (move, reason) => {
+          fee += move.fee; feesPaid += move.fee;
+          for (const f of move.sold) if (!sold.includes(f)) sold.push(f);
+          for (const f of move.bought) if (!bought.includes(f)) bought.push(f);
+          if (move.sold.length || move.bought.length) reasons.push(reason);
+        };
+        // The followed strategy's trade of today is made as it made it.
+        if (copied) book(setBooks(target, scale * run.value[d], i), d ? PARTS[lead].name + " traded" : "following " + PARTS[lead].name);
+        else if (i > p.startIdx) cash *= 1 + dayRate;
+        if (amt) { cash += amt; contributed = amt; invested += amt; action = "contribution"; }
+        // A move of its own: the lead passed, money came or went, or the books are not the followed strategy's (a
+        // buy that waited a day left them off its parts) and that strategy traded or yesterday's buys wait.
+        if (passed || amt || (!copied && (traded || waiting))) {
+          const own = reach(target, i, !!p.splitDays && (passed || waiting), waiting && !passed && !traded);
+          book(own, passed ? "now following " + PARTS[lead].name : amt && copied ? (amt < 0 ? "money taken out" : "new money") : "following " + PARTS[lead].name);
+          waiting = own.waiting; queued = own.queued;
+          locked = !waiting && settledAt(target, i);
+          if (locked) scale = worth(i) / run.value[d];
+        }
+        if (sold.length || bought.length) {
+          if (!amt || passed || traded) action = verbOf({ sold: sold, bought: bought });
+          note = (sold.length ? "Sold " + names(sold) : "") + (sold.length && bought.length ? ", bought " : bought.length ? "Bought " : "") + (bought.length ? names(bought) : "")
+            + ": " + reasons.join("; ") + (queued.length ? "; buys " + names(queued) + " at the next close" : "");
+        }
+      }
+      if (i === p.startIdx) action = "start";
+      holdings.push({ date: dates[i], h: Object.assign({}, sh), cash: cash });
+      // A search (p.scoreOnly) reads the end value and the worst fall alone: the holdings and each day's value.
+      if (p.scoreOnly) { log.push({ date: dates[i], value: worth(i) }); continue; }
+      const month = dates[i].slice(0, 7);
+${WEEKLY_MONTH_END_SNIPPET}
+${END_ROW_ACTION}
+      if (contributed !== 0 || logDay || action !== "hold") {
+        const value = worth(i), main = mainFund(i);
+        log.push({ date: dates[i], value: value, action: action, note: note, held: heldText(),
+          price: main ? priceOf(main, i) : 0, holdingsValue: value - cash, cash: cash, contributed: contributed,
+          invested: invested, fee: fee, feesPaid: feesPaid, lead: PARTS[lead].name });
+      }
+    }
+    return { log: log, holdings: holdings };
+  }
+}`;
+}
+
 // Browser global + Node export.
 if (typeof window !== 'undefined') {
   window.STRATEGY_CODE = CODE;
@@ -10975,4 +11873,8 @@ if (typeof module !== 'undefined' && module.exports) {
   Object.defineProperty(module.exports, 'NINESIG_LIBRARY_NUMBERS', { value: NINESIG_LIBRARY_NUMBERS });
   Object.defineProperty(module.exports, 'NINESIG_ENGINE_NUMBERS', { value: NINESIG_ENGINE_NUMBERS });
   Object.defineProperty(module.exports, 'BLEND_LIBRARY_NUMBER', { value: BLEND_LIBRARY_NUMBER });
+  Object.defineProperty(module.exports, 'stitchCode', { value: stitchCode });
+  Object.defineProperty(module.exports, 'stitchName', { value: stitchName });
+  Object.defineProperty(module.exports, 'STITCH_STOCK_RISK', { value: STITCH_STOCK_RISK });
+  Object.defineProperty(module.exports, 'STITCH_ROLES', { value: STITCH_ROLES });
 }

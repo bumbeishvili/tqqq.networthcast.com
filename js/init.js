@@ -202,17 +202,8 @@ window.addEventListener('storage', slStarsChangedElsewhere);
   if (params.get('su')  !== null) { document.getElementById('select-sma-underlying').value  = params.get('su');  hasUrlParams = true; }
   if (params.get('seb') !== null) { document.getElementById('select-sma-entry-buf').value   = params.get('seb'); hasUrlParams = true; }
   if (params.get('sxb') !== null) { document.getElementById('select-sma-exit-buf').value    = params.get('sxb'); hasUrlParams = true; }
-  if (params.get('sro') !== null) { document.getElementById('select-sma-rsi-oh').value      = params.get('sro'); hasUrlParams = true; }
-  if (params.get('srow') !== null) { document.getElementById('select-sma-rsi-oh-window').value = params.get('srow'); hasUrlParams = true; }
-  if (params.get('src') !== null) { document.getElementById('select-sma-rsi-cool').value    = params.get('src'); hasUrlParams = true; }
-  if (params.get('srcw') !== null) { document.getElementById('select-sma-rsi-cool-window').value = params.get('srcw'); hasUrlParams = true; }
-  if (params.get('scb') !== null) { document.getElementById('select-sma-confirm-buy').value  = params.get('scb'); hasUrlParams = true; }
-  if (params.get('scs') !== null) { document.getElementById('select-sma-confirm-sell').value = params.get('scs'); hasUrlParams = true; }
-  if (params.get('ssd') !== null) { document.getElementById('select-sma-settle').value        = params.get('ssd'); hasUrlParams = true; }
   if (params.get('scr') !== null) { document.getElementById('select-sma-cashrate').value    = params.get('scr'); hasUrlParams = true; }
   if (params.get('soa') !== null) { document.getElementById('select-sma-out-asset').value   = params.get('soa'); hasUrlParams = true; }
-  if (params.get('sdi') !== null) { document.getElementById('select-sma-dca-in').value      = params.get('sdi'); hasUrlParams = true; }
-  if (params.get('sdo') !== null) { document.getElementById('select-sma-dca-to-out').value  = params.get('sdo'); hasUrlParams = true; }
   if (params.get('sbg') !== null) { document.getElementById('select-sma-bg-gtfo').value     = params.get('sbg'); hasUrlParams = true; }
   if (params.get('sbga') !== null) { document.getElementById('select-sma-bg-asset').value   = params.get('sbga'); hasUrlParams = true; }
   if (params.get('sbgw') !== null) { document.getElementById('select-sma-bg-window').value  = params.get('sbgw'); hasUrlParams = true; }
@@ -331,6 +322,8 @@ window.addEventListener('storage', slStarsChangedElsewhere);
   // duplicate check below must hold the same generation of code (see
   // upgradeSavedCustomCode in js/saved-configs.js).
   upgradeSavedCustomCode();
+  // A saved stitched strategy takes the code its list gives today (js/strategy-stitcher.js).
+  refreshStitchedCopies();
   // Saved strategies carried in a share link (`sc`) — merged in; custom ones
   // are flagged untrusted (their code won't run until the user clicks Run).
   // `scz` is the compressed form (current links); `sc` is the older plain one.

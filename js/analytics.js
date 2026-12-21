@@ -1260,13 +1260,9 @@ const METRIC_OPTS = {
   // SMA enrichment: hysteresis buffers + RSI overheat exit.
   seb:     [0, 1, 2, 3, 4, 5],
   sxb:     [0, 1, 2, 3, 4, 5],
-  sro:     [0, 60, 70, 80, 90],
-  src:     [0, 40, 50, 60, 70],
   // SMA out-asset, DCA ladders, bodyguard rules.
   soa:     ['cash', 'qqq', 'spy', 'tqqq', 'qld', 'sso', 'spxl', 'sqqq', 'gld', 'soxl', 'soxx', 'soxs', 'psq', 'qid', 'brkb'],
   sbga:    ['qqq', 'spy', 'tqqq', 'qld', 'sso', 'spxl', 'sqqq', 'gld', 'soxl', 'soxx', 'soxs', 'psq', 'qid', 'brkb'],
-  sdi:     [0, 3, 6, 12],
-  sdo:     [0, 3, 6, 12],
   sbg:     [0, 30, 35, 40, 45, 50],
   // 9sig: which leveraged ETF to trade, and signal-line growth.
   nu:      ['tqqq', 'qld', 'sso', 'spxl', 'sqqq', 'gld', 'soxl', 'soxx', 'soxs', 'psq', 'qid', 'brkb'],
@@ -1304,12 +1300,8 @@ const STRATEGY_METRIC_DEFS = {
   su:  { label: 'Holds',      elementId: 'select-sma-underlying',  fmt: v => String(v).toUpperCase(),     kind: 'string' },
   seb: { label: 'Entry buf',  elementId: 'select-sma-entry-buf',   fmt: x => x === 0 ? '0' : `+${x}%`,    kind: 'number' },
   sxb: { label: 'Exit buf',   elementId: 'select-sma-exit-buf',    fmt: x => x === 0 ? '0' : `−${x}%`,    kind: 'number' },
-  sro: { label: 'RSI exit',    elementId: 'select-sma-rsi-oh',     fmt: x => x === 0 ? 'off' : `>${x}`,   kind: 'number' },
-  src: { label: 'RSI buy-gate', elementId: 'select-sma-rsi-cool',   fmt: x => x === 0 ? 'off' : `<${x}`,   kind: 'number' },
   scr: { label: 'Cash rate',  elementId: 'select-sma-cashrate',    fmt: x => `${x.toFixed(1)}%`,           kind: 'number' },
   soa: { label: 'Out asset',  elementId: 'select-sma-out-asset',   fmt: v => String(v).toUpperCase(),      kind: 'string' },
-  sdi: { label: 'DCA in',     elementId: 'select-sma-dca-in',      fmt: x => x === 0 ? 'instant' : x <= 30 ? `${x}d` : `${Math.round(x / 21)}mo`, kind: 'number' },
-  sdo: { label: 'DCA to out', elementId: 'select-sma-dca-to-out',  fmt: x => x === 0 ? 'instant' : x <= 30 ? `${x}d` : `${Math.round(x / 21)}mo`, kind: 'number' },
   sbg: { label: 'Bubble→cash', elementId: 'select-sma-bg-gtfo',    fmt: x => x === 0 ? 'off' : `+${x}%`,    kind: 'number' },
   sbga:{ label: 'Bubble ticker', elementId: 'select-sma-bg-asset', fmt: v => String(v).toUpperCase(),      kind: 'string' },
   nu: { label: 'Trades',     elementId: 'select-9sig-underlying',fmt: v => String(v).toUpperCase(), kind: 'string' },
@@ -1330,7 +1322,7 @@ const STRATEGY_METRIC_DEFS = {
 // raise / rate row still renders unconditionally).
 const STRATEGY_METRICS = {
   '9sig': ['nu', 'ng', 'np', 'nh', 'nr', 'nc', 'ncw', 'ns', 'nbp', 'npa'],
-  'sma':  ['su', 'sa', 'sw', 'scr', 'seb', 'sxb', 'sro', 'src', 'soa', 'sdi', 'sdo', 'sbg', 'sbga'],
+  'sma':  ['su', 'sa', 'sw', 'scr', 'seb', 'sxb', 'soa', 'sbg', 'sbga'],
   // All 'bh-*' keys share this entry (builtinParamPillsHtml normalizes the key).
   'bh':   ['bu'],
 };
@@ -1726,21 +1718,12 @@ function analyticsConfigPoints(cfg, initial, monthly, rate, annualRaise, entryId
       underlyingCol: ul(get(p, 'select-sma-underlying', 'tqqq')),
       entryBufferPct: +get(p, 'select-sma-entry-buf', 0) || 0,
       exitBufferPct: +get(p, 'select-sma-exit-buf', 0) || 0,
-      rsiOverheatThreshold: +get(p, 'select-sma-rsi-oh', 0) || 0,
-      rsiCoolThreshold: +get(p, 'select-sma-rsi-cool', 0) || 0,
       outAsset: get(p, 'select-sma-out-asset', 'cash') || 'cash',
-      dcaInMonths: +get(p, 'select-sma-dca-in', 0) || 0,
-      dcaToOutMonths: +get(p, 'select-sma-dca-to-out', 0) || 0,
       bgGtfoPct: +get(p, 'select-sma-bg-gtfo', 0) || 0,
       bgAsset: get(p, 'select-sma-bg-asset', 'qqq') || 'qqq',
       bgWindow: +get(p, 'select-sma-bg-window', 0) || 0,
       tradeCostPct: +get(p, 'select-sma-cost', 0) || 0,
-      rsiOhWindow: +get(p, 'select-sma-rsi-oh-window', 10) || 10,
-      rsiCoolWindow: +get(p, 'select-sma-rsi-cool-window', 10) || 10,
       rebalanceCheck: 'daily',
-      confirmBuySteps: +get(p, 'select-sma-confirm-buy', 0) || 0,
-      confirmSellSteps: +get(p, 'select-sma-confirm-sell', 0) || 0,
-      settleDays: +get(p, 'select-sma-settle', 0) || 0,
     };
     const cashRate = (+get(p, 'select-sma-cashrate', 2) || 0) / 100;
     const r = simulateSMA(initial, monthly, cashRate, entryIdx, exitIdx, annualRaise, opts);

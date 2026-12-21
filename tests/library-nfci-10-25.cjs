@@ -14,7 +14,7 @@
  *   node tests/library-nfci-10-25.cjs
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
+const { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_TERMS } = require('./library-harness.cjs');
 const { moneyWeightedCAGR } = require('../js/metrics.js');
 
 let failures = 0;
@@ -32,7 +32,7 @@ const { dates } = data;
 const START = dates.findIndex(d => d >= '2010-01-04') - 1, END = dates.findIndex(d => d >= '2026-01-01') - 1;
 const mine = strategyOf(44);
 const base = new Function('"use strict"; return (' + CODE.NFCI_VETO_BASE + '\n);')();
-const run = (strategy, settings = {}, contributions = {}, initial = 100000, from = START) => strategy.run(data, { ...defaultsOf(strategy), ...CARD_CASH, ...settings, initial, contributions, startIdx: from, endIdx: END, dailyDisplay: true });
+const run = (strategy, settings = {}, contributions = {}, initial = 100000, from = START) => strategy.run(data, { ...defaultsOf(strategy), ...CARD_TERMS, ...settings, initial, contributions, startIdx: from, endIdx: END, dailyDisplay: true });
 const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.value === b[k].value && row.held === b[k].held && row.action === b[k].action && row.note === b[k].note);
 
 // ---- 1. The defaults ----
@@ -80,7 +80,7 @@ const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.valu
 
 // ---- 4. The credit rule over the whole history ----
 {
-  const all = mine.run(data, { ...defaultsOf(mine), ...CARD_CASH, initial: 100000, contributions: {}, startIdx: 0, endIdx: dates.length - 1, dailyDisplay: true }).log;
+  const all = mine.run(data, { ...defaultsOf(mine), ...CARD_TERMS, initial: 100000, contributions: {}, startIdx: 0, endIdx: dates.length - 1, dailyDisplay: true }).log;
   const stretches = [];
   all.forEach((r, k) => { if (r.zone !== 'CREDIT VETO') return; if (k && all[k - 1].zone === 'CREDIT VETO') stretches[stretches.length - 1].to = r.date; else stretches.push({ from: r.date, to: r.date }); });
   const last = stretches[stretches.length - 1];

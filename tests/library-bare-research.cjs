@@ -23,7 +23,7 @@ const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'o
 const NS = [135, 136, 137, 138, 139, 140, 141, 142, 143, 144];
 // #143 at the paper's settings, where its rule is checked against the paper's numbers (its defaults are the user's pick
 // since 3 December 2026).
-const PAPER_143 = { fund: 'tqqq', signal: 'soxx', versus: 'spy', lookback: 504, level: 100, accelDays: 126, accelPct: 20, volUp: true, backDrop: 40, backDays: 252, park: 'cash', splitDays: true };
+const PAPER_143 = { fund: 'tqqq', signal: 'soxx', versus: 'spy', lookback: 504, level: 100, accelDays: 126, accelPct: 20, volUp: true, backDrop: 40, park: 'cash', splitDays: true };
 const { dates } = data, lastBefore = d => dates.findIndex(x => x >= d) - 1;
 const A = lastBefore('2010-01-01'), B = lastBefore('2026-01-01'), A94 = lastBefore('1994-06-01'), LAST = dates.length - 1;
 const run = (s, set = {}, a = A, b = B) => s.run(data, { ...defaultsOf(s), ...set, initial: 100000, contributions: {}, startIdx: a, endIdx: b, dailyDisplay: true });

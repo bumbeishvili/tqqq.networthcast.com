@@ -56,9 +56,10 @@
 // Funds left out (the "Leave out" list under Freeze; "Fit: funds left out" in js/saved-configs.js): the
 // user (2026-12-11), "Can we have the possibility to mark what funds we don't want to take part in fit?".
 // A search never gives a free setting a fund left out, and a kept run that holds one is no dot. Where the
-// settings as they are hold one in a free setting, they stay on the map as "Now" alone (dot.out): not on a
-// frontier, never the best, no parent of a new set. The search then works from job.base, those settings with
-// each such fund replaced, and a setting that does not show rests there too.
+// settings as they are hold one, free or frozen, or a free setting is over its most (fitMax), they stay on
+// the map as "Now" alone (dot.out): not on a frontier, never the best, no parent of a new set. The search
+// then works from job.base, those settings with each such fund at its stand-in (FIT_STAND_IN), and a
+// setting that does not show rests there too.
 // A checked set is drawn larger the better it holds (mapHolds): a small dot
 // stands on a cliff, a large one on a plateau; an unchecked one is pale. A
 // picked dot is tied by a dotted line to its worst result among its
@@ -139,13 +140,18 @@ const MAP_FREEZE_TIP = [
   'Tick a value to freeze it: the map keeps it as it is.',
   'The map then only tries settings with that value.',
 ].join('\n');
+// The stand-ins as the tip lists them: "SOXL, SPXL: TQQQ", a line for each fund they give (FIT_STAND_IN). Made
+// when the file loads, before d3 (loaded with defer) is there, so in plain code.
+const mapStandInLines = () => [...new Set(Object.values(FIT_STAND_IN))].map(to =>
+  `${Object.keys(FIT_STAND_IN).filter(f => FIT_STAND_IN[f] === to).map(f => f.toUpperCase()).join(', ')}: ${to === 'cash' ? 'cash' : to.toUpperCase()}`);
 const MAP_OUT_TIP = [
   'Tick a fund to keep it out of the search.',
-  'The map then never puts it in a setting it can change.',
-  'A frozen setting keeps its fund.',
+  'A setting that holds it takes this in its place:',
+  ...mapStandInLines(),
+  'A frozen setting that cannot take it keeps its fund.',
   'The ticks stay for every map, until you take them off.',
 ].join('\n');
-const MAP_OUT_NOW_TEXT = 'They hold a fund you left out, so they cannot be the best.';
+const MAP_OUT_NOW_TEXT = 'They hold a fund you left out, or a number over its top, so they cannot be the best.';
 const MAP_LINK_TIP = 'Share a link that opens this map and starts it running.';
 const MAP_IDLE_TEXT = 'Nothing run yet. Press Run.';
 // The window's views: the opening cards and its two runs, with the window's name while each is shown.
@@ -273,8 +279,9 @@ function mapCagr(job, r) {
 // are not as they stand now), flat (its plateau judgement, fitFlatOf, once checked), flatCagr,
 // waits (the first neighbour a check still lacks), mark (the dot as the chart takes it, mapMark) }.
 // What a search may not change stays as it is: a kept run with another value for a frozen setting
-// is no dot. Nor is one that holds a fund left out (map.barred), but for the settings as they are:
-// those are a dot apart (out: true), on no frontier and no twin of another. Two runs with the very
+// than job.base gives it is no dot. Nor is one that holds a fund left out (map.barred), but for the
+// settings as they are: those are a dot apart (out: true) where they hold one or a frozen setting is
+// at its stand-in in job.base, on no frontier and no twin of another. Two runs with the very
 // same result are one dot, the one nearer to the settings as
 // they are (a fit's runs can differ in a setting that does not show, which changes nothing).
 //
@@ -307,11 +314,13 @@ function mapSync(map) {
 // A kept run taken in: the dot it makes, or null where it makes none.
 // held: the frozen settings' values (mapHeld); nowId: the key of the settings as they are.
 function mapTake(map, id, held, nowId) {
-  const { job, dots, byResult } = map, { cur, store } = job, kept = store.done.get(id);
-  if (dots.has(id) || map.twins.has(id) || map.barred.has(id) || !held.every(([h, now]) => String(kept.values[h]) === String(now))) return null;
-  const out = job.space.some(s => fitLeftOut(s, kept.values[s.id]));
-  if (out && id !== nowId) { map.barred.add(id); return null; }
-  const differs = out ? 0 : job.space.filter(s => String(kept.values[s.id]) !== String(cur[s.id])).length;
+  const { job, dots, byResult } = map, { cur, store } = job, kept = store.done.get(id), isNow = id === nowId;
+  const holds = held.every(([h, value]) => String(kept.values[h]) === String(value));
+  if (dots.has(id) || map.twins.has(id) || map.barred.has(id) || (!holds && !isNow)) return null;
+  const out = !holds || job.space.some(s => fitLeftOut(s, kept.values[s.id]));
+  if (out && !isNow) { map.barred.add(id); return null; }
+  // A frozen setting at its stand-in is a setting changed too.
+  const differs = out ? 0 : job.space.filter(s => String(kept.values[s.id]) !== String(cur[s.id])).length + held.filter(([h, value]) => String(value) !== String(cur[h])).length;
   const same = mapResultKey(kept.r), twin = out ? null : byResult.get(same);
   if (twin && twin.differs <= differs) { map.twins.add(id); return null; }
   if (twin) mapDrop(map, twin);
@@ -719,9 +728,10 @@ const mapResultKey = (r) => r.final + '|' + r.dd;
 // What a search's result is kept under, with the runs (store.mapFits): the settings it could
 // change, where each stood when it started, and the plan. A fit starts from the settings as they
 // are, so one from another start is another search.
-// The frozen settings' values a job stands on, [[id, value]]: a code strategy keeps one store of
-// runs whatever they are, so a map's dots, its searches and its end are each for these values.
-const mapHeld = (job) => { const free = new Set(job.space.map(s => s.id)); return Object.entries(job.cur).filter(([id]) => !free.has(id)); };
+// The frozen settings' values a job stands on, [[id, value]], those that hold a fund left out at their
+// stand-ins (job.base): a code strategy keeps one store of runs whatever they are, so a map's dots, its
+// searches and its end are each for these values.
+const mapHeld = (job) => { const free = new Set(job.space.map(s => s.id)); return Object.entries(job.base).filter(([id]) => !free.has(id)); };
 const mapPlanKey = (job, plan) => JSON.stringify([job.space.map(s => [s.id, job.base[s.id]]), plan, mapHeld(job), job.out]);
 // The results of the searches run so far on these runs, by mapPlanKey: a result's key among the
 // dots (mapResultKey), or null where nothing met the limit.
@@ -962,6 +972,8 @@ const mapJobFor = (key, period) => (mapStopOf(period) ? {} : fitJobFor(key, peri
 // shown and fills itself at once, as a share link's does (openSharedMap), unless it was done before on the
 // same choices.
 function openMapWindow(key, start) {
+  // Before the prices are loaded there is no period to read: nothing to map yet (openSharedMap tries again).
+  if (!quarterlyData) return;
   const choices = fitChoices(), period = fitPeriodOf(choices, key), found = mapJobFor(key, period);
   if (!found) return;   // nothing to map: no such strategy, no setting with a choice, or the chart not drawn yet
   closeMapWindow();
@@ -1083,7 +1095,8 @@ function mapShownDot(map) {
 // (setFitNoteText, fitOverridesOf in js/saved-configs.js).
 function useMapDot(map) {
   const { job } = map, dot = mapShownDot(map), now = mapNowDot(map);
-  const changed = job.space.filter(s => String(dot.values[s.id]) !== String(job.cur[s.id]));
+  // Every setting the dot has another value for: the free ones it changed and the frozen ones at their stand-ins.
+  const changed = job.settings.filter(s => s.id in dot.values && String(dot.values[s.id]) !== String(job.cur[s.id]));
   if (!changed.length) return;
   const one = (text, was) => (was ? was + ' → ' : '') + text;
   const moved = `CAGR ${one(fitCagrText(job.cagrOf, dot.r), now && fitCagrText(job.cagrOf, now.r))}, max drawdown ${one(fitDdText(dot.r), now && fitDdText(now.r))}`;
@@ -1203,11 +1216,15 @@ function mapDetailHtml(map) {
   const settings = fitSettings(map.key), byId = new Map(settings.map(s => [s.id, s])), choices = fitFreezeChoices(map.key);
   // A value as it is, or where the dot changes it the one it has now struck through with the dot's
   // beside it. One a search can change carries a tick box: ticked, it is frozen (Freeze).
+  // After it: a free setting's most (fitMax), or the stand-in a frozen one runs at (job.base).
   const value = (slot) => {
     const s = free.get(slot.id), setting = byId.get(slot.id);
     const text = !dot || !s || String(dot.values[s.id]) === String(job.cur[s.id]) ? `<span class="map-value">${_escHtml(slot.value)}</span>`
       : `<s class="map-old">${_escHtml(slot.value)}</s> <b class="map-new">${_escHtml(s.text(dot.values[s.id]))}</b>`;
-    return setting ? fitFreezeValueHtml(map.key, setting, fitFrozen(choices, setting), text, 'data-map-freeze-id') : text;
+    const swap = job && !s && slot.id in job.base && String(job.base[slot.id]) !== String(job.cur[slot.id]) ? job.settings.find(x => x.id === slot.id) : null;
+    const after = s && s.over !== undefined ? ` <span class="fit-freeze-note">up to ${_escHtml(s.text(s.over))}</span>`
+      : swap ? ` <span class="fit-freeze-note" title="Left out, so the map runs it as this.">→ ${_escHtml(swap.text(job.base[slot.id]))}</span>` : '';
+    return setting ? fitFreezeValueHtml(map.key, setting, fitFrozen(choices, setting), text, 'data-map-freeze-id') + after : text + after;
   };
   const best = dot ? mapBestDot(map) : null;
   const notes = !dot ? [] : [dot.differs ? '' : 'Your settings now.', dot.out ? MAP_OUT_NOW_TEXT : '',

@@ -4,13 +4,13 @@
  * by default"). The entries written without them get both from withCostAndCash (js/strategy-library-code.js).
  * Pure Node, on the repo's own price history, Q1 2010 to Q4 2025. Checks:
  *   1. each entry's settings hold "cashRate" and "tradeCost", both fit: false; the 18 given them default to 2% (4% until 18 December 2026) and
- *      0.02% (an entry's own fitted defaults stay: the SMA entries #33-#38 earn 0% on cash);
+ *      0.1% (0.02% until 18 December 2026; an entry's own fitted defaults stay: the SMA entries #33-#38 earn 0% on cash);
  *   2. an entry given them by withCostAndCash, at a cost of 0 and no interest, trades as its text before them did,
  *      row for row, with a lump sum and with monthly contributions and a withdrawal;
  *   3. at the defaults each of those pays a fee on every row that moves money (a rebalance when its weight
  *      moves) and on no other, and the cost alone ends it lower;
  *   4. a close held in cash earns a day of the interest: (1 + 4%)^(1/252);
- *   5. each of those cards gives what its defaults make now (COST_CASH_RESULTS in js/strategy-library.js);
+ *   5. each of those cards gives what its defaults made at 4% on cash and 0.02% a trade (COST_CASH_RESULTS in js/strategy-library.js);
  *   6. each of their rows says what it holds (cash, shares, the fund), so the drawdown is taken at every daily close:
  *      the holdings add up to the row's value, and from a log of month ends (as the map's and Fit's runs keep) the
  *      daily drawdown is the one of a log of every day. On the rows alone it was not (Composer TQQQ-RSI at 77:
@@ -18,7 +18,7 @@
  *
  *   node tests/library-cost-cash.cjs
  */
-const { CODE, data, strategyOf, settingsOf, defaultsOf } = require('./library-harness.cjs');
+const { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_TERMS } = require('./library-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => {
@@ -57,7 +57,7 @@ ck('withCostAndCash gave them to the 18 entries written without, and to their te
 for (const n of added) {
   const was = strategy(COST_CASH_BASE[n]), now = strategyOf(n), free = { tradeCost: 0, cashRate: 0 }, d = defaultsOf(now);
   // A test copy not yet fitted trades at its set's cost until it is.
-  const set = setOf(n), cost = set && !set.picks[n] ? set.cost : 0.02;
+  const set = setOf(n), cost = set && !set.picks[n] ? set.cost : 0.1;
   ck(`#${n} defaults: 2% interest, ${cost}% cost`, d.cashRate === 2 && d.tradeCost === cost, `${d.cashRate}%, ${d.tradeCost}%`);
   ck(`#${n} at cost 0 and no interest trades as before: lump sum`, sameRows(run(now, free), run(was)));
   ck(`#${n} at cost 0 and no interest trades as before: contributions and a withdrawal`, sameRows(run(now, free, withMoney), run(was, {}, withMoney)));
@@ -98,7 +98,7 @@ ck('#177, #239 and #209 are "7-21 bare - Short rate", "6-25 bare - Short rate" a
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.RESULTS = COST_CASH_RESULTS; this.LIBRARY = STRATEGY_LIBRARY;', page);
   ck('a card number for each entry given them (the copies\' cards say they copy)', Object.keys(page.RESULTS).map(Number).sort((a, b) => a - b).join() === originals.slice().sort((a, b) => a - b).join(), Object.keys(page.RESULTS).join());
   for (const n of originals) {
-    const log = run(strategyOf(n)), yrs = (Date.parse(log.at(-1).date) - Date.parse(log[0].date)) / (365.25 * 864e5);
+    const log = run(strategyOf(n), CARD_TERMS), yrs = (Date.parse(log.at(-1).date) - Date.parse(log[0].date)) / (365.25 * 864e5);
     let peak = 0, fall = 0; log.forEach(r => { peak = Math.max(peak, r.value); fall = Math.max(fall, 1 - r.value / peak); });
     const cagr = +((Math.pow(log.at(-1).value / log[0].value, 1 / yrs) - 1) * 100).toFixed(1), dd = Math.round(fall * 100), [saidCagr, saidDd] = page.RESULTS[n] || [];
     const card = page.LIBRARY.find(e => e.n === n).reported;

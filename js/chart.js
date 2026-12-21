@@ -39,12 +39,6 @@ function toggleSmaLogContrib(hide) {
   const body = document.getElementById('strategy-panel-body');
   if (body) body.querySelectorAll('.quarter-table-wrap').forEach(w => w.classList.toggle('hide-contrib', _smaLogHideContrib));
 }
-let _smaLogHideEase = false; // "hide ease-in slices" checkbox state (collapses DCA-ADD rows)
-function toggleSmaLogEase(hide) {
-  _smaLogHideEase = !!hide;
-  const body = document.getElementById('strategy-panel-body');
-  if (body) body.querySelectorAll('.quarter-table-wrap').forEach(w => w.classList.toggle('hide-dca', _smaLogHideEase));
-}
 
 // ── Custom-strategy action markers ────────────────────────────────────────
 // A custom strategy writes its own log, so the app can't know its internal
@@ -487,7 +481,7 @@ const LEGEND_ORDER = [
   // 9sig (0) and SMA (8) no longer get top-row chips: their home is the
   // Strategy Library ("app canonical" presets, listed first), which spawns
   // them as normal saved strategies. Their datasets/engines stay for the
-  // analytics builtins, the overfit explorers and saved presets; init.js
+  // analytics builtins and saved presets; init.js
   // force-hides the base lines so a stale localStorage visibility can't
   // resurrect a line that no longer has a chip to toggle it off.
   2,  // Buy & Hold — dataset 2's label + data swap based on
@@ -786,7 +780,7 @@ function statCard(label, icon, value, valueCls, sub, tip, delta) {
 // Live signal dashboard for the SMA strategy — reads the current control
 // values and reports where the signal stands as of the most recent trading
 // day: the signal asset vs its moving average, how long it's been on that
-// side, the RSI gauges, and the bubble-insurance gauge. Recomputed whenever the
+// side, and the bubble-insurance gauge. Recomputed whenever the
 // SMA panel re-renders, so it tracks whatever knobs the user is turning.
 function buildSignalMetricsHtml() {
   if (typeof daily === 'undefined' || !daily || !daily.length) return '';
@@ -794,10 +788,6 @@ function buildSignalMetricsHtml() {
   const g = (id) => (document.getElementById(id) || {}).value;
   const smaAsset = (g('select-sma-asset') || 'qqq').toLowerCase();
   const win      = +g('select-sma-window') || 200;
-  const ohWin    = +g('select-sma-rsi-oh-window') || 10;
-  const coolWin  = +g('select-sma-rsi-cool-window') || 10;
-  const rsiOh    = +g('select-sma-rsi-oh') || 0;
-  const rsiCool  = +g('select-sma-rsi-cool') || 0;
   const bgAsset  = (g('select-sma-bg-asset') || 'qqq').toLowerCase();
   const bgGtfo   = +g('select-sma-bg-gtfo') || 0;
   // The bubble brake has its OWN moving-average window; fall back to the main SMA
@@ -827,17 +817,6 @@ function buildSignalMetricsHtml() {
   const AN = smaAsset.toUpperCase();
   const red = (t) => `<span style="color:var(--red)">${t}</span>`;
 
-  const rsiCard = (label, w, thr, cmp, tip) => {
-    const arr = (typeof rsiAtDailyByKey !== 'undefined' && rsiAtDailyByKey) ? rsiAtDailyByKey[smaAsset + '_' + w] : null;
-    const v = arr && arr[di] != null ? arr[di] : null;
-    const vStr = v == null ? '—' : v.toFixed(1);
-    let sub;
-    if (thr <= 0) sub = 'off';
-    else if (v == null) sub = '';
-    else { const hit = cmp === 'above' ? v >= thr : v <= thr; sub = hit ? red(`${cmp} ${thr} · hit`) : `${cmp} ${thr}`; }
-    return statCard(`RSI(${w}) · ${label}`, 'activity', vStr, '', sub, tip);
-  };
-
   const cards = [];
   cards.push(statCard(`${AN} vs ${win}-day avg`, above ? 'trendUp' : 'trendDown',
     `${above ? '▲' : '▼'} ${above ? '+' : '−'}${Math.abs(pct).toFixed(2)}%`,
@@ -851,11 +830,6 @@ function buildSignalMetricsHtml() {
     `+${entryBuf}% / −${exitBuf}%`, '',
     `buy &gt; ${fmtLogPrice(enterAt)} · sell &lt; ${fmtLogPrice(exitAt)}`,
     `The prices your buffers set.&#10;You buy only once the price is ${entryBuf}% above the average. You sell only once it is ${exitBuf}% below.&#10;The gap between them stops flip-flopping at the line.`));
-  cards.push(rsiCard('sell', ohWin, rsiOh, 'above',
-    `Relative Strength Index of ${AN} over ${ohWin} days: a 0–100 momentum gauge.&#10;How it's calculated:&#10;1. Take each day's change from the previous close. Split it into up moves and down moves.&#10;2. Keep a ${ohWin}-day Wilder-smoothed average of each: newAvg = (prevAvg × ${ohWin - 1} + today) ÷ ${ohWin}.&#10;3. RS = avg gain ÷ avg loss.&#10;4. RSI = 100 − 100 ÷ (1 + RS).&#10;50 = ups and downs balanced. Above about 70 = ran up fast. Below about 30 = sold off hard.&#10;Sell rule: sell when RSI climbs above your overheat level${rsiOh > 0 ? ` (${rsiOh})` : ''}.`));
-  cards.push(rsiCard('buy', coolWin, rsiCool, 'below',
-    `Relative Strength Index of ${AN} over ${coolWin} days: a 0–100 momentum gauge.&#10;How it's calculated:&#10;1. Take each day's change from the previous close. Split it into up moves and down moves.&#10;2. Keep a ${coolWin}-day Wilder-smoothed average of each: newAvg = (prevAvg × ${coolWin - 1} + today) ÷ ${coolWin}.&#10;3. RS = avg gain ÷ avg loss.&#10;4. RSI = 100 − 100 ÷ (1 + RS).&#10;50 = ups and downs balanced. Above about 70 = ran up fast. Below about 30 = sold off hard.&#10;Buy rule: wait until RSI cools below your level${rsiCool > 0 ? ` (${rsiCool})` : ''} before buying back, so you don't buy at an overheated top.`));
-
   const bgArr = smaAtDailyByKey[bgAsset + '_' + bgWin];
   if (bgArr && bgArr[di] != null) {
     const bp = daily[di][bgAsset], bs = bgArr[di];
@@ -875,35 +849,23 @@ function buildSignalMetricsHtml() {
   // engine's evalSignal + bodyguard for an entry from flat.
   const primary = (g('select-sma-underlying') || smaAsset).toLowerCase();
   const backup  = (g('select-sma-out-asset') || 'cash').toLowerCase();
-  const easeIn  = +g('select-sma-dca-in') || 0;
   const P = primary.toUpperCase();
   const B = backup === 'cash' ? 'cash' : backup.toUpperCase();
-  const rk = (w) => (typeof rsiAtDailyByKey !== 'undefined' && rsiAtDailyByKey) ? rsiAtDailyByKey[smaAsset + '_' + w] : null;
-  const ohA = rk(ohWin), clA = rk(coolWin);
-  const ohV = ohA && ohA[di] != null ? ohA[di] : null;
-  const clV = clA && clA[di] != null ? clA[di] : null;
   const bgPct = (bgArr && bgArr[di] != null) ? (daily[di][bgAsset] / bgArr[di] - 1) * 100 : null;
   const pctStr = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}%`;
 
   const trendIn = pct > entryBuf;
-  const hot     = rsiOh > 0 && ohV != null && ohV >= rsiOh;
-  const blocked = rsiCool > 0 && clV != null && clV >= rsiCool;
   const armed   = bgGtfo > 0 && bgPct != null && bgPct >= bgGtfo;
 
-  const rV = (v, d = 1) => v == null ? '—' : v.toFixed(d);
   const reasons = [];
   reasons.push({ lean: trendIn ? 'buy' : 'out', name: 'Trend',
     val: `${AN} ${pctStr(pct)} vs ${win}d`, tag: trendIn ? `in · ${P}` : `out · ${B}` });
-  if (rsiOh > 0) reasons.push({ lean: hot ? 'out' : 'buy', name: 'Overheat',
-    val: `RSI(${ohWin}) ${rV(ohV)}`, tag: hot ? `sell ≥${rsiOh}` : 'clear' });
-  if (rsiCool > 0) reasons.push({ lean: blocked ? 'out' : 'buy', name: 'Re-entry',
-    val: `RSI(${coolWin}) ${rV(clV)}`, tag: blocked ? `wait <${rsiCool}` : 'open' });
   if (bgGtfo > 0) reasons.push({ lean: armed ? 'cash' : 'buy', name: 'Bubble',
     val: `${bgAsset.toUpperCase()} ${bgPct == null ? '—' : pctStr(bgPct)}`, tag: armed ? `cash +${bgGtfo}%` : 'off' });
 
   let action, cls, note;
   if (armed) { action = 'Move to cash'; cls = 'cash'; note = 'the bubble brake overrides the trend'; }
-  else if (trendIn && !hot && !blocked) { action = `Buy ${P}`; cls = 'buy'; note = easeIn > 1 ? `eased in over ${easeIn} trading days` : 'all at once'; }
+  else if (trendIn) { action = `Buy ${P}`; cls = 'buy'; note = 'all at once'; }
   else { const inCash = B === 'cash'; action = inCash ? 'Stay in cash' : `Buy ${B}`; cls = 'hold'; note = inCash ? 'buy signal is off' : 'the backup fund — buy signal is off'; }
 
   const decisionHtml = `
@@ -943,7 +905,7 @@ function smaLogRowInfo(smaLog, i, ulName) {
   let label;
   switch (l.action) {
     case 'CONTRIB':  label = '+ ' + fmtFull(Math.round(l.contribAmt || 0)); break;
-    case 'DCA-ADD':  label = `Buy more ${held}`; break; // an ease top-up slice
+    case 'DCA-ADD':  label = `Buy more ${held}`; break; // a top-up of the fund already held
     case 'ENTER':
     case 'EXIT':     label = swap(from, held); break;
     case 'BG-GTFO':  label = `Bubble: sell ${from} → cash`; break;
@@ -991,8 +953,7 @@ function buildSmaLogTableHtml(smaLog) {
     // monthly" checkbox can collapse them.
     const hasMarker = !!(SMA_EVENT_STYLE[l.action] && l.total > 0);
     const cls = hasMarker ? 'log-row-mk'
-              : l.action === 'CONTRIB' ? 'log-row-contrib'
-              : l.action === 'DCA-ADD' ? 'log-row-dca' : '';
+              : l.action === 'CONTRIB' ? 'log-row-contrib' : '';
     const trAttr = logRowClassAttr(cls, smaRowTraded(l) ? LOG_TRADE_ROW : '') + (hasMarker ? ` data-mkey="${i}"` : '');
     // Fee paid on this row's trade. Sub-$1 fees keep 2 decimals; $0 shows a dash.
     const feeStr = !l.fee ? '—' : l.fee >= 1 ? fmtFull(Math.round(l.fee)) : '$' + l.fee.toFixed(2);
@@ -1021,7 +982,6 @@ function buildSmaLogTableHtml(smaLog) {
     </tr>`;
   }).join('');
   const contribCount = smaLog.filter(l => l.action === 'CONTRIB').length;
-  const easeCount = smaLog.filter(l => l.action === 'DCA-ADD').length;
   const totalFee = smaLog.reduce((s, l) => s + (l.fee || 0), 0);
   // Share of calendar time spent in each holding — weighted by the days between
   // events (the holding is constant between two log rows). Uses the same
@@ -1042,17 +1002,12 @@ function buildSmaLogTableHtml(smaLog) {
       <input type="checkbox" onchange="toggleSmaLogContrib(this.checked)" ${_smaLogHideContrib ? 'checked' : ''}>
       Hide monthly contributions (${contribCount})
     </label>` : '';
-  const easeToggle = easeCount > 0 ? `
-    <label class="log-contrib-toggle">
-      <input type="checkbox" onchange="toggleSmaLogEase(this.checked)" ${_smaLogHideEase ? 'checked' : ''}>
-      Hide ease-in slices (${easeCount})
-    </label>` : '';
   const tradeCount = smaLog.filter(smaRowTraded).length;
   return `
     <div class="${logSectionClass(tradeCount)}">
     ${logSectionHeaderHtml('SMA Transaction Log')}
-    ${logTogglesRowHtml(logTradesToggleHtml(tradeCount), contribToggle, easeToggle)}
-    <div class="quarter-table-wrap${_smaLogHideContrib ? ' hide-contrib' : ''}${_smaLogHideEase ? ' hide-dca' : ''}">
+    ${logTogglesRowHtml(logTradesToggleHtml(tradeCount), contribToggle)}
+    <div class="quarter-table-wrap${_smaLogHideContrib ? ' hide-contrib' : ''}">
       <table>
         <thead>
           <tr>
@@ -1458,11 +1413,7 @@ function renderStrategyPanelBody(idx) {
 // whose run _logData carries then.
 //   SMA: the signal ticker's daily close, its N-day average and the buffer
 //   lines around it, from the daily arrays the engine itself reads
-//   (dailyRows, smaAtDailyByKey), over the whole history. Each RSI rule gets
-//   the RSI itself in a panel of its own, as the library's SMA entries have
-//   (the user, 2026-11-23: RSI "visible in the sygnal chars everywehrere
-//   where it's used"): the reading and its level, which names in brackets
-//   the close that would put the RSI on it (rsiLevel). The bubble brake is
+//   (dailyRows, smaAtDailyByKey), over the whole history. The bubble brake is
 //   its ticker's average plus the trigger, with that ticker's own close when
 //   it is not the signal ticker. Then the run's trades, and those of a run on
 //   $10,000 over the years before it, so zooming out shows them too. The
@@ -1502,40 +1453,23 @@ function smaHistoryTrades(o, start) {
   _smaHistory = { key, trades: r && r.smaLog ? r.smaLog.filter(t => t.date < start) : [] };
   return _smaHistory.trades;
 }
-// The close each day that would put RSI(w) of a price series at x: from the
-// day before's close and Wilder averages (data.js's wilderAverages, the
-// smoothing the engine's RSI uses). null until the RSI exists. Kept per
-// series, window and threshold, since the whole history is drawn.
-const _rsiLevelCache = new Map();
-function rsiLevelSeries(col, w, x) {
-  const key = col + '|' + w + '|' + x;
-  if (_rsiLevelCache.has(key)) return _rsiLevelCache.get(key);
-  const closes = dailyRows.map(r => r[col]);
-  const { ag, al } = wilderAverages(closes, w);
-  const out = closes.map((_, i) => i > 0 && ag[i - 1] != null ? rsiLevel(closes[i - 1], ag[i - 1], al[i - 1], w, x) : null);
-  _rsiLevelCache.set(key, out);
-  return out;
-}
 // An SMA trade in the chart's vocabulary, with what the lines say about it.
 // The engine logs no reasons, so a note is written only where the day's
 // closes show one: a buy closing over the buy line, a sell under the sell
-// line or with RSI at its overheat level, the bubble brake and its release.
-// Selling to cash is the sell leg of a move; buying the out ticker is its buy
-// leg. A sale on the RSI is marked in the RSI's panel (firedBy).
-const SMA_RSI_PANEL = 'RSI';
-function smaChartTrade(t, o, price, c, overheat) {
+// line, the bubble brake and its release. Selling to cash is the sell leg of
+// a move; buying the out ticker is its buy leg.
+function smaChartTrade(t, o, price, c) {
   const A = o.smaAsset.toUpperCase(), W = o.smaWindow;
   const kind = t.action === 'ENTER' || t.action === 'BG-CLEAR' ? 'buy'
     : t.action === 'EXIT' || t.action === 'BG-GTFO' ? (t.held === 'cash' ? 'sell' : 'buy') : null;
   if (!kind) return null;
-  let note = '', fired = null;
+  let note = '';
   if (t.action === 'BG-GTFO') note = `Bubble brake: ${o.bgAsset.toUpperCase()} ${o.bgGtfoPct}% or more over its ${o.bgWindow || W}-day average`;
   else if (t.action === 'BG-CLEAR') note = 'Bubble brake off';
   else if (t.action === 'EXIT' && t.held !== 'cash') note = `Parked in ${_heldName(t.held)} while out`;
   else if (c != null && kind === 'buy' && price > c * (1 + o.entryBufferPct / 100)) note = `${A} closed over its ${W}-day average${o.entryBufferPct > 0 ? ` +${o.entryBufferPct}%` : ''}`;
   else if (c != null && kind === 'sell' && price < c * (1 - o.exitBufferPct / 100)) note = `${A} closed under its ${W}-day average${o.exitBufferPct > 0 ? ` -${o.exitBufferPct}%` : ''}`;
-  else if (overheat != null && kind === 'sell' && price >= overheat) { note = `RSI(${o.rsiOhWindow}) of ${A} at or over ${o.rsiOverheatThreshold}`; fired = SMA_RSI_PANEL; }
-  return { action: kind, held: _heldName(t.held), value: t.total, note, ...(fired ? { firedBy: fired } : {}) };
+  return { action: kind, held: _heldName(t.held), value: t.total, note };
 }
 function smaSignalChart() {
   const smaLog = _logData && _logData.smaLog;
@@ -1546,25 +1480,14 @@ function smaSignalChart() {
   const col = SMA_ASSET_COL[o.smaAsset] || SMA_ASSET_COL.qqq;
   const bgCol = SMA_ASSET_COL[o.bgAsset] || SMA_ASSET_COL.qqq;
   const bgCenter = o.bgGtfoPct > 0 ? smaAtDailyByKey[o.bgAsset + '_' + (o.bgWindow || o.smaWindow)] : null;
-  const overheat = o.rsiOverheatThreshold > 0 ? rsiLevelSeries(col, o.rsiOhWindow, o.rsiOverheatThreshold) : null;
-  const cool = o.rsiCoolThreshold > 0 ? rsiLevelSeries(col, o.rsiCoolWindow, o.rsiCoolThreshold) : null;
-  // The RSI each rule reads, per daily index, as the engine reads it.
-  const rsiSell = overheat ? rsiAtDailyByKey[o.smaAsset + '_' + o.rsiOhWindow] : null;
-  const rsiBuy = cool ? rsiAtDailyByKey[o.smaAsset + '_' + o.rsiCoolWindow] : null;
   // A bubble brake read on another fund gets a panel of its own (a line's
   // group, js/signal-chart.js): that fund's price against its bubble line.
-  // The panels are named once there is more than the price's: the RSI's, the
-  // bubble brake's own.
+  // The panels are named once there is more than the price's.
   const ownPanel = bgCenter && bgCol !== col;
-  const main = ownPanel || overheat || cool ? o.smaAsset.toUpperCase() : undefined, bubble = ownPanel ? o.bgAsset.toUpperCase() : main;
+  const main = ownPanel ? o.smaAsset.toUpperCase() : undefined, bubble = ownPanel ? o.bgAsset.toUpperCase() : main;
   const lines = [{ key: 'assetPrice', label: `${o.smaAsset.toUpperCase()} price`, group: main }, { key: 'center', label: `${o.smaWindow}-day average`, group: main }];
   if (o.entryBufferPct > 0) lines.push({ key: 'buyLine', label: `Buy line (+${o.entryBufferPct}%)`, group: main });
   if (o.exitBufferPct > 0) lines.push({ key: 'sellLine', label: `Sell line (-${o.exitBufferPct}%)`, group: main });
-  // The RSI panel is drawn at full height (tall) with one rule on as with both: a reading that swings between 0 and 100 needs the room.
-  if (overheat) lines.push({ key: 'rsiSell', label: `RSI(${o.rsiOhWindow})`, unit: 'num', group: SMA_RSI_PANEL, priceKey: 'assetPrice', tall: true },
-    { key: 'rsiSellLevel', label: `Sell at ${o.rsiOverheatThreshold}`, unit: 'num', group: SMA_RSI_PANEL, priceKey: 'rsiSellLevelPx' });
-  if (cool) lines.push({ key: 'rsiBuy', label: `RSI(${o.rsiCoolWindow})`, unit: 'num', group: SMA_RSI_PANEL, priceKey: 'assetPrice', tall: true },
-    { key: 'rsiBuyLevel', label: `Buy under ${o.rsiCoolThreshold}`, unit: 'num', group: SMA_RSI_PANEL, priceKey: 'rsiBuyLevelPx' });
   if (ownPanel) lines.push({ key: 'bubblePrice', label: `${o.bgAsset.toUpperCase()} price`, group: bubble });
   if (bgCenter) lines.push({ key: 'bubbleLine', label: `${o.bgAsset.toUpperCase()} bubble line (+${o.bgGtfoPct}%)`, group: bubble });   // in the price's panel when it has none of its own: a line's group places it, wherever it stands in the list
   const start = smaLog[0].date, end = smaLog[smaLog.length - 1].date;
@@ -1577,12 +1500,6 @@ function smaSignalChart() {
       date, assetPrice: price, center: c,
       buyLine: c != null && o.entryBufferPct > 0 ? c * (1 + o.entryBufferPct / 100) : null,
       sellLine: c != null && o.exitBufferPct > 0 ? c * (1 - o.exitBufferPct / 100) : null,
-      rsiSell: rsiSell && rsiSell[i] != null ? rsiSell[i] : null,
-      rsiSellLevel: rsiSell && rsiSell[i] != null ? o.rsiOverheatThreshold : null,
-      rsiSellLevelPx: overheat ? overheat[i] : null,
-      rsiBuy: rsiBuy && rsiBuy[i] != null ? rsiBuy[i] : null,
-      rsiBuyLevel: rsiBuy && rsiBuy[i] != null ? o.rsiCoolThreshold : null,
-      rsiBuyLevelPx: cool ? cool[i] : null,
       bubblePrice: bgCenter && bgCol !== col ? dailyRows[i][bgCol] : null,
       bubbleLine: bgCenter && bgCenter[i] != null ? bgCenter[i] * (1 + o.bgGtfoPct / 100) : null,
     };
@@ -1590,7 +1507,7 @@ function smaSignalChart() {
     for (; k < trades.length && trades[k].date <= date; k++) {
       const t = trades[k];
       held = _heldName(t.held);
-      const trade = t.date === date ? smaChartTrade(t, o, price, c, overheat && overheat[i]) : null;
+      const trade = t.date === date ? smaChartTrade(t, o, price, c) : null;
       // The bubble brake's trades are marked in its own panel when it has one.
       if (trade) { rows.push({ ...day, ...trade, ...(bubble && /^BG-/.test(t.action) ? { firedBy: bubble } : {}) }); traded = true; }
     }
@@ -1630,8 +1547,7 @@ function smaDayEvent(smaLog, o) {
   const i = dailyRows.length - 1, day = dailyRows[i][0], first = (smaLog || []).findIndex(t => t.date === day);
   if (first < 0) return null;
   const col = SMA_ASSET_COL[o.smaAsset] || SMA_ASSET_COL.qqq, center = smaAtDailyByKey[o.smaAsset + '_' + o.smaWindow];
-  const overheat = o.rsiOverheatThreshold > 0 ? rsiLevelSeries(col, o.rsiOhWindow, o.rsiOverheatThreshold) : null;
-  const legs = smaLog.slice(first).map(t => smaChartTrade(t, o, dailyRows[i][col], center ? center[i] : null, overheat && overheat[i])).filter(Boolean);
+  const legs = smaLog.slice(first).map(t => smaChartTrade(t, o, dailyRows[i][col], center ? center[i] : null)).filter(Boolean);
   if (!legs.length) return null;
   const from = _heldName(first ? smaLog[first - 1].held : 'cash'), last = legs[legs.length - 1], switched = from !== 'cash' && last.held !== 'cash' && from !== last.held;
   return dayEventOf([{ date: day, held: from }, { date: day, held: last.held, value: last.value, action: switched ? 'switch' : legs[0].action, note: legs.map(leg => leg.note).find(Boolean) || '' }]);
@@ -2353,21 +2269,12 @@ function readSmaBaseOpts() {
   return {
     entryBufferPct:       +((document.getElementById('select-sma-entry-buf') || {}).value) || 0,
     exitBufferPct:        +((document.getElementById('select-sma-exit-buf')  || {}).value) || 0,
-    rsiOverheatThreshold: +((document.getElementById('select-sma-rsi-oh')   || {}).value) || 0,
-    rsiCoolThreshold:     +((document.getElementById('select-sma-rsi-cool') || {}).value) || 0,
     outAsset:       ((document.getElementById('select-sma-out-asset') || {}).value) || 'cash',
-    dcaInMonths:    +((document.getElementById('select-sma-dca-in')      || {}).value) || 0,
-    dcaToOutMonths: +((document.getElementById('select-sma-dca-to-out')  || {}).value) || 0,
     bgGtfoPct:      +((document.getElementById('select-sma-bg-gtfo')     || {}).value) || 0,
     bgAsset:        ((document.getElementById('select-sma-bg-asset')     || {}).value) || 'qqq',
     bgWindow:       +((document.getElementById('select-sma-bg-window')   || {}).value) || 0,
     tradeCostPct:   +((document.getElementById('select-sma-cost')        || {}).value) || 0,
-    rsiOhWindow:    +((document.getElementById('select-sma-rsi-oh-window')   || {}).value) || 10,
-    rsiCoolWindow:  +((document.getElementById('select-sma-rsi-cool-window') || {}).value) || 10,
     rebalanceCheck: 'daily',
-    confirmBuySteps:  +((document.getElementById('select-sma-confirm-buy')  || {}).value) || 0,
-    confirmSellSteps: +((document.getElementById('select-sma-confirm-sell') || {}).value) || 0,
-    settleDays:       +((document.getElementById('select-sma-settle')       || {}).value) || 0,
   };
 }
 

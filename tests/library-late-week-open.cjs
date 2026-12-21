@@ -1,6 +1,6 @@
 /*
  * The late-week routine's two trades at a close or at an open (the settings "Out at the close or open" and "Back at the
- * close or open" of #72, #73, #75, #78 and #134). Pure Node — no browser/server. Checks, on the repo's own prices:
+ * close or open" of #73 and #134). Pure Node — no browser/server. Checks, on the repo's own prices:
  *   1. the two settings: close by default, shown only while a switch is made at one moment, each with a sentence;
  *   2. the holdings and the account, for every pair of times and random pairs of days: worked out here moment by moment
  *      (each session's open, then its close) from the readings the log shows, and from the opens and closes alone;
@@ -20,7 +20,7 @@ const ck = (name, ok, detail) => {
   failures++;
   console.log('  FAIL  ' + name + (detail ? '   ' + detail : ''));
 };
-const ENTRIES = [72, 73, 75, 78, 134], { dates } = data, LAST = dates.length - 1;
+const ENTRIES = [73, 134], { dates } = data, LAST = dates.length - 1;
 const START = dates.findIndex((day, i) => data.soxlOpen[i] > 0);   // the first day with every fund's open
 const READ_FROM = START - 40;   // the readings start before the first run, for the days out it starts in
 const run = (strategy, settings, over = {}, from = data) => strategy.run(from, { ...defaultsOf(strategy), ...settings, initial: 100000, contributions: {}, startIdx: START, endIdx: LAST, dailyDisplay: true, ...over });
@@ -71,11 +71,13 @@ function expected(s, rows) {   // rows: a run from READ_FROM on, for its reading
   return { held, price };
 }
 let legs = 0, checked = 0;
-[72, 78, 134].forEach(n => {
+// #134 at its own funds and at those of "10-25 - Min - late-week SQQQ" and "84-25 - Min - late-week SQQQ", the two
+// entries it was built from (out of the library since 18 December 2026), so SQQQ and QLD stay in the checks.
+[[134, {}], [134, { park: 'sqqq' }], [134, { fund: 'qld', trendFund: 'qld', park: 'sqqq' }]].forEach(([n, funds]) => {
   const strategy = strategyOf(n);
   [['close', 'close'], ['open', 'open'], ['open', 'close'], ['close', 'open']].forEach(([outTime, backTime]) => {
     for (let k = 0; k < 14; k++) {
-      const s = { ...defaultsOf(strategy), outTime, backTime };
+      const s = { ...defaultsOf(strategy), ...funds, outTime, backTime };
       if (k) Object.assign(s, { outDay: 1 + Math.floor(random() * 5), backDay: 1 + Math.floor(random() * 5), weekendCheck: random() < 0.6, rsiSkip: random() < 0.6, lagTake: random() < 0.7, lagHold: random() < 0.5 ? 'day' : 'weekend', park: ['sqqq', 'cash', 'soxs'][Math.floor(random() * 3)], fund: ['tqqq', 'soxl'][Math.floor(random() * 2)] });
       const said = `#${n} out ${s.outDay} ${outTime}, back ${s.backDay} ${backTime}, weekend ${s.weekendCheck}, RSI ${s.rsiSkip}, lag ${s.lagTake} ${s.lagHold}, ${s.fund}/${s.park}`;
       const rows = run(strategy, s).log, { held, price } = expected(s, run(strategy, { ...s, outDay: 3, outTime: 'close', backDay: 1, backTime: 'close' }, { startIdx: READ_FROM }).log), cost = s.tradeCost / 100, rate = Math.pow(1 + s.cashRate / 100, 1 / 252) - 1;

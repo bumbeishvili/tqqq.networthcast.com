@@ -85,8 +85,8 @@ console.log(`        marked switch: false and read by other rules, so they still
 
 // ---- 4. "SOXL, TQQQ, QQQ - steady fit" ----
 const steady = switched.get(71).filter(sp => sp && sp.control === 'switch').map(sp => sp.id.slice(3));
-ck('"SOXL, TQQQ, QQQ - steady fit": no switch on Ceiling, Bear market or Defence; Big days and Month-end dip have theirs',
-  !steady.some(s => /^(Ceiling|Bear market|Defence)/.test(s)) && steady.includes('Big days') && steady.includes('Month-end dip'), steady.join(', '));
+ck('"SOXL, TQQQ, QQQ - steady fit": no switch on Ceiling, Bear market or Credit veto; Big days and Month-end dip have theirs',
+  !steady.some(s => /^(Ceiling|Bear market|Credit veto)/.test(s)) && steady.includes('Big days') && steady.includes('Month-end dip'), steady.join(', '));
 
 console.log(failures ? `\n${failures} FAILED` : '\nall checks pass');
 process.exit(failures ? 1 : 0);

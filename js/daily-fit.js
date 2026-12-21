@@ -343,7 +343,7 @@ function dailyDiffers(shared, msg) {
 // answer is the day's own run's to the last digit), probed (the days asked of it), answered (those it answered) }.
 async function dailyFitProbe(ctx, tolds, jobs) {
   const { pool, cfg } = ctx, { job } = jobs[0].found, rand = mapRandom(mapSeedOf('probe ' + tolds[0].entryDate + ' ' + tolds[0].exitDate));
-  const sets = [job.cur].concat(d3.range(DAILY_PROBE_SETS).map(() => Object.assign({}, job.cur, Object.fromEntries(job.space.map(s => [s.id, mapPick(rand, s.values)])))));
+  const sets = [job.cur].concat(d3.range(DAILY_PROBE_SETS).map(() => Object.assign({}, job.base, Object.fromEntries(job.space.map(s => [s.id, mapPick(rand, s.values)])))));
   const ask = (told, values) => pool.ask(cfg.code, told, values, 'score');
   const answers = await Promise.all(sets.map(values => Promise.all([Promise.all(tolds.map(told => ask(told, values))), Promise.all(jobs.map(j => ask(j.globals, values)))])));
   if (!ctx.live()) return null;

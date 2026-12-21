@@ -46,7 +46,7 @@ Static files: serve the repo root (`python3 -m http.server`) and open `index.htm
 |---|---|
 | `index.html`, `js/`, `styles.css` | The site. Vercel serves `main`. |
 | `data/` | Price, rate and intraday series ([data/README.md](data/README.md)) |
-| `experiments/` | The intraday page and the overfit explorers |
+| `experiments/` | The intraday page |
 | `widget.html`, `widget/` | The desktop widget |
 | `manifest.webmanifest`, `sw.js` | The installable app. `sw.js` stays at the root. |
 | `scripts/` | Data updaters |

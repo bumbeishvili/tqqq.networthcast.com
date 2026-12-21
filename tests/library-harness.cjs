@@ -38,7 +38,7 @@ const settingsOf = strategy => strategy.params.filter(param => param.id != null)
 const defaultOf = param => (param.default && typeof param.default === 'object' && 'value' in param.default) ? param.default.value : param.default;
 const defaultsOf = strategy => Object.fromEntries(settingsOf(strategy).map(param => [param.id, defaultOf(param)]));
 
-// The cards' figures were measured with cash earning 4% a year, every entry's default until 18 December 2026 (2% since):
-// a test that holds a card's figures runs at it.
-const CARD_CASH = { cashRate: 4 };
-module.exports = { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_CASH };
+// The cards' figures were measured with cash earning 4% a year and each buy and sell costing 0.02%, every entry's
+// defaults until 18 December 2026 (2% and 0.1% since): a test that holds a card's figures runs at them.
+const CARD_TERMS = { cashRate: 4, tradeCost: 0.02 };
+module.exports = { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_TERMS };

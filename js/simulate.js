@@ -154,49 +154,25 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
   // TradingView "+4 / -3" buffered SMA strategy.
   const entryBuf  = (+opts.entryBufferPct || 0) / 100;
   const exitBuf   = (+opts.exitBufferPct  || 0) / 100;
-  // RSI overheat exit: if RSI(10) on the signal asset is above this value,
-  // exit to cash even when SMA says "in" — captures the TFTLT idea. 0 = off.
-  const rsiOH     = +opts.rsiOverheatThreshold || 0;
-  // RSI cool-gate entry: when SMA flips back to "in", DON'T re-enter until
-  // RSI(10) is below this value. Filters out buying tops by waiting for a
-  // pullback within the uptrend. 0 = off (enter immediately on SMA cross).
-  const rsiCool   = +opts.rsiCoolThreshold || 0;
   // What to hold during a SELL ("out") state: cash (canonical) or an
   // unleveraged equity asset (QQQ / SPY). When an asset is picked, monthly
-  // contributions during "out" DCA into it instead of sitting idle in cash.
+  // contributions during "out" buy it instead of sitting idle in cash.
   const outAsset  = (opts.outAsset || 'cash').toLowerCase();
-  // DCA ladders (time-based, in months). 0 = instant (current behavior).
-  // dcaInMonths gates the cash → underlying ramp on BUY; dcaToOutMonths gates
-  // the cash → out-asset ramp on SELL (only meaningful when outAsset != cash).
-  // Sells to cash are always instant — only the buy leg of any transition is
-  // laddered, matching the canonical "sell immediately, DCA back in" pattern.
-  const dcaInMonths    = Math.max(0, +opts.dcaInMonths    || 0);
-  const dcaToOutMonths = Math.max(0, +opts.dcaToOutMonths || 0);
+  // Every trade is instant and whole, and the buffers are the only filter
+  // (the user, 18 December 2026, took out confirmation days, settlement days,
+  // easing in or out, and the RSI sell and buy rules).
   // Bodyguard threshold (% above unleveraged-underlying SMA). 0 = off.
-  // gtfo: sell everything to cash. Instant (overrides DCA) — it's an emergency
-  // exit for froth, so it fires no matter what the primary signal says.
+  // gtfo: sell everything to cash. It fires no matter what the primary signal
+  // says, and buys back the first check the gauge is under the level again.
   const bgGtfo  = +opts.bgGtfoPct  || 0;
   // Trading cost (fees + slippage) charged as a fraction of every buy and sell
   // leg's dollar value. 0 = frictionless. A switch (sell A, buy B) pays it
   // twice — once per leg — which matches real round-trip cost.
   const cost = Math.max(0, +opts.tradeCostPct || 0) / 100;
-  // RSI periods (Wilder). The overheat-exit and cool-gate-entry rules each get
-  // their own period; legacy opts.rsiWindow is the fallback for both.
-  const rsiOhWindow   = +opts.rsiOhWindow   || +opts.rsiWindow || 10;
-  const rsiCoolWindow = +opts.rsiCoolWindow || +opts.rsiWindow || 10;
   // How often the signal is checked: 'daily' (each trading day) or 'monthly'
   // (last trading day of the month — Faber cadence). Daily reacts far faster on
   // a 3× fund. Contributions and cash interest stay monthly either way.
   const checkDaily = (opts.rebalanceCheck || 'monthly') === 'daily';
-  // Confirmation filter: require the flipped signal to persist this many
-  // consecutive checks before committing the trade. 0/1 = off (flip on first
-  // cross). A whipsaw filter distinct from the price buffer.
-  const confirmBuy  = Math.max(0, +opts.confirmBuySteps  || +opts.confirmSteps || 0);
-  const confirmSell = Math.max(0, +opts.confirmSellSteps || +opts.confirmSteps || 0);
-  // Settlement (T+N): trading days you must wait after any trade before the
-  // next one can execute — models a cash account where sale proceeds / bought
-  // shares haven't settled yet. 0 = off (settled instantly).
-  const settleDays = Math.max(0, +opts.settleDays || 0);
   const emitDD = !!opts.emitDD; // build dense multi-asset control points for max-drawdown
   const monthlyRate = annualRate / 12;
   annualRaise = annualRaise || 0;
@@ -211,11 +187,6 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
   const stepRows = haveDaily ? dailyRows : monthlyData;
   const smaAtStep = haveDaily ? smaAtDailyByKey[smaKey] : smaAtMonthlyByKey[smaKey];
   if (!smaAtStep) return empty;
-  const rsiByKey  = haveDaily
-    ? (typeof rsiAtDailyByKey   !== 'undefined' ? rsiAtDailyByKey   : null)
-    : (typeof rsiAtMonthlyByKey !== 'undefined' ? rsiAtMonthlyByKey : null);
-  const rsiOhAtStep   = rsiByKey ? rsiByKey[smaAsset + '_' + rsiOhWindow]   : null;
-  const rsiCoolAtStep = rsiByKey ? rsiByKey[smaAsset + '_' + rsiCoolWindow] : null;
 
   // entryDateOverride/exitDateOverride let a caller pin the exact day (from
   // the calendar picker) instead of the quarter boundary entryIdx/exitIdx
@@ -252,24 +223,11 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
   while (mEnd >= 0 && stepRows[mEnd][0] > endDate) mEnd--;
   if (mStart > mEnd) return empty;
 
-  // Decide in/out for this period. Layered rules:
-  //   1. SMA crossover (with entry/exit hysteresis buffers) — primary regime
-  //   2. RSI overheat (rsiOH)   — force exit when over-extended upside
-  //   3. RSI cool gate (rsiCool) — block re-entry until pullback completes
-  // The two RSI rules are independent: overheat fires when RSI is HIGH,
-  // cool-gate fires when RSI is still HIGH (haven't reached the cool zone).
-  // rsiOhVal uses the overheat period; rsiCoolVal uses the (independent)
-  // cool-gate period.
-  function evalSignal(state, asset, sma, rsiOhVal, rsiCoolVal) {
+  // Decide in/out for this period: the SMA crossover, with the entry/exit
+  // hysteresis buffers.
+  function evalSignal(state, asset, sma) {
     if (sma == null || asset <= 0) return state;
-    const rsiHot = rsiOH > 0 && rsiOhVal != null && rsiOhVal >= rsiOH;
-    if (state === 'in') {
-      if (rsiHot) return 'out';
-      return asset < sma * (1 - exitBuf) ? 'out' : 'in';
-    }
-    // state === 'out' — entry path
-    if (rsiHot) return 'out';                          // don't re-enter while overheated
-    if (rsiCool > 0 && rsiCoolVal != null && rsiCoolVal >= rsiCool) return 'out'; // wait for pullback
+    if (state === 'in') return asset < sma * (1 - exitBuf) ? 'out' : 'in';
     return asset > sma * (1 + entryBuf) ? 'in' : 'out';
   }
   // Bodyguard: returns 'gtfo' / 'normal' based on the unleveraged underlying's
@@ -288,18 +246,13 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
     if (primary === 'out') return outAsset;
     return ulName;
   }
-  // Initial state: SMA + buffer + RSI on the entry step.
+  // Initial state: the SMA on the entry step.
   const sm0 = stepRows[mStart];
   const a0  = sm0[assetCol] || 0;
   const sma0 = smaAtStep[mStart];
-  const rsi0 = rsiOhAtStep ? rsiOhAtStep[mStart] : null;
   // Seed state ignoring exit-buffer (no prior state to test against — fall
   // back to plain "above SMA?" for the very first read).
   let state  = sma0 == null ? 'in' : (a0 > sma0 ? 'in' : 'out');
-  if (state === 'in' && rsiOH > 0 && rsi0 != null && rsi0 >= rsiOH) state = 'out';
-  // Confirmation-filter state: the pending flipped signal and how many
-  // consecutive checks it has persisted.
-  let pendingState = state, pendingCount = 0;
   // Initial bodyguard read (same step).
   const bgSma0 = bgSmaAtStep ? bgSmaAtStep[mStart] : null;
   const bg0 = sm0[bgCol] || 0;
@@ -310,14 +263,12 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
   let parkedByBubble = (bgState === 'gtfo');
 
   // Holdings: shares per tradeable asset (tqqq, qqq, spy, qld, sso, spxl) +
-  // cash. Multiple buckets coexist mid-DCA; non-target buckets are sold instantly
-  // each month, target bucket is bought via the active DCA ladder.
+  // cash. Anything that isn't the target is sold, and the cash buys the target.
   const shares = { tqqq: 0, qqq: 0, spy: 0, qld: 0, sso: 0, spxl: 0, sqqq: 0, gld: 0, soxl: 0, soxx: 0, soxs: 0, psq: 0, qid: 0, brkb: 0 };
   let cash = initial;
   let totalInvested = initial;
-  // Last contribution amount that actually landed (schedule lookup, below) —
-  // held here for logging on later steps (e.g. a DCA-ladder continuation)
-  // that reference "the contribution that triggered this", not this step's own.
+  // Last contribution amount that actually landed (schedule lookup, below),
+  // for the contribution rows of the log.
   let currentMonthly = 0;
 
   // Pricing helper — column-zero (no data) returns 0 so callers skip the trade.
@@ -332,12 +283,6 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
     const p0 = priceOf(sm0, target);
     if (p0 > 0) { shares[target] = (cash * (1 - cost)) / p0; cash = 0; }
   }
-  let dcaRemaining = 0; // 0 = no active DCA (target already reached or all-cash)
-  // Cash-account settlement (T+N). Selling needs the SHARES settled (N trading
-  // days since the last buy); buying needs the CASH settled (N days since the
-  // last sell). Two clocks, initialised in the past so the first trade is free.
-  let lastSellStep = mStart - 1e9;
-  let lastBuyStep  = mStart - 1e9;
 
   const ul0 = sm0[ulCol] || 0;
   function totalAt(row) {
@@ -348,10 +293,7 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
     return v + cash;
   }
   // What are we ACTUALLY, dominantly holding right now? (the asset worth the most,
-  // else cash). The transaction log keys off changes in this — so a laddered
-  // (DCA) move shows up as the real position at each moment: a sell to cash, then
-  // the gradual buy into the backup fund as its own row when it truly happens —
-  // instead of one "instant" switch into an asset you don't hold yet.
+  // else cash). The transaction log keys off changes in this.
   function dominantHeld(row) {
     let best = 'cash', bestVal = cash;
     for (const a of Object.keys(shares)) {
@@ -405,13 +347,10 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
     const assetP = row[assetCol] || 0;
     const bgP    = row[bgCol] || 0;
     const sma    = smaAtStep[m];
-    const rsiOhV   = rsiOhAtStep   ? rsiOhAtStep[m]   : null;
-    const rsiCoolV = rsiCoolAtStep ? rsiCoolAtStep[m] : null;
     const bgSma  = bgSmaAtStep ? bgSmaAtStep[m] : null;
 
-    // A new calendar month gates cash interest and DCA-ladder steps — those
-    // are genuinely monthly mechanics, so they stay tied to newMonth
-    // regardless of the daily/monthly check grain.
+    // A new calendar month gates cash interest — a genuinely monthly
+    // mechanic, so it stays tied to newMonth regardless of the check grain.
     const curMonthStr = mDate.substring(0, 7);
     const newMonth = curMonthStr !== prevMonthStr;
     prevMonthStr = curMonthStr;
@@ -455,64 +394,27 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
       }
     }
 
-    // Raw signal for this step, then apply the confirmation filter: only commit
-    // a flip once it has persisted `confirmSteps` consecutive checks.
-    const prevBg    = bgState;
-    const desired   = evalSignal(state, assetP, sma, rsiOhV, rsiCoolV);
-    if (desired !== state) {
-      if (desired === pendingState) pendingCount++;
-      else { pendingState = desired; pendingCount = 1; }
-      const thresh = desired === 'in' ? confirmBuy : confirmSell; // 'in' = buying, 'out' = selling
-      if (thresh <= 1 || pendingCount >= thresh) { state = desired; pendingCount = 0; }
-    } else {
-      pendingState = state; pendingCount = 0;
-    }
+    // This step's signal; a flip trades on the same step.
+    state   = evalSignal(state, assetP, sma);
     bgState = evalBodyguard(bgP, bgSma);
-    const prevTarget = target;
-    // The signal's desired end-state. Settlement gates EXECUTION (the sell and
-    // the buy legs below), never the desire — so a switch decomposes into a sell
-    // now and a buy once the cash has settled, instead of both at once.
-    target = computeTarget(state, bgState);
+    target  = computeTarget(state, bgState);
 
     if (!seeded) {
       seeded = (target === 'cash') || (priceOf(row, target) > 0);
     }
 
-    // Settlement gate for selling: shares must have settled (N days since the
-    // last buy). settleDays = 0 disables it. The buy gate is evaluated after the
-    // sell below, so a sell this step blocks the buy this step (T+N, not same-day).
-    const canSell = settleDays === 0 || (m - lastBuyStep) >= settleDays;
-
-    // Arm the DCA ladder the moment the desired direction changes (the deploy
-    // below spreads the buy over this many trading days). Bodyguard moves are
-    // instant; sells to cash need no ladder. NOTE: dcaInMonths / dcaToOutMonths
-    // are named "Months" for legacy reasons but now carry a trading-DAY count
-    // (the dropdown offers 1–30 days plus 2–6 months ≈ 42–126 trading days).
-    if (target !== prevTarget) {
-      const bgChange = (bgState !== 'normal') || (prevBg !== 'normal');
-      if (target === 'cash' || bgChange) dcaRemaining = 0;
-      else if (target === ulName)        dcaRemaining = dcaInMonths    || 0;
-      else                                dcaRemaining = dcaToOutMonths || 0;
-    }
-
-    // SELL leg: liquidate anything that isn't the target → cash. Blocked while
-    // shares are unsettled (within N days of the last buy) — so you can't dump a
-    // freshly-bought position; it waits until the window clears.
+    // SELL leg: liquidate anything that isn't the target → cash.
     let sellFee = 0, soldThisStep = false;
-    if (canSell) {
-      for (const a of Object.keys(shares)) {
-        if (a !== target && shares[a] > 0) {
-          const p = priceOf(row, a);
-          if (p > 0) { const val = shares[a] * p; cash += val * (1 - cost); sellFee += val * cost; shares[a] = 0; soldThisStep = true; }
-        }
+    for (const a of Object.keys(shares)) {
+      if (a !== target && shares[a] > 0) {
+        const p = priceOf(row, a);
+        if (p > 0) { const val = shares[a] * p; cash += val * (1 - cost); sellFee += val * cost; shares[a] = 0; soldThisStep = true; }
       }
-      if (soldThisStep) lastSellStep = m;
     }
 
     // One transaction = one row. A switch is really two trades — a sell and a
     // buy, each with its own fee — so log each leg separately (below), keyed off
-    // the ACTUAL holding right after that leg. This also makes laddered (DCA)
-    // moves honest: the sell-to-cash and the later buy show as their own rows.
+    // the ACTUAL holding right after that leg.
     const pushLog = (action, heldAsset, fee) => {
       smaLog.push({
         date: mDate, state, held: heldAsset, action, fee: fee || 0,
@@ -524,42 +426,24 @@ function simulateSMA(initial, monthly, annualRate, entryIdx, exitIdx, annualRais
       prevHeldAsset = heldAsset;
     };
     let tradedThisStep = false;
-    // SELL leg: log ONLY when an actual liquidation happened this step (not just
-    // because cash is momentarily the biggest bucket mid-ease). Sold to cash.
+    // SELL leg: log ONLY when an actual liquidation happened this step. Sold to cash.
     if (soldThisStep) {
       pushLog((bgState === 'gtfo') ? 'BG-GTFO' : 'EXIT', 'cash', sellFee);
       parkedByBubble = (bgState === 'gtfo');
       tradedThisStep = true;
     }
 
-    // Deploy cash → target. An instant deploy (no active ladder) happens on any
-    // step; a laddered deploy releases 1/N of the remaining cash PER TRADING DAY,
-    // so the ease genuinely spreads over N trading days. EACH slice is a real
-    // trade (its own fee), so it gets its own log row — the first slice into a
-    // position is the "Buy" (ENTER / EXIT / BG-CLEAR); later slices are "Buy more"
-    // top-ups (DCA-ADD), collapsible in the table.
-    // Buy gate: cash must have settled (N days since the last sell — including a
-    // sell this very step, so a switch's buy waits N days, sitting in cash).
-    const canBuy = settleDays === 0 || (m - lastSellStep) >= settleDays;
-    if (canBuy && seeded && target !== 'cash' && cash > 0) {
+    // Deploy cash → target: all of it, on this step. A buy into the fund you
+    // already hold is new money (a contribution) or a top-up ("Buy more").
+    if (seeded && target !== 'cash' && cash > 0) {
       const p = priceOf(row, target);
       if (p > 0) {
-        const easeActive = dcaRemaining > 0; // an ease spread is mid-flight
-        let buyAmt;
-        if (dcaRemaining > 1) {
-          buyAmt = cash * (1 / dcaRemaining);
-          shares[target] += (buyAmt * (1 - cost)) / p; cash -= buyAmt; dcaRemaining--;
-        } else {
-          buyAmt = cash;
-          shares[target] += (buyAmt * (1 - cost)) / p; cash = 0;
-          if (dcaRemaining === 1) dcaRemaining = 0;
-        }
-        lastBuyStep = m;
+        const buyAmt = cash;
+        shares[target] += (buyAmt * (1 - cost)) / p; cash = 0;
         const isAdd = (prevHeldAsset === target); // already in it → a top-up
-        if (isAdd && !easeActive && contribToday) {
+        if (isAdd && contribToday) {
           // New money (this contribution) deployed into the fund you already
-          // hold — a deposit that bought shares, NOT an ease slice. Show it
-          // as a contribution, but it still pays the trading fee.
+          // hold. Show it as a contribution, but it still pays the trading fee.
           smaLog.push({
             date: mDate, state, held: target, action: 'CONTRIB', contribAmt: currentMonthly, fee: buyAmt * cost,
             price: ulP, shares: shares.tqqq + shares.qqq + shares.spy + shares.qld + shares.sso + shares.spxl + shares.sqqq + shares.gld + shares.soxl + shares.soxx + shares.soxs + shares.psq + shares.qid + shares.brkb,

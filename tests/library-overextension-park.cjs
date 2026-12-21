@@ -12,7 +12,7 @@
  *   node tests/library-overextension-park.cjs
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
+const { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_TERMS } = require('./library-harness.cjs');
 const { moneyWeightedCAGR } = require('../js/metrics.js');
 
 let failures = 0;
@@ -29,7 +29,7 @@ const { dates } = data;
 const START = dates.findIndex(d => d >= '2010-01-04') - 1, END = dates.findIndex(d => d >= '2026-01-01') - 1;
 const mine = strategyOf(40);
 const base = new Function('"use strict"; return (' + CODE.OVER_PARK_BASE + '\n);')();
-const run = (strategy, settings = {}, contributions = {}, initial = 100000) => strategy.run(data, { ...defaultsOf(strategy), ...CARD_CASH, ...settings, initial, contributions, startIdx: START, endIdx: END, dailyDisplay: true });
+const run = (strategy, settings = {}, contributions = {}, initial = 100000) => strategy.run(data, { ...defaultsOf(strategy), ...CARD_TERMS, ...settings, initial, contributions, startIdx: START, endIdx: END, dailyDisplay: true });
 const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.value === b[k].value && row.held === b[k].held && row.action === b[k].action && row.note === b[k].note);
 const firstCloses = (amount) => Object.fromEntries(dates.slice(START + 1, END + 1).filter((date, k, all) => k === 0 || all[k - 1].slice(0, 7) !== date.slice(0, 7)).map(date => [date, amount]));
 

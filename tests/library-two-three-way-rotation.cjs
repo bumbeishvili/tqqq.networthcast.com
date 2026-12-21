@@ -22,7 +22,7 @@
  *   node tests/library-two-three-way-rotation.cjs
  */
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const { data, strategyOf, settingsOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
+const { data, strategyOf, settingsOf, defaultsOf, CARD_TERMS } = require('./library-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => { if (!ok) failures++; console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${name}${ok || detail === undefined ? '' : '   ' + detail}`); };
@@ -35,7 +35,7 @@ const ENTRIES = [
 ];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const lastCloseOn = (iso) => { const k = dates.findIndex(x => x > iso); return k < 0 ? NOW : k - 1; };
-const run = (n, settings = {}, { from = A, to = NOW } = {}) => strategyOf(n).run(data, { ...defaultsOf(strategyOf(n)), ...CARD_CASH, ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
+const run = (n, settings = {}, { from = A, to = NOW } = {}) => strategyOf(n).run(data, { ...defaultsOf(strategyOf(n)), ...CARD_TERMS, ...settings, initial: 100000, contributions: {}, startIdx: from, endIdx: to, dailyDisplay: true });
 const sameRows = (a, b) => a.length === b.length && a.every((r, k) => r.value === b[k].value && r.held === b[k].held);
 const optionValue = o => (o && typeof o === 'object' ? o.value : o);
 const nameOf = (fund) => (fund === 'cash' ? 'CASH' : fund.toUpperCase());
@@ -63,7 +63,7 @@ for (const { n: N, name, count, larger } of ENTRIES) {
   console.log(`\n${tag} ${name}`);
   // The start settings: #95's without the slots this entry lacks.
   const START = Object.fromEntries(Object.keys(D).map(id => [id, D95[id]]));
-  const START_CARD = { ...START, ...CARD_CASH };   // as the card measured them
+  const START_CARD = { ...START, ...CARD_TERMS };   // as the card measured them
 
   // ---- 1. The card ----
   const card = page.LIBRARY.find(e => e.n === N), cardName = 'Bare ' + name;

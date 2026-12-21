@@ -1,8 +1,6 @@
 /*
- * Library strategies #77 "84-25 - Extend buy-back turn" and #78 "84-25 - Min - late-week SQQQ": #49 "10-25 - Extend
- * buy-back turn" and #72 "10-25 - Min - late-week SQQQ" at the user's picks on the map of Q1 1984 to Q4 2025 (28 November
- * 2026: "Add both of these, call them same name but start with 84-25 instedad of 10-25"; the #77 and #78 section of
- * js/strategy-library-code.js); #79 "84-25 - Min - Overextension + crash exit" and #80 "84-25 - TQQQ-QQQ floor turns":
+ * Library strategies at the user's picks on the map of Q1 1984 to Q4 2025 (the first two of 28 November 2026, "84-25 -
+ * Min - late-week SQQQ" and "84-25 - Extend buy-back turn", are gone since 18 December 2026): #79 "84-25 - Min - Overextension + crash exit" and #80 "84-25 - TQQQ-QQQ floor turns":
  * #41 and #50 at the user's picks on the same map later that day ("let's set this as default in new strategy and start
  * it with 84-25", "do the same with this"). #41's code keeps its old name; its card's is the 10-25 one (`fromCard`).
  * #81 "84-25 - NFCI, overextend, crash", #82 "84-25 - Extend floor turn" and #83 "84-25 - Stretch buy-back": #44, #48
@@ -19,11 +17,11 @@
  *   1. its settings are its 10-25 entry's, in the same order, with the ones the pick moved and no other, each an option;
  *   2. it trades as that entry does with those set by hand, row for row: a lump sum from 1984, contributions and a
  *      withdrawal, a switch over two days;
- *   3. its code is that entry's but for its name, its defaults and, for #78, the six tips that quoted #72's own facts;
+ *   3. its code is that entry's but for its name, its defaults;
  *   4. the map's numbers on 1984-2025 with $80K and $3K a month, at the pick and before; $100K once on 1984-2025 and on
  *      2010-2025;
  *   5. the card: its name, the rules at the pick, the count of settings moved, its place among the 84-25 entries; and
- *      for #78 the lag rule's weeks hold SQQQ over Thursday and Friday, for #81 each move into QID comes at a close 25%
+ *      for #81 each move into QID comes at a close 25%
  *      under the 208-day moving average after 74 closes under it, for #82 the limit on the RSI's rise never acts, as
  *      the cards say.
  *
@@ -46,23 +44,6 @@ const ck = (name, ok, detail) => {
 };
 
 const PICKS = [
-  // #49 moved on 3 December 2026 (55.4%, -34.6%, 9.8%); #77 names those three itself (`fromAt`: #49 as it stood).
-  { n: 77, from: 49, name: '84-25 - Extend buy-back turn', fromName: '10-25 - Extend buy-back turn', tips: [],
-    fromAt: { overPct: 55.5, bbPct: -35, bigRise: 8.5 },
-    moved: { window: 243, overPct: 54.4, park: 'psq', exitPct: 10, confirmDays: 3, dipReentry: 10, bbPct: -27.5, sliceStop: 11.5, sliceCap: 57, bigRise: 9.5, bigDrop: 23.5 },
-    map: '88.2%, 63.6%', before: '48.4%, 98.9%', lump: '85.3%, 63.6%', since2010: '114.0%, 54.6%',   // the pick of 3 December 2026 (out over 54.4%)
-    rules: [/^Hold TQQQ\. When it closes 54\.4% above its median of the last 243 closes, switch to PSQ\./m,
-      /Sell line: 10% above the median\. The first close under it sells to cash\. Buy back after 3 closes in a row above it\./,
-      /after 3 closes in a row above a line 10% of the way from the median down/, /Buy-back line: 27\.5% below the median\./,
-      /falls 11\.5% under its buy price, and it can happen 57 times per sold-out stretch\. After such a sale, 3 closes/, /SPY closes down on a Monday/,
-      /Big days: after TQQQ rises 9\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 23\.5% or more in a day, buy TQQQ and sell at the next close\.$/] },
-  { n: 78, from: 72, name: '84-25 - Min - late-week SQQQ', fromName: '10-25 - Min - late-week SQQQ', tips: ['weekendCheck', 'rsiSkip', 'rsiLevel', 'lagTake', 'lagBy', 'lagHold'],
-    moved: { trendFund: 'qld', trendUnder: -0.5, trendDays: 28, fund: 'qld', rsiDays: 6, rsiLevel: 38, lagFund: 'gld', lagBy: 3.5, lagHold: 'weekend' },
-    map: '68.7%, 68.4%', before: '62.3%, 99.6%', lump: '64.2%, 68.4%', since2010: '82.1%, 56.5%',   // the pick of 3 December 2026 (28 days, 0.5%)
-    rules: [/^Hold QLD\. In a week where QLD’s Wednesday close is under the median of the 28 closes before it, or less than 0\.5% over it, switch to SQQQ at that close and back to QLD at Monday’s close: SQQQ is held over Thursday, Friday and Monday\./m,
-      /If QLD is not under Wednesday’s close at Friday’s close, it is bought back there/, /QQQ’s RSI over 6 days is at 38 or under/,
-      /still taken to the weekend, SQQQ over Thursday and Friday, when GLD’s return over 2 days is under QLD’s by more than 3\.5% at that close\./,
-      /\n\nAs settings: every setting of 10-25 - Min - late-week SQQQ\.$/] },
   // #41 moved on 3 December 2026; #79 was made from it at 250 closes, 55%, SQQQ, the main median, 28%, cash, 10 closes (`fromAt`).
   { n: 79, from: 41, name: '84-25 - Min - Overextension + crash exit', fromName: 'Median overextension with SQQQ and crash exit', fromCard: '10-25 - Min - Overextension + crash exit', tips: [],
     fromAt: { window: 250, overPct: 55, park: 'sqqq', crashWindow: 0, exitPct: -28, crashAsset: 'cash', belowGate: 10 },
@@ -76,17 +57,17 @@ const PICKS = [
   // 100.3%, 57.5% before (with "SOXL after no run-up", on since that morning), 96.8%, 61.1% once and 133.9%, 43.2% on
   // 2010-2025. The map: 130.8%, 57.5% (100.8%, 57.5%). Its switch over two days is #50's since #50's pick that day, so
   // splitDays is not among the moved. "Before" is #50 at its own defaults as they stood: #50 moved on 3 December 2026
-  // (back 25%, 55.3%, 8.6%, 52 days); #80 names those four itself (`fromAt`).
+  // (back 25%, 55.3%, 8.6%, 52 days); #80 names those itself (`fromAt`). Both lost "SOXL after no run-up" and the two SQQQ
+  // limits on 18 December 2026, and the ceiling holds cash (the user: "remove this", "remove these two too").
   { n: 80, from: 50, name: '84-25 - TQQQ-QQQ floor turns', fromName: '10-25 - TQQQ-QQQ floor turns', tips: [],
-    fromAt: { backLead: 36, overPct: 55.5, bigRise: 8.5, runUpNear: 50 },
-    moved: { lookbackDays: 559, startAvgDays: 78, topLead: 107, topDays: 10, backLead: 31, floorLead: -6, floorBackDays: 108, floorBackOver: 0.5, floorBackCloses: 7, reentryLead: -60, reentryCloses: 14, deepLead: -57, overPct: 63.5, overWindow: 237, sqqqMaxDays: 18, deepGuard: 19, nfciVeto: 0.15, bigRise: 14.5, bigDrop: 20.5,
-      runUpSignal: 'qld', runUpLevel: 44.5, runUpNear: 175, runUpFar: 325 },
+    fromAt: { backLead: 36, overPct: 55.5, bigRise: 8.5 },
+    moved: { lookbackDays: 559, startAvgDays: 78, topLead: 107, backLead: 31, floorLead: -6, floorBackDays: 108, floorBackOver: 0.5, floorBackCloses: 7, reentryLead: -60, reentryCloses: 14, deepLead: -57, overPct: 63.5, overWindow: 237, deepGuard: 19, nfciVeto: 0.15, bigRise: 14.5, bigDrop: 20.5 },
     map: '119.3%, 59.5%', before: '93.6%, 93.4%', lump: '114.7%, 59.5%', since2010: '136.9%, 47.2%',   // the pick of 3 December 2026 (±78, 63.5%, NFCI 0.15)
     rules: [/^Hold TQQQ, but step aside when its lead over QQQ, counted from their average price \(a geometric mean\) 1\.9 to 2\.5 years ago/m,
-      /Ceiling: at 107% ahead \(TQQQ grew 2\.07 times as much as QQQ\), switch to SQQQ for up to 10 days, then cash\. Back to TQQQ at 31% ahead\./,
+      /Ceiling: at 107% ahead \(TQQQ grew 2\.07 times as much as QQQ\), sell to cash\. Back to TQQQ at 31% ahead\./,
       /Floor: more than 6% behind, sell to cash\. Within 108 days of the break, 7 closes in a row no more than 5\.5% behind buy TQQQ back\. At any time, 14 closes in a row no more than 60% behind also buy it back\./,
-      /Deep buy: at 57% behind, buy TQQQ back\./, /more than 63\.5% above its 237-day median, hold SQQQ\./,
-      /Hold SQQQ at most 18 days in a row, then cash\.\nSell a deep buy that falls 19%/, /\(NFCI\) is above 0\.15\./, /closes a Monday under the prior day's low/, /QLD is no more than 44\.5% above both its closes 175 and 325 trading days back/,
+      /Deep buy: at 57% behind, buy TQQQ back\./, /more than 63\.5% above its 237-day median, hold cash\./,
+      /Sell a deep buy that falls 19%/, /\(NFCI\) is above 0\.15\./, /closes a Monday under the prior day's low/,
       /Big days: after TQQQ rises 14\.5% or more in a day, sell and buy back at the next close\. When the rules want cash and TQQQ falls 20\.5% or more in a day, buy TQQQ and sell at the next close\.$/] },
   // #44 moved on 3 December 2026; #81 was made from it at 251 closes, 55.5%, the 210-day moving average 6% over, SOXX,
   // 2 closes (`fromAt`), and names the moving average itself.
@@ -243,16 +224,6 @@ for (const pick of PICKS) {
   ck(`${tag}'s card gives the pick's rules: every number and fund`, missing.length === 0, missing.join(' | '));
   const order = page.LIBRARY.map(e => e.name), place = order.indexOf(pick.name);
   ck(`${tag} stands among the 84-25 entries`, order[place - 1].startsWith('84-25 - ') || order[place + 1].startsWith('84-25 - '), order.slice(place - 1, place + 2).join(' | '));
-}
-
-// ---- #78's lag weeks: SQQQ over Thursday and Friday, QLD back at Friday's close ----
-{
-  const log = run(strategyOf(78)), weekday = date => new Date(date + 'T12:00:00Z').getUTCDay();
-  const weeks = log.map((row, k) => k).filter(k => /^A skipped week taken for the days before the weekend/.test(log[k].note || ''));
-  const shape = k => [log[k], log[k + 1], log[k + 2]].map(r => `${weekday(r.date)}${r.held}`).join(' ');
-  const full = weeks.filter(k => weekday(log[k].date) === 3 && weekday(log[k + 1].date) === 4 && weekday(log[k + 2].date) === 5);
-  ck(`#78: in each of the ${full.length} lag weeks with a full Thursday and Friday, SQQQ from Wednesday's close and QLD again at Friday's`,
-    full.length > 0 && full.every(k => shape(k) === '3SQQQ 4SQQQ 5QLD'), full.map(shape).filter(s => s !== '3SQQQ 4SQQQ 5QLD').join(', '));
 }
 
 // ---- #81's crash exit: each move into QID at a close 25% under TQQQ's 208-day moving average (210 until the pick of

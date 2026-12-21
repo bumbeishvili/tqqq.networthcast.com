@@ -18,7 +18,7 @@
  *      carries its card and its reading in today's call;
  *   7. the entry is that code at the user's second pick on the map of 2010-2025 (27 November 2026) under its new name:
  *      its defaults (its tips are the base's plain ones), and the map's drawdown with the map's money.
- * Sections 1-6 check the line on the code as it was before the pick (LATE_WEEK_OVER_BASE, which #75 is built from):
+ * Sections 1-6 check the line on the code as it was before the pick (LATE_WEEK_OVER_BASE):
  * the line on TQQQ into SQQQ, Min's fund TQQQ, which #71's line and #72's holdings read the same way. #72 there is #72
  * as it was before its own pick of 27 November 2026 (MIN_LATE_WEEK_BASE), the code #73 is built from.
  *

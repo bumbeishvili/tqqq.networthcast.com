@@ -27,9 +27,8 @@ function compare(s, settings, win, money, weekly) {
   const d = settings, { initial, monthly, raise } = money;
   const nat = simulateSMA(initial, monthly, d.cashRate / 100, qa, qb, raise, {
     ...over, smaAsset: d.signal, smaWindow: d.window, underlyingCol: SMA_ASSET_COL[d.fund], entryBufferPct: d.entryBuf, exitBufferPct: d.exitBuf,
-    rsiOverheatThreshold: d.rsiSell, rsiCoolThreshold: d.rsiBuy, outAsset: d.outAsset, dcaInMonths: d.easeIn, dcaToOutMonths: d.easeOut,
-    bgGtfoPct: d.brakePct, bgAsset: d.brakeAsset, bgWindow: d.brakeWindow, tradeCostPct: d.tradeCost, rsiOhWindow: d.rsiSellWindow,
-    rsiCoolWindow: d.rsiBuyWindow, rebalanceCheck: 'daily', confirmBuySteps: d.confirmBuy, confirmSellSteps: d.confirmSell, settleDays: d.settleDays,
+    outAsset: d.outAsset, bgGtfoPct: d.brakePct, bgAsset: d.brakeAsset, bgWindow: d.brakeWindow, tradeCostPct: d.tradeCost,
+    rebalanceCheck: 'daily',
     emitDD: true, sampleWeekly: weekly });
   const res = s.run(data, { ...d, initial, monthly, annualRaise: raise, startIdx: dailyDateToIdx.get(entryDate), endIdx: dailyDateToIdx.get(exitDate),
     entryDate, exitDate, contributions: buildCustomContributions(monthly, raise, entryDate, exitDate), weeklyDisplay: weekly });
@@ -37,7 +36,7 @@ function compare(s, settings, win, money, weekly) {
   const pointsSame = nat.smaPoints.every(pt => byDay.get(pt.date) === pt.value);
   const ddSame = computeDailyMaxDrawdownMulti(nat.ddControls, daily).pct === computeDailyMaxDrawdownMulti(res.holdings, daily).pct;
   const natTradeDays = new Set(nat.smaLog.filter(e => !['CONTRIB', 'END', 'START'].includes(e.action)).map(e => e.date)).size;
-  const codeTradeDays = res.log.filter(r => ['buy', 'sell', 'switch', 'ease-in'].includes(r.action)).length;
+  const codeTradeDays = res.log.filter(r => ['buy', 'sell', 'switch'].includes(r.action)).length;
   return pointsSame && ddSame && natTradeDays === codeTradeDays && res.log.at(-1).value === nat.smaPoints.at(-1).value;
 }
 

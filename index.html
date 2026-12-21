@@ -34,7 +34,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.15.4/beautify.min.js" defer></script>
-<link rel="stylesheet" href="styles.css?v=998">
+<link rel="stylesheet" href="styles.css?v=1000">
 </head>
 <body>
 
@@ -59,8 +59,6 @@
       </summary>
       <div class="resources-list">
         <a href="experiments/tqqq-intraday.html" target="_blank" rel="noopener"><span class="menu-icon menu-icon--intraday" aria-hidden="true"></span>Intraday</a>
-        <a href="experiments/9sig-overfit-explorer.html" target="_blank" rel="noopener"><span class="menu-icon menu-icon--ninesig" aria-hidden="true"></span>9sig overfit explorer</a>
-        <a href="experiments/sma-overfit-explorer.html" target="_blank" rel="noopener"><span class="menu-icon menu-icon--sma" aria-hidden="true"></span>SMA overfit explorer</a>
         <!-- Shown once the browser offers to install the site as an app (js/app-install.js). -->
         <button type="button" id="install-app" hidden><span class="menu-icon menu-icon--install" aria-hidden="true"></span>Install app</button>
       </div>
@@ -80,7 +78,7 @@
 </div>
 <script>
   // <details> stays open until clicked again; close a dropdown menu (the
-  // resources menu, the analytics menu) when the click lands anywhere
+  // resources menu, the sidebar's two) when the click lands anywhere
   // else, or on one of its buttons, so it behaves like a dropdown.
   document.addEventListener('click', (event) => {
     const picked = event.target.closest('details.dropdown-menu button');
@@ -99,19 +97,29 @@
 <div class="layout">
   <div class="panel">
     <div class="panel-head">
-      <!-- The two buttons that add a strategy (the user, 28 November 2026: "add these
+      <!-- The two entries that add a strategy (the user, 28 November 2026: "add these
            two buttons in one line at the top", then "strategies for library, custom
            for plus button, lets just have analytics for advanced analytics"), then one
-           dropdown at the right edge that opens the chart windows; it works as the
-           header's Resources menu does. -->
-      <!-- Build a strategy from pasted (e.g. LLM-written) code. -->
-      <button id="new-custom-strategy" type="button" class="panel-head-btn new-custom-btn" title="Custom strategy: build one from code">+ custom</button>
+           dropdown at the right edge that opens the chart windows. Both dropdowns work as
+           the header's Resources menu does. -->
+      <!-- "+ custom": the two ways to a strategy of one's own (the user, 21 December 2026: "make stitch
+           part of the custom button, so when custom is clicked, two option appears"): the stitcher
+           (js/strategy-stitcher.js), library strategies put in a list and fitted as one, and a
+           strategy the user describes in plain words, which ChatGPT or Claude writes as code (the
+           builder in js/saved-configs.js). The site's users do not write code: no entry says "code". -->
+      <details class="panel-menu custom-menu dropdown-menu" id="custom-menu">
+        <summary title="Make your own strategy">+ custom</summary>
+        <div class="panel-menu-list">
+          <button type="button" id="strategy-stitcher-btn" onclick="toggleStrategyStitcher()" title="Pick strategies from the library and use them together as one strategy"><span class="menu-icon menu-icon--stitch" aria-hidden="true"></span>combine library strategies</button>
+          <button type="button" id="new-custom-strategy" title="Describe your idea in plain words. ChatGPT or Claude makes the strategy from it."><span class="menu-icon menu-icon--describe" aria-hidden="true"></span>describe a new strategy</button>
+        </div>
+      </details>
       <!-- Strategy Library: read-only catalog of the best-known LETF strategies
            (incl. the app's own canonical 9sig/SMA presets, listed first). -->
       <button id="strategy-library-btn" type="button" class="panel-head-btn strategy-library-btn" onclick="toggleStrategyLibrary()" title="Strategy Library">strategies</button>
-      <details class="analytics-menu dropdown-menu" id="analytics-menu">
+      <details class="panel-menu analytics-menu dropdown-menu" id="analytics-menu">
         <summary title="Charts over every start year">analytics</summary>
-        <div class="analytics-menu-list">
+        <div class="panel-menu-list">
           <button type="button" id="analytics-toggle" onclick="toggleAnalytics()" title="Every start year by years held, as a heatmap against a comparison"><span class="menu-icon menu-icon--comparison-grid" aria-hidden="true"></span>comparison grid</button>
           <button type="button" id="years-held-toggle" onclick="toggleYearsHeld()" title="The median CAGR for each number of years held, a line per strategy"><span class="menu-icon menu-icon--years-held" aria-hidden="true"></span>CAGR by years held</button>
         </div>
@@ -427,7 +435,6 @@
 
 <div id="9sig-controls-host" hidden>
   <div class="control-group" id="9sig-controls">
-    <a class="sma-explorer-link" href="experiments/9sig-overfit-explorer.html" target="_blank" rel="noopener">🔬 Overfit explorer — best-fit 9sig parameters across 1953 / 1990 / 2010 windows ↗</a>
     <div class="adaptive-line">
       Divide entry amount into
       <select class="inline-select" id="select-9sig-cash">
@@ -789,10 +796,10 @@
       <select class="inline-select" id="select-9sig-cost">
         <option value="0">0%</option>
         <option value="0.01">0.01%</option>
-        <option value="0.02" selected>0.02%</option>
+        <option value="0.02">0.02%</option>
         <option value="0.03">0.03%</option>
         <option value="0.05">0.05%</option>
-        <option value="0.1">0.1%</option>
+        <option value="0.1" selected>0.1%</option>
         <option value="0.15">0.15%</option>
         <option value="0.2">0.2%</option>
         <option value="0.25">0.25%</option>
@@ -900,7 +907,6 @@
 
 <div id="sma-controls-host" hidden>
   <div class="control-group" id="sma-controls">
-    <a class="sma-explorer-link" href="experiments/sma-overfit-explorer.html" target="_blank" rel="noopener">🔬 Overfit explorer — best-fit parameters across 1953 / 1990 / 2010 windows ↗</a>
     <div class="adaptive-line">
       Buy
       <select class="inline-select" id="select-sma-underlying">
@@ -1107,147 +1113,6 @@
       </select>
       below it to sell.
     </div>
-    <div class="adaptive-line">
-      Only buy after the signal holds for
-      <select class="inline-select" id="select-sma-confirm-buy">
-        <option value="0" selected>0 (instant)</option>
-        <option value="2">2</option>
-        <option value="3">3</option>
-        <option value="5">5</option>
-        <option value="10">10</option>
-      </select>
-      days, and sell after
-      <select class="inline-select" id="select-sma-confirm-sell">
-        <option value="0" selected>0 (instant)</option>
-        <option value="2">2</option>
-        <option value="3">3</option>
-        <option value="5">5</option>
-        <option value="10">10</option>
-      </select>
-      days.
-      <span class="info-icon" tabindex="0" data-tip="Days in a row the signal must hold before a trade.&#10;It stops jumpy in-and-out trading.&#10;Example: at 3, QQQ must close below the line 3 days in a row to sell.&#10;0: trade the first day it crosses.">ⓘ</span>
-    </div>
-    <div class="adaptive-line">
-      After any trade, wait
-      <select class="inline-select" id="select-sma-settle">
-        <option value="0">0 (instant)</option>
-        <option value="1" selected>1</option>
-        <option value="2">2</option>
-        <option value="3">3</option>
-        <option value="4">4</option>
-        <option value="5">5</option>
-      </select>
-      trading days before the next.
-      <span class="info-icon" tabindex="0" data-tip="Trading days to wait after a trade before the next one.&#10;Like a cash account (T+N): money or shares take this long to settle.&#10;Example: at 2, a Monday sale can buy back on Wednesday at the earliest.&#10;0: no wait.">ⓘ</span>
-    </div>
-    <div class="adaptive-line">
-      Also sell when RSI(<select class="inline-select sma-rsi-win" id="select-sma-rsi-oh-window">
-        <option value="2">2</option>
-        <option value="3">3</option>
-        <option value="4">4</option>
-        <option value="5">5</option>
-        <option value="6">6</option>
-        <option value="7">7</option>
-        <option value="8">8</option>
-        <option value="9" selected>9</option>
-        <option value="10">10</option>
-        <option value="11">11</option>
-        <option value="12">12</option>
-        <option value="13">13</option>
-        <option value="14">14</option>
-        <option value="15">15</option>
-        <option value="16">16</option>
-        <option value="17">17</option>
-        <option value="18">18</option>
-        <option value="19">19</option>
-        <option value="20">20</option>
-        <option value="21">21</option>
-        <option value="22">22</option>
-        <option value="23">23</option>
-        <option value="24">24</option>
-        <option value="25">25</option>
-        <option value="26">26</option>
-        <option value="27">27</option>
-        <option value="28">28</option>
-        <option value="29">29</option>
-        <option value="30">30</option>
-      </select>)<span class="info-icon" tabindex="0" data-tip="How many days the RSI looks back.&#10;Fewer days swing faster. 10 is a common middle.&#10;RSI runs 0 to 100.&#10;Over 70 or so, the price often pulls back. Under 30 or so, it often bounces.&#10;This is the sell RSI. The buy rule has its own.">ⓘ</span> is
-      <select class="inline-select" id="select-sma-rsi-oh">
-        <option value="10">above 10</option>
-        <option value="15">above 15</option>
-        <option value="20">above 20</option>
-        <option value="25">above 25</option>
-        <option value="30">above 30</option>
-        <option value="35">above 35</option>
-        <option value="40">above 40</option>
-        <option value="45">above 45</option>
-        <option value="50">above 50</option>
-        <option value="55">above 55</option>
-        <option value="60">above 60</option>
-        <option value="65">above 65</option>
-        <option value="70">above 70</option>
-        <option value="75">above 75</option>
-        <option value="80">above 80</option>
-        <option value="85">above 85</option>
-        <option value="90" selected>above 90</option>
-        <option value="0">off — never force a sell</option>
-      </select>
-    </div>
-    <div class="adaptive-line">
-      Only buy once RSI(<select class="inline-select sma-rsi-win" id="select-sma-rsi-cool-window">
-        <option value="2">2</option>
-        <option value="3">3</option>
-        <option value="4">4</option>
-        <option value="5">5</option>
-        <option value="6">6</option>
-        <option value="7" selected>7</option>
-        <option value="8">8</option>
-        <option value="9">9</option>
-        <option value="10">10</option>
-        <option value="11">11</option>
-        <option value="12">12</option>
-        <option value="13">13</option>
-        <option value="14">14</option>
-        <option value="15">15</option>
-        <option value="16">16</option>
-        <option value="17">17</option>
-        <option value="18">18</option>
-        <option value="19">19</option>
-        <option value="20">20</option>
-        <option value="21">21</option>
-        <option value="22">22</option>
-        <option value="23">23</option>
-        <option value="24">24</option>
-        <option value="25">25</option>
-        <option value="26">26</option>
-        <option value="27">27</option>
-        <option value="28">28</option>
-        <option value="29">29</option>
-        <option value="30">30</option>
-      </select>) is
-      <select class="inline-select" id="select-sma-rsi-cool">
-        <option value="10">below 10</option>
-        <option value="15">below 15</option>
-        <option value="20">below 20</option>
-        <option value="25">below 25</option>
-        <option value="30">below 30</option>
-        <option value="35">below 35</option>
-        <option value="40">below 40</option>
-        <option value="45">below 45</option>
-        <option value="50">below 50</option>
-        <option value="55">below 55</option>
-        <option value="60">below 60</option>
-        <option value="65">below 65</option>
-        <option value="70">below 70</option>
-        <option value="75">below 75</option>
-        <option value="80" selected>below 80</option>
-        <option value="85">below 85</option>
-        <option value="90">below 90</option>
-        <option value="0">at any level (off)</option>
-      </select>
-      <span class="info-icon" tabindex="0" data-tip="After a buy signal, waits to buy until the RSI is under this.&#10;Example: at 40, it waits for a pullback that takes the RSI under 40.&#10;The number in RSI( ) is how many days it looks back.&#10;Off: buy as soon as the buy signal appears.">ⓘ</span>
-    </div>
-
     <div class="strategy-panel-section-label" style="margin-top:18px">What to hold when you sell</div>
     <div class="adaptive-line">
       When out of the market, hold
@@ -1304,77 +1169,16 @@
     </div>
 
 
-    <div class="strategy-panel-section-label" style="margin-top:18px">Ease into your trades <span class="info-icon" tabindex="0" data-tip="Spreads a buy over days or months, a slice each trading day.&#10;Sells always happen at once.&#10;Example: Ease out at 5 days sells the primary fund to cash at once.&#10;It then buys the backup holding over the next 5 trading days.&#10;A buy signal before it ends stops it and switches to the primary fund.">ⓘ</span></div>
-    <div class="adaptive-line">
-      When you buy, ease into the primary fund over
-      <select class="inline-select" id="select-sma-dca-in">
-        <option value="0">instant</option>
-        <option value="1">1 day</option>
-        <option value="2">2 days</option>
-        <option value="3">3 days</option>
-        <option value="4">4 days</option>
-        <option value="5">5 days</option>
-        <option value="6">6 days</option>
-        <option value="7">7 days</option>
-        <option value="8">8 days</option>
-        <option value="9">9 days</option>
-        <option value="10">10 days</option>
-        <option value="11">11 days</option>
-        <option value="12">12 days</option>
-        <option value="13">13 days</option>
-        <option value="14">14 days</option>
-        <option value="15" selected>15 days</option>
-        <option value="20">20 days</option>
-        <option value="25">25 days</option>
-        <option value="30">30 days</option>
-        <option value="42">2 months</option>
-        <option value="63">3 months</option>
-        <option value="84">4 months</option>
-        <option value="105">5 months</option>
-        <option value="126">6 months</option>
-      </select>.
-    </div>
-    <div class="adaptive-line">
-      When you sell, ease into your backup holding over
-      <select class="inline-select" id="select-sma-dca-to-out">
-        <option value="0">instant</option>
-        <option value="1">1 day</option>
-        <option value="2">2 days</option>
-        <option value="3">3 days</option>
-        <option value="4">4 days</option>
-        <option value="5">5 days</option>
-        <option value="6">6 days</option>
-        <option value="7">7 days</option>
-        <option value="8">8 days</option>
-        <option value="9">9 days</option>
-        <option value="10">10 days</option>
-        <option value="11">11 days</option>
-        <option value="12">12 days</option>
-        <option value="13">13 days</option>
-        <option value="14">14 days</option>
-        <option value="15" selected>15 days</option>
-        <option value="20">20 days</option>
-        <option value="25">25 days</option>
-        <option value="30">30 days</option>
-        <option value="42">2 months</option>
-        <option value="63">3 months</option>
-        <option value="84">4 months</option>
-        <option value="105">5 months</option>
-        <option value="126">6 months</option>
-      </select>.
-      <span class="info-icon" tabindex="0" data-tip="After a sell, buys the backup holding over this many days or months.&#10;The primary fund is sold at once.&#10;Example: 6 months buys about a sixth of the money each month.&#10;A buy signal midway stops it and goes back to the primary fund.&#10;Not used when the money is held in cash while out.">ⓘ</span>
-    </div>
-
     <div class="strategy-panel-section-label" style="margin-top:18px">Trading cost</div>
     <div class="adaptive-line">
       Each buy or sell costs
       <select class="inline-select" id="select-sma-cost">
         <option value="0">0%</option>
         <option value="0.01">0.01%</option>
-        <option value="0.02" selected>0.02%</option>
+        <option value="0.02">0.02%</option>
         <option value="0.03">0.03%</option>
         <option value="0.05">0.05%</option>
-        <option value="0.1">0.1%</option>
+        <option value="0.1" selected>0.1%</option>
         <option value="0.15">0.15%</option>
         <option value="0.2">0.2%</option>
         <option value="0.25">0.25%</option>
@@ -1454,7 +1258,7 @@
         <option value="280">280</option>
         <option value="290">290</option>
         <option value="300">300</option>
-      </select>-day average.
+      </select>-day average. Buy back once it is under that again and the buy signal is on.
     </div>
 
   </div>
@@ -1464,30 +1268,31 @@
      returning browsers fetch the new files instead of serving stale cached
      copies (a stale JS file against fresh HTML throws null-element errors).
      Keep this in sync with APP_VERSION in controls.js. -->
-<script src="js/data.js?v=998"></script>
-<script src="js/utils.js?v=998"></script>
-<script src="js/simulate.js?v=998"></script>
-<script src="js/metrics.js?v=998"></script>
-<script src="js/chart.js?v=998"></script>
-<script src="js/controls.js?v=998"></script>
-<script src="js/date-picker.js?v=998"></script>
-<script src="js/transactions.js?v=998"></script>
-<script src="js/analytics.js?v=998"></script>
-<script src="js/years-held-chart.js?v=998"></script>
-<script src="js/blend-bump-chart.js?v=998"></script>
-<script src="js/years-held.js?v=998"></script>
-<script src="js/preview-dropdown.js?v=998"></script>
-<script src="js/signal-chart.js?v=998"></script>
-<script src="js/strategy-blend.js?v=998"></script>
-<script src="js/saved-configs.js?v=998"></script>
-<script src="js/settings-map-chart.js?v=998"></script>
-<script src="js/settings-map.js?v=998"></script>
-<script src="js/daily-fit-chart.js?v=998"></script>
-<script src="js/daily-fit.js?v=998"></script>
-<script src="js/strategy-library-code.js?v=998"></script>
-<script src="js/strategy-library.js?v=998"></script>
-<script src="js/init.js?v=998"></script>
-<script src="js/app-install.js?v=998"></script>
+<script src="js/data.js?v=1000"></script>
+<script src="js/utils.js?v=1000"></script>
+<script src="js/simulate.js?v=1000"></script>
+<script src="js/metrics.js?v=1000"></script>
+<script src="js/chart.js?v=1000"></script>
+<script src="js/controls.js?v=1000"></script>
+<script src="js/date-picker.js?v=1000"></script>
+<script src="js/transactions.js?v=1000"></script>
+<script src="js/analytics.js?v=1000"></script>
+<script src="js/years-held-chart.js?v=1000"></script>
+<script src="js/blend-bump-chart.js?v=1000"></script>
+<script src="js/years-held.js?v=1000"></script>
+<script src="js/preview-dropdown.js?v=1000"></script>
+<script src="js/signal-chart.js?v=1000"></script>
+<script src="js/strategy-blend.js?v=1000"></script>
+<script src="js/saved-configs.js?v=1000"></script>
+<script src="js/settings-map-chart.js?v=1000"></script>
+<script src="js/settings-map.js?v=1000"></script>
+<script src="js/daily-fit-chart.js?v=1000"></script>
+<script src="js/daily-fit.js?v=1000"></script>
+<script src="js/strategy-library-code.js?v=1000"></script>
+<script src="js/strategy-library.js?v=1000"></script>
+<script src="js/strategy-stitcher.js?v=1000"></script>
+<script src="js/init.js?v=1000"></script>
+<script src="js/app-install.js?v=1000"></script>
 
 </body>
 </html>

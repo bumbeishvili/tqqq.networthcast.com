@@ -11,8 +11,9 @@
  */
 const FIT = 53;
 const FIT_ROUND_SETTINGS = {
-  lookbackDays: 540, startAvgDays: 60, topLead: 125, topHold: 'sqqq', topDays: 20, backLead: 35, bearSlope: 20, bearCloses: 15,
-  overWindow: 255, sqqqMaxDays: 15, soxlLeadDays: 420, soxlLeadEnter: -20, soxlLeadExit: 195, soxlPile: true,
+  // No ceiling hold or SQQQ limits since 18 December 2026: they left the turn rules, whose ceiling holds cash.
+  lookbackDays: 540, startAvgDays: 60, topLead: 125, backLead: 35, bearSlope: 20, bearCloses: 15,
+  overWindow: 255, soxlLeadDays: 420, soxlLeadEnter: -20, soxlLeadExit: 195, soxlPile: true,
   bigDrop: 25, dipDay: 4, dipUnder: 35, dipSellDay: 1, lateRsiSkip: true, lateTrend: false, lateTrendDays: 30,
   splitDays: true,
 };

@@ -640,7 +640,7 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
     const assetKey = _miniAssetKey(kind === 'sell' ? from : to);
     const part = kind === 'buy' ? customTradeShare(log, ev.i) : null, firedAt = panelSpecs.findIndex(sp => sp.name === ev.row.firedBy);
     const latest = ev === latestTrade;
-    const item = { x, t, date: String(ev.row.date), kind, label: ev.st.label, color: ev.st.color, shape: ev.st.shape, from, to, held: to, part, panel: firedAt >= 0 ? firedAt : panelSpecs.indexOf(leadSpec),
+    const item = { x, t, date: String(ev.row.date), kind, label: ev.st.label, color: ev.st.color, shape: ev.st.shape, from, to, held: to, part, panel: firedAt >= 0 ? firedAt : panelSpecs.indexOf(leadSpec), markOn: ev.row.markOn || null,
       ring: assetKey ? MINI_ASSET_RING[assetKey] : 'rgba(255,255,255,0.95)', dashed: !!(assetKey && MINI_ASSET_DASHED[assetKey]), note: String(ev.row.note || ''),
       latest, beforeClose: latest ? beforeClose : null };
     const last = eventGroups[eventGroups.length - 1];
@@ -901,8 +901,10 @@ function buildCustomLinesChartHtml(cfg, lines, log, cw, opts) {
     return `<rect class="mini-ev-cap${g.thin ? ' mini-ev-thin' : ''}" data-mini-ev="${i}" x="${x0.toFixed(1)}" y="${axisTopH.toFixed(2)}" width="${(x1 - x0).toFixed(1)}" height="${(padT - axisTopH).toFixed(2)}"/>`;
   }).join('');
   const markR = MINI_MARK.r / k, ringW = MINI_MARK.ring / k;
+  // A mark sits on the line its row names in markOn (the line that made the trade: a rotation's new leader), else on
+  // its panel's first line; a hidden markOn line gives way to the first.
   const markAt = it => {
-    const first = panelSeries[it.panel][0], pt = first ? _miniPtAt(first.pts, it.t) : null;
+    const own = panelSeries[it.panel], first = (it.markOn && own.find(s => s.key === it.markOn)) || own[0], pt = first ? _miniPtAt(first.pts, it.t) : null;
     return pt ? { x: it.x, y: yAt(it.panel, pt.v), r: markR, item: it, panel: it.panel } : null;
   };
   const marks = t1 - t0 >= MINI_EVENT.marksWithinMs ? [] : events.flatMap(g => g.items).filter(it => it !== latestItem).map(markAt).filter(Boolean);

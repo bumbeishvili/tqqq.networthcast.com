@@ -44,20 +44,11 @@
     'select-sma-cashrate':    { kind: 'sma', name: 'Cash interest', fit: false, apply: (p, v) => { p.cashRate = (+v || 0) / 100; } },
     'select-sma-entry-buf':   { kind: 'sma', name: 'Buy buffer', off: '0', apply: (p, v) => { p.entryBufferPct = +v; } },
     'select-sma-exit-buf':    { kind: 'sma', name: 'Sell buffer', off: '0', apply: (p, v) => { p.exitBufferPct = +v; } },
-    'select-sma-rsi-oh':      { kind: 'sma', name: 'RSI sell level', off: '0', apply: (p, v) => { p.rsiOverheatThreshold = +v; } },
-    'select-sma-rsi-cool':    { kind: 'sma', name: 'RSI buy-back level', off: '0', apply: (p, v) => { p.rsiCoolThreshold = +v; } },
     'select-sma-out-asset':   { kind: 'sma', name: 'Held when out', apply: (p, v) => { p.outAsset = v; } },
-    'select-sma-dca-in':      { kind: 'sma', name: 'Ease in over', off: '0', apply: (p, v) => { p.dcaInMonths = +v; } },
-    'select-sma-dca-to-out':  { kind: 'sma', name: 'Ease out over', off: '0', apply: (p, v) => { p.dcaToOutMonths = +v; } },
     'select-sma-bg-gtfo':     { kind: 'sma', name: 'Bubble brake level', off: '0', apply: (p, v) => { p.bgGtfoPct = +v; } },
     'select-sma-bg-asset':    { kind: 'sma', name: 'Bubble brake reads', needs: 'select-sma-bg-gtfo', apply: (p, v) => { p.bgAsset = v; } },
     'select-sma-bg-window':   { kind: 'sma', name: 'Bubble brake average', needs: 'select-sma-bg-gtfo', apply: (p, v) => { p.bgWindow = +v; } },
     'select-sma-cost':        { kind: 'sma', name: 'Trading cost', fit: false, apply: (p, v) => { p.tradeCostPct = +v; } },
-    'select-sma-rsi-oh-window':   { kind: 'sma', name: 'RSI sell window', needs: 'select-sma-rsi-oh', apply: (p, v) => { p.rsiOhWindow = +v; } },
-    'select-sma-rsi-cool-window': { kind: 'sma', name: 'RSI buy-back window', needs: 'select-sma-rsi-cool', apply: (p, v) => { p.rsiCoolWindow = +v; } },
-    'select-sma-confirm-buy':     { kind: 'sma', name: 'Buy confirmation', off: '0', apply: (p, v) => { p.confirmBuySteps = +v; } },
-    'select-sma-confirm-sell':    { kind: 'sma', name: 'Sell confirmation', off: '0', apply: (p, v) => { p.confirmSellSteps = +v; } },
-    'select-sma-settle':          { kind: 'sma', name: 'Settlement days', fit: false, apply: (p, v) => { p.settleDays = +v; } },
   };
   const PREVIEW_SELECT_IDS = Object.keys(PREVIEW_SELECTS);
 
@@ -175,11 +166,9 @@
       schedule: p.schedule, emitDD: !!emitDD,
       smaAsset: p.smaAsset, smaWindow: p.smaWindow, underlyingCol: p.underlyingCol,
       entryBufferPct: p.entryBufferPct, exitBufferPct: p.exitBufferPct,
-      rsiOverheatThreshold: p.rsiOverheatThreshold, rsiCoolThreshold: p.rsiCoolThreshold,
-      outAsset: p.outAsset, dcaInMonths: p.dcaInMonths, dcaToOutMonths: p.dcaToOutMonths,
+      outAsset: p.outAsset,
       bgGtfoPct: p.bgGtfoPct, bgAsset: p.bgAsset, bgWindow: p.bgWindow, tradeCostPct: p.tradeCostPct,
-      rsiOhWindow: p.rsiOhWindow, rsiCoolWindow: p.rsiCoolWindow,
-      rebalanceCheck: p.rebalanceCheck, confirmBuySteps: p.confirmBuySteps, confirmSellSteps: p.confirmSellSteps, settleDays: p.settleDays,
+      rebalanceCheck: p.rebalanceCheck,
       ...(p.hasExactOverride ? { entryDateOverride: p.entryDateOverride, exitDateOverride: p.exitDateOverride } : {}),
     });
   }

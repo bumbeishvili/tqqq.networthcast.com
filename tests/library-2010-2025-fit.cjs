@@ -3,20 +3,20 @@
  * the map of Q1 2010 to Q4 2025, set as the defaults on 27 November 2026 and moved to the user's later picks on that map on 28
  * and 29 November (the #74 section of js/strategy-library-code.js).
  * Pure Node — no browser/server. Checks, on the repo's own price history:
- *   1. its settings are #53's, in the same order, with 35 defaults moved and no other (29 until 28 November 2026, 33
- *      until 29 November, when SOXL after no run-up came on, read on GLD);
- *   2. it trades as #53 does with those 35 set by hand, row for row, with a lump sum and
+ *   1. its settings are #53's, in the same order, with 28 defaults moved and no other (the SQQQ day limits and SOXL
+ *      after no run-up left the code on 18 December 2026; their numbers here are from before);
+ *   2. it trades as #53 does with those 28 set by hand, row for row, with a lump sum and
  *      with contributions and a withdrawal;
  *   3. its texts are #53's but for its name and the three of the late-week trade that state
  *      facts of a strategy's own trades, and those facts are this strategy's;
  *   4. with $80K and $3K a month, Q1 2010 to Q4 2025, its max drawdown is 47.2%, and its money-weighted rate 458.5%;
  *      the map of 3 December 2026 ($100K once at 0.1% a trade): 433.5%, 47.2% (418.4%, 47.2% at the values before);
  *   5. $100K once: 454.4% a year, max drawdown 47.2%;
- *   6. the card: the late-week sentence names the Monday sale, and the run-up line its GLD reading.
+ *   6. the card: the late-week sentence names the Monday sale.
  *
  *   node tests/library-2010-2025-fit.cjs
  */
-const { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_CASH } = require('./library-harness.cjs');
+const { CODE, data, strategyOf, settingsOf, defaultsOf, CARD_TERMS } = require('./library-harness.cjs');
 
 let failures = 0;
 const ck = (name, ok, detail) => {
@@ -29,19 +29,18 @@ const FIT = 53, FIT_2010 = 74;
 // The settings that are not #53's defaults, at the map pick.
 // Since 29 November 2026 the user's third pick on that map ("set these two as defaults"): 35 of them. The pick put
 // the SOXL pile, the month-end dip's day and the late-week sale day back at #53's own values, so those three no longer differ.
-// The fourth pick, 3 December 2026 ("set these three as default"), moved seven of the 35 (BEFORE_3_DEC, their values before).
+// The fourth pick, 3 December 2026 ("set these three as default"), moved seven of the 35 (BEFORE_3_DEC, their values before; the run-up's two left with it).
 const MOVED = {
-  lookbackDays: 500, startAvgDays: 67, topLead: 133, topDays: 18, backLead: 18, bearUnder: 28, bearSlope: 0, bearCloses: 40, overPct: 55.2, overWindow: 253, sqqqMaxDays: 30, nfciVeto: 0.98,
+  lookbackDays: 500, startAvgDays: 67, topLead: 133, backLead: 18, bearUnder: 28, bearSlope: 0, bearCloses: 40, overPct: 55.2, overWindow: 253, nfciVeto: 0.98,
   soxlLeadDays: 420, soxlLeadEnter: -56, soxlSell: 'turn', soxlLeadExit: 150, soxlTrail: 45, soxlTrailFrom: 100, bigRise: 8.6, bigDrop: 16.5, dipUnder: 51.5, dipUnderMax: 81.5,
   lateFund: 'soxs', lateRsiSkip: true, lateRsiDays: 43, lateRsiLevel: 42.5, lateLagDays: 14, lateLagBy: 1, lateTrend: false, lateTrendDays: 37,
-  runUpSoxl: true, runUpSignal: 'gld', runUpLevel: 28.5, runUpNear: 325, runUpFar: 528,
 };
-const BEFORE_3_DEC = { backLead: 13, overPct: 55.5, soxlLeadEnter: -55, soxlTrail: 70, lateLagDays: 7, runUpLevel: 29.5, runUpFar: 550 };
+const BEFORE_3_DEC = { backLead: 13, overPct: 55.5, soxlLeadEnter: -55, soxlTrail: 70, lateLagDays: 7 };
 const COUNT = Object.keys(MOVED).length;
 const { dates } = data;
 const START = dates.findIndex(d => d >= '2010-01-04') - 1, END = dates.findIndex(d => d > '2025-12-31') - 1;
 const fit = strategyOf(FIT), mine = strategyOf(FIT_2010);
-const run = (strategy, settings, contributions = {}, initial = 100000) => strategy.run(data, { ...defaultsOf(strategy), ...CARD_CASH, ...settings, initial, contributions, startIdx: START, endIdx: END, dailyDisplay: true }).log;
+const run = (strategy, settings, contributions = {}, initial = 100000) => strategy.run(data, { ...defaultsOf(strategy), ...CARD_TERMS, ...settings, initial, contributions, startIdx: START, endIdx: END, dailyDisplay: true }).log;
 const sameRows = (a, b) => a.length === b.length && a.every((row, k) => row.value === b[k].value && row.held === b[k].held && row.action === b[k].action && row.note === b[k].note);
 // A contribution at the first close of each month after the entry.
 const monthly = amount => Object.fromEntries(dates.slice(START + 1, END + 1).filter((date, k, all) => k === 0 || all[k - 1].slice(0, 7) !== date.slice(0, 7)).map(date => [date, amount]));
@@ -56,14 +55,14 @@ const monthly = amount => Object.fromEntries(dates.slice(START + 1, END + 1).fil
   const byId = Object.fromEntries(settingsOf(mine).map(param => [param.id, param]));
   const optionValues = id => byId[id].options.map(option => (option && typeof option === 'object' ? option.value : option));
   // Or, as the map can pick, a number between two options next to each other (bigRise 8.6, between 8.5 and 9; overPct
-  // 55.2, soxlLeadEnter -56, runUpFar 528).
+  // 55.2, soxlLeadEnter -56).
   const fits = (id, v) => optionValues(id).includes(v)
     || (typeof v === 'number' && optionValues(id).some((o, k, all) => typeof o === 'number' && typeof all[k + 1] === 'number' && Math.min(o, all[k + 1]) < v && v < Math.max(o, all[k + 1])));
   ck('each of them is one of its setting\'s own choices, or between two next to each other', Object.entries(MOVED).every(([id, value]) => fits(id, value)), Object.keys(MOVED).filter(id => !fits(id, MOVED[id])).join());
   ck('its name, the old one kept for saved copies', mine.name === '10-25 - SOXL, TQQQ, QQQ', mine.name);
 }
 
-// ---- 2. It is #53 with the 33 set by hand ----
+// ---- 2. It is #53 with the 28 set by hand ----
 {
   const withMoney = { ...monthly(4000), '2020-06-15': -50000 };
   ck(`a lump sum: #53 with the ${COUNT} set by hand, row for row`, sameRows(run(mine, {}), run(fit, MOVED)));
@@ -109,7 +108,7 @@ const monthly = amount => Object.fromEntries(dates.slice(START + 1, END + 1).fil
   const mapLump = settings => { const l = run(mine, { ...settings, tradeCost: 0.1 }); let t = 0, f = 0; l.forEach(r => { t = Math.max(t, r.value); f = Math.max(f, 1 - r.value / t); });
     return moneyWeightedCAGR(100000, 0, 0, dates[START], dates[END], years, l[l.length - 1].value, monthEnds, 100000).toFixed(1) + '%, ' + (f * 100).toFixed(1) + '%'; };
   ck('the map\'s measure, $100K once at 0.1% a trade: 433.5%, 47.2%', mapLump({}) === '433.5%, 47.2%', mapLump({}));
-  ck('and at the seven values before: 418.4%, 47.2%', mapLump(BEFORE_3_DEC) === '418.4%, 47.2%', mapLump(BEFORE_3_DEC));
+  ck('and at the five values before: 418.4%, 47.2%', mapLump(BEFORE_3_DEC) === '418.4%, 47.2%', mapLump(BEFORE_3_DEC));
   // $100K once, as the map ran it.
   const lump = run(mine, {}), lumpYears = (Date.parse(lump[lump.length - 1].date) - Date.parse(lump[0].date)) / (365.25 * 864e5);
   let top = 0, lumpFall = 0; lump.forEach((row) => { top = Math.max(top, row.value); lumpFall = Math.max(lumpFall, 1 - row.value / top); });
@@ -127,8 +126,6 @@ const monthly = amount => Object.fromEntries(dates.slice(START + 1, END + 1).fil
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'strategy-library.js'), 'utf8') + '\nthis.LIBRARY = STRATEGY_LIBRARY;', page);
   const card = page.LIBRARY.find(entry => entry.n === FIT_2010), other = page.LIBRARY.find(entry => entry.n === 53);
   ck('the card\'s late-week sentence names the Monday sale', card.rules.includes('hold SOXS from Wednesday’s close to Monday’s, and over the weekend only if TQQQ ends Friday under that Wednesday’s close.'), card.rules.match(/Late-week SOXS:[^\n]*/)[0]);
-  const runUpLine = (card.rules.match(/^No run-up:.*$/m) || [''])[0];
-  ck('the card\'s run-up line: GLD, 28.5%, its closes 325 and 528 back', ['SOXL', 'TQQQ', 'GLD', '28.5%', '325', '528'].every(fact => runUpLine.includes(fact)), runUpLine);
   ck('the 1983 fit\'s card keeps Monday', other.rules.includes('from Wednesday’s close to Monday’s'));
   ck(`the card starts with what it does, no fit history (${COUNT} settings moved)`, !/^Fitted to/.test(card.rules) && /^[A-Z][^\n]{10,}\./.test(card.rules), card.rules.split('\n')[0]);
 }

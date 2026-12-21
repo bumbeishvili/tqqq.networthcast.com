@@ -27,7 +27,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 // #115 and #116 at the user's map picks since 29 November 2026 ("also set these two as default, remove test from them").
 // #117-#119 at the user's map picks since later that evening ("set these defaults"); #122-#124 the web finds the user chose
 // (the same evening: "let's include these three, don't forget to add bare-test to them").
-const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong Friday', 117: 'Bare Steady climb', 118: 'Bare Down-trend late week', 119: 'Bare First trading day',
+const NAMES = { 115: 'Bare Expiry day', 116: 'Bare Strong day', 117: 'Bare Steady climb', 118: 'Bare Down-trend late week', 119: 'Bare First trading day',
   120: 'Bare Bollinger dip-buy', 121: 'Bare Weekly reversal', 122: 'Bare IBS and RSI dip', 123: 'Bare Williams %R dip', 124: 'Bare Rubber band',
   125: 'Bare Pullback in an up trend', 126: 'Bare Down days in a row' };   // #125 and #126 at the user's picks since   // #126 at the user's pick since ("set this as bare version")   // #125, #126: "let's add these two, add as test"
 // The one-session trades switch at one close by default; #120-#124, held for days, at two as the library's others do,

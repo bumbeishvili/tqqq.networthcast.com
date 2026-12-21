@@ -642,15 +642,10 @@ function buildExactRangeQData(period, entryDate, exitDate) {
 // but not precomputed here silently backtests to $0.
 const SMA_WINDOWS = Array.from({ length: 30 }, (_, i) => (i + 1) * 10);
 const SMA_ASSETS  = ['qqq', 'spy'];
-// RSI periods the UI exposes: every day from 2 (very twitchy) to 30 (very
-// smooth). Precomputed for each so the preview bars can sweep the whole range.
-const RSI_WINDOWS = Array.from({ length: 29 }, (_, i) => i + 2); // 2,3,…,30
 // Monthly-resolution signals (default rebalance grain) and daily-resolution
 // signals (used when the SMA strategy checks daily). Keyed 'asset_window'.
 let smaAtMonthlyByKey = null;   // { 'qqq_200': [sma per monthlyData entry, or null] }
 let smaAtDailyByKey   = null;   // { 'qqq_200': [sma per daily entry, or null] }
-let rsiAtMonthlyByKey = null;   // { 'qqq_10':  [rsi per monthlyData entry, or null] }
-let rsiAtDailyByKey   = null;   // { 'qqq_10':  [rsi per daily entry, or null] }
 // `daily` in the same row shape as monthlyData ([date, tqqq, qqq, spy, qld,
 // sso, spxl]) so the SMA loop can step over days when checking daily.
 let dailyRows = null;
@@ -679,40 +674,6 @@ function rollingSMA(values, window) {
     out[i] = count === window ? sum / window : null;
   }
   return out;
-}
-
-// Wilder-smoothed average gain and loss per daily index, null until enough
-// history accumulates: what rollingRSI reads its RSI from, and where the
-// signal chart's RSI level lines start (js/strategy-library-code.js's
-// rsiLevel takes yesterday's pair).
-function wilderAverages(values, window) {
-  const ag = new Array(values.length).fill(null), al = new Array(values.length).fill(null);
-  if (values.length < window + 1) return { ag, al };
-  let gainSum = 0, lossSum = 0;
-  for (let i = 1; i <= window; i++) {
-    const d = values[i] - values[i-1];
-    if (d > 0) gainSum += d; else lossSum -= d;
-  }
-  let avgGain = gainSum / window;
-  let avgLoss = lossSum / window;
-  ag[window] = avgGain; al[window] = avgLoss;
-  for (let i = window + 1; i < values.length; i++) {
-    const d = values[i] - values[i-1];
-    const g = d > 0 ? d : 0;
-    const l = d < 0 ? -d : 0;
-    // Wilder's smoothing: prior average × (window-1) + new value, all over window.
-    avgGain = (avgGain * (window - 1) + g) / window;
-    avgLoss = (avgLoss * (window - 1) + l) / window;
-    ag[i] = avgGain; al[i] = avgLoss;
-  }
-  return { ag, al };
-}
-// Wilder-smoothed RSI. Returns array of RSI values per daily index, null
-// until enough history accumulates. Default window 10 trading days — matches
-// the "TFTLT" Reddit strategy's overheat threshold convention.
-function rollingRSI(values, window) {
-  const { ag, al } = wilderAverages(values, window);
-  return ag.map((g, i) => g == null ? null : al[i] === 0 ? 100 : 100 - (100 / (1 + g / al[i])));
 }
 
 // Build a pair of LAZY, memoizing lookup objects (daily + monthly) for one
@@ -748,7 +709,6 @@ function makeLazyIndicator(seriesByAsset, toMonthly, computeFn) {
 
 function precomputeSMASeries() {
   smaAtMonthlyByKey = null; smaAtDailyByKey = null;
-  rsiAtMonthlyByKey = null; rsiAtDailyByKey = null;
   dailyRows = null;
   if (!daily || !monthlyData || !dailyDateToIdx) return;
   // Sample a full daily series onto monthlyData positions.
@@ -756,7 +716,7 @@ function precomputeSMASeries() {
     const idx = dailyDateToIdx.get(date);
     return idx != null ? dailyArr[idx] : null;
   });
-  // All six tradeable series get a lazy SMA/RSI source, so the SMA signal (QQQ/
+  // All six tradeable series get a lazy SMA source, so the SMA signal (QQQ/
   // SPY) AND the bubble-insurance gauge (any ticker the user picks) can be
   // measured against their own moving average. Nothing is computed until read.
   const seriesByAsset = {
@@ -772,8 +732,6 @@ function precomputeSMASeries() {
 
   const sma = makeLazyIndicator(seriesByAsset, toMonthly, rollingSMA);
   smaAtDailyByKey = sma.daily; smaAtMonthlyByKey = sma.monthly;
-  const rsi = makeLazyIndicator(seriesByAsset, toMonthly, rollingRSI);
-  rsiAtDailyByKey = rsi.daily; rsiAtMonthlyByKey = rsi.monthly;
 
   dailyRows = daily.map(d => [d.date, d.tqqq, d.qqq, d.spy, d.qld, d.sso, d.spxl, d.sqqq, d.gld, d.soxl, d.soxx, d.soxs, d.psq, d.qid, d.brkb]);
 }

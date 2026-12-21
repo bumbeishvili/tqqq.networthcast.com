@@ -114,7 +114,7 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
     // (#115-#119 hold their fund for days at their defaults since the user's picks of 29 November 2026.)
     // #126 holds TQQQ one session per trade at its defaults, so the same: 3 sessions.
     const holdFor = { 126: 'hold' }[n];
-    const code = n === 112 ? replaceOnce(CODE[n], '{ id: "parkCloses", label: "Hold the rest",', /(\{ id: "parkCloses", label: "Hold the rest",[^\n]*?, default: )1,/, '$15,')
+    const code = n === 112 ? replaceOnce(CODE[n], '{ id: "parkCloses", label: "Keep it there",', /(\{ id: "parkCloses", label: "Keep it there",[^\n]*?, default: )1,/, '$15,')
       : holdFor ? replaceOnce(CODE[n], `{ id: "${holdFor}", label: "For",`, new RegExp(`(\\{ id: "${holdFor}", label: "For",[^\\n]*?default: )1,`), '$13,') : CODE[n];
     const everyDay = loggingEveryDay(code);
     const { log: plain, tradeCost } = run(everyDay, DEPOSITS);
@@ -170,8 +170,9 @@ const strategyIds = Object.keys(CODE).map(Number).filter(n => !engineRun(n)).sor
   // (#95 and #85 at other defaults, 2026-11-29), and #112 and #113 (#85 again). #132, the Strategy blend (2026-12-01),
   // keeps the same books. #133, 68-25 - SOXL, TQQQ, QQQ (2026-12-01), is #74's code at other defaults. #139, Bare test -
   // Momentum turning points (2026-12-03), is on the mixed-fund books, and so is #274, Bare test - Fixed mix (2026-12-12).
+  // #276, 10-25 - stretch, defence, dip (2026-12-18), is #74's code with rules taken out.
   // The test copies (7-21 of 4 December 2026, 6-25 of 5 December) of any of these carry the same code.
-  const AFTER = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132, 133, 139, 274], SETS = CODE.BARE_COPY_SETS;
+  const AFTER = [7, 14, 52, 53, 54, 71, 74, 76, 85, 92, 95, 100, 109, 111, 112, 113, 132, 133, 139, 274, 276], SETS = CODE.BARE_COPY_SETS;
   // A test copy not yet fitted gets its set's cost after withCostAndCash (set.withCost).
   const setOf = (n) => SETS.find(set => n >= set.first && n < set.first + set.copies.length) || null;
   const costed = (n, code) => { const set = setOf(n); return set && !set.picks[n] ? set.withCost(code) : code; };

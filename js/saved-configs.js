@@ -22,10 +22,7 @@ const CONFIG_PARAM_IDS = {
            'select-9sig-deploy', 'select-9sig-target-compound','select-9sig-park-asset','select-9sig-rebalance-point','select-9sig-spike-target','select-9sig-cost'],
   'sma':  ['select-sma-asset', 'select-sma-window', 'select-sma-underlying',
            'select-sma-cashrate', 'select-sma-entry-buf', 'select-sma-exit-buf',
-           'select-sma-rsi-oh', 'select-sma-rsi-cool',
-           'select-sma-rsi-oh-window', 'select-sma-rsi-cool-window',
-           'select-sma-confirm-buy', 'select-sma-confirm-sell', 'select-sma-settle',
-           'select-sma-out-asset', 'select-sma-dca-in', 'select-sma-dca-to-out',
+           'select-sma-out-asset',
            'select-sma-bg-gtfo', 'select-sma-bg-asset', 'select-sma-bg-window', 'select-sma-cost'],
   'bh':   ['select-bh-underlying'],
   'invested': ['slider-rate'],
@@ -641,7 +638,12 @@ Shape:  { id, label, text, options: [...], default: <one of the options> }
   its sentence: one or two plain sentences saying what the setting does. No filler.
 - Add fit: false to a setting that describes the market or the account rather than the rule
   (trading cost, cash interest, how a switch is executed). The sidebar's Fit button searches every
-  other setting for the best result and leaves these alone unless the user unfreezes them in its menu.
+  other setting but a choice of funds for the best result and leaves these alone unless the user
+  unfreezes them in its menu.
+- A rule that holds a fund of its own while it is on says so: holds: "soxl" on its setting ("Hold SOXL
+  instead of TQQQ while ...: {}"). With that fund left out of a fit, the fit keeps the rule off.
+- Add fitMax: 10 to a count of closes or days in a row that a trade waits for ("Buy back after {}
+  closes in a row above the line."). Fit then tries it only up to 10; the dropdown keeps its options.
 - A setting whose option switches its rule off should say so: label that option "Off" (or
   "No limit", "never"), make it a yes/no setting whose No is off, or add off: <that option's value>
   to the setting. Fit's "fewest settings" goals take rules out through it, and a setting that is
@@ -693,7 +695,7 @@ WHAT DOES BECOME A PARAM:
    money is not silently dead.
 5. ALWAYS include a trading-cost dropdown, exactly this one (it matches the app's other strategies):
      { id: "tradeCost", label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.",
-       unit: "%", fit: false, default: 0.02, options: [0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
+       unit: "%", fit: false, default: 0.1, options: [0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
    Charge it as a percentage of the dollar amount TRADED, on every leg of every trade — each sell,
    each buy, both halves of a switch, and every ease-in slice — deduct it from the proceeds (or from
    the cash being deployed), and log it as "fee" on that row. A strategy that trades often has to pay
@@ -921,7 +923,8 @@ which timing fired. A rule with no line is a bug. Declare them as lines:
   a fund your rule only trades, with no level on it, gets no line. Each group's FIRST line is what its
   levels are compared with. On each trade row, firedBy: "<group name>" names the group whose rule
   fired the trade: its mark goes in that panel only (a sale on the median line shows nothing on a
-  stress index). A trade row without firedBy is marked in the first panel. A trade row may also
+  stress index). A trade row without firedBy is marked in the first panel, on the group's first line;
+  markOn: "<line key>" puts the mark on that line of the panel instead (the fund that took the lead). A trade row may also
   carry why: "<one plain sentence>", the reason alone, in everyday words with its number
   (why: "SOXX is 16% behind QQQ over 20 days"): on the day of the trade the strategy's card
   names the trade and the ⓘ beside it says this line. Without it the ⓘ says the note's first
@@ -1046,7 +1049,7 @@ from them at every daily close. Leave it out when each log row holds one fund (h
       0,0.25,0.5,0.75,1,1.25,1.5,1.75,2,2.5,3,3.5,4,4.5,5,6,7,8,10] },
     { id: "cashRate", label: "Cash interest (%/yr)", text: "Cash earns {} a year.", unit: "%", fit: false, default: 2, options: [
       0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8] },
-    { id: "tradeCost", label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", fit: false, default: 0.02, options: [
+    { id: "tradeCost", label: "Trading cost (%)", text: "Each buy and sell costs {} of the amount traded.", unit: "%", fit: false, default: 0.1, options: [
       0,0.01,0.02,0.03,0.05,0.1,0.15,0.2,0.25,0.3,0.5,0.75,1] }
   ],
   columns: [
@@ -2345,21 +2348,12 @@ function computeConfigSeries(cfg, ctx) {
       underlyingCol: ulColFromVal(pget(p, 'select-sma-underlying', 'tqqq')),
       entryBufferPct: +pget(p, 'select-sma-entry-buf', 0) || 0,
       exitBufferPct: +pget(p, 'select-sma-exit-buf', 0) || 0,
-      rsiOverheatThreshold: +pget(p, 'select-sma-rsi-oh', 0) || 0,
-      rsiCoolThreshold: +pget(p, 'select-sma-rsi-cool', 0) || 0,
       outAsset: pget(p, 'select-sma-out-asset', 'cash') || 'cash',
-      dcaInMonths: +pget(p, 'select-sma-dca-in', 0) || 0,
-      dcaToOutMonths: +pget(p, 'select-sma-dca-to-out', 0) || 0,
       bgGtfoPct: +pget(p, 'select-sma-bg-gtfo', 0) || 0,
       bgAsset: pget(p, 'select-sma-bg-asset', 'qqq') || 'qqq',
       bgWindow: +pget(p, 'select-sma-bg-window', 0) || 0,
       tradeCostPct: +pget(p, 'select-sma-cost', 0) || 0,
-      rsiOhWindow: +pget(p, 'select-sma-rsi-oh-window', 10) || 10,
-      rsiCoolWindow: +pget(p, 'select-sma-rsi-cool-window', 10) || 10,
       rebalanceCheck: 'daily',
-      confirmBuySteps: +pget(p, 'select-sma-confirm-buy', 0) || 0,
-      confirmSellSteps: +pget(p, 'select-sma-confirm-sell', 0) || 0,
-      settleDays: +pget(p, 'select-sma-settle', 0) || 0,
       emitDD: true,
       // smaPoints (js/simulate.js) is otherwise only pushed on quarter-end
       // dates regardless of window length — same displayGrain-driven weekly
@@ -3797,6 +3791,11 @@ function applyCustomAction(cfg, schema, act) {
 // Each param reads as a sentence with its bar-preview dropdown inline, like
 // the 9sig panel, and a section's sentences run on as one paragraph; the popup runs the strategy once per option (in the
 // sandbox) and shows each option's final value as a proportional bar.
+// A setting's dropdown, its value as it stands: the bar-preview popup opens from it (openCustomParamPopup).
+function customParamDropdownHtml(cfg, sp) {
+  return `<button type="button" class="pdrop-trigger inline-select cp-trigger" data-cp-cfg="${_escHtml(cfg.id)}" data-cp-id="${_escHtml(sp.id)}" aria-label="${_escHtml(sp.label || sp.id)}">`
+    + `<span class="pdrop-trigger-label">${_escHtml(customOptionLabel(sp, customParamValue(cfg, sp)))}</span><span class="pdrop-caret">▾</span></button>`;
+}
 function buildCustomControlsHtml(cfg, schema) {
   if (!schema || !schema.length) return '';
   const off = customOffSections(cfg, schema), notes = (window._customNotes || {})[cfg.id] || {};
@@ -3819,19 +3818,21 @@ function buildCustomControlsHtml(cfg, schema) {
       if (!customParamShown(cfg, schema, sp)) return '';
       const mark = sp.mark != null && typeof CUSTOM_STRIP_COLORS !== 'undefined' ? `<span class="cp-mark" style="background:${CUSTOM_STRIP_COLORS[sp.mark % CUSTOM_STRIP_COLORS.length]}"></span>` : '';
       const note = sp.note && notes[sp.note] ? `<span class="cp-head-note">${_escHtml(notes[sp.note])}</span>` : '';
+      // A section's switch (withSectionSwitches) sits right after its name, at full strength while the rest of the
+      // section is dimmed: it turns it on again.
+      const sw = schema.find(s => s && s.control === 'switch' && s.id === SECTION_SWITCH_PREFIX + sp.section);
+      const swHtml = sw ? `<span class="cp-head-switch">${customParamDropdownHtml(cfg, sw)}</span>` : '';
       const acts = (sp.actions || []).map((act, k) => customActionButtonHtml(cfg, schema, act, index, k)).join('');
       const name = `${_escHtml(sp.section)}${tip ? ' ' + tip : ''}`;
-      if (!mark && !note && !acts) return `<div class="custom-param-group${off.has(sp) ? ' off' : ''}">${name}</div>`;
-      return `<div class="custom-param-group${off.has(sp) ? ' off' : ''}${acts ? ' has-acts' : ''}"><span class="cp-head-name">${mark}${name}</span>${note}${acts ? `<span class="cp-head-acts">${acts}</span>` : ''}</div>`;
+      if (!mark && !note && !acts && !swHtml) return `<div class="custom-param-group${off.has(sp) ? ' off' : ''}">${name}</div>`;
+      return `<div class="custom-param-group${off.has(sp) ? ' off' : ''} has-acts"><span class="cp-head-name">${mark}${name}</span>${swHtml}${note}${acts ? `<span class="cp-head-acts">${acts}</span>` : ''}</div>`;
     }
-    if (sp.control === 'none' || !customParamShown(cfg, schema, sp)) return '';
-    // A section's switch reads at full strength while the rest of its section is dimmed: it turns it on again.
-    const line = 'custom-param-line' + (off.has(section) && sp.control !== 'switch' ? ' off' : '');
+    if (sp.control === 'none' || sp.control === 'switch' || !customParamShown(cfg, schema, sp)) return '';
+    // A setting other rules read too (switch: false) stays bright in a section turned off: it is still in use.
+    const line = 'custom-param-line' + (off.has(section) && sp.switch !== false ? ' off' : '');
     const sentence = customParamSentence(sp), at = sentence.indexOf('{}');
     const before = sentence.slice(0, at), after = sentence.slice(at + 2);
-    const curLabel = _escHtml(customOptionLabel(sp, customParamValue(cfg, sp)));
-    const dropdown = `<button type="button" class="pdrop-trigger inline-select cp-trigger" data-cp-cfg="${_escHtml(cfg.id)}" data-cp-id="${_escHtml(sp.id)}" aria-label="${_escHtml(sp.label || sp.id)}">`
-      + `<span class="pdrop-trigger-label">${curLabel}</span><span class="pdrop-caret">▾</span></button>`;
+    const dropdown = customParamDropdownHtml(cfg, sp);
     if (!tip) return `${br}<span class="${line}">${_escHtml(before)}${dropdown}${_escHtml(after)}</span>`;
     // The ⓘ stays on the line of the sentence's last word (or of the dropdown,
     // when only punctuation follows it) instead of wrapping onto a line alone.
@@ -4062,7 +4063,7 @@ function buildFitNoteFor(key) {
 // menu, have a settings arrow ... where I will be able to select non default freeze parameters (I can
 // also unfreeze it) and run the fit command based on that". Fit leaves a frozen setting as it is.
 // Frozen unless chosen otherwise: the settings marked fit: false (trading cost, cash interest, how a
-// switch is executed, and whatever a strategy marks so itself). What the user chose is kept as the
+// switch is executed, and whatever a strategy marks so itself) and every choice of funds. What the user chose is kept as the
 // differences from that, { settingId: true (frozen) | false (fitted) }, so a setting a strategy gains
 // later takes its own default: on a strategy as cfg.fitFreeze, saved and shared with it; for the 9sig
 // and SMA panels under the panel's key in localStorage (LS_FIT_FREEZE_KEY) and in a share link's `fz`.
@@ -4075,16 +4076,19 @@ function fitPanelFreeze() {
   return _fitPanelFreeze;
 }
 // The settings Fit can work on for a key (those with more than one choice), each with whether it is
-// frozen unless chosen otherwise.
+// frozen unless chosen otherwise. A choice of funds is frozen too (fitIsFundChoice), and a rule whose own fund is
+// left out (fitRuleOff): the user (2026-12-18) "make sure similar settings are frozen", of a fit whose funds were
+// frozen at TQQQ and cash.
 function fitSettings(key) {
   if (fitIsPanel(key)) {
     return window.previewFit.settings(key.slice(6))
-      .filter(s => { const el = document.getElementById(s.id); return el && !el.disabled && el.options.length > 1; })
-      .map(s => ({ id: s.id, frozenByDefault: !s.fit }));
+      .map(s => Object.assign({ el: document.getElementById(s.id) }, s))
+      .filter(s => s.el && !s.el.disabled && s.el.options.length > 1)
+      .map(s => ({ id: s.id, frozenByDefault: !s.fit || fitIsFundChoice(Array.from(s.el.options, o => o.value)) }));
   }
-  const cfg = savedConfigs.find(c => c.id === key), schema = cfg ? getCustomSchema(cfg) : [];
+  const cfg = savedConfigs.find(c => c.id === key), schema = cfg ? getCustomSchema(cfg) : [], out = fitOutFunds(fitChoices());
   return schema.filter(sp => sp && sp.id != null && sp.control !== 'none' && customParamOptions(sp).length > 1)
-    .map(sp => ({ id: sp.id, frozenByDefault: sp.fit === false }));
+    .map(sp => ({ id: sp.id, frozenByDefault: sp.fit === false || fitIsFundChoice(customParamOptions(sp).map(o => o.value)) || fitRuleOff(out, sp) !== undefined }));
 }
 // The strategy as the Freeze list shows it, the way its Settings read: section names ({ heading })
 // and sentences ({ parts }), a sentence being its text pieces with a { id, value } where a setting's
@@ -4103,10 +4107,15 @@ function fitFreezeLines(key) {
       .map(line => ({ block: true, parts: fitLineParts(line) }));
   }
   const cfg = savedConfigs.find(c => c.id === key), schema = cfg ? getCustomSchema(cfg) : [];
-  return schema.filter(sp => sp && ((sp.id != null && sp.control !== 'none') || sp.section)).map((sp) => {
-    if (sp.id == null) return { heading: String(sp.section), sp };
+  // A section's switch (withSectionSwitches) is a value on the section's own line, not a line of its own.
+  const slotOf = (sp) => ({ id: sp.id, value: customOptionLabel(sp, customParamValue(cfg, sp)) });
+  return schema.filter(sp => sp && ((sp.id != null && sp.control !== 'none' && sp.control !== 'switch') || sp.section)).map((sp) => {
+    if (sp.id == null) {
+      const sw = schema.find(s => s && s.control === 'switch' && s.id === SECTION_SWITCH_PREFIX + sp.section);
+      return { heading: String(sp.section), sp, slot: sw ? slotOf(sw) : null };
+    }
     const sentence = customParamSentence(sp), at = sentence.indexOf('{}');
-    return { parts: [sentence.slice(0, at), { id: sp.id, value: customOptionLabel(sp, customParamValue(cfg, sp)) }, sentence.slice(at + 2)], sp };
+    return { parts: [sentence.slice(0, at), slotOf(sp), sentence.slice(at + 2)], sp };
   });
 }
 // The pieces of a panel's sentence, read off its markup (an .adaptive-line of index.html): the text
@@ -4400,13 +4409,37 @@ function fitBetween(sp, picked) {
 // ---- Fit: funds left out ----
 // The user (2026-12-11), of a map whose best set held SQQQ while TQQQ led: "Can we have the possibility to mark what
 // funds we don't want to take part in fit?". A fund left out is taken from the values a search may give a free
-// setting, in every setting that lists it. A frozen setting keeps its fund. A free setting that holds a fund left
-// out starts the search at the first value it may take (fitBase): the settings as they are stay on the map as its
-// "Now", but a set that holds a fund left out is never a result. The funds are kept with the window's choices
-// (fitChoices, `out`), for every map and in a share link, as the years are: a fund is left out because the user
-// does not want to hold it, whichever strategy is on the map.
+// setting, in every setting that lists it. A setting that holds a fund left out, free or frozen, takes its stand-in
+// in the search (FIT_STAND_IN; fitBase, fitSwaps): the user (2026-12-18): "no soxl, or soxs, or even sqqq. Where
+// soxl is used, use tqqq instead, where sqqq is used, use cash instead". A free setting whose stand-in it cannot
+// take starts at the first value it may take; a frozen one keeps its fund. The settings as they are stay on the
+// map as its "Now", but a set that holds a fund left out is never a result. The funds are kept with the window's
+// choices (fitChoices, `out`), for every map and in a share link, as the years are: a fund is left out because the
+// user does not want to hold it, whichever strategy is on the map.
 // The funds there are, in the order the lists show them: those with a daily price (DD_ASSET_KEYS, js/metrics.js).
 const fitFundList = () => Object.keys(DD_ASSET_KEYS);
+// What a fund left out gives way to: the like fund of those a fit keeps by default (TQQQ, QQQ, SPY, QLD), the same
+// leverage where there is one; cash for a fund that wins when the market falls (SQQQ, SOXS, PSQ, QID) and for gold.
+const FIT_STAND_IN = { soxl: 'tqqq', spxl: 'tqqq', sso: 'qld', soxx: 'qqq', brkb: 'spy', gld: 'cash', sqqq: 'cash', soxs: 'cash', psq: 'cash', qid: 'cash' };
+// Is a setting with these values a choice of funds (a fund among them: "SQQQ or cash" too)? Fit freezes one unless
+// told otherwise.
+const fitIsFundChoice = (values) => values.some(v => fitFundList().includes(String(v)));
+// A value's stand-in among a setting's values, with these funds left out: null when the value is no fund left out,
+// or its stand-in is not among the values or is left out too.
+function fitStandIn(out, values, value) {
+  const to = out.has(String(value)) ? FIT_STAND_IN[String(value)] : undefined;
+  return to !== undefined && !out.has(to) ? values.find(v => String(v) === to) ?? null : null;
+}
+// The frozen settings that hold a fund left out, at their stand-ins: { id: value }. settings: { id, values } of each.
+const fitSwaps = (out, settings, cur) => Object.fromEntries(settings.map(s => [s.id, fitStandIn(out, s.values, cur[s.id])]).filter(([, to]) => to !== null));
+// A rule with a fund of its own (holds on its setting: "Hold SOXL instead of TQQQ while ...: {}") with that fund left
+// out: the setting's off value, the rule with its fund's stand-in in its place; undefined for any other setting. A
+// free one may take that value alone (fitRuleOnly), a frozen one runs at it, and Fit freezes it unless told otherwise.
+const fitRuleOff = (out, sp) => (sp.holds !== undefined && out.has(sp.holds) ? fitOffValue(sp) : undefined);
+function fitRuleOnly(out, sp, s) {
+  const off = fitRuleOff(out, sp);
+  return off === undefined ? s : Object.assign({}, s, { values: [off], left: new Set(s.values.filter(v => String(v) !== String(off)).map(String)) });
+}
 // The funds the choices leave out, as a set, and a set as the choices keep it (the funds' own order, so two ways
 // of ticking the same funds are one text). A name that is no fund is not kept.
 const fitOutFunds = (choices) => new Set(String(choices.out || '').split(',').filter(Boolean));
@@ -4430,13 +4463,26 @@ function fitWithout(out, s, now) {
   const values = s.values.filter(v => !out.has(String(v)));
   return values.length ? Object.assign({}, s, { values, left: new Set(left.map(String)) }) : Object.assign({}, s, { values: [now] });
 }
-// Does a setting hold a fund left out at this value?
-const fitLeftOut = (s, value) => !!s.left && s.left.has(String(value));
+// A free setting with a most a fit may give it (fitMax on the setting, as "closes in a row": the user, 2026-12-18,
+// "like only buy after x closes it should be less than 10"): its values and the ones between them up to that.
+// `over` is the most. A value over it is left out as a fund is (fitLeftOut).
+function fitUpTo(max, s) {
+  if (max === undefined) return s;
+  const fits = (v) => !(Number(v) > max), values = s.values.filter(fits);
+  if (!values.length) throw new Error(`Fit: ${s.id} has no value up to ${max}`);
+  return Object.assign({}, s, { values, between: v => s.between(v).filter(fits), over: max });
+}
+// Does a setting hold a fund left out, or a value over its most, at this value?
+const fitLeftOut = (s, value) => (!!s.left && s.left.has(String(value))) || (s.over !== undefined && Number(value) > s.over);
 // Where a search starts, and where a setting that does not show rests: the settings as they stand (cur), a free
-// one that holds a fund left out at the first value it may take. With no fund left out it is cur.
-const fitBase = (cur, space) => Object.assign({}, cur, Object.fromEntries(space.filter(s => fitLeftOut(s, cur[s.id])).map(s => [s.id, s.values[0]])));
-// What a job's runs, climbs and end are kept under besides its settings: the values left out, by setting.
-const fitOutKey = (space) => JSON.stringify(space.filter(s => s.left).map(s => [s.id, Array.from(s.left)]));
+// one that holds a fund left out at its stand-in, else at the first value it may take, one over its most at the
+// most it may take, and the frozen ones that hold a fund left out at their stand-ins (swaps, fitSwaps). With no
+// fund left out and no most it is cur.
+const fitBase = (cur, space, out, swaps) => Object.assign({}, cur, swaps, Object.fromEntries(space.filter(s => fitLeftOut(s, cur[s.id]))
+  .map(s => [s.id, s.over !== undefined && Number(cur[s.id]) > s.over ? s.values.reduce((a, v) => (Number(v) > Number(a) ? v : a)) : fitStandIn(out, s.values, cur[s.id]) ?? s.values[0]])));
+// What a job's runs, climbs and end are kept under besides its settings: the values left out and the most, by
+// setting, and the frozen settings' stand-ins.
+const fitOutKey = (space, swaps) => JSON.stringify([space.filter(s => s.left || s.over !== undefined).map(s => [s.id, Array.from(s.left || []), s.over]), swaps]);
 
 // ---- What a fit is asked for ----
 // The user (2026-11-25): "Fit is clearly hierarchical, so can we treat it that way, let's make a
@@ -4460,14 +4506,17 @@ const fitOutKey = (space) => JSON.stringify(space.filter(s => s.left).map(s => [
 // v2: the years open on 2010 to 2025 (the user, 2026-11-25: "when fitting let's set default to
 // 2010-2025"). Choices kept under v1 held '' for both, which was the default then and reads as
 // "the chart's" now, so they are left behind.
-const FIT_CHOICES_KEY = 'tqqq_fit_choices_v2';
+// v3: ten funds are left out unless the user lets them in (the user, 2026-12-18: "also set this as
+// default, when fitting for all strategies, leave out should be like this exactly"). Choices kept
+// under v2 held out '' (none), the default then: they are read without it (fitChoices).
+const FIT_CHOICES_KEY = 'tqqq_fit_choices_v3', FIT_CHOICES_V2_KEY = 'tqqq_fit_choices_v2';
 // out: the funds left out of every search ("Fit: funds left out" below), as "sqqq,soxs"; '' for none.
 // initial, monthly: the money a map runs on, as typed in its head ("Fit money" below).
 // fromDay, toDay: an exact day in the place of an end's year ("Fit years" below), '' for none.
 // colorBy: what colours a cell of the daily fits (DAILY_COLOR_BY in js/daily-fit.js). yearsOut: the start
 // years the daily fits leave out, as "2011,2012" (dailyYearsOut there); '' for none. Neither changes a fit
 // nor rides in a link (FIT_SHARED_CHOICES).
-const FIT_CHOICES_DEFAULT = { goal: 'cagr', maxDd: '', minCagr: '', shape: 'cliff', numbers: 'optimal', settings: 'optimal', fromYear: '2010', toYear: '2025', out: '', initial: '10000', monthly: '0', fromDay: '', toDay: '', colorBy: 'performance', yearsOut: '' };
+const FIT_CHOICES_DEFAULT = { goal: 'cagr', maxDd: '', minCagr: '', shape: 'cliff', numbers: 'optimal', settings: 'optimal', fromYear: '2010', toYear: '2025', out: 'sso,spxl,sqqq,gld,soxl,soxx,soxs,psq,qid,brkb', initial: '10000', monthly: '0', fromDay: '', toDay: '', colorBy: 'performance', yearsOut: '' };
 // The window's choices as sentences, a dropdown where each choice sits ({}), the way a strategy's
 // settings read. The user (2026-11-25): "let's use similar wording as we do in strategies and
 // similar dropdowns. This will say, fit the current strategy between 2010-2025 period (both
@@ -4506,7 +4555,10 @@ let _fitChoicesShared = null;
 function fitChoices() {
   if (_fitChoicesShared) return Object.assign({}, _fitChoicesShared);
   let kept = null;
-  try { kept = JSON.parse(localStorage.getItem(FIT_CHOICES_KEY)); } catch (e) {}
+  try {
+    kept = JSON.parse(localStorage.getItem(FIT_CHOICES_KEY));
+    if (!kept) { kept = JSON.parse(localStorage.getItem(FIT_CHOICES_V2_KEY)); if (kept) delete kept.out; }
+  } catch (e) {}
   return Object.assign({}, FIT_CHOICES_DEFAULT, kept);
 }
 function keepFitChoices(choices) {
@@ -4984,6 +5036,9 @@ function withSectionSwitches(schema) {
       ids.add(id);
       sw = { id, label: 'On or off', text: 'Turned {}.', tip: 'Off: the run leaves out every rule of this section. Its settings stay as they are for when it is turned on again.',
         default: true, options: SECTION_SWITCH_OPTIONS.map(o => Object.assign({}, o)), control: 'switch', offs: {} };
+      // A section that shows only while a `when` holds (a stitched strategy's layer, while its role is not Off) keeps
+      // its switch out of a search the same way.
+      if (sp.when) sw.when = sp.when;
       out.push(sw);
       return;
     }
@@ -5059,10 +5114,12 @@ function fitKeepRun(store, k, values, r) {
 // ---- What a search works on ----
 // A key's settings as Fit and the map (js/settings-map.js) search them:
 //   cur      every setting's value as it stands (a panel: the free ones)
-//   base     where a search starts: cur, a free setting that holds a fund left out at a value it may take (fitBase)
+//   base     where a search starts, and the frozen settings' values in every run: cur, a setting that holds a fund
+//            left out at its stand-in, a rule that holds one off (fitRuleOff), a free one over its most at that (fitBase)
 //   space    the settings that may change: { id, label, values, between(v), text(v), number(v), off, shown(values) };
-//            with funds left out, values without them and `left`, the ones taken away (fitWithout)
-//   out      the values left out, by setting, as one text (fitOutKey): '[]' with none
+//            with funds left out, values without them and `left`, the ones taken away (fitWithout); with a most
+//            (fitMax), values up to it and `over`, the most (fitUpTo)
+//   out      the values left out and the stand-ins, as one text (fitOutKey)
 //   settings every setting of the strategy, in its order, the frozen ones too: { id, name (the
 //            strategy's own name for it), now (its value as it stands), text(v) }
 //   cagrOf   from a final value to its CAGR on the chart's period and money
@@ -5096,10 +5153,13 @@ function customFitJob(cfg, ctx, free, own) {
   };
   const { store, start } = (own || ((g, ids) => customFitRuns(cfg, ctx, g, ids)))(globals, Object.keys(cur));
   const out = fitOutFunds(fitChoices());
-  const space = params.map(sp => fitWithout(out, { ...customSettingSpace(schema, sp), label: fitLabel(schema, sp),
-    between: v => fitBetween(sp, v), text: v => customOptionLabel(sp, v), number: numberOf(sp) }, cur[sp.id]));
+  const space = params.map(sp => fitUpTo(sp.fitMax, fitRuleOnly(out, sp, fitWithout(out, { ...customSettingSpace(schema, sp), label: fitLabel(schema, sp),
+    between: v => fitBetween(sp, v), text: v => customOptionLabel(sp, v), number: numberOf(sp) }, cur[sp.id]))));
+  const frozen = fitSettings(cfg.id).filter(s => !free.has(s.id)).map(s => schema.find(sp => sp && sp.id === s.id));
+  const ruleOffs = frozen.map(sp => [sp.id, fitRuleOff(out, sp)]).filter(([id, off]) => off !== undefined && String(off) !== String(cur[id]));
+  const swaps = Object.assign(fitSwaps(out, frozen.map(sp => ({ id: sp.id, values: customParamOptions(sp).map(o => fitStored(o.value)) })), cur), Object.fromEntries(ruleOffs));
   return {
-    key: cfg.id, cur, store, space, base: fitBase(cur, space), out: fitOutKey(space), globals, start,
+    key: cfg.id, cur, store, space, base: fitBase(cur, space, out, swaps), out: fitOutKey(space, swaps), globals, start,
     settings: schema.filter(sp => sp && sp.id != null).map(sp => ({ id: sp.id, name: String(sp.label || sp.id), now: cur[sp.id], text: v => customOptionLabel(sp, v) })),
     cagrOf: f => cfgMoneyWeightedCAGR(ctx, f),
     // On the strategy as the page has it now: another window's change swaps its object while a search or a map is open.
@@ -5132,15 +5192,19 @@ function nativeFitJob(type, free, period) {
   // The stamp leaves the free settings' own values out of account (each read at its first option), so a fit's change keeps the store.
   // The engines read the prices as they are at each run: a live price that comes in while a search or an open map goes on
   // moves its later runs by that much, as it always did within one fit; the next search starts a new store.
-  const ids = selects.map(el => el.id);
+  // A frozen select that holds a fund left out runs at its stand-in (fitSwaps): it is set in every run, and a run is
+  // kept under it too, so the settings as they are (cur, which leaves it to the page) are a run of their own.
+  const out = fitOutFunds(fitChoices());
+  const frozen = fitSettings(key).filter(s => !free.has(s.id)).map(s => document.getElementById(s.id));
+  const swaps = fitSwaps(out, frozen.map(el => ({ id: el.id, values: optionsOf(el) })), Object.fromEntries(frozen.map(el => [el.id, el.value])));
+  const ids = selects.map(el => el.id).concat(Object.keys(swaps));
   const store = fitRunStore(key, [pf.stamp(type, base, Object.fromEntries(selects.map(el => [el.id, optionsOf(el)[0]]))), ids.join(','), _customDataVersion].join('|'), ids);
   // A select's value can be in another unit than its text ("1 quarter" is 3 months), so a round fit goes by the text.
-  const out = fitOutFunds(fitChoices());
   const space = selects.map(el => fitWithout(out, { id: el.id, label: pf.name(el.id), values: optionsOf(el),
     between: () => [], text: v => selectOptionText(el, v), number: v => fitShownNumber(selectOptionText(el, v)),
     off: pf.off(el.id), shown: values => ruleOn(el.id, values) }, cur[el.id]));
   return {
-    key, cur, store, space, base: fitBase(cur, space), out: fitOutKey(space),
+    key, cur, store, space, base: fitBase(cur, space, out, swaps), out: fitOutKey(space, swaps),
     settings: pf.settings(type).map(s => document.getElementById(s.id)).filter(Boolean).map(el => ({ id: el.id, name: pf.name(el.id), now: el.value, text: v => selectOptionText(el, v) })),
     // On picked years the chart's measure moved there; on the chart's own, its measure as it is, with the map's money where it has its own.
     cagrOf: !period ? f => window._mwCagrOfFinal(f) : period.chart ? window._mwCagrOn({ initial: base.initial, monthly: base.monthly, annualRaise: base.annualRaise, contribSchedule: base.schedule }) : fitCagrOfBase(base),
@@ -5267,7 +5331,9 @@ function buildFitStrategyHtml(key, valueHtml, shownAt = () => true) {
   return fitFreezeLines(key).map((line) => {
     if (line.heading != null) {
       conditional = !!line.sp.when;
-      return conditional && !shownAt(line.sp) ? '' : `<div class="fit-freeze-section">${_escHtml(line.heading)}</div>`;
+      if (conditional && !shownAt(line.sp)) return '';
+      return line.slot ? `<div class="fit-freeze-section has-switch"><span>${_escHtml(line.heading)}</span><span class="fit-freeze-switch">${valueHtml(line.slot)}</span></div>`
+        : `<div class="fit-freeze-section">${_escHtml(line.heading)}</div>`;
     }
     if (conditional && line.sp.when && !shownAt(line.sp)) return '';
     const tag = line.block ? 'div' : 'span';

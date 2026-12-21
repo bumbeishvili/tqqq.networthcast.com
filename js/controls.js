@@ -1,6 +1,6 @@
 // Slider max is set in init() after data loads
 
-const SLIDER_IDS = ['slider-initial','slider-monthly','slider-raise','slider-rate','slider-entry','slider-exit','entry-exact-date','exit-exact-date','select-bh-underlying','select-sma-asset','select-sma-window','select-sma-underlying','select-9sig-underlying','select-9sig-growth','select-9sig-crashdrop','select-9sig-crashwin','select-9sig-spike','select-9sig-period','select-9sig-cash','select-9sig-cashrate','select-9sig-buypower','select-9sig-deploy','select-9sig-target-compound','select-9sig-park-asset','select-9sig-rebalance-point','select-9sig-spike-target','select-9sig-cost','select-sma-cashrate','select-sma-entry-buf','select-sma-exit-buf','select-sma-rsi-oh','select-sma-rsi-oh-window','select-sma-rsi-cool','select-sma-rsi-cool-window','select-sma-confirm-buy','select-sma-confirm-sell','select-sma-settle','select-sma-out-asset','select-sma-dca-in','select-sma-dca-to-out','select-sma-bg-gtfo','select-sma-bg-asset','select-sma-bg-window','select-sma-cost'];
+const SLIDER_IDS = ['slider-initial','slider-monthly','slider-raise','slider-rate','slider-entry','slider-exit','entry-exact-date','exit-exact-date','select-bh-underlying','select-sma-asset','select-sma-window','select-sma-underlying','select-9sig-underlying','select-9sig-growth','select-9sig-crashdrop','select-9sig-crashwin','select-9sig-spike','select-9sig-period','select-9sig-cash','select-9sig-cashrate','select-9sig-buypower','select-9sig-deploy','select-9sig-target-compound','select-9sig-park-asset','select-9sig-rebalance-point','select-9sig-spike-target','select-9sig-cost','select-sma-cashrate','select-sma-entry-buf','select-sma-exit-buf','select-sma-out-asset','select-sma-bg-gtfo','select-sma-bg-asset','select-sma-bg-window','select-sma-cost'];
 const LS_KEY = '9sig-sliders';
 // Bump APP_VERSION whenever a backwards-incompatible change ships (a control
 // id is renamed, a default flips, a strategy is dropped). On mismatch we
@@ -76,19 +76,6 @@ const LINK_MIGRATIONS = [
         const v = parseInt(p.get(k), 10);
         if (Number.isFinite(v)) p.set(k, String(Math.max(0, v - 60)));
       }
-    } },
-  // v25: the SMA "ease into your trades" dropdowns (sdi = buy ease, sdo = backup
-  // ease) changed from a MONTH count to a TRADING-DAY count (the engine now
-  // spreads the buy per trading day). Convert old month values to the nearest new
-  // option: 1mo → 20 days, N mo → N×21 trading days, capped at 6 months (126).
-  { from: 24, migrate(p) {
-      const conv = (raw) => {
-        const v = parseInt(raw, 10);
-        if (!Number.isFinite(v) || v <= 0) return 0;
-        if (v === 1) return 20;               // ~1 month ≈ 21 days → nearest option
-        return Math.min(126, v * 21);         // 2–6 mo land exactly on options; >6 mo clamps
-      };
-      for (const k of ['sdi', 'sdo']) if (p.has(k)) p.set(k, String(conv(p.get(k))));
     } },
   // v26: the bubble brake got its own moving-average window (sbgw). Before this it
   // always reused the primary signal window (sw). Old links have no sbgw, so mirror
@@ -247,7 +234,7 @@ function saveSliders() {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
 })();
-['select-bh-underlying','select-sma-asset','select-sma-window','select-sma-underlying','select-9sig-underlying','select-9sig-growth','select-9sig-crashdrop','select-9sig-crashwin','select-9sig-spike','select-9sig-period','select-9sig-cash','select-9sig-cashrate','select-9sig-buypower','select-9sig-deploy','select-9sig-target-compound','select-9sig-park-asset','select-9sig-rebalance-point','select-9sig-spike-target','select-9sig-cost','select-sma-cashrate','select-sma-entry-buf','select-sma-exit-buf','select-sma-rsi-oh','select-sma-rsi-oh-window','select-sma-rsi-cool','select-sma-rsi-cool-window','select-sma-confirm-buy','select-sma-confirm-sell','select-sma-settle','select-sma-out-asset','select-sma-dca-in','select-sma-dca-to-out','select-sma-bg-gtfo','select-sma-bg-asset','select-sma-bg-window','select-sma-cost'].forEach(id => {
+['select-bh-underlying','select-sma-asset','select-sma-window','select-sma-underlying','select-9sig-underlying','select-9sig-growth','select-9sig-crashdrop','select-9sig-crashwin','select-9sig-spike','select-9sig-period','select-9sig-cash','select-9sig-cashrate','select-9sig-buypower','select-9sig-deploy','select-9sig-target-compound','select-9sig-park-asset','select-9sig-rebalance-point','select-9sig-spike-target','select-9sig-cost','select-sma-cashrate','select-sma-entry-buf','select-sma-exit-buf','select-sma-out-asset','select-sma-bg-gtfo','select-sma-bg-asset','select-sma-bg-window','select-sma-cost'].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.addEventListener('change', () => {
     saveSliders();
@@ -812,17 +799,8 @@ async function shareConfig(sheet) {
   if (get('select-sma-underlying'))  params.set('su',  get('select-sma-underlying').value);
   if (get('select-sma-entry-buf'))   params.set('seb', get('select-sma-entry-buf').value);
   if (get('select-sma-exit-buf'))    params.set('sxb', get('select-sma-exit-buf').value);
-  if (get('select-sma-rsi-oh'))         params.set('sro',  get('select-sma-rsi-oh').value);
-  if (get('select-sma-rsi-oh-window'))  params.set('srow', get('select-sma-rsi-oh-window').value);
-  if (get('select-sma-rsi-cool'))       params.set('src',  get('select-sma-rsi-cool').value);
-  if (get('select-sma-rsi-cool-window')) params.set('srcw', get('select-sma-rsi-cool-window').value);
-  if (get('select-sma-confirm-buy'))    params.set('scb',  get('select-sma-confirm-buy').value);
-  if (get('select-sma-confirm-sell'))   params.set('scs',  get('select-sma-confirm-sell').value);
-  if (get('select-sma-settle'))         params.set('ssd',  get('select-sma-settle').value);
   if (get('select-sma-cashrate'))    params.set('scr', get('select-sma-cashrate').value);
   if (get('select-sma-out-asset'))   params.set('soa', get('select-sma-out-asset').value);
-  if (get('select-sma-dca-in'))      params.set('sdi', get('select-sma-dca-in').value);
-  if (get('select-sma-dca-to-out'))  params.set('sdo', get('select-sma-dca-to-out').value);
   if (get('select-sma-bg-gtfo'))     params.set('sbg', get('select-sma-bg-gtfo').value);
   if (get('select-sma-bg-asset'))    params.set('sbga', get('select-sma-bg-asset').value);
   if (get('select-sma-bg-window'))   params.set('sbgw', get('select-sma-bg-window').value);

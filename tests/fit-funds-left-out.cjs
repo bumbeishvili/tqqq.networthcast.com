@@ -3,13 +3,16 @@
  * 11 December 2026: "Can we have the possibility to mark what funds we don't want to take part in fit?". Pure Node:
  * the part of js/saved-configs.js that keeps the choice and takes the funds out of a search's settings, run here on
  * its own. What the map then does with it is checked in the page. Checks:
- *   1. the choice: none left out to begin with; a fund left out and let back in; kept in the funds' own order;
- *   2. the share link: the choices carry the funds; a link made before them, and one with a name that is no fund,
- *      read as none left out;
+ *   1. the choice: the ten funds of 18 December 2026 left out to begin with, also for choices kept before them; a
+ *      fund left out and let back in; kept in the funds' own order;
+ *   2. the share link: the choices carry the funds; a link made before them reads as none left out, one with a
+ *      name that is no fund as the ten;
  *   3. a setting with funds left out: its values without them, the ones taken away, a setting that lists none
- *      untouched, one left with no value keeping the value it has;
- *   4. where a search starts: the settings as they are, a free setting that holds a fund left out at the first
- *      value it may take; with none left out, the settings as they are;
+ *      untouched, one left with no value keeping the value it has; a count with a most (fitMax): its values up to
+ *      it; a choice of funds told from other settings;
+ *   4. where a search starts: the settings as they are, a free setting that holds a fund left out at its stand-in
+ *      (SOXL: TQQQ, SQQQ: cash), else at the first value it may take, one over its most at the most; a frozen
+ *      setting at its stand-in where it has it; with none left out, the settings as they are;
  *   5. the funds a strategy's Leave out list shows: those its settings list, in the funds' own order.
  *
  *   node tests/fit-funds-left-out.cjs
@@ -34,18 +37,27 @@ const kept = new Map();
 const page = {
   localStorage: { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => { kept.set(k, String(v)); } },
   FIT_PLATEAU_REACH: 0.1,
+  // A setting's off value, as js/saved-configs.js gives it (fitOffValue): its yes/no's No here.
+  fitOffValue: (sp) => sp.options.find(v => v === false),
   fitSettings: () => Object.keys(SETTINGS).map(id => ({ id })),
   fitSettingChoices: (key, id) => ({ options: SETTINGS[id].map(value => ({ value, text: value.toUpperCase() })) }),
 };
 vm.createContext(page);
 vm.runInContext(funds[0] + '\n' + source.slice(from, to)
-  + '\nthis.api = { fitFundList, fitOutFunds, fitOutText, setFitOutFund, fitFundsOf, fitWithout, fitLeftOut, fitBase, fitOutKey, fitChoices, keepFitChoices, fitChoicesShareParam, useSharedFitChoices, FIT_SHARED_CHOICES };', page);
-const { fitFundList, fitOutFunds, fitOutText, setFitOutFund, fitFundsOf, fitWithout, fitLeftOut, fitBase, fitOutKey, fitChoices, fitChoicesShareParam, useSharedFitChoices, FIT_SHARED_CHOICES } = page.api;
+  + '\nthis.api = { fitFundList, fitOutFunds, fitOutText, setFitOutFund, fitFundsOf, fitWithout, fitLeftOut, fitBase, fitOutKey, fitStandIn, fitSwaps, fitUpTo, fitIsFundChoice, fitRuleOff, fitRuleOnly, fitChoices, keepFitChoices, fitChoicesShareParam, useSharedFitChoices, FIT_SHARED_CHOICES, FIT_CHOICES_KEY, FIT_CHOICES_V2_KEY };', page);
+const { fitFundList, fitOutFunds, fitOutText, setFitOutFund, fitFundsOf, fitWithout, fitLeftOut, fitBase, fitOutKey, fitStandIn, fitSwaps, fitUpTo, fitIsFundChoice, fitRuleOff, fitRuleOnly, fitChoices, keepFitChoices, fitChoicesShareParam, useSharedFitChoices, FIT_SHARED_CHOICES, FIT_CHOICES_V2_KEY } = page.api;
 const outNow = () => Array.from(fitOutFunds(fitChoices()));
 
 // ---- 1. The choice ----
 ck('the funds are those with a daily price, TQQQ and SQQQ among them', ['tqqq', 'sqqq', 'soxl', 'gld', 'brkb'].every(f => fitFundList().includes(f)), fitFundList().join());
-ck('to begin with no fund is left out', fitChoices().out === '' && outNow().length === 0, fitChoices().out);
+// The user, 18 December 2026: "also set this as default, when fitting for all strategies, leave out should be like this exactly".
+const TEN = 'sso,spxl,sqqq,gld,soxl,soxx,soxs,psq,qid,brkb';
+ck('to begin with ten funds are left out, TQQQ, QQQ, SPY and QLD kept', fitChoices().out === TEN && ['tqqq', 'qqq', 'spy', 'qld'].every(f => !outNow().includes(f)), fitChoices().out);
+kept.set(FIT_CHOICES_V2_KEY, JSON.stringify({ fromYear: '2012', out: '' }));
+ck('choices kept before the ten: the ten left out, the rest kept', fitChoices().out === TEN && fitChoices().fromYear === '2012', JSON.stringify(fitChoices()));
+kept.delete(FIT_CHOICES_V2_KEY);
+keepFitChoices(Object.assign(fitChoices(), { out: '' }));
+ck('all let back in: none left out', fitChoices().out === '' && outNow().length === 0, fitChoices().out);
 setFitOutFund('soxs', true); setFitOutFund('sqqq', true);
 ck('two funds left out are kept, in the funds\' own order', fitChoices().out === fitFundList().filter(f => ['sqqq', 'soxs'].includes(f)).join(','), fitChoices().out);
 ck('the other choices stay as they were', fitChoices().fromYear === '2010' && fitChoices().toYear === '2025' && fitChoices().goal === 'cagr');
@@ -75,7 +87,7 @@ ck('a link brings its funds left out', same(outNow().sort(), ['soxs', 'sqqq']), 
 useSharedFitChoices(linkWith(list => { list.length = outAt; }));
 ck('a link made before this choice: none left out, its years kept', fitChoices().out === '' && fitChoices().fromYear === '2010', fitChoices().out);
 useSharedFitChoices(linkWith(list => { list[outAt] = 'sqqq,notafund'; }));
-ck('a link naming something that is no fund: none left out', fitChoices().out === '', fitChoices().out);
+ck('a link naming something that is no fund: the ten left out', fitChoices().out === TEN, fitChoices().out);
 const moneyNow = () => [fitChoices().initial, fitChoices().monthly].join();
 ck('the map\'s money begins at $10,000 and $0 a month', moneyNow() === '10000,0', moneyNow());
 useSharedFitChoices(linkWith(list => { list[moneyAt] = '40000'; list[moneyAt + 1] = '250'; }));
@@ -100,14 +112,39 @@ ck('with no fund left out every setting is as it was', fitWithout(new Set(), hol
 const signalOut = fitWithout(out, signal, 'tqqq');
 ck('a setting left with no value keeps the value it has', same(signalOut.values, ['tqqq']) && !fitLeftOut(signalOut, 'tqqq'), signalOut.values.join());
 ck('a value taken away reads as left out, another does not', fitLeftOut(holdOut, 'sqqq') && !fitLeftOut(holdOut, 'gld') && !fitLeftOut(days, '20'));
+const closes = { id: 'closes', values: Array.from({ length: 21 }, (_, k) => String(k)), between: () => ['9.5', '10.5'] };
+const capped = fitUpTo(10, closes);
+ck('a count with a most of 10: its values up to 10', same(capped.values, closes.values.slice(0, 11)) && capped.over === 10, capped.values.join());
+ck('and the values between them up to 10', same(capped.between('10'), ['9.5']), capped.between('10').join());
+ck('a value over the most reads as left out, one at it does not', fitLeftOut(capped, '35') && !fitLeftOut(capped, '10') && !fitLeftOut(capped, '0'));
+ck('a setting with no most is as it was', fitUpTo(undefined, closes) === closes);
+ck('a choice of funds is told from other settings', fitIsFundChoice(['tqqq', 'qqq', 'cash']) && fitIsFundChoice(['sqqq', 'cash']) && !fitIsFundChoice(['20', '40']) && !fitIsFundChoice([true, false]));
 
 // ---- 4. Where a search starts ----
 const cur = { hold: 'sqqq', signal: 'tqqq', days: '40', cost: '0.02' };
-ck('a free setting that holds a fund left out starts at the first value it may take', same(fitBase(cur, [holdOut, signalOut, days]), { hold: 'cash', signal: 'tqqq', days: '40', cost: '0.02' }), JSON.stringify(fitBase(cur, [holdOut, signalOut, days])));
+ck('a free setting that holds SQQQ left out starts at cash', same(fitBase(cur, [holdOut, signalOut, days], out, {}), { hold: 'cash', signal: 'tqqq', days: '40', cost: '0.02' }), JSON.stringify(fitBase(cur, [holdOut, signalOut, days], out, {})));
 ck('the settings as they are stay as they were', cur.hold === 'sqqq');
-ck('one that holds a fund it may keep starts where it is', same(fitBase({ hold: 'gld', days: '20' }, [holdOut, days]), { hold: 'gld', days: '20' }));
-ck('with none left out the search starts at the settings as they are', same(fitBase(cur, [hold, signal, days]), cur));
-ck('what a job is kept under names the values left out, by setting', fitOutKey([holdOut, signalOut, days]) === JSON.stringify([['hold', Array.from(holdOut.left)]]) && fitOutKey([hold, days]) === '[]', fitOutKey([holdOut, signalOut, days]));
+ck('one that holds a fund it may keep starts where it is', same(fitBase({ hold: 'gld', days: '20' }, [holdOut, days], out, {}), { hold: 'gld', days: '20' }));
+ck('with none left out the search starts at the settings as they are', same(fitBase(cur, [hold, signal, days], new Set(), {}), cur));
+// The user, 18 December 2026: "Where soxl is used, use tqqq instead, where sqqq is used, use cash instead".
+const park = { id: 'park', values: ['gld', 'soxl', 'tqqq', 'sqqq', 'cash'] }, noSoxl = new Set(['soxl', 'sqqq']), parkOut = fitWithout(noSoxl, park, 'soxl');
+ck('SOXL left out: a free setting that holds it starts at TQQQ, not the first value', fitBase({ park: 'soxl' }, [parkOut], noSoxl, {}).park === 'tqqq', fitBase({ park: 'soxl' }, [parkOut], noSoxl, {}).park);
+ck('SQQQ left out: at cash', fitBase({ park: 'sqqq' }, [parkOut], noSoxl, {}).park === 'cash');
+const noTqqq = new Set(['soxl', 'tqqq']), parkNoTqqq = fitWithout(noTqqq, park, 'soxl');
+ck('TQQQ left out too: SOXL\'s setting starts at the first value it may take', fitBase({ park: 'soxl' }, [parkNoTqqq], noTqqq, {}).park === 'gld');
+ck('a stand-in the setting does not list is none', fitStandIn(noSoxl, ['soxl', 'qqq'], 'soxl') === null && fitStandIn(noSoxl, ['soxl', 'tqqq'], 'soxl') === 'tqqq' && fitStandIn(noSoxl, ['tqqq', 'qqq'], 'qqq') === null);
+const frozen = [{ id: 'fund', values: ['tqqq', 'soxl', 'qqq'] }, { id: 'top', values: ['sqqq', 'qqq'] }, { id: 'sig', values: ['soxx', 'qqq'] }];
+const frozenNow = { fund: 'soxl', top: 'sqqq', sig: 'qqq', days: '40' }, swaps = fitSwaps(new Set(['soxl', 'sqqq', 'soxx']), frozen, frozenNow);
+ck('frozen settings: SOXL at TQQQ; SQQQ with no cash to take keeps its fund; one that holds no fund left out as it is', same(swaps, { fund: 'tqqq' }), JSON.stringify(swaps));
+ck('a search runs the frozen ones at their stand-ins', same(fitBase(frozenNow, [days], noSoxl, swaps), Object.assign({}, frozenNow, { fund: 'tqqq' })));
+const runUp = { id: 'runUp', holds: 'soxl', options: [true, false] }, runUpSpace = { id: 'runUp', values: [true, false] };
+ck('a rule that holds SOXL, SOXL left out: off; with SOXL kept, or a setting with no fund of its own: none', fitRuleOff(noSoxl, runUp) === false && fitRuleOff(new Set(['sqqq']), runUp) === undefined && fitRuleOff(noSoxl, { id: 'x', options: [true, false] }) === undefined);
+const runUpOnly = fitRuleOnly(noSoxl, runUp, runUpSpace);
+ck('free, it may take its off value alone, and on reads as left out', same(runUpOnly.values, [false]) && fitLeftOut(runUpOnly, true) && !fitLeftOut(runUpOnly, false) && fitBase({ runUp: true }, [runUpOnly], noSoxl, {}).runUp === false);
+ck('a free count over its most starts at the most, one under it where it is', fitBase({ closes: '35' }, [capped], new Set(), {}).closes === '10' && fitBase({ closes: '4' }, [capped], new Set(), {}).closes === '4');
+ck('what a job is kept under names the values left out and the most, by setting, and the stand-ins',
+  fitOutKey([holdOut, signalOut, days], {}) === JSON.stringify([[['hold', Array.from(holdOut.left), undefined]], {}]) && fitOutKey([hold, days], {}) === '[[],{}]'
+  && fitOutKey([capped], swaps) === JSON.stringify([[['closes', [], 10]], { fund: 'tqqq' }]), fitOutKey([holdOut, signalOut, days], {}));
 
 // ---- 5. The funds a strategy's list shows ----
 ck('the Leave out list: the funds the settings list, in the funds\' own order', same(fitFundsOf('any'), fitFundList().filter(f => ['sqqq', 'tqqq', 'gld', 'soxx', 'qqq'].includes(f))), fitFundsOf('any').join());
