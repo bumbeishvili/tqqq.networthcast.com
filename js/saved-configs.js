@@ -1466,7 +1466,9 @@ function customWorkerMain() {
   // median and its overextension threshold). Toggled from the strategy's
   // panel like 9sig's Holding/Target/Cash. Same sanitize-to-primitives rule
   // as readColumns; capped so a runaway declaration can't flood the chart:
-  // 6 lines a group, 8 groups (a group is a panel of its own, see LINES).
+  // 6 lines a group, 8 groups (a group is a panel of its own, see LINES). A combined strategy (stitchCode in
+  // js/strategy-library-code.js) draws the panels of each of its strategies: its lines name the strategy they are
+  // from (of), and the 8 groups count for each.
   // Dollar lines for the main chart, beside the strategy's own line (series in the
   // prompt): { key, label, dash: "dot" | "dash" | "dashdot" }, at most 6.
   function readSeries(raw) {
@@ -1501,7 +1503,7 @@ function customWorkerMain() {
   }
   function readLines(raw) {
     if (!Array.isArray(raw)) return null;
-    var out = [], perGroup = {}, groups = 0;
+    var out = [], perGroup = {}, groups = {};
     for (var i = 0; i < raw.length; i++) {
       var l = raw[i];
       if (!l) continue;
@@ -1516,8 +1518,8 @@ function customWorkerMain() {
         if (l.linear === true) line.linear = true;   // its panel on an even axis (see LINES in the prompt)
         if (typeof l.priceKey === 'string' && l.priceKey.trim()) line.priceKey = l.priceKey.trim().slice(0, 40);   // the log key with the level's price, shown in brackets (see LINES in the prompt)
       }
-      var g = line.group || '';
-      if (!(g in perGroup)) { if (groups >= 8) continue; perGroup[g] = 0; groups++; }   // 8 panels: the 1983 fit draws price, lead, Monday, SOXL price, SOXL lead, Big days, Month-end dip and NFCI
+      var g = line.group || '', owner = typeof l.of === 'number' ? l.of : '';
+      if (!(g in perGroup)) { if ((groups[owner] || 0) >= 8) continue; perGroup[g] = 0; groups[owner] = (groups[owner] || 0) + 1; }   // 8 panels: the 1983 fit draws price, lead, Monday, SOXL price, SOXL lead, Big days, Month-end dip and NFCI
       if (perGroup[g] >= 6) continue;
       perGroup[g]++;
       out.push(line);

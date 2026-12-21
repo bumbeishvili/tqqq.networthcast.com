@@ -11537,6 +11537,15 @@ for (const set of BARE_COPY_SETS) set.copies.forEach((copy, k) => { const n = se
 // all, and each layer's role, which can be Off. A strategy's cash interest and trading cost are left out: the
 // stitched strategy's own are passed to each.
 //
+// The signal chart (the user, 21 December 2026: "signal charts aren't visible for sttategies that are stitched like
+// that"): for the page's own run (not a search's) each strategy writes its full rows, and the combined strategy
+// carries every strategy's signal lines, each key after "m<place>_", in panels named after the strategy's number:
+// "2. QQQ trend", and "4. <the strategy's name>" for its panel without a name. A panel of one line (a fund's price,
+// a reading with no level) that several strategies draw the same is drawn once, under its own name alone. The trend
+// that the blocks' days are read from is the last panel. A trade's mark goes in the panel of the rule that fired it:
+// the followed strategy's own trade in the panel that strategy names; a trade made because the strategy followed
+// before traded, in that one's; because the trend turned, in the trend's.
+//
 // How much of the stock market's day a fund takes: three times for a 3× fund, the opposite for a short fund, none for
 // gold. What a strategy holds is each fund's part of its money times this, added up; cash counts 0.
 const STITCH_STOCK_RISK = { tqqq: 3, soxl: 3, spxl: 3, qld: 2, sso: 2, qqq: 1, spy: 1, soxx: 1, brkb: 1, gld: 0, psq: -1, qid: -2, sqqq: -3, soxs: -3 };
@@ -11545,17 +11554,35 @@ const STITCH_STOCK_RISK = { tqqq: 3, soxl: 3, spxl: 3, qld: 2, sso: 2, qqq: 1, s
 const STITCH_RISK_EDGE = 0.05;
 const STITCH_ROLE_OFF = "off";
 const STITCH_ROLES = [
-  { value: "exit", name: "when it holds less", label: "Follow it on days when it holds less stock than the strategies above it" },
-  { value: "fill", name: "when it holds more", label: "Follow it on days when it holds more stock than the strategies above it" },
+  { value: "exit", name: "Sell", label: "Sell block: follow it on days when it holds less stock" },
+  { value: "fill", name: "Buy", label: "Buy block: follow it on days when it holds more stock" },
 ];
 // How the stock a strategy holds is counted (STITCH_STOCK_RISK), in words, for the tips.
 const STITCH_STOCK_TEXT = "How stock is counted: TQQQ, SOXL and SPXL count 3, QLD and SSO 2, QQQ, SPY, SOXX and BRK.B 1, cash and gold 0, a short fund less than 0.";
-const STITCH_ROLE_TIP = "Each day the combined strategy holds what one of its strategies holds: the first one, unless one under it takes over.\nLess stock: this one takes over on days when it is more careful.\nMore stock: this one takes over on days when it is bolder.\n" + STITCH_STOCK_TEXT + "\nOff: this strategy is not used.";
+const STITCH_ROLE_TIP = "Each day the combined strategy holds what one of its strategies holds: the main strategy, unless a block takes over.\nSell block: it takes over on days when it holds less stock.\nBuy block: it takes over on days when it holds more stock.\n" + STITCH_STOCK_TEXT + "\nOff: this strategy is not used.";
+// The days on which a block may take over: all of them, or only while QQQ's trend is up or down (STITCH_TREND_PARAM).
+// The user, 21 December 2026: "we might want to add calendar based strategy, or event based strategy, but in
+// downtrend or uptrend".
+const STITCH_GATE_ALWAYS = "always";
+const STITCH_GATES = [
+  { value: STITCH_GATE_ALWAYS, name: "Always", label: "Use it on every day" },
+  { value: "up", name: "Uptrend", label: "Use it only in an uptrend" },
+  { value: "down", name: "Downtrend", label: "Use it only in a downtrend" },
+];
+const STITCH_GATE_TIP = "On every day: the block can take over at any close.\nOnly in an uptrend, only in a downtrend: on the other days the combined strategy does not look at it.\nThe trend is QQQ against its average, set under The combined strategy.";
+const STITCH_TREND_PARAM = { id: "trendDays", label: "Uptrend and downtrend", text: "An uptrend is a QQQ close above its average of the last {} trading days. A downtrend is a close under it.", default: 200,
+  options: [50, 75, 100, 125, 150, 175, 200, 225, 250, 300], tip: "Read by the blocks that work only in an uptrend or only in a downtrend." };
+// Which kind of block is asked last, so that it wins a day on which a block of each kind would take over.
+const STITCH_LAST_WORD_PARAM = { id: "lastWord", label: "A sell block against a buy block", text: "When a sell block and a buy block both want to take over, {} wins.", default: "exit",
+  options: [{ value: "exit", label: "the sell block" }, { value: "fill", label: "the buy block" }],
+  tip: "A sell block takes over when it holds less stock, a buy block when it holds more. On a day when both would, this says which one is followed." };
 // A strategy's own cost settings, which the stitched strategy sets for all.
 const STITCH_SHARED_SETTINGS = ["cashRate", "tradeCost"];
 // The runs of each strategy of the list that a worker keeps (its holdings day by day, under its settings): a search
 // changes a few settings at a time, so most strategies of a new set have run already.
 const STITCH_RUNS_KEPT = 6;
+// The longest name of a signal chart's panel: where the page cuts a line's group (readLines in js/saved-configs.js).
+const STITCH_PANEL_NAME_MAX = 40;
 // The stitched strategy's own way of changing funds, for a close where the lead passes to another strategy. A trade
 // of the followed strategy is made as that strategy makes it.
 const STITCH_SWITCH_PARAM = { id: "splitDays", label: "Changing the strategy it follows", text: "When it starts to follow another strategy that holds other funds, {}.", type: "bool", default: true,
@@ -11563,6 +11590,7 @@ const STITCH_SWITCH_PARAM = { id: "splitDays", label: "Changing the strategy it 
   options: [{ value: false, label: "sell and buy at the same close" }, { value: true, label: "sell at one close, buy at the next" }] };
 const stitchSettingId = (place, id) => "m" + place + "_" + id;
 const stitchRoleId = (place) => "s" + place + "_role";
+const stitchGateId = (place) => "s" + place + "_gate";
 const stitchName = (names) => "Combined: " + names.join(" + ");
 // A library entry's settings as the stitched strategy's, for the strategy at `place` of the list under the heading
 // `title`: each id after its place, and every other setting a setting names (when, a button's set, toggle and shift)
@@ -11604,22 +11632,27 @@ function stitchCode(parts, name) {
     if (!code) throw new Error(`stitchCode: the library has no code for ${part.name} (#${part.n})`);
     if (place && !STITCH_ROLES.some(role => role.value === part.role)) throw new Error(`stitchCode: ${part.name} needs a role, exit or fill`);
     const params = JSON.parse(JSON.stringify(new Function('"use strict"; return (' + code + '\n);')().params || []));
-    const title = (place + 1) + ". " + part.name, role = place ? stitchRoleId(place) : null;
-    const head = [{ section: title }].concat(place ? [{ id: role, label: "When to follow it", text: "{}.", default: part.role, off: STITCH_ROLE_OFF, tip: STITCH_ROLE_TIP,
-      options: STITCH_ROLES.map(({ value, label }) => ({ value, label })).concat([{ value: STITCH_ROLE_OFF, label: "Off: do not use it" }]) }] : []);
-    const settings = stitchMemberParams(params, place, title, place ? { [role]: STITCH_ROLES.map(r => r.value) } : {});
-    return { code, role, name: part.name, pre: stitchSettingId(place, ""), params: head.concat(settings),
+    if (place && !STITCH_GATES.some(gate => gate.value === part.gate)) throw new Error(`stitchCode: ${part.name} needs its days: always, up or down`);
+    const title = (place + 1) + ". " + part.name, role = place ? stitchRoleId(place) : null, gate = place ? stitchGateId(place) : null;
+    const used = place ? { [role]: STITCH_ROLES.map(r => r.value) } : {};
+    const head = [{ section: title }].concat(place ? [{ id: role, label: "Sell block or buy block", text: "{}.", default: part.role, off: STITCH_ROLE_OFF, tip: STITCH_ROLE_TIP,
+      options: STITCH_ROLES.map(({ value, label }) => ({ value, label })).concat([{ value: STITCH_ROLE_OFF, label: "Off: do not use it" }]) },
+      { id: gate, label: "On which days", text: "{}.", default: part.gate, tip: STITCH_GATE_TIP, when: used, options: STITCH_GATES.map(({ value, label }) => ({ value, label })) }] : []);
+    const settings = stitchMemberParams(params, place, title, used);
+    return { code, role, gate, name: part.name, pre: stitchSettingId(place, ""), params: head.concat(settings),
       ids: params.filter(sp => sp && sp.id != null && !STITCH_SHARED_SETTINGS.includes(sp.id)).map(sp => sp.id),
       switched: settings.filter(sp => sp.id == null && sp.section != null && sp.switch).map(sp => sp.section) };
   });
-  const list = members.map(({ name, role, pre, ids }) => ({ name, role, pre, ids }));
-  const ownIds = members.flatMap(m => m.ids.map(id => m.pre + id).concat(m.role ? [m.role] : [])).concat(["splitDays"]);
+  const list = members.map(({ name, role, gate, pre, ids }) => ({ name, role, gate, pre, ids }));
+  const ownIds = members.flatMap(m => m.ids.map(id => m.pre + id).concat(m.role ? [m.role, m.gate] : [])).concat(["splitDays", STITCH_TREND_PARAM.id, STITCH_LAST_WORD_PARAM.id]);
+  // The trend's setting comes with the first block, and the one that sets a sell block against a buy block with the second.
+  const blockParams = [STITCH_TREND_PARAM, STITCH_LAST_WORD_PARAM].slice(0, members.length - 1);
   return `{
   name: ${JSON.stringify(name)},
   params: [
     ${members.flatMap(m => m.params).map(sp => JSON.stringify(sp)).join(",\n    ")},
     { section: "The combined strategy" },
-    ${JSON.stringify(STITCH_SWITCH_PARAM)},
+    ${blockParams.concat([STITCH_SWITCH_PARAM]).map(sp => JSON.stringify(sp)).join(",\n    ")},
     ${mixCostParams("Yearly rate earned on the money the combined strategy keeps in cash. Each of its strategies runs at this rate and this trading cost.", null)}
   ],
   columns: [{ key: "lead", label: "Following", tip: "The strategy that the combined strategy follows after this close: it holds what that strategy holds." }],
@@ -11630,16 +11663,19 @@ function stitchCode(parts, name) {
 ${members.map(m => m.code).join(",\n")}
     ]);
     const PARTS = ${JSON.stringify(list)};
-    const RISK = ${JSON.stringify(STITCH_STOCK_RISK)}, EDGE = ${STITCH_RISK_EDGE}, ROLES = ${JSON.stringify(STITCH_ROLES.map(r => r.value))};
+    const RISK = ${JSON.stringify(STITCH_STOCK_RISK)}, EDGE = ${STITCH_RISK_EDGE}, ROLES = ${JSON.stringify(STITCH_ROLES.map(r => r.value))}, GATE_ALWAYS = ${JSON.stringify(STITCH_GATE_ALWAYS)};
+    const NAME_MAX = ${STITCH_PANEL_NAME_MAX}, TREND = ${JSON.stringify(STITCH_TREND_PARAM.label)};   // the signal chart: a panel's longest name, the trend's panel
     // The combined strategy's own settings, and the on and off switches of its strategies' sections (each named
     // after its section). Everything else the run is given goes to every strategy of the list as it is.
     const OWN = ${JSON.stringify(ownIds)}, SWITCHED = ${JSON.stringify(members.flatMap(m => m.switched))};
     const first = p.startIdx, days = p.endIdx - first + 1, dates = data.dates, log = [];
     const shared = {};
     for (const id of Object.keys(p)) if (!OWN.includes(id) && !SWITCHED.some(section => id.endsWith(section))) shared[id] = p[id];
-    // Each strategy writes a lean row on every day: what it holds after each close is all that is read.
+    // Each strategy writes a row on every day. For a search (p.scoreOnly) a lean one: what it holds after each close
+    // is all that is read. For the page its full one, which carries its signal lines.
     // It runs on the start money alone: money added later is the combined strategy's to place.
-    shared.scoreOnly = true; shared.dailyDisplay = true; shared.contributions = {};
+    const full = !p.scoreOnly;
+    shared.scoreOnly = !full; shared.dailyDisplay = true; shared.contributions = {};
     delete shared.weeklyDisplay; delete shared.scoreEnds; delete shared.scoreEveryDay;
     const sharedKey = JSON.stringify(shared);
 ${MIX_BOOKS_SNIPPET}
@@ -11658,10 +11694,17 @@ ${MIX_BOOKS_SNIPPET}
       if (!(px > 0) || !(share >= 0 && share <= 1)) throw new Error("Combined strategy: " + who + " holds " + row.held + " on " + row.date + " without saying how much.");
       return { h: { [f]: row.value * share / px }, cash: row.value * (1 - share) };
     };
+    // A strategy's signal lines as the page reads them: its run's, else its code's.
+    const linesOf = (res, place) => {
+      const given = res && Array.isArray(res.lines) && res.lines.length ? res.lines : members[place].lines;
+      return (Array.isArray(given) ? given : []).map(l => typeof l === "string" ? { key: l, label: l } : l).filter(l => l && l.key != null);
+    };
+    const priceKeyOf = (line) => typeof line.priceKey === "string" && line.priceKey.trim() ? line.priceKey.trim() : null;
     // One strategy's run as the combined strategy reads it: its money after each close (value[day]), each fund's part of it
     // (part[fund][day]), the stock it holds (risk[day]) and whether its shares changed at that close (traded[day]).
     // Shares are its returned holdings, the last entry on or before the close, else its row's; its money is the
-    // row's value.
+    // row's value. From a full run also its signal lines (lines), each one's value day by day (cols[key][day]), and
+    // on a day one of its rows says where a trade's mark goes, what it says (fired[day]).
     const readRun = (place, own) => {
       const who = PARTS[place].name;
       const res = members[place].run(data, own, kept["memo" + place] || (kept["memo" + place] = {}));
@@ -11669,11 +11712,18 @@ ${MIX_BOOKS_SNIPPET}
       if (!Array.isArray(rows)) throw new Error("Combined strategy: " + who + " returned no rows.");
       const controls = res && Array.isArray(res.holdings) && res.holdings.length ? res.holdings : null;
       const part = {}, value = new Float64Array(days), risk = new Float64Array(days), traded = new Uint8Array(days);
+      const lines = full ? linesOf(res, place) : [], cols = {}, fired = {};
+      for (const key of lines.flatMap(line => [String(line.key), priceKeyOf(line)])) if (key != null) cols[key] = new Array(days);
+      const colKeys = Object.keys(cols);
       let ri = 0, ci = 0, h = null, money = 0, before = {};
       for (let d = 0; d < days; d++) {
         const i = first + d, date = dates[i];
         let row = null;
-        while (ri < rows.length && (!rows[ri] || rows[ri].date == null || rows[ri].date <= date)) { if (rows[ri] && rows[ri].date === date) row = rows[ri]; ri++; }
+        while (ri < rows.length && (!rows[ri] || rows[ri].date == null || rows[ri].date <= date)) {
+          if (rows[ri] && rows[ri].date === date) { row = rows[ri]; if (full && (row.firedBy != null || row.markOn != null)) fired[d] = { by: row.firedBy, on: row.markOn }; }
+          ri++;
+        }
+        if (row) for (const key of colKeys) cols[key][d] = row[key];
         if (controls) while (ci < controls.length && controls[ci].date <= date) { h = controls[ci].h || {}; money = controls[ci].cash || 0; ci++; }
         else if (row) { const said = rowHoldings(row, i, who); h = said.h; money = said.cash; }
         if (!h) throw new Error("Combined strategy: " + who + " does not say what it holds on " + date + ".");
@@ -11694,7 +11744,7 @@ ${MIX_BOOKS_SNIPPET}
         value[d] = total; risk[d] = stock; traded[d] = moved ? 1 : 0;
         if (moved) { before = {}; for (const f in h) if (h[f] > 0) before[f] = h[f]; }
       }
-      return { part: part, funds: Object.keys(part), value: value, risk: risk, traded: traded };
+      return { part: part, funds: Object.keys(part), value: value, risk: risk, traded: traded, lines: lines, cols: cols, fired: fired };
     };
     // A strategy's run at its settings of this run, kept for the next run that has the same.
     const runOf = (place) => {
@@ -11712,16 +11762,88 @@ ${MIX_BOOKS_SNIPPET}
     const on = PARTS.map((part, place) => place).filter(place => !place || ROLES.includes(p[PARTS[place].role]));
     const runs = {};
     for (const place of on) runs[place] = runOf(place);
-    // Who is followed after close d: the base, then each layer in the list's order where it holds less stock (an
+    // The layers in the order they are asked: the role that has the last word (p.lastWord) after the other one, so
+    // on a day when a layer of each would take over, its layer is the one followed. Within a role, the list's order.
+    const asked = on.filter(place => place && p[PARTS[place].role] !== p.lastWord).concat(on.filter(place => place && p[PARTS[place].role] === p.lastWord));
+    // The trend after each close, for the layers that work only in an uptrend or only in a downtrend: QQQ's close
+    // against its average of the last p.trendDays closes, that close included. null while QQQ has fewer closes.
+    let up = null, trendLine = null;
+    if (asked.some(place => p[PARTS[place].gate] !== GATE_ALWAYS)) {
+      const span = p.trendDays, qqq = data.qqq;
+      if (!(span >= 1) || !qqq) throw new Error("Combined strategy: no trend to read for the blocks that work only in an uptrend or a downtrend.");
+      up = new Array(days).fill(null); trendLine = new Array(days).fill(null);
+      let sum = 0, count = 0;
+      for (let i = Math.max(0, first - span + 1); i <= p.endIdx; i++) {
+        if (!(qqq[i] > 0)) { sum = 0; count = 0; continue; }
+        sum += qqq[i]; count++;
+        if (count > span) { sum -= qqq[i - span]; count--; }
+        if (i >= first && count === span) { trendLine[i - first] = sum / span; up[i - first] = qqq[i] > sum / span; }
+      }
+    }
+    const works = (place, d) => { const gate = p[PARTS[place].gate]; return gate === GATE_ALWAYS || (up[d] !== null && up[d] === (gate === "up")); };
+    // Who is followed after close d: the base, then each layer that works that day, where it holds less stock (an
     // exit) or more (a fill) than the pick so far.
     const leadAt = (d) => {
       let lead = 0;
-      for (const place of on) if (place) {
+      for (const place of asked) if (works(place, d)) {
         const gap = runs[place].risk[d] - runs[lead].risk[d];
         if (p[PARTS[place].role] === "exit" ? gap < -EDGE : gap > EDGE) lead = place;
       }
       return lead;
     };
+    // The signal chart, for the page's run: each strategy's panels as its own chart draws them, under the
+    // strategy's number. A panel of one line (a fund's price, a reading with no level) that several strategies draw
+    // the same is drawn once, under its own name alone. Last, the trend that the blocks' days are read from.
+    // chart.lines: the lines; chart.draw: where each line's values come from; chart.panel[place][group] and
+    // chart.first[place]: a strategy's panels; chart.key[place][key]: its line's key here.
+    const chart = { lines: [], draw: [], panel: {}, first: {}, key: {} };
+    if (full) {
+      const fit = (text) => text.length > NAME_MAX ? text.slice(0, NAME_MAX - 1) + "…" : text;
+      const groupOf = (line) => line.group != null && String(line.group).trim() ? String(line.group).trim().slice(0, NAME_MAX) : "";
+      const labelOf = (line) => line.label != null ? String(line.label) : String(line.key);
+      const same = (a, b) => {
+        const x = runs[a.place].cols[a.key], y = runs[b.place].cols[b.key];
+        for (let d = 0; d < days; d++) if (x[d] !== y[d] && !(typeof x[d] === "number" && typeof y[d] === "number" && Math.abs(x[d] - y[d]) <= 1e-9 * Math.abs(x[d]))) return false;
+        return true;
+      };
+      const panels = [];
+      for (const place of on) {
+        const groups = [];
+        chart.panel[place] = {}; chart.key[place] = {};
+        for (const line of runs[place].lines) {
+          let at = groups.find(g => g.group === groupOf(line));
+          if (!at) groups.push(at = { group: groupOf(line), lines: [] });
+          at.lines.push(line);
+        }
+        for (const g of groups) {
+          const alone = g.lines.length === 1 ? { place: place, key: String(g.lines[0].key), label: labelOf(g.lines[0]), unit: g.lines[0].unit } : null;
+          let panel = alone && panels.find(q => q.alone && q.alone.label === alone.label && q.alone.unit === alone.unit && same(q.alone, alone));
+          if (!panel) panels.push(panel = { place: place, alone: alone, lines: g.lines, title: g.group || (alone ? alone.label : PARTS[place].name) });
+          chart.panel[place][g.group] = panel;
+          if (!chart.first[place]) chart.first[place] = panel;
+          g.lines.forEach((line, k) => { chart.key[place][String(line.key)] = PARTS[panel.place].pre + panel.lines[k].key; });
+        }
+      }
+      // A panel of one line takes a number only when another reading has its name.
+      const times = (title) => panels.filter(q => q.alone && q.title === title).length;
+      for (const q of panels) q.name = fit(q.alone && times(q.title) === 1 ? q.title : (q.place + 1) + ". " + q.title);
+      const twice = panels.map(q => q.name).concat(up ? [TREND] : []).find((name, k, all) => all.indexOf(name) !== k);
+      if (twice != null) throw new Error("Combined strategy: two panels of its signal chart have the name " + twice + ".");
+      for (const q of panels) for (const line of q.lines) {
+        const pre = PARTS[q.place].pre, priceKey = priceKeyOf(line);
+        chart.lines.push(Object.assign({}, line, { key: pre + line.key, label: labelOf(line), group: q.name, of: q.place + 1 }, priceKey ? { priceKey: pre + priceKey } : null));
+        chart.draw.push({ cols: runs[q.place].cols, key: String(line.key), as: pre + line.key, priceKey: priceKey, priceAs: priceKey ? pre + priceKey : null });
+      }
+      if (up) chart.lines.push({ key: "trendPrice", label: "QQQ price", group: TREND }, { key: "trendLine", label: "QQQ " + p.trendDays + "-day average", group: TREND });
+    }
+    // Where a trade's mark goes on the signal chart: the panel a strategy's row of day d names (firedBy), else that
+    // strategy's first panel, and the line its row names (markOn). d < 0: its first panel.
+    const markOf = (place, d) => {
+      const said = d >= 0 ? runs[place].fired[d] : null;
+      const panel = (said && typeof said.by === "string" && chart.panel[place][said.by.trim().slice(0, NAME_MAX)]) || chart.first[place];
+      return { panel: panel ? panel.name : null, on: (said && typeof said.on === "string" && chart.key[place][said.on]) || null };
+    };
+    const gated = (place) => place > 0 && p[PARTS[place].gate] !== GATE_ALWAYS;
     const buyCost = cost / (1 - cost);   // a buy's cost as a share of what it adds to the fund: cost on the amount spent
     // The books at the parts target of the money total at close i ({ fund: part }, the rest cash); what that sold and bought.
     const setBooks = (target, total, i) => {
@@ -11778,10 +11900,10 @@ ${MIX_BOOKS_SNIPPET}
       return target;
     };
     // At the start the account is the followed strategy's own (scale 1): it starts on the same money.
-    let lead = leadAt(0), scale = 1, locked = true, waiting = false;
+    let lead = leadAt(0), scale = 1, locked = true, waiting = false, mark = null;
     for (let i = p.startIdx; i <= p.endIdx; i++) {
-      const d = i - first, was = lead;
-      let contributed = 0, action = "hold", note = "", fee = 0;
+      const d = i - first, was = lead, waited = waiting;
+      let contributed = 0, action = "hold", note = "", fee = 0, marked = false;
       lead = leadAt(d);
       const run = runs[lead], passed = lead !== was, traded = run.traded[d] === 1;
       const amt = p.contributions && p.contributions[dates[i]] || 0;
@@ -11816,6 +11938,15 @@ ${MIX_BOOKS_SNIPPET}
           if (locked) scale = worth(i) / run.value[d];
         }
         if (sold.length || bought.length) {
+          // The mark on the signal chart, in the panel of the rule that fired the trade: the followed strategy's own
+          // trade of today; the lead passed because the strategy followed before traded, or because the trend
+          // turned; else the first panel of the strategy now followed. A buy that waited a day stays with its sale.
+          if (full) {
+            if (traded) mark = markOf(lead, d);
+            else if (passed) mark = runs[was].traded[d] === 1 ? markOf(was, d) : up && d > 0 && up[d] !== up[d - 1] && (gated(lead) || gated(was)) ? { panel: TREND, on: null } : markOf(lead, -1);
+            else if (!(waited && mark)) mark = markOf(lead, -1);
+            marked = true;
+          }
           if (!amt || passed || traded) action = verbOf({ sold: sold, bought: bought });
           note = (sold.length ? "Sold " + names(sold) : "") + (sold.length && bought.length ? ", bought " : bought.length ? "Bought " : "") + (bought.length ? names(bought) : "")
             + ": " + reasons.join("; ") + (queued.length ? "; buys " + names(queued) + " at the next close" : "");
@@ -11830,12 +11961,20 @@ ${WEEKLY_MONTH_END_SNIPPET}
 ${END_ROW_ACTION}
       if (contributed !== 0 || logDay || action !== "hold") {
         const value = worth(i), main = mainFund(i);
-        log.push({ date: dates[i], value: value, action: action, note: note, held: heldText(),
+        const row = { date: dates[i], value: value, action: action, note: note, held: heldText(),
           price: main ? priceOf(main, i) : 0, holdingsValue: value - cash, cash: cash, contributed: contributed,
-          invested: invested, fee: fee, feesPaid: feesPaid, lead: PARTS[lead].name });
+          invested: invested, fee: fee, feesPaid: feesPaid, lead: PARTS[lead].name };
+        // The signal chart's lines at this close, and where this close's trade is marked.
+        for (const line of chart.draw) {
+          if (line.cols[line.key][d] !== undefined) row[line.as] = line.cols[line.key][d];
+          if (line.priceKey && line.cols[line.priceKey][d] !== undefined) row[line.priceAs] = line.cols[line.priceKey][d];
+        }
+        if (up) { row.trendPrice = data.qqq[i]; if (trendLine[d] !== null) row.trendLine = trendLine[d]; }
+        if (marked && mark.panel != null) { row.firedBy = mark.panel; if (mark.on) row.markOn = mark.on; }
+        log.push(row);
       }
     }
-    return { log: log, holdings: holdings };
+    return { log: log, holdings: holdings, lines: chart.lines };
   }
 }`;
 }
@@ -11877,4 +12016,5 @@ if (typeof module !== 'undefined' && module.exports) {
   Object.defineProperty(module.exports, 'stitchName', { value: stitchName });
   Object.defineProperty(module.exports, 'STITCH_STOCK_RISK', { value: STITCH_STOCK_RISK });
   Object.defineProperty(module.exports, 'STITCH_ROLES', { value: STITCH_ROLES });
+  Object.defineProperty(module.exports, 'STITCH_GATES', { value: STITCH_GATES });
 }

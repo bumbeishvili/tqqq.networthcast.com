@@ -4648,46 +4648,71 @@
   .fit-window-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--border); }
   .fit-run-btn { width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--accent); font: inherit; font-size: calc(13px * var(--ui-scale)); font-weight: 600; color: var(--bg); cursor: pointer; }
   .fit-run-btn:hover { filter: brightness(1.06); }
-  /* The stitcher's window (js/strategy-stitcher.js): the library's strategies on the left, the list being stitched on the
-     right, each column scrolling by itself; one under the other on a narrow screen. A row of the list is dragged by
-     any part of it; a line marks where a dragged strategy will land. */
-  .fit-window.stitch-window { width: min(920px, calc(100vw - 24px)); height: min(660px, calc(100vh - 24px)); height: min(660px, calc(100dvh - 24px)); }
-  .stitch-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; overflow: hidden; padding-bottom: 10px; }
-  .stitch-library, .stitch-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  /* The stitcher's window (js/strategy-stitcher.js): the library's strategies on the left, each a slim block with the
+     icon and the colour of its kind, and the kinds as a filter; the picture on the right: three rows (sell, main,
+     buy) by three columns (uptrend, always, downtrend), and a line from every block to the main one. Words are few
+     on purpose (the user, 21 December 2026: "much more visual, logical, and needs to get rid of text"): one on each
+     row and column, a plus in an empty place. Each side scrolls by itself; one under the other on a narrow screen.
+     A block is dragged by any part of it; the place it would land in lights up. */
+  .fit-window.stitch-window { width: min(1080px, calc(100vw - 24px)); height: min(700px, calc(100vh - 24px)); height: min(700px, calc(100dvh - 24px)); }
+  /* A colour per kind of strategy (STRATEGY_KINDS in js/strategy-library.js), and one per row a block is attached in. */
+  .stitch-window { --sell: var(--red); --buy: var(--green); }
+  .stitch-window [data-kind="trend"] { --kind: #023aff; }
+  .stitch-window [data-kind="ceiling"] { --kind: #ff2d2e; }
+  .stitch-window [data-kind="floor"] { --kind: #00a326; }
+  .stitch-window [data-kind="calendar"] { --kind: #e08a00; }
+  .stitch-window [data-kind="event"] { --kind: #e0457b; }
+  .stitch-window [data-kind="swings"] { --kind: #c64eff; }
+  .stitch-window [data-kind="mix"] { --kind: #009aa8; }
+  .stitch-window [data-kind="complete"] { --kind: #383874; }
+  .stitch-icon { flex: none; width: calc(15px * var(--ui-scale)); height: calc(15px * var(--ui-scale)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .stitch-window [data-kind] > .stitch-icon { color: var(--kind); }
+  .stitch-body { display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); gap: 0 14px; overflow: hidden; padding-bottom: 10px; }
+  .stitch-library { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   .stitch-search, .stitch-name { padding: 7px 10px; font: inherit; font-size: calc(12px * var(--ui-scale)); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 7px; }
   .stitch-search::placeholder { color: var(--text-muted); }
   .stitch-search:focus, .stitch-name:focus { outline: none; border-color: var(--accent); }
+  .stitch-kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+  .stitch-kind-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border: 1px solid var(--border); border-radius: 999px; background: transparent; font: inherit; font-size: calc(10.5px * var(--ui-scale)); color: var(--text-muted); cursor: pointer; }
+  .stitch-kind-chip:not([data-kind]) { padding-left: 8px; }
+  .stitch-kind-chip .stitch-icon { width: calc(12px * var(--ui-scale)); height: calc(12px * var(--ui-scale)); }
+  .stitch-kind-chip:hover { border-color: var(--accent); }
+  .stitch-kind-chip.on { color: var(--text); border-color: var(--accent); background: rgba(134, 118, 255, 0.10); }
   .stitch-items { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
-  .stitch-item { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font: inherit; color: var(--text); text-align: left; cursor: grab; }
-  .stitch-item:hover { border-color: var(--accent); background: rgba(134, 118, 255, 0.06); }
-  .stitch-item-name, .stitch-row-name { font-size: calc(12.5px * var(--ui-scale)); font-weight: 600; }
-  .stitch-item-rule { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
-  .stitch-none, .stitch-empty { padding: 18px 10px; text-align: center; font-size: calc(12px * var(--ui-scale)); color: var(--text-muted); }
-  .stitch-stack { flex: 1; min-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px dashed var(--border); border-radius: 9px; }
-  .stitch-stack.drop-here { border-color: var(--accent); background: rgba(134, 118, 255, 0.06); }
-  .stitch-row { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); cursor: grab; }
-  .stitch-row.drop-before::before, .stitch-row.drop-after::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; border-radius: 2px; background: var(--accent); }
-  .stitch-row.drop-before::before { top: -4px; }
-  .stitch-row.drop-after::after { bottom: -4px; }
-  .stitch-grip { flex: none; letter-spacing: -2px; font-size: calc(12px * var(--ui-scale)); color: var(--text-muted); }
-  .stitch-place { flex: none; min-width: 1.3em; text-align: center; font: 600 calc(11.5px * var(--ui-scale)) 'JetBrains Mono', monospace; color: var(--text-muted); }
-  /* A name is shown whole, on two lines when it is long; in a narrow list the choice and the buttons go under it,
-     together (.stitch-row-tools). */
-  .stitch-row-name { flex: 1 1 130px; min-width: 0; line-height: 1.25; color: var(--text); }
-  .stitch-row-tools { flex: none; display: flex; align-items: center; gap: 7px; margin-left: auto; }
-  .stitch-role, .stitch-base { flex: none; font: inherit; font-size: calc(11.5px * var(--ui-scale)); border-radius: 5px; }
-  .stitch-role { padding: 2px 4px; color: var(--text); background: var(--surface2); border: 1px solid var(--border); cursor: pointer; }
-  .stitch-base { padding: 3px 8px; color: var(--accent-text); background: rgba(134, 118, 255, 0.10); }
-  .stitch-move, .stitch-remove { flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: transparent; color: var(--text-muted); font: inherit; font-size: calc(12px * var(--ui-scale)); line-height: 1; cursor: pointer; }
-  .stitch-move:hover:not(:disabled), .stitch-remove:hover { color: var(--text); border-color: var(--accent); }
-  .stitch-move:disabled { opacity: 0.35; cursor: default; }
-  .stitch-how { display: flex; flex-direction: column; gap: 2px; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
-  .stitch-name-line { display: flex; align-items: center; gap: 8px; font-size: calc(11.5px * var(--ui-scale)); color: var(--text-muted); }
+  .stitch-item { flex: none; display: flex; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid var(--border); border-left: 4px solid var(--kind); border-radius: 7px; background: var(--surface); font: inherit; color: var(--text); text-align: left; cursor: grab; }
+  .stitch-item:hover { border-color: var(--accent); border-left-color: var(--kind); background: rgba(134, 118, 255, 0.06); }
+  .stitch-item-name, .stitch-block-name { min-width: 0; font-size: calc(12px * var(--ui-scale)); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  /* The picture: a word and a drawing on each row (at the left) and each column (on top), the places between them.
+     A column is never narrower than a block needs: on a narrow screen the picture scrolls sideways. */
+  .stitch-canvas { min-width: 0; min-height: 0; overflow: auto; }
+  .stitch-build { position: relative; min-height: 100%; display: grid; grid-template-columns: auto repeat(3, minmax(calc(150px * var(--ui-scale)), 1fr)); grid-template-rows: auto minmax(calc(84px * var(--ui-scale)), 1fr) auto minmax(calc(84px * var(--ui-scale)), 1fr); gap: 8px; }
+  .stitch-head { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: calc(10.5px * var(--ui-scale)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+  /* A row's word stays at the left edge while the picture scrolls sideways. */
+  .stitch-head.side { position: sticky; left: 0; z-index: 3; flex-direction: column; padding: 0 2px; background: var(--surface); color: var(--zone); }
+  .stitch-head[data-head="exit"], .stitch-cell[data-role="exit"] { --zone: var(--sell); --tint: rgba(255, 45, 46, 0.04); }
+  .stitch-head[data-head="main"], .stitch-cell[data-role="main"] { --zone: var(--accent); --tint: rgba(134, 118, 255, 0.06); }
+  .stitch-head[data-head="fill"], .stitch-cell[data-role="fill"] { --zone: var(--buy); --tint: rgba(0, 185, 41, 0.05); }
+  .stitch-cell { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 6px; padding: 8px; border: 1px dashed var(--border); border-radius: 10px; background: var(--tint); cursor: pointer; }
+  .stitch-cell[data-role="main"] { grid-column: span 3; padding: 12px 8px; }
+  .stitch-cell.picked { border: 1px solid var(--zone); box-shadow: inset 0 0 0 1px var(--zone); }
+  .stitch-cell.drop-here { border-style: solid; border-color: var(--zone); background: rgba(134, 118, 255, 0.12); }
+  .stitch-plus { font-size: calc(20px * var(--ui-scale)); line-height: 1; color: var(--text-muted); opacity: 0.45; }
+  .stitch-cell.picked .stitch-plus { color: var(--zone); opacity: 1; }
+  .stitch-block { position: relative; z-index: 2; max-width: 100%; display: flex; align-items: center; gap: 6px; padding: 6px 4px 6px 8px; border: 1px solid var(--border); border-left: 4px solid var(--kind); border-radius: 8px; background: var(--surface); box-shadow: 0 1px 3px rgba(20, 30, 50, 0.10); color: var(--text); cursor: grab; }
+  .stitch-block.main { padding: 9px 6px 9px 10px; border-color: var(--accent); border-left-color: var(--kind); }
+  .stitch-block.main .stitch-block-name { font-size: calc(13.5px * var(--ui-scale)); }
+  .stitch-remove { flex: none; width: calc(20px * var(--ui-scale)); height: calc(20px * var(--ui-scale)); padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); font: inherit; font-size: calc(14px * var(--ui-scale)); line-height: 1; cursor: pointer; }
+  .stitch-remove:hover { color: var(--text); background: rgba(134, 118, 255, 0.14); }
+  /* The lines: over the places, under the blocks. */
+  .stitch-wires { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  .stitch-wire { fill: none; stroke-width: 2; stroke-linecap: round; stroke-opacity: 0.6; }
+  .stitch-wire[data-role="exit"] { stroke: var(--sell); }
+  .stitch-wire[data-role="fill"] { stroke: var(--buy); }
+  /* The foot: the name, the Fit button, and between them what a refused fit says. */
   .stitch-name { flex: 1; min-width: 0; }
-  .stitch-status { flex: 1; min-width: 0; font-size: calc(11.5px * var(--ui-scale)); color: var(--text-muted); }
-  .stitch-status.failed { color: var(--red); }
+  .stitch-status { flex: 0 1 auto; min-width: 0; font-size: calc(11.5px * var(--ui-scale)); color: var(--red-text); }
   .stitch-window .stitch-fit-btn { flex: none; width: auto; padding: 8px 26px; }
-  @media (max-width: 699px) { .stitch-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 0; } }
+  @media (max-width: 699px) { .stitch-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); gap: 10px 0; } }
   /* Freeze in the map's column (js/settings-map.js mapDetailHtml): the strategy's sentences, a tick box on each value. */
   .fit-freeze-notice { margin-left: auto; font-size: calc(10.5px * var(--ui-scale)); color: var(--accent-text); }   /* "2 changed": ticks that differ from the defaults */
   /* a section's name, as .custom-param-group writes it in Settings */

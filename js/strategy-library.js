@@ -1355,6 +1355,21 @@ function keepNameRunsTogether(list, runs) {
 }
 STRATEGY_LIBRARY.splice(0, STRATEGY_LIBRARY.length, ...keepNameRunsTogether(STRATEGY_LIBRARY.slice(), LIBRARY_NAME_RUNS));
 
+// The kinds of strategy, for the builder that combines them (js/strategy-stitcher.js): what a strategy acts on. The
+// user, 21 December 2026: "we might wanna to attach strategy that controls ceiling, or floors, or we might want to add
+// calendar based strategy, or event based strategy". `cards`: the library numbers of the kind. A card carries its
+// kind as `kind`; every card the catalog shows that has code has one (tests/strategy-stitch.cjs).
+const STRATEGY_KINDS = [
+  { value: 'trend', label: 'Trend', does: 'Follows the direction of the price', cards: [43, 56, 7, 10, 17, 19, 70, 85, 95, 101, 102, 103, 139, 270, 271, 272] },
+  { value: 'ceiling', label: 'Ceiling', does: 'Sells when the price has run too high', cards: [26, 64, 68, 143, 106, 84, 87] },
+  { value: 'floor', label: 'Floor and dip', does: 'Acts when the price is low', cards: [65, 66, 61, 88, 89, 99, 104, 107, 120, 121, 122, 123, 124, 125, 117] },
+  { value: 'calendar', label: 'Calendar', does: 'Acts on set days of the week, the month or the year', cards: [55, 57, 59, 115, 116, 118, 136, 145] },
+  { value: 'event', label: 'Event', does: 'Acts on news of the market: a big day, credit, interest rates', cards: [58, 60, 96, 97, 98, 105, 137, 138, 140, 142, 273] },
+  { value: 'swings', label: 'Swings', does: 'Acts on how much the price swings', cards: [20, 91, 92, 94, 135, 141, 144, 93, 86] },
+  { value: 'mix', label: 'Mix', does: 'Keeps a share of the money in each fund', cards: [42, 27, 100, 274, 275] },
+  { value: 'complete', label: 'Complete', does: 'A full strategy of several rules', cards: [41, 44, 48, 49, 50, 276, 73] },
+];
+for (const kind of STRATEGY_KINDS) for (const card of STRATEGY_LIBRARY) if (kind.cards.includes(card.n)) card.kind = kind.value;
 // Families taken off the catalog by name (the user, 18 December 2026: "lets remove all 84-25 strategies", then "let's
 // remvoe all 6-25 strategies and 7-21 ones too": the copies fitted and not yet fitted). Their code stays: other entries
 // are built on some of it, and saved copies and share links still resolve.
