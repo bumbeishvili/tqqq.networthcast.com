@@ -32,6 +32,8 @@ Live: https://tqqq.networthcast.com
 
 ![Hovering, measuring and filtering intraday paths](images/readme-intraday.gif)
 
+**[Strategy tree](strategy-tree.html).** Library strategies combined up to three deep, 2010–2025. A click on a box adds that combination to the simulator.
+
 **[Desktop widget](widget/README.md).** Today's intraday path and a strategy's signal chart.
 
 ![The desktop widget](images/readme-widget.png)

@@ -132,7 +132,9 @@ ck('SOXL left out: a free setting that holds it starts at TQQQ, not the first va
 ck('SQQQ left out: at cash', fitBase({ park: 'sqqq' }, [parkOut], noSoxl, {}).park === 'cash');
 const noTqqq = new Set(['soxl', 'tqqq']), parkNoTqqq = fitWithout(noTqqq, park, 'soxl');
 ck('TQQQ left out too: SOXL\'s setting starts at the first value it may take', fitBase({ park: 'soxl' }, [parkNoTqqq], noTqqq, {}).park === 'gld');
-ck('a stand-in the setting does not list is none', fitStandIn(noSoxl, ['soxl', 'qqq'], 'soxl') === null && fitStandIn(noSoxl, ['soxl', 'tqqq'], 'soxl') === 'tqqq' && fitStandIn(noSoxl, ['tqqq', 'qqq'], 'qqq') === null);
+ck('a stand-in is the first of the fund\'s list that the setting has; none when it has none of them', fitStandIn(noSoxl, ['soxl', 'tqqq', 'qqq'], 'soxl') === 'tqqq' && fitStandIn(noSoxl, ['soxl', 'qqq'], 'soxl') === 'qqq' && fitStandIn(noSoxl, ['soxl', 'spy'], 'soxl') === null && fitStandIn(noSoxl, ['tqqq', 'qqq'], 'qqq') === null);
+ck('a stand-in left out too gives way to the next: SOXL with TQQQ out at QQQ, QLD with SSO out at QQQ', fitStandIn(noTqqq, ['soxl', 'tqqq', 'qqq'], 'soxl') === 'qqq' && fitStandIn(new Set(['qld', 'sso']), ['tqqq', 'qld', 'sso', 'qqq'], 'qld') === 'qqq' && fitStandIn(new Set(['qld']), ['tqqq', 'qld', 'sso', 'qqq'], 'qld') === 'sso');
+ck('SPXL in a list with no TQQQ: at SPY', fitStandIn(new Set(['spxl']), ['cash', 'spxl', 'spy'], 'spxl') === 'spy');
 const frozen = [{ id: 'fund', values: ['tqqq', 'soxl', 'qqq'] }, { id: 'top', values: ['sqqq', 'qqq'] }, { id: 'sig', values: ['soxx', 'qqq'] }];
 const frozenNow = { fund: 'soxl', top: 'sqqq', sig: 'qqq', days: '40' }, swaps = fitSwaps(new Set(['soxl', 'sqqq', 'soxx']), frozen, frozenNow);
 ck('frozen settings: SOXL at TQQQ; SQQQ with no cash to take keeps its fund; one that holds no fund left out as it is', same(swaps, { fund: 'tqqq' }), JSON.stringify(swaps));

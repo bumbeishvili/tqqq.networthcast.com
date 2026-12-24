@@ -9222,6 +9222,13 @@ pickAfterCopies(87, "Bare Steady-climb switch", { fund: "qqq", signal: "qqq", wi
 // 595 days minus the Fed rate, more than 3.56 times the variance over 456 days, TQQQ otherwise.
 // Map: 55.0% a year, max drawdown 57.6%; a setting 10% off at worst 42.8% and 63.7%.
 pickAfterCopies(93, "Bare Drift against drag", { fund: "qqq", signal: "spy", driftDays: 595, lessRate: true, multiple: 3.56, varDays: 456, park: "tqqq", splitDays: false });
+// #86 since 21 December 2026: the user's pick on its map of 2010-2025 ("please change this strategy default"), $10,000
+// once, 2% on cash and 0.1% a trade, ten funds left out (SSO, SPXL, SQQQ, GLD, SOXL, SOXX, SOXS, PSQ, QID, BRKB),
+// through pickAfterCopies so its 7-21 and 6-25 copies keep the old values (the ones before in brackets): QLD held
+// (SOXS) while SPY's (BRKB's) steadiness over 70 days (50) is above -1.4 (3.2), only the gain above the Fed rate
+// counted (the whole gain), TQQQ otherwise (SOXL), a switch over two days (one close). The map: 45.8% a year (93.5%),
+// max drawdown 49.6% (80.4%); a setting 10% off, at worst 33.6% and 57.6%.
+pickAfterCopies(86, "Bare Risk-adjusted return switch", { fund: "qld", signal: "spy", window: 70, level: -1.4, lessCash: true, park: "tqqq", splitDays: true });
 // #66 and #92 since 18 December 2026: the user's picks on their maps of 2010-2025 ("set these defaults"), $10,000 once,
 // 2% on cash and 0.1% a trade, ten funds left out, through pickAfterCopies so their 7-21 and 6-25 copies keep the old
 // values (the ones before in brackets). #66: the start averaged over ±197 days (198), armed under -24% (-22%), bought at
@@ -12017,4 +12024,6 @@ if (typeof module !== 'undefined' && module.exports) {
   Object.defineProperty(module.exports, 'STITCH_STOCK_RISK', { value: STITCH_STOCK_RISK });
   Object.defineProperty(module.exports, 'STITCH_ROLES', { value: STITCH_ROLES });
   Object.defineProperty(module.exports, 'STITCH_GATES', { value: STITCH_GATES });
+  Object.defineProperty(module.exports, 'STITCH_LAST_WORD_PARAM', { value: STITCH_LAST_WORD_PARAM });
+  Object.defineProperty(module.exports, 'stitchSettingId', { value: stitchSettingId });
 }

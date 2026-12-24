@@ -4420,17 +4420,22 @@ function fitBetween(sp, picked) {
 // user does not want to hold it, whichever strategy is on the map.
 // The funds there are, in the order the lists show them: those with a daily price (DD_ASSET_KEYS, js/metrics.js).
 const fitFundList = () => Object.keys(DD_ASSET_KEYS);
-// What a fund left out gives way to: the like fund of those a fit keeps by default (TQQQ, QQQ, SPY, QLD), the same
-// leverage where there is one; cash for a fund that wins when the market falls (SQQQ, SOXS, PSQ, QID) and for gold.
-const FIT_STAND_IN = { soxl: 'tqqq', spxl: 'tqqq', sso: 'qld', soxx: 'qqq', brkb: 'spy', gld: 'cash', sqqq: 'cash', soxs: 'cash', psq: 'cash', qid: 'cash' };
+// What a fund left out gives way to, the first of its list that the setting has and that is not left out too: the
+// like fund at the same leverage (TQQQ for a 3x fund, the other 2x fund for a 2x one), then its own market's plain
+// fund (QQQ for a Nasdaq or a chip fund, SPY for an S&P one); cash for a fund that wins when the market falls (SQQQ,
+// SOXS, PSQ, QID) and for gold. One stand-in each left a frozen setting on its fund where it could not take that one
+// (QLD with SSO left out too; SPXL in a list with no TQQQ): the user (2026-12-22), of a strategy still on QLD with
+// QLD left out: "did not I tell you to replace".
+const FIT_STAND_IN = { soxl: ['tqqq', 'qqq'], spxl: ['tqqq', 'spy'], qld: ['sso', 'qqq'], sso: ['qld', 'spy'], soxx: ['qqq'], brkb: ['spy'], gld: ['cash'], sqqq: ['cash'], soxs: ['cash'], psq: ['cash'], qid: ['cash'] };
 // Is a setting with these values a choice of funds (a fund among them: "SQQQ or cash" too)? Fit freezes one unless
 // told otherwise.
 const fitIsFundChoice = (values) => values.some(v => fitFundList().includes(String(v)));
 // A value's stand-in among a setting's values, with these funds left out: null when the value is no fund left out,
-// or its stand-in is not among the values or is left out too.
+// or none of its stand-ins is among the values and kept.
 function fitStandIn(out, values, value) {
-  const to = out.has(String(value)) ? FIT_STAND_IN[String(value)] : undefined;
-  return to !== undefined && !out.has(to) ? values.find(v => String(v) === to) ?? null : null;
+  const list = out.has(String(value)) ? FIT_STAND_IN[String(value)] || [] : [];
+  for (const to of list) { const found = out.has(to) ? undefined : values.find(v => String(v) === to); if (found !== undefined) return found; }
+  return null;
 }
 // The frozen settings that hold a fund left out, at their stand-ins: { id: value }. settings: { id, values } of each.
 const fitSwaps = (out, settings, cur) => Object.fromEntries(settings.map(s => [s.id, fitStandIn(out, s.values, cur[s.id])]).filter(([, to]) => to !== null));

@@ -140,15 +140,17 @@ const MAP_FREEZE_TIP = [
   'Tick a value to freeze it: the map keeps it as it is.',
   'The map then only tries settings with that value.',
 ].join('\n');
-// The stand-ins as the tip lists them: "SOXL, SPXL: TQQQ", a line for each fund they give (FIT_STAND_IN). Made
+// The stand-ins as the tip lists them: "SOXL: TQQQ, else QQQ", a line for each list of them (FIT_STAND_IN). Made
 // when the file loads, before d3 (loaded with defer) is there, so in plain code.
-const mapStandInLines = () => [...new Set(Object.values(FIT_STAND_IN))].map(to =>
-  `${Object.keys(FIT_STAND_IN).filter(f => FIT_STAND_IN[f] === to).map(f => f.toUpperCase()).join(', ')}: ${to === 'cash' ? 'cash' : to.toUpperCase()}`);
+const mapStandInLines = () => {
+  const word = (fund) => (fund === 'cash' ? 'cash' : fund.toUpperCase()), said = (fund) => FIT_STAND_IN[fund].map(word).join(', else ');
+  return [...new Set(Object.keys(FIT_STAND_IN).map(said))].map(to => `${Object.keys(FIT_STAND_IN).filter(f => said(f) === to).map(word).join(', ')}: ${to}`);
+};
 const MAP_OUT_TIP = [
   'Tick a fund to keep it out of the search.',
   'A setting that holds it takes this in its place:',
   ...mapStandInLines(),
-  'A frozen setting that cannot take it keeps its fund.',
+  'A frozen setting that can take none of them keeps its fund.',
   'The ticks stay for every map, until you take them off.',
 ].join('\n');
 const MAP_OUT_NOW_TEXT = 'They hold a fund you left out, or a number over its top, so they cannot be the best.';

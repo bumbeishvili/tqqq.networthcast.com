@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy tree — the best combinations of the library's strategies</title>
+<link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<!-- The site's own look: its fonts, colours, radii and shadows are the tokens of styles.css. -->
+<link rel="stylesheet" href="styles.css?v=1011">
+<style>
+  /* The Strategy tree (js/strategy-tree.js, js/strategy-tree-chart.js). One screen: the head, then the list of main
+     strategies and the tree side by side, each taking the height that is left (the user, 2026-12-21: "make it more
+     compact so it can fit single page"). The list scrolls in itself; the tree scrolls only under its least size. */
+  body.tree-page { height: 100vh; height: 100dvh; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .tree-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .tree-head.header { margin: 0; padding: 0; }
+  .tree-back {
+    display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px;
+    color: var(--text-muted); background: rgba(122, 122, 166, 0.08); border: 1px solid rgba(122, 122, 166, 0.25);
+    font-size: calc(15px * var(--ui-scale)); text-decoration: none;
+  }
+  .tree-back:hover { color: var(--accent-text); background: rgba(var(--accent-rgb), 0.14); border-color: var(--accent); }
+  /* The rule the trees are grown by: one of three, as the site's on/off controls read. */
+  .tree-rule { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--state-off-bg); border: 1px solid var(--border); }
+  .tree-rule-button {
+    height: 28px; padding: 0 12px; border: 1px solid transparent; border-radius: 7px; background: none; cursor: pointer;
+    font: 500 calc(12.5px * var(--ui-scale)) 'Open Sans', sans-serif; color: var(--text-muted); white-space: nowrap;
+  }
+  .tree-rule-button:hover { color: var(--accent-text); }
+  .tree-rule-button[aria-pressed="true"] { background: var(--surface); border-color: var(--border); color: var(--accent-text); font-weight: 600; box-shadow: var(--shadow-sm); }
+  .tree-rule-button:focus-visible, .tree-back:focus-visible, .tree-row:focus-visible, .tree-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tree-held {
+    margin-left: auto; display: inline-flex; align-items: baseline; gap: 9px; padding: 5px 11px; border-radius: var(--r-pill);
+    background: var(--surface); border: 1px solid var(--border); font-size: calc(11.5px * var(--ui-scale)); white-space: nowrap;
+  }
+  .tree-held-years { color: var(--text-subtle); font-family: 'JetBrains Mono', monospace; }
+  .tree-held-name { font-weight: 600; }
+  .tree-failed { flex-basis: 100%; padding: 6px 10px; border-radius: var(--r-sm); background: rgba(var(--red-rgb), 0.08); border: 1px solid rgba(var(--red-rgb), 0.35); color: var(--red-text); font-size: calc(12.5px * var(--ui-scale)); font-weight: 600; }
+
+  .tree-main { flex: 1; min-height: 0; display: flex; gap: 10px; }
+  .tree-list, .tree-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-md); }
+  .tree-list { flex: none; width: 258px; overflow: auto; padding: 5px; display: flex; flex-direction: column; gap: 1px; }
+  /* A row: its place, the main strategy, the best last box's growth and fall; the tint under it is its score against the first row's. */
+  .tree-row {
+    flex: none; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 5px; height: 25px; padding: 0 6px 0 2px;
+    border: 1px solid transparent; border-radius: 6px; cursor: pointer; text-align: left; color: var(--text);
+    font: 500 calc(11.5px * var(--ui-scale)) 'Open Sans', sans-serif;
+    background: linear-gradient(to right, rgba(var(--accent-rgb), 0.10) var(--share), transparent var(--share));
+  }
+  .tree-row:hover { border-color: var(--state-hover-border); }
+  .tree-row--on { border-color: var(--accent); background: linear-gradient(to right, rgba(var(--accent-rgb), 0.24) var(--share), rgba(var(--accent-rgb), 0.07) var(--share)); font-weight: 600; }
+  .tree-row-rank { text-align: right; color: var(--text-subtle); font: 400 calc(10px * var(--ui-scale)) 'JetBrains Mono', monospace; }
+  .tree-row-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tree-row-figures { display: inline-flex; gap: 5px; font-family: 'JetBrains Mono', monospace; font-size: calc(10.5px * var(--ui-scale)); }
+  .tree-list-head { flex: none; position: sticky; top: -5px; z-index: 1; display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 5px; background: var(--surface); border-bottom: 1px solid var(--border); color: var(--text-muted); font: 500 calc(11px * var(--ui-scale)) 'Open Sans', sans-serif; }
+
+  .tree-panel { flex: 1; min-width: 0; display: flex; padding: 8px 10px 10px; }
+  #tree-chart { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
+  .tree-stage { position: relative; }
+  .tree-lines { position: absolute; left: 0; top: 0; }
+  .tree-link { fill: none; stroke: var(--track); stroke-width: 1.25; }
+  .tree-link--best { stroke: var(--accent); stroke-width: 2.25; }
+  .tree-link--on-way { stroke: var(--text); stroke-width: 2; }
+  .tree-columns { position: absolute; left: 0; top: 0; right: 0; }
+  /* The marks in words: two columns in the corner under the main strategy, where no box stands. */
+  .tree-key { position: absolute; left: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; font-size: calc(11px * var(--ui-scale)); color: var(--text-muted); }
+  .tree-key-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .tree-key-mark { flex: none; display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 4px; background: var(--state-off-bg); font: 700 calc(11px * var(--ui-scale)) 'JetBrains Mono', monospace; color: var(--text); }
+  .tree-column { position: absolute; top: 0; text-align: center; font: 600 calc(10px * var(--ui-scale)) 'Open Sans', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-subtle); }
+
+  /* A box: the band says its block's kind, then the name over the figures. */
+  .tree-box {
+    position: absolute; display: flex; align-items: stretch; overflow: hidden; border-radius: 8px; text-decoration: none;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text); box-shadow: var(--shadow-sm);
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  .tree-box[href]:hover { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.22), var(--shadow-md); z-index: 2; }
+  .tree-box.tree-box--on-way { border-color: var(--text); }
+  .tree-box--no-link { opacity: 0.55; cursor: default; }
+  /* A box that has not had its fit: its numbers are the ones it was found with. */
+  .tree-box-band { flex: none; width: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 700 calc(12px * var(--ui-scale)) 'JetBrains Mono', monospace; line-height: 1; }
+  .tree-box-days { font-size: calc(10.5px * var(--ui-scale)); }
+  .tree-box-days:empty { display: none; }
+  .tree-box--main .tree-box-band, .tree-key-mark--main { background: rgba(var(--accent-rgb), 0.16); color: var(--accent-text); }
+  .tree-box--exit .tree-box-band, .tree-key-mark--exit { background: rgba(var(--red-rgb), 0.11); color: var(--red-text); }
+  .tree-box--fill .tree-box-band, .tree-key-mark--fill { background: rgba(var(--green-rgb), 0.13); color: var(--green-text); }
+  .tree-box--off .tree-box-band, .tree-key-mark--off { background: var(--state-off-bg); color: var(--text-subtle); }
+  .tree-box--off .tree-box-name { color: var(--text-subtle); }
+  .tree-box-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 0 5px; }
+  .tree-box-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 calc(11px * var(--ui-scale)) 'Open Sans', sans-serif; line-height: 1.3; letter-spacing: -0.15px; }
+  .tree-box-figures { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font: 400 calc(10.5px * var(--ui-scale)) 'JetBrains Mono', monospace; line-height: 1.25; color: var(--text-muted); }
+  .tree-box-figures .tree-figure:first-child, .tree-row-figures .tree-figure:first-child, .tree-held .tree-figure:first-of-type { font-weight: 600; color: var(--text); }
+  .tree-box-figures .tree-figure:first-child { font-size: calc(11.5px * var(--ui-scale)); }
+  .tree-box-figures .tree-figure:last-child { margin-left: auto; }
+  .tree-figure { font-family: 'JetBrains Mono', monospace; }
+  .tree-figure--up { color: var(--green-text); }
+  .tree-figure--down { color: var(--red-text); }
+  /* A narrow box (a small window): its text a step smaller, so the figures still stand on one line. */
+  .tree-box { container-type: inline-size; }
+  @container (max-width: 196px) {
+    .tree-box-name { font-size: calc(10.5px * var(--ui-scale)); }
+    .tree-box-figures { gap: 5px; font-size: calc(9.5px * var(--ui-scale)); }
+    .tree-box-figures .tree-figure:first-child { font-size: calc(10.5px * var(--ui-scale)); }
+  }
+  /* The best last box: the site's accent, filled. */
+  .tree-box--best, .tree-key-mark--best { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; }
+  .tree-box--best .tree-box-band { background: rgba(255, 255, 255, 0.2); color: #fff; }
+  .tree-box--best .tree-box-figures, .tree-box--best .tree-figure, .tree-box--best .tree-box-figures .tree-figure:first-child { color: #fff; }
+  .tree-box--best { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.2), var(--shadow-md); }
+
+  /* A narrow window: the list over the tree, the page scrolls, the tree keeps a height of its own. */
+  @media (max-width: 900px) {
+    body.tree-page { height: auto; overflow: visible; }
+    .tree-main { flex-direction: column; }
+    .tree-list { width: auto; max-height: 190px; }
+    .tree-held { margin-left: 0; }
+    #tree-chart { height: 640px; }
+  }
+</style>
+</head>
+<body class="tree-page">
+<header class="header tree-head">
+  <a class="tree-back" href="./" title="Back to the Strategies Simulator" aria-label="Back to the Strategies Simulator">←</a>
+  <h1>Strategy tree</h1>
+  <div class="tree-rule" id="tree-rule" role="group" aria-label="Rank by"></div>
+  <div class="tree-held" id="tree-held"></div>
+  <div class="tree-failed" id="tree-failed" role="alert" hidden></div>
+</header>
+<main class="tree-main">
+  <nav class="tree-list" id="tree-list" aria-label="Main strategy"></nav>
+  <section class="tree-panel" aria-label="Tree"><div id="tree-chart"></div></section>
+</main>
+<!-- The site's own files, for the builder that gives a box's link its strategy: the library's code and what it reads
+     when it loads (the prices' helpers, the engines, fmt), then the builder's own file. -->
+<script src="js/data.js?v=1011"></script>
+<script src="js/utils.js?v=1011"></script>
+<script src="js/simulate.js?v=1011"></script>
+<script src="js/strategy-library-code.js?v=1011"></script>
+<script src="js/strategy-stitcher.js?v=1011"></script>
+<script src="js/strategy-tree-chart.js?v=1011"></script>
+<script src="js/strategy-tree.js?v=1011"></script>
+</body>
+</html>

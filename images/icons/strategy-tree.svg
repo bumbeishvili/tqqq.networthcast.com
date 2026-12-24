@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Strategy tree: one box splits into two, to its right. -->
+  <rect x="2.5" y="9.5" width="6" height="5" rx="1.2"/>
+  <rect x="15.5" y="3.5" width="6" height="5" rx="1.2"/>
+  <rect x="15.5" y="15.5" width="6" height="5" rx="1.2"/>
+  <path d="M8.5 12H12M12 6v12M12 6h3.5M12 18h3.5"/>
+</svg>

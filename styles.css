@@ -5537,6 +5537,7 @@
   .menu-icon--comparison-grid { --icon: url("images/icons/comparison-grid.svg"); }
   .menu-icon--years-held      { --icon: url("images/icons/years-held.svg"); }
   .menu-icon--intraday        { --icon: url("images/icons/intraday.svg"); }
+  .menu-icon--strategy-tree   { --icon: url("images/icons/strategy-tree.svg"); }
   .menu-icon--stitch          { --icon: url("images/icons/stitch.svg"); }
   .menu-icon--describe        { --icon: url("images/icons/describe.svg"); }
   .menu-icon--install         { --icon: url("images/icons/install.svg"); }  /* "Install app" stays out of the menu until the browser offers the installation: the flex above would show it. */
