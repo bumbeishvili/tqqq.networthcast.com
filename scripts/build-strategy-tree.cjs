@@ -6,8 +6,8 @@
  * the website", "we also want most growth for least parameters", then: "we don't want a mechanical merge, we are
  * also interested mapping after merging. but with these limitations, 2010-2025 period" (a picture of the map's Leave
  * out list: LEFT_OUT below). 22 December 2026, with all boxes of trees five deep priced at four months of fits:
- * "let's limit strategy merge up to 3, not up to 5" (DEPTH below), and of the page's three rules: "in here, I also want
- * most growth per transaction count".
+ * "let's limit strategy merge up to 3, not up to 5" (SIZES below; a fourth since 28 December 2026), and of the page's
+ * three rules: "in here, I also want most growth per transaction count".
  *
  * Every bare strategy of the library is a main strategy once, with a tree for each rule of RULES: most growth, most
  * growth for the fall, most growth for the fewest settings (settings as the library's complexity counts them: the
@@ -15,13 +15,14 @@
  * counts them, in the window).
  *
  * A tree grows from fits (scripts/fit-strategy-tree.cjs: the site's map on a box's strategy). A main strategy that
- * has its fit splits into its SPLIT best combinations with one block more (any other bare strategy, as a sell block
+ * has its fit splits into its best combinations with one block more (any other bare strategy, as a sell block
  * or a buy block, on every day or only in an uptrend or a downtrend), each started at the main strategy's fitted
  * settings with the block at its own start settings. Those have their fits. From there only the best go on: for
- * each rule the GROW best fitted combinations of all the trees split again the same way, from their own fitted
- * settings, down to DEPTH strategies. The user, 22 December 2026, with the fits of every box of trees three deep
- * priced at four days: "Another idea I was thinking about was just using two blends instead of three", then "can't
- * we continue then over two blends, but only use successfull ones, similarly to how genetic fit works".
+ * each rule the best fitted combinations of all the trees split again the same way, from their own fitted
+ * settings, down to DEPTH strategies (how many split, and into how many: SIZES). The user, 22 December 2026, with
+ * the fits of every box of trees three deep priced at four days: "Another idea I was thinking about was just using
+ * two blends instead of three", then "can't we continue then over two blends, but only use successfull ones,
+ * similarly to how genetic fit works".
  * The two picks of a split add different strategies and give different results, and no combination stands twice in
  * a tree.
  *
@@ -55,13 +56,19 @@ const WINDOW = ['2010-01-01', '2025-12-31'];   // the Fit window's own years
 // The funds no strategy of the tree may hold, as the map's Leave out list has them (the user's picture, 21 December
 // 2026): TQQQ, QQQ, SPY, BRK.B and cash are what is left.
 const LEFT_OUT = ['qld', 'sso', 'spxl', 'sqqq', 'gld', 'soxl', 'soxx', 'soxs', 'psq', 'qid'];
-// SPLIT: 5 since 22 December 2026 (it was 2; the user: "should not there be at least 67 blends or less per strategy?
-// why just two branch", then "can we do 5 instead?").
-const INITIAL = 10000, DEPTH = 3, SPLIT = 5;
-// GROW: for each rule, how many of the fitted combinations of a size get one strategy more (every main strategy gets
-// its combinations of two). PICKS: how many of a combination's bigger ones are kept for each rule, the best first; a
-// tree takes the first SPLIT of them that it has no like of.
-const GROW = 12, PICKS = 24;
+const INITIAL = 10000;
+// The trees by size (how many strategies a combination holds). split: how many combinations of that size a box one
+// strategy smaller splits into. grow: for each rule, how many of the fitted boxes one strategy smaller split, the
+// best ones (no number: every one, as each main strategy gets its combinations of two).
+// Of two and of three: 5 each since 22 December 2026 (it was 2; the user: "should not there be at least 67 blends or
+// less per strategy? why just two branch", then "can we do 5 instead?"). Of four: since 28 December 2026, the user
+// with every box three deep fitted: "From third level, let's choose top 5 and find 4th level for them too, but keep
+// only 3 options max, instead of 5."
+const SIZES = { 2: { split: 5 }, 3: { grow: 12, split: 5 }, 4: { grow: 5, split: 3 } };
+const DEPTH = Math.max(...Object.keys(SIZES).map(Number));
+// PICKS: how many of a combination's bigger ones are kept for each rule, the best first; a tree takes the first of
+// them that it has no like of, as many as the size splits into.
+const PICKS = 24;
 const FALL_FLOOR = 1;   // percent: a combination nearly always in cash falls by almost nothing, and its growth for the fall has no bound
 // trades: with all the growth counted for each trade, TQQQ bought once and held (one trade, 40% a year for it) was the
 // best box of all 68 trees (22 December 2026). So it is the growth above TQQQ held (HELD_CAGR) for each trade, and a
@@ -262,25 +269,25 @@ function treesNow() {
     const held = new Map(trees[rule].map(tree => [tree, { keys: new Set(), results: new Set() }]));
     let level = trees[rule].map(tree => ({ box: tree, tree })), whole = true;   // whole: every box of this size there will be is in `level`
     for (let size = 2; size <= DEPTH && level.length; size++) {
-      const fitted = level.filter(at => at.box.fit);
+      const sized = SIZES[size], fitted = level.filter(at => at.box.fit);
       whole = whole && fitted.length === level.length;
-      // Who splits: every main strategy that has its fit; from combinations on, the rule's GROW best with different
+      // Who splits: every main strategy that has its fit; from combinations on, the rule's sized.grow best with different
       // results (two strategies combined from either side are often one result), once all of that size have their fit.
-      const best = () => { const seen = new Set(), out = []; for (const at of level.slice().sort((a, b) => score(b.box) - score(a.box))) { const result = resultOf(nowOf(at.box)); if (out.length < GROW && !seen.has(result)) { seen.add(result); out.push(at); } } return out; };
-      const parents = size === 2 ? fitted : whole ? best() : [], next = [];
+      const best = () => { const seen = new Set(), out = []; for (const at of level.slice().sort((a, b) => score(b.box) - score(a.box))) { const result = resultOf(nowOf(at.box)); if (out.length < sized.grow && !seen.has(result)) { seen.add(result); out.push(at); } } return out; };
+      const parents = !sized.grow ? fitted : whole ? best() : [], next = [];
       for (const at of parents) {
         const params = paramsNow(at.box), file = grownFile(at.box.way, params);
         if (!fs.existsSync(file)) { missing.set(file, { way: at.box.way, params, file }); whole = false; continue; }
         const picks = JSON.parse(fs.readFileSync(file, 'utf8'))[rule], taken = [], has = held.get(at.tree);
         for (const pick of picks) {
-          if (taken.length === SPLIT) break;
+          if (taken.length === sized.split) break;
           const way = at.box.way.concat([{ s: pick.s, role: pick.role, gate: pick.gate }]), key = keyOf(way, pick.last), result = resultOf(pick);
           if (has.keys.has(key) || has.results.has(result) || taken.some(other => other.s === pick.s)) continue;
           taken.push(pick); has.keys.add(key); has.results.add(result);
           const child = boxOf(way, pick.last || null, grownStart(at.box.way, params, pick, pick.last), pick);
           at.box.children.push(child); next.push({ box: child, tree: at.tree });
         }
-        if (taken.length < SPLIT && picks.length === PICKS) throw new Error(`build-strategy-tree: the ${PICKS} best kept for ${nameOf(at.box.way)} (${rule}) do not give its tree ${SPLIT} new ones`);
+        if (taken.length < sized.split && picks.length === PICKS) throw new Error(`build-strategy-tree: the ${PICKS} best kept for ${nameOf(at.box.way)} (${rule}) do not give its tree ${sized.split} new ones`);
       }
       level = next;
     }
@@ -380,7 +387,7 @@ function assemble(trees) {
 // Run as a program it makes the file; read by the fits' script and by a test (tests/strategy-tree.cjs) it gives what
 // the file is made with.
 const at = process.argv.indexOf('--bigger');
-if (require.main !== module) module.exports = { ROOT, OUT, STAMP, WORK, STARTS, FITS, WINDOW, LEFT_OUT, RULES, FIRST, DEPTH, SPLIT, GROW, scoreOf, lastDay: dates[LAST], bare, everyWay, nameOf, codeOf, numbersOf, newWorker, treesNow, grow, assemble };
+if (require.main !== module) module.exports = { ROOT, OUT, STAMP, WORK, STARTS, FITS, WINDOW, LEFT_OUT, RULES, FIRST, DEPTH, SIZES, scoreOf, lastDay: dates[LAST], bare, everyWay, nameOf, codeOf, numbersOf, newWorker, treesNow, grow, assemble };
 else if (at > 0) {
   const job = JSON.parse(process.argv[at + 1]), t0 = Date.now();
   fs.writeFileSync(job.file + '.part', JSON.stringify(biggerOf(job.way, job.params)));

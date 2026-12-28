@@ -5,7 +5,7 @@
  *      changed default the file must be made again, and this says so before the page does;
  *   2. the file holds only boxes that have had their fit: each rule has one tree for a main strategy at most, the
  *      best first, one best box in each (a combination where the tree has one), no combination twice in a tree,
- *      and a strategy marked ready has its combinations;
+ *      a strategy marked ready has its combinations, and no tree is deeper or wider than the script grows it;
  *   3. for each rule, the best box of its first and of its last tree, built again as the builder builds it when
  *      its link adds it to the site, at the fit's settings, which the page puts in the link: the same growth,
  *      fall, days after the window, settings in use and trades.
@@ -13,7 +13,7 @@
  *   node tests/strategy-tree.cjs
  */
 const fs = require('fs');
-const { OUT, STAMP, bare, numbersOf, newWorker } = require('../scripts/build-strategy-tree.cjs');
+const { OUT, STAMP, DEPTH, SIZES, bare, numbersOf, newWorker } = require('../scripts/build-strategy-tree.cjs');
 const file = JSON.parse(fs.readFileSync(OUT, 'utf8'));
 
 let failures = 0;
@@ -37,6 +37,11 @@ for (const rule of file.rules) {
   // A combination is its main strategy and its set of blocks, whatever the order they were added in.
   const keyOf = (way) => way.slice(1).map(box => box.s + box.role + box.gate).sort().join('|') + '/' + (way[way.length - 1].last || '');
   ck(`${rule.id}: no combination twice in a tree`, all.every(list => new Set(list.map(keyOf)).size === list.length));
+  // The boxes that split into a size, among all the rule's trees: no more of them than the rule grows, none into more than that size's count.
+  const bySize = [trees];
+  while (bySize[bySize.length - 1].some(box => (box.children || []).length)) bySize.push(bySize[bySize.length - 1].flatMap(box => box.children || []));
+  const wide = bySize.slice(0, -1).map((level, k) => ({ size: k + 2, split: level.filter(box => (box.children || []).length) })).filter(({ size, split }) => !SIZES[size] || split.length > (SIZES[size].grow || bare.length) || split.some(box => box.children.length > SIZES[size].split));
+  ck(`${rule.id}: no tree deeper or wider than the trees are grown (${bySize.map(level => level.length).join(' / ')} boxes by size)`, bySize.length <= DEPTH && !wide.length, wide.map(({ size, split }) => `of ${size}: ${split.length} boxes split, the widest into ${Math.max(...split.map(box => box.children.length))}`).join('; '));
 }
 
 console.log('3. boxes built again');

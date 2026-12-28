@@ -14,14 +14,14 @@
  * Then: "Another idea I was thinking about was just using two blends instead of three", and "can't we continue then
  * over two blends, but only use successfull ones, similarly to how genetic fit works". So the fits go by size: every
  * main strategy, then the combinations of two the trees' script grows from those fits, then the ones it grows from
- * the best of them (its GROW), each started at its parent's fitted settings.
+ * the best of them (its SIZES), each started at its parent's fitted settings.
  * Asked whether the page's file should be written by itself (a write into the repo reloads the pages a local server
  * has open): "on every strategy change". So the file is made again after every fit and every time the trees grow.
  * Then, of fits that came in all over the page's list: "can we have strategy by strategy, so it's clear progress". So
  * the boxes of a size are fitted a main strategy at a time, in the order of the list the page opens on. Of the
  * page's four rules: "only this one makes sense to me" (the one it opens on). So that rule's boxes are fitted first,
  * its bigger combinations too, then the other rules'. And of the two combinations a strategy had: "can we do 5
- * instead?" (SPLIT in the trees' script).
+ * instead?" (SIZES in the trees' script).
  *
  * A fit here is the site's own: the page, served from this folder, with the box's strategy added as the box's link
  * adds it, its map opened on the trees' years with the funds left out, and left to search (the map uses every
@@ -39,7 +39,7 @@
  * Some hundreds of fits: a day or two. Everything is kept outside the repo (the trees' script's FITS), one file a fit, named
  * by the box and a stamp of its own strategy: a fit holds while that strategy does, whatever else the library changes.
  */
-const fs = require('fs'), http = require('http'), os = require('os'), path = require('path'), zlib = require('zlib');
+const fs = require('fs'), http = require('http'), https = require('https'), os = require('os'), path = require('path'), zlib = require('zlib');
 const tree = require('./build-strategy-tree.cjs');
 const { ROOT, bare } = tree;
 
@@ -47,6 +47,8 @@ const { ROOT, bare } = tree;
 // three rules). The first two count the clock; the last counts the search done (workOf).
 const BUDGET_MINUTES = 30, EARLY = [{ minutes: 3, under: 50 }, { minutes: 5, under: 70 }], QUIET_MINUTES = 2;
 const POLL_MS = 5000, PACE_FITS = 20, CORES = os.cpus().length, SAME_POINTS = 0.1;   // the map's best and the worker's run of it must agree within this (percent points)
+// The page's scripts are the CDN's: without the network no page opens. The run then waits for it, asking this often.
+const CDN = 'https://cdnjs.cloudflare.com/', NETWORK_WAIT_MS = 60000;
 const YEARS = tree.WINDOW.map(day => day.slice(0, 4)), OUT_FUNDS = tree.LEFT_OUT.join(',');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.tsv': 'text/tab-separated-values', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' };
 const log = (...words) => console.log(new Date().toLocaleString('en-GB'), ...words);
@@ -66,21 +68,24 @@ async function serve() {
 async function openWith(base, shared, found) {
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ headless: !process.argv.includes('--headed'), handleSIGINT: false });   // Ctrl+C is this script's: the fit in work ends first
-  const context = await browser.newContext({ viewport: { width: 1400, height: 950 }, serviceWorkers: 'block' });
-  await context.route('**/*', route => { const url = route.request().url(); return (url.startsWith(base) || url.startsWith('https://cdnjs.cloudflare.com/')) ? route.continue() : route.abort(); });
-  const page = await context.newPage(), errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${base}/index.html#scz=${zlib.deflateRawSync(Buffer.from(JSON.stringify([shared]))).toString('base64url')}`, { waitUntil: 'domcontentloaded' });
-  const id = await page.waitForFunction(([by, value]) => {
-    const cfg = typeof savedConfigs !== 'undefined' && savedConfigs.find(c => c[by] === value), result = cfg && window._customResults && window._customResults[cfg.id];
-    return result && !result.pending ? cfg.id : null;
-  }, found, { timeout: 300000, polling: 500 }).then(handle => handle.jsonValue());
-  await page.evaluate(([out, fromYear, toYear]) => keepFitChoices(Object.assign(fitChoices(), { out, fromYear, toYear })), [OUT_FUNDS, ...YEARS]);
-  // The search done so far, in minutes of every processor at work: the page's processor time (its map's workers are
-  // threads of it) over the processors there are. A machine busy with other work gives a fit less of it a minute.
-  const chrome = await browser.newBrowserCDPSession();
-  const workOf = async () => (await chrome.send('SystemInfo.getProcessInfo')).processInfo.filter(p => p.type === 'renderer').reduce((sum, p) => sum + p.cpuTime, 0) / 60 / CORES;
-  return { page, id, errors, workOf, close: () => browser.close() };
+  // A page that does not open leaves no browser behind: 26 Dec 2026, an hour with no network left 101 of them (9 GB).
+  try {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 950 }, serviceWorkers: 'block' });
+    await context.route('**/*', route => { const url = route.request().url(); return (url.startsWith(base) || url.startsWith(CDN)) ? route.continue() : route.abort(); });
+    const page = await context.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`${base}/index.html#scz=${zlib.deflateRawSync(Buffer.from(JSON.stringify([shared]))).toString('base64url')}`, { waitUntil: 'domcontentloaded' });
+    const id = await page.waitForFunction(([by, value]) => {
+      const cfg = typeof savedConfigs !== 'undefined' && savedConfigs.find(c => c[by] === value), result = cfg && window._customResults && window._customResults[cfg.id];
+      return result && !result.pending ? cfg.id : null;
+    }, found, { timeout: 300000, polling: 500 }).then(handle => handle.jsonValue());
+    await page.evaluate(([out, fromYear, toYear]) => keepFitChoices(Object.assign(fitChoices(), { out, fromYear, toYear })), [OUT_FUNDS, ...YEARS]);
+    // The search done so far, in minutes of every processor at work: the page's processor time (its map's workers are
+    // threads of it) over the processors there are. A machine busy with other work gives a fit less of it a minute.
+    const chrome = await browser.newBrowserCDPSession();
+    const workOf = async () => (await chrome.send('SystemInfo.getProcessInfo')).processInfo.filter(p => p.type === 'renderer').reduce((sum, p) => sum + p.cpuTime, 0) / 60 / CORES;
+    return { page, id, errors, workOf, close: () => browser.close() };
+  } catch (error) { await browser.close().catch(() => {}); throw error; }   // the page's error is the one to tell
 }
 // A box's strategy as a share link carries it: a main strategy alone by its library number, a combination as a
 // custom strategy with the builder's code (sharedOf in js/strategy-tree.js is the page's own).
@@ -134,13 +139,28 @@ function boxes(trees) {
   list.sort((a, b) => { for (let k = 0; k < a.order.length; k++) if (a.order[k] !== b.order[k]) return a.order[k] - b.order[k]; return 0; });
   return list.filter(box => { if (seen.has(box.file)) return false; seen.add(box.file); return true; });
 }
-// The boxes still to come, at most: the combinations of the sizes the trees have not grown to yet.
+// The boxes still to come, at most: for each rule, the combinations of the sizes its trees have not grown to yet (a
+// box that will stand in the trees of several rules is counted in each).
 function toCome(trees) {
-  const rules = Object.keys(trees).length, sized = (size) => Object.values(trees).some(list => { const deep = (box, at) => at === size || box.children.some(child => deep(child, at + 1)); return list.some(top => deep(top, 1)); });
   let most = 0;
-  for (let size = 2; size <= tree.DEPTH; size++) if (!sized(size)) most += (size === 2 ? bare.length : tree.GROW) * tree.SPLIT * rules;
+  for (const tops of Object.values(trees)) {
+    let level = tops;
+    for (let size = 2; size <= tree.DEPTH; size++) {
+      const { grow, split } = tree.SIZES[size], done = level.filter(box => box.children.length).length;
+      // With no number to grow by, every box splits when its fit comes; else that many of the rule's best do. The
+      // ones that have split are in the trees already.
+      most += Math.max((grow || level.length) - done, 0) * split;
+      level = level.flatMap(box => box.children);
+    }
+  }
   return most;
 }
+
+// Whether the CDN answers now.
+const online = () => new Promise((answer) => {
+  const ask = https.get(CDN, { timeout: 10000 }, (reply) => { reply.resume(); answer(true); });
+  ask.on('timeout', () => ask.destroy()).on('error', () => answer(false));
+});
 
 // One box's fit.
 async function fit(site, box, worker) {
@@ -219,7 +239,16 @@ async function fits() {
       if (stopping) break;
       if (!box) { if (left.length) log(`no fit of the ${left.length} left was made: stopped`); break; }
       let got;
-      try { got = await fit(site, box, worker); } catch (error) { log(`FAILED ${tree.nameOf(box.way)}: ${String(error.message || error).slice(0, 300)}`); failed.add(box.file); continue; }   // not kept: tried again at the next start
+      try { got = await fit(site, box, worker); } catch (error) {
+        log(`FAILED ${tree.nameOf(box.way)}: ${String(error.message || error).slice(0, 300)}`);
+        // With no network that is no box's fault: the run waits for it and fits the same box again. (26 Dec 2026:
+        // an hour without it, and the 101 boxes left failed in a row.)
+        if (await online()) { failed.add(box.file); continue; }   // not kept: tried again at the next start
+        log('no network: the fits wait for it');
+        while (!stopping && !(await online())) await new Promise(next => setTimeout(next, NETWORK_WAIT_MS));
+        if (!stopping) log('the network is back');
+        continue;
+      }
       fs.writeFileSync(box.file, JSON.stringify(Object.assign({ way: box.way, last: box.last, at: new Date().toISOString(), lastDay: tree.lastDay }, got)));
       const said = got.best ? `${got.best.cagr.toFixed(1)}% / ${got.best.dd.toFixed(1)}%, ${got.best.settings} settings` : got.fault ? 'FAULT: ' + got.fault.said : 'nothing';
       log(`${got.name}: ${said} (first ${got.now ? got.now.cagr.toFixed(1) + '% / ' + got.now.dd.toFixed(1) + '%' : '-'}); ${got.tried} tried in ${got.minutes} min (${got.work} of search), ${got.stop}`);

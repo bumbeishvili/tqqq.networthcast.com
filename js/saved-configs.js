@@ -3798,10 +3798,22 @@ function customParamDropdownHtml(cfg, sp) {
   return `<button type="button" class="pdrop-trigger inline-select cp-trigger" data-cp-cfg="${_escHtml(cfg.id)}" data-cp-id="${_escHtml(sp.id)}" aria-label="${_escHtml(sp.label || sp.id)}">`
     + `<span class="pdrop-trigger-label">${_escHtml(customOptionLabel(sp, customParamValue(cfg, sp)))}</span><span class="pdrop-caret">▾</span></button>`;
 }
+// A section's title is written only with something under it (the user, 2026-12-28, of a combined strategy whose
+// "Execution & costs" sections showed no setting, their one setting left being for a fund other than cash: "having
+// section title, but nothing under it"). rows: each entry's markup in turn, '' for one not shown; heads: where the
+// sections start among them, { at, own } (own: the title carries a control or a note of its own, and stays).
+function dropEmptySections(rows, heads) {
+  heads.forEach((head, k) => {
+    const end = k + 1 < heads.length ? heads[k + 1].at : rows.length;
+    if (!head.own && !rows.slice(head.at + 1, end).some(Boolean)) rows[head.at] = '';
+  });
+  return rows;
+}
 function buildCustomControlsHtml(cfg, schema) {
   if (!schema || !schema.length) return '';
   const off = customOffSections(cfg, schema), notes = (window._customNotes || {})[cfg.id] || {};
   let section = null;   // the section the settings being written sit under
+  const heads = [];     // where each section starts among the rows (dropEmptySections)
   const rows = schema.map((sp, index) => {
     if (!sp) return '';
     // { section: "Label" } entries (no id) group the params under sub-headers
@@ -3817,6 +3829,8 @@ function buildCustomControlsHtml(cfg, schema) {
     if (sp.id == null) {
       if (!sp.section) return '';
       section = sp;
+      const head = { at: index, own: false };
+      heads.push(head);
       if (!customParamShown(cfg, schema, sp)) return '';
       const mark = sp.mark != null && typeof CUSTOM_STRIP_COLORS !== 'undefined' ? `<span class="cp-mark" style="background:${CUSTOM_STRIP_COLORS[sp.mark % CUSTOM_STRIP_COLORS.length]}"></span>` : '';
       const note = sp.note && notes[sp.note] ? `<span class="cp-head-note">${_escHtml(notes[sp.note])}</span>` : '';
@@ -3826,6 +3840,7 @@ function buildCustomControlsHtml(cfg, schema) {
       const swHtml = sw ? `<span class="cp-head-switch">${customParamDropdownHtml(cfg, sw)}</span>` : '';
       const acts = (sp.actions || []).map((act, k) => customActionButtonHtml(cfg, schema, act, index, k)).join('');
       const name = `${_escHtml(sp.section)}${tip ? ' ' + tip : ''}`;
+      head.own = !!(note || acts || swHtml);
       if (!mark && !note && !acts && !swHtml) return `<div class="custom-param-group${off.has(sp) ? ' off' : ''}">${name}</div>`;
       return `<div class="custom-param-group${off.has(sp) ? ' off' : ''} has-acts"><span class="cp-head-name">${mark}${name}</span>${swHtml}${note}${acts ? `<span class="cp-head-acts">${acts}</span>` : ''}</div>`;
     }
@@ -3841,8 +3856,8 @@ function buildCustomControlsHtml(cfg, schema) {
     const cut = after.lastIndexOf(' ');
     const tail = (cut >= 0 ? _escHtml(after.slice(cut + 1)) : dropdown + _escHtml(after)) + ' ' + tip;
     return `${br}<span class="${line}">${_escHtml(before)}${cut >= 0 ? dropdown + _escHtml(after.slice(0, cut + 1)) : ''}<span class="cp-tail">${tail}</span></span>`;
-  }).join(' ');
-  return `<div class="custom-params">${rows}</div>`;
+  });
+  return `<div class="custom-params">${dropEmptySections(rows, heads).join(' ')}</div>`;
 }
 
 // ---- bar-preview popup for a custom param ------------------------------
@@ -5335,9 +5350,11 @@ function buildFitStrategyHtml(key, valueHtml, shownAt = () => true) {
   // A heading with `when` is listed while it holds; under one, a setting with `when` too, and one without always, as
   // the panel shows them (#145: "Otherwise" and "Trade" head the same settings, one or the other shown).
   let conditional = false;   // whether the section the lines sit under has `when`
-  return fitFreezeLines(key).map((line) => {
+  const heads = [];          // where each section starts among the lines: one with no line listed has no title (dropEmptySections)
+  const rows = fitFreezeLines(key).map((line, at) => {
     if (line.heading != null) {
       conditional = !!line.sp.when;
+      heads.push({ at, own: !!line.slot });
       if (conditional && !shownAt(line.sp)) return '';
       return line.slot ? `<div class="fit-freeze-section has-switch"><span>${_escHtml(line.heading)}</span><span class="fit-freeze-switch">${valueHtml(line.slot)}</span></div>`
         : `<div class="fit-freeze-section">${_escHtml(line.heading)}</div>`;
@@ -5345,7 +5362,8 @@ function buildFitStrategyHtml(key, valueHtml, shownAt = () => true) {
     if (conditional && line.sp.when && !shownAt(line.sp)) return '';
     const tag = line.block ? 'div' : 'span';
     return `<${tag} class="fit-freeze-line">${sentence(line.parts)}</${tag}>`;
-  }).join(' ');
+  });
+  return dropEmptySections(rows, heads).join(' ');
 }
 
 // Built-in header labels + tooltips for the log keys the build prompt asks a
